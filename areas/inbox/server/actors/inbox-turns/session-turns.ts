@@ -39,7 +39,7 @@ import {
   parseCaseContextCollectionEvidenceDependency,
   caseContextCollectionEvidenceDependency,
 } from "@kiji-kinetics/agent/case-context-discovery/evidence";
-import { readGmailInferenceEligibility } from "../../mail-inbox/contract/gmail-inference-eligibility";
+import { readGmailInferenceEligibility } from "../../mail-inbox/gmail-inference-eligibility";
 import { runTransientTurn } from "@kiji-kinetics/agent/actors/transient-turn";
 import { createWhatsAppHarnessToolHost } from "../whatsapp-harness-tools";
 import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
@@ -273,7 +273,7 @@ export async function prepareTransientEmailTurn(
     },
     identity,
     contract,
-    { ...input, turnPrompt: rendered.text },
+    { ...input, turnPrompt: rendered.text, work: "email" },
     toolHost,
     host.toolRules,
     reauthorizeTransientEmail.bind(
@@ -519,7 +519,7 @@ export async function prepareTransientEvalTurn(
     },
     identity,
     contract,
-    { ...input, turnPrompt: rendered.text },
+    { ...input, turnPrompt: rendered.text, work: "agent_test" },
     toolHost,
     host.toolRules,
     reauthorizeTransientEmail.bind(
@@ -583,7 +583,11 @@ export async function prepareTransientMailAssistant(
   const result = await runTransientRead(
     host,
     transient,
-    { ...input, readKind: "mail_assistant_read_only_v1" },
+    {
+      ...input,
+      work: "inbox_assistant",
+      readKind: "mail_assistant_read_only_v1",
+    },
     reauthorizeTransientMailAssistant.bind(null, host.env, input),
   );
   if (!result.ok) return result;
@@ -713,6 +717,12 @@ async function runTransientWhatsAppTurnLifecycle(
     scope: execution.scope,
     sessionId: parsedSessionId.value,
     modelRoute: contract.modelRoute,
+    source: {
+      turnId: input.turnId,
+      caseId: input.caseId,
+      authority: input.requestAuthority,
+      work: "whatsapp",
+    },
   });
   if (!lease.ok)
     return {

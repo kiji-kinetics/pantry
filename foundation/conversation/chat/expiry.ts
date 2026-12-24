@@ -1,4 +1,6 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readOrganisationChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
 import { assertNever } from "@kiji-kinetics/std";
@@ -10,6 +12,20 @@ import {
   type DailyChatCandidate,
 } from "./expiry-rule";
 import { expireChat } from "./deletion";
+import type { ChatListExpiry } from "./store";
+
+/** The expiry rule of the Organisation's plan, at this read (Plan 112). */
+export async function chatListExpiry(
+  env: Pick<Env, "DB">,
+  organisation: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<ChatListExpiry> {
+  const retention = await readOrganisationChatRetention(
+    { directory: env.DB, organisation },
+    organisationId,
+  );
+  return retention === null ? null : { retention, now: Date.now() };
+}
 
 /** The most chats that one daily pass deletes. More wait for the next day. */
 const EXPIRY_PASS_LIMIT = 100;

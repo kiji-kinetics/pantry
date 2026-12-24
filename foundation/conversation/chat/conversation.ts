@@ -1,4 +1,4 @@
-import { approvalFollowUpOutcome } from "../actors/case/approval-follow-up";
+import { isPantryTurnRequest } from "../actors/case/event-wake";
 import {
   attachmentParts,
   surfaceObservationFromParts,
@@ -304,9 +304,9 @@ export function parseChatCommand(raw: unknown): Result<ChatCommand, string> {
   if (
     !isChatId(raw.requestId) ||
     !isChatModelId(raw.model) ||
-    // Only Pantry starts the follow-up turn of an approval card. A person may
-    // retry one that failed, as any other turn.
-    (raw.kind !== "retry" && approvalFollowUpOutcome(raw.requestId) !== null)
+    // Only Pantry starts the turn of an approval card or of an event watch. A
+    // person may retry one that failed, as any other turn.
+    (raw.kind !== "retry" && isPantryTurnRequest(raw.requestId))
   )
     return { ok: false, error: "chat_request_invalid" };
   const effort = parseChatEffort(raw.effort);
@@ -487,7 +487,10 @@ function commandScreen(
       ? undefined
       : admitSurfaceState(observation, browser);
   if (admitted === null) return null;
-  return { observation: admitted, state: surfaceStateOf(admitted) };
+  if (admitted === undefined) return { observation: undefined, state: null };
+  // A message carries the mark of a page, not what the page shows.
+  const mark = { ...admitted, view: [] };
+  return { observation: mark, state: surfaceStateOf(mark) };
 }
 
 function isChatModelId(raw: unknown): raw is string {

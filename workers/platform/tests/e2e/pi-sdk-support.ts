@@ -25,7 +25,11 @@ import type {
   EmbeddedHarnessTurnResult,
   HarnessToolHost,
 } from "@kiji-kinetics/agent/actors/embedded-harness";
-import type { HarnessCodeModeAdmission, HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
+import type {
+  HarnessCodeModeAdmission,
+  HarnessCodeModeAdmittedExecution,
+  HarnessCodeModeExecutionLease,
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import type { CodemodeRemote } from "@earendil-works/pi-codemode/portable";
 import { createPiDurableAdapter } from "@kiji-kinetics/agent/actors/pi-durable-runtime";
 import { piToolRules } from "@kiji-kinetics/agent/actors/pi-tool-replay";
@@ -177,6 +181,7 @@ export function sdkInput(
       "Use governed evidence. When Code Mode is available, keep intermediate datasets inside the script or native store and emit only the requested brief. Retain the completed brief under native store key brief when available.",
     modelRouteLease: {
       kind: "platform_api_key",
+      use: { record() {}, async settled() {} },
       resolveModelApiKey: compactionKey,
     },
     checkpointBinding: {

@@ -28,7 +28,7 @@ import {
   extractMailbox,
   type GmailMessageContent,
 } from "../mail/gmail-adapter";
-import { findGmailModelReview } from "./contract/gmail-model-reviews";
+import { readGmailInferenceEligibility } from "./gmail-inference-eligibility";
 import { readVerifiedMessageSender } from "./verified-sender";
 
 /**
@@ -121,7 +121,7 @@ export async function stageMailSupplierBill(
       fileName: attachment.filename.slice(0, 200),
     },
     reader: contentType.startsWith("image/")
-      ? await reviewedReader(input.env, scope.value, input.authority, input.now)
+      ? await photoReader(input.env, scope.value, input.authority, input.now)
       : null,
   });
   if (!staged.ok)
@@ -246,18 +246,23 @@ async function billMayReachBooks(
 const BOOKS_READERS = ["owner", "admin"] as const;
 
 /**
- * The mailbox agent as the reader of a photo bill, when the Organisation's
- * model route has a review for mail content (`GMAIL_MODEL_REVIEWS`); else
- * null, and the row waits with no read.
+ * The mailbox agent as the reader of a photo bill, when mail may go to the
+ * Organisation's present model (`readGmailInferenceEligibility`); else null,
+ * and the row waits with no read.
  */
-async function reviewedReader(
+async function photoReader(
   env: Env,
   scope: OrganisationExecutionScope,
   authority: MailboxAuthority,
   now: number,
 ): Promise<MailboxAuthority | null> {
   const route = await resolveOrganisationModelRouteAtScope({ env, scope, now });
-  return route.ok && findGmailModelReview(route.value, now) !== null
-    ? authority
-    : null;
+  if (!route.ok) return null;
+  const eligibility = await readGmailInferenceEligibility({
+    db: scope.database,
+    organisationId: scope.organisationId,
+    modelRoute: route.value,
+    now,
+  });
+  return eligibility.kind === "eligible" ? authority : null;
 }

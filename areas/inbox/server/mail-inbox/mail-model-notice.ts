@@ -145,7 +145,7 @@ function mailModelWaitText(address: string, model: WaitingModel): string {
     "Mail that waits longer than about 7 hours gets no agent reply and stays in Inbox for a person.";
   return model.kind === "consent_needed"
     ? `New mail to ${address} waits. The AI model for mail is now ${model.review.name}, and an owner or admin must accept its data terms before the agent reads new mail. Until then, the agent writes no replies. ${late}`
-    : `New mail to ${address} waits. Kiji has not reviewed ${model.name} for email, so the agent reads no new mail with it. An owner or admin can choose another AI model. ${late}`;
+    : `New mail to ${address} waits. Kiji has not reviewed this connection to ${model.name} for email, so the agent reads no new mail with it. An owner or admin can choose an API key or Kiji AI under AI account. ${late}`;
 }
 
 async function mailboxAddress(

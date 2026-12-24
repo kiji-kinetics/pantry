@@ -22,7 +22,8 @@
   "dependencies": {
     "@kiji-kinetics/menu-board-crdt": "workspace:*",
     "@kiji-kinetics/menu-draft-crdt": "workspace:*",
-    "@kiji-kinetics/std": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*",
+    "typebox": "1.3.27"
   },
   "devDependencies": {
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"

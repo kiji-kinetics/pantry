@@ -538,7 +538,7 @@ export type CommerceMigrationInventoryV2 = Static<
  * an opaque reference of its own. `api_key` stays for the receipts of the API
  * keys that Refactor 19 step 8 removed.
  */
-const commerceMutationActorV1Schema = Type.Union([
+export const commerceMutationActorV1Schema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("operator") }),
   ReadonlyOpenObject({ kind: Type.Literal("api_key"), credentialId: text }),
   ReadonlyOpenObject({

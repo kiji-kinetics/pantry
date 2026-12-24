@@ -170,8 +170,8 @@ serialized command of the Organisation.
 | `publish`   | `finalizing`           | Mark the attempt ready to complete                                                |
 
 Each step writes an `organisation_activation_step` row, renews the lease and emits
-`activation_phase_completed`. A retry skips the completed steps. Each preset gets seven
-commerce cues, for example `payment_failed` and `order_unshipped`. `commerce_operator`
+`activation_phase_completed`. A retry skips the completed steps. Each preset gets the
+commerce cue `inventory_low_stock`. `commerce_operator`
 adds `charge.failed` and `orders/create`. `proactive_triage` also adds
 `invoice.payment_failed` and `inventory_levels/update`.
 
@@ -336,6 +336,30 @@ system or destination, and an assessment that names each missing record stays.
 `archived_organisation` revokes credentials, connections and Vault secrets, and it
 purges the Organisation.
 
+### What an agent reads of the Organisation
+
+An agent reads these records for the person who asks (FND-12). Each read is open to a
+viewer, as its page is, and changes nothing.
+
+- `organisation_read` gives the name, the handle, the plan, the environment and the setup:
+  the stored assessment, its blockers and the next step. It starts no new assessment. No
+  time zone is stored on an Organisation.
+- `members_read` gives the active members with their roles, and the open invitations. It
+  gives no invitation token.
+- `access_read` gives the capabilities and who holds each one, for a search or for one
+  person. `access_reason_read` says why one person may or may not use one capability:
+  which grant, switch, connection or membership is missing, who holds the capability, and
+  which roles can change it. Both use the projection and the explanation of the Access
+  page (`access-control/read-model.ts`, `decision-explanation.ts`).
+- `ai_budget_read` gives the limits of one run: tokens, time and tool calls. The use of the
+  month is in `ai_use_read` for Kiji AI and in `billing_account_read` for Jev (BIL-01).
+- `agents_read` gives the agents with their places, schedules and skills. `agent_read` gives
+  one agent with its instructions, its permissions and its versions.
+- `preferences_read` gives the language and the look of Pantry for the person who asks, and
+  only for that person. A person who chose nothing gets the defaults, and no row is stored.
+- `support_reference_read` says what failed behind one number that starts with `PANTRY-`,
+  and whether to try again.
+
 ## Contracts
 
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`). This
@@ -488,8 +512,8 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
   `slack-answer-before-archive.test.ts`, `purged-organisation-reclaim.test.ts`,
   `purged-organisation-commerce.test.ts`, `slack-channel-after-deletion.test.ts`,
   `gmail-after-deletion.test.ts`, `whatsapp-erasure.test.ts`,
-  `kitchen-files-erasure.test.ts`, `device-fleet-end.test.ts` and
-  `idle-tenant-cost.test.ts`. The closure suite is
+  `kitchen-files-erasure.test.ts`, `device-fleet-end.test.ts`,
+  `reads-organisation.test.ts` and `idle-tenant-cost.test.ts`. The closure suite is
   `pnpm --filter @kiji-kinetics/platform test:onboarding-closure`.
 - Browser journey: `scripts/frontend-foundation/portal-account-setup-journey.mjs`, and
   the preview `apps/portal/organisations-preview.html?setup=live`.

@@ -577,6 +577,7 @@ function constructionInput(): Omit<
     harnessInstructions: "Reply politely in plain text.",
     modelRouteLease: {
       kind: "platform_api_key",
+      use: { record() {}, async settled() {} },
       async resolveModelApiKey() {
         return "test-key";
       },

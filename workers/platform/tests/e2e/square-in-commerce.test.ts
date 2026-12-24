@@ -17,6 +17,7 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { network } from "./network";
+import { readOnPage } from "./read-journey-support";
 import {
   commerceEngine,
   configurationHeaders,
@@ -125,6 +126,28 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
       )
       .run();
     await pairTerminal(organisationId, owner.session, square, account);
+    // The agent's read of the terminals says that this counter takes cards.
+    const terminals = await readOnPage(
+      { organisationId, session: owner.session },
+      "terminals.read",
+      {},
+    );
+    expect(terminals.body).toMatchObject({
+      view: {
+        environment: "production",
+        terminals: {
+          counters: [
+            {
+              locationId: COUNTER,
+              kind: "paired_physical",
+              takesCards: true,
+              paymentsLinked: true,
+            },
+          ],
+        },
+      },
+    });
+    expect(JSON.stringify(terminals.body)).not.toMatch(/pairing|code"/iu);
 
     // Input: the morning batch of cookies arrives at the counter.
     await receiveCookies(organisationId, merchantId, owner.session);

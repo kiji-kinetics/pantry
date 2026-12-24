@@ -11,6 +11,8 @@ import { parseRunFindings } from "@kiji-kinetics/bakery-workflow/findings";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ControlSessionId,
@@ -33,6 +35,26 @@ import type {
 } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
 export type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
+
+/**
+ * A stored proposal, for the person who asked for it. For another person, and
+ * for another recipe, it does not exist: null.
+ */
+export async function readOwnWorkflowProposal(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  input: Readonly<{ workflowId: string; draftId: string; userId: string }>,
+) {
+  const draft = await organisationServices
+    .use()
+    .readOperatorDraft(db, organisationId, input.draftId);
+  return draft !== null &&
+    draft.command.family === "workflow_change" &&
+    draft.command.change.workflowId === input.workflowId &&
+    draft.actorUserId === input.userId
+    ? { draft, change: draft.command.change }
+    : null;
+}
 
 type PreparedWorkflowProposal =
   | Readonly<{ kind: "ready"; command: WorkflowChangeCommand }>

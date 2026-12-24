@@ -4,7 +4,6 @@ import {
   parseDeviceAlertSetting,
   parseDeviceStationId,
   parseSensorLimits,
-  type DeviceActivity,
   type DeviceAlertSetting,
   type DeviceConnection,
   type DeviceGatewayStart,
@@ -16,8 +15,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import { type MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
 
-import { type DeviceSample } from "../../actors/device-fleet";
-import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import {
   roleMayConfigure,
   roleMayOperate,
@@ -28,6 +25,7 @@ import {
   runDeviceCommand,
   type DeviceCommand,
 } from "../../commands";
+import { readDeviceActivity } from "../../activity";
 import { readDeviceHistory } from "../../history";
 import {
   listStoredSnapshots,
@@ -37,15 +35,14 @@ import {
   snapshotsAreEnabled,
 } from "../../snapshots";
 import {
-  listDeviceEvents,
   readDevice,
   readDeviceAlertSetting,
-  readGateway,
   startGatewayEnrollment,
   writeDeviceAlertSetting,
 } from "../../store";
-import { describeDeviceEvent, readKitchenDeviceViews } from "../../views";
+import { readKitchenDeviceViews } from "../../views";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
@@ -100,9 +97,6 @@ const SUBJECT_ID = "(?:dgw|dev)_[a-f0-9]{24}";
 const NAME_LIMIT = 120;
 const REASON_LIMIT = 200;
 const LOCATION_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,63}$/u;
-const ACTIVITY_EVENTS = 50;
-/** Two hours of two measures, for the chart of the drawer. */
-const ACTIVITY_SAMPLES = 240;
 
 export function matchDeviceControlRoute(
   pathname: string,
@@ -262,9 +256,15 @@ export async function handleDeviceControlRoute(
       if (request.method !== "GET")
         return controlError("method_not_allowed", 405);
       const authorized = await authorize("operator", false);
-      return authorized.ok
-        ? readActivity(env, authorized, target.subjectId)
-        : authorized.response;
+      if (!authorized.ok) return authorized.response;
+      const activity = await readDeviceActivity(
+        env,
+        authorized.executionScope,
+        target.subjectId,
+      );
+      return activity === null
+        ? controlError("device_not_found", 404)
+        : controlJson(activity);
     }
     case "command": {
       if (request.method !== "POST")
@@ -276,6 +276,7 @@ export async function handleDeviceControlRoute(
         role === "admin" ? "admin" : "operator",
         true,
       );
+      noteChange(request, { name: `device.${verb.replaceAll("-", "_")}` });
       return authorized.ok
         ? runCommand(request, env, authorized, target.subjectId, verb)
         : authorized.response;
@@ -516,49 +517,6 @@ async function putAlertSetting(
     Date.now(),
   );
   return controlJson({ ok: true, setting });
-}
-
-async function readActivity(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  subjectId: string,
-): Promise<Response> {
-  const db = authorized.executionScope.database;
-  const { organisationId } = authorized;
-  let samples: readonly DeviceSample[] = [];
-  if (subjectId.startsWith("dev_")) {
-    const device = await readDevice(db, organisationId, subjectId);
-    if (device === null) return controlError("device_not_found", 404);
-    const gateway = await readGateway(db, organisationId, device.gatewayId);
-    if (gateway !== null)
-      samples =
-        (await deviceFleetStub(
-          env,
-          authorized.executionScope,
-          gateway.locationId,
-        )
-          ?.samples(device.gatewayId, device.sourceKey, ACTIVITY_SAMPLES)
-          .catch(() => [])) ?? [];
-  } else if ((await readGateway(db, organisationId, subjectId)) === null) {
-    return controlError("device_not_found", 404);
-  }
-  const events = await listDeviceEvents(
-    db,
-    organisationId,
-    subjectId,
-    ACTIVITY_EVENTS,
-  );
-  return controlJson({
-    ok: true,
-    events: events.map((event) => ({
-      eventId: event.eventId,
-      kind: event.kind,
-      actorKind: event.actorKind,
-      text: describeDeviceEvent(event),
-      createdAt: event.createdAt,
-    })),
-    samples: [...samples],
-  } satisfies DeviceActivity);
 }
 
 async function readList(

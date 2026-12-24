@@ -2,6 +2,7 @@ import { parseRunFindings } from "@kiji-kinetics/bakery-workflow/findings";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { listOpenWorkflowProposals } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import { readOwnWorkflowProposal } from "../../bakery/workflow-proposals";
 import {
   MAX_WORKFLOW_DOCUMENT_BYTES,
   applyWorkflowRevision,
@@ -123,34 +124,31 @@ async function readProposal(
   );
   if (!authorized.ok) return authorized.response;
   try {
-    const stored = await organisationServices
-      .use()
-      .readOperatorDraft(
-        authorized.executionScope.database,
-        authorized.organisationId,
+    const proposal = await readOwnWorkflowProposal(
+      authorized.executionScope.database,
+      authorized.organisationId,
+      {
+        workflowId: route.workflowId,
         draftId,
-      );
-    // Only the person who asked reads it, and for another person it does not exist.
-    if (
-      stored === null ||
-      stored.command.family !== "workflow_change" ||
-      stored.command.change.workflowId !== route.workflowId ||
-      stored.actorUserId !== authorized.authenticated.session.userId
-    )
+        userId: authorized.authenticated.session.userId,
+      },
+    );
+    if (proposal === null)
       return controlError("bakery_workflow_not_found", 404);
+    const { draft, change } = proposal;
     const document = await readWorkflowDocument(
       env,
       authorized.organisationId,
-      stored.command.change.proposedDigest,
+      change.proposedDigest,
     );
     if (document === null)
       return controlError("bakery_workflow_not_found", 404);
     return controlJson({
       proposal: {
-        draftId: stored.draftId,
-        state: stored.state,
-        expiresAt: stored.expiresAt,
-        ...stored.command.change,
+        draftId: draft.draftId,
+        state: draft.state,
+        expiresAt: draft.expiresAt,
+        ...change,
       },
       document,
     });
@@ -179,16 +177,13 @@ async function decideProposal(
   const db = authorized.executionScope.database;
   const organisationId = authorized.organisationId;
   try {
-    const stored = await organisationServices
-      .use()
-      .readOperatorDraft(db, organisationId, draftId);
     const userId = authorized.authenticated.session.userId;
-    if (
-      stored === null ||
-      stored.command.family !== "workflow_change" ||
-      stored.command.change.workflowId !== route.workflowId ||
-      stored.actorUserId !== userId
-    )
+    const proposal = await readOwnWorkflowProposal(db, organisationId, {
+      workflowId: route.workflowId,
+      draftId,
+      userId,
+    });
+    if (proposal === null)
       return controlError("bakery_workflow_not_found", 404);
     const now = Date.now();
     if (action === "decline") {
@@ -217,7 +212,7 @@ async function decideProposal(
         controlSessionId: authorized.authenticated.session.controlSessionId,
         previewCode: organisationServices
           .use()
-          .previewCode(stored.commandDigest),
+          .previewCode(proposal.draft.commandDigest),
         now,
       });
     if (!confirmed.ok)

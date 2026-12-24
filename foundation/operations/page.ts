@@ -6,7 +6,7 @@ import type {
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
-  type OrganisationReader,
+  type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
@@ -286,7 +286,7 @@ const DECISION_READ_LIMIT = 50;
 
 /** The operations that wait for this reader: a part of the one read (FND-06). */
 export async function pendingOperations(
-  reader: OrganisationReader,
+  reader: MemberReader,
 ): Promise<readonly PendingOperation[]> {
   const { registry } = operationDecider.use();
   const waiting = await listOperationDecisions({
@@ -306,7 +306,7 @@ export async function pendingOperations(
 
 /** The operations that the agent asked for in one chat: its cards. */
 export async function chatOperations(
-  reader: Pick<OrganisationReader, "executionScope" | "organisationId"> &
+  reader: Pick<MemberReader, "executionScope" | "organisationId"> &
     Readonly<{ membership: Pick<OperationMember, "personId" | "role"> }>,
   caseId: string,
 ): Promise<readonly OperationDecisionView[]> {

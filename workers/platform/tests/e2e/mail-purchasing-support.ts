@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { connectCommerceFixture } from "./commerce-support";
 import { fixtureDatabase } from "./organisation-database";
 import { expect } from "vitest";
 import type {
@@ -10,57 +11,29 @@ import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 
+/**
+ * The Commerce merchant of the shop, with the two suppliers of the purchasing
+ * fixture. The mailbox agent gets no commerce grant.
+ */
+export async function seedMailSuppliers(
+  organisationId: OrganisationId,
+  userId: string,
+): Promise<string> {
+  const merchantId = `merchant_mail_purchasing_${crypto.randomUUID()}`;
+  await connectCommerceFixture(organisationId, userId, merchantId);
+  const seeded = await purchasingFixture(organisationId, merchantId, "seed");
+  expect(seeded.status, await seeded.text()).toBe(200);
+  return merchantId;
+}
+
+/** The suppliers, and the grants that a mailbox agent and the owner need. */
 export async function seedPurchasingContext(
   organisationId: OrganisationId,
   userId: string,
   mailboxAccountId: IntegrationAccountId,
 ): Promise<string> {
-  const merchantId = `merchant_mail_purchasing_${crypto.randomUUID()}`;
-  const connectionId = `provider_connection_${crypto.randomUUID()}`;
-  const accountId = `integration_${crypto.randomUUID()}`;
-  const bindingId = `commerce_binding_${crypto.randomUUID()}`;
+  const merchantId = await seedMailSuppliers(organisationId, userId);
   const now = Date.now();
-  const provision = await env.COMMERCE.fetch(
-    `http://commerce.test/v1/admin/merchants/${merchantId}`,
-    {
-      method: "PUT",
-      headers: {
-        authorization: "Bearer commerce-e2e-token",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        schemaVersion: "commerce.provision-merchant.v2",
-        externalReference: organisationId,
-        merchantId,
-        createdAt: new Date(now).toISOString(),
-      }),
-    },
-  );
-  expect(provision.status, await provision.text()).toBe(200);
-  await fixtureDatabase().batch([
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO provider_connection (provider_connection_id, organisation_id, provider, auth_mode, authority_kind, credential_generation, credential_ref, provider_application, application_credential_generation, asset_grant_revision, lifecycle, granted_scopes, created_by_user_id, created_at, updated_at, disabled_at, revoked_at, environment, provider_subject_id) VALUES (?, ?, 'commerce', 'api_key', 'connection_credential', 1, 'vault:mail:purchasing:e2e', NULL, NULL, NULL, 'active', '[]', ?, ?, ?, NULL, NULL, 'development', '')`,
-      )
-      .bind(connectionId, organisationId, userId, now, now),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO integration_account (integration_account_id, organisation_id, provider_connection_id, provider, provider_account_id, account_kind, display_name, lifecycle, lifecycle_reason_code, capability_set, audience_policy, retention_policy, created_at, updated_at, disabled_by_user_id, disabled_at, revoked_at, environment, is_default_for_provider) VALUES (?, ?, ?, 'commerce', ?, 'merchant', 'Mail purchasing acceptance', 'active', NULL, '[]', '{}', '{}', ?, ?, NULL, NULL, NULL, 'development', 0)`,
-      )
-      .bind(accountId, organisationId, connectionId, merchantId, now, now),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO commerce_merchant_binding (binding_id, organisation_id, integration_account_id, merchant_id, environment, delivery_signing_key_id, delivery_signing_public_key_b64, revision, created_at, updated_at) VALUES (?, ?, ?, ?, 'development', 'key_mail_e2e', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 1, ?, ?)`,
-      )
-      .bind(bindingId, organisationId, accountId, merchantId, now, now),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
-      )
-      .bind(organisationId, bindingId, now, userId),
-  ]);
-  const seeded = await purchasingFixture(organisationId, merchantId, "seed");
-  expect(seeded.status, await seeded.text()).toBe(200);
   for (const listId of ["supplier_directory", "replenishment_queue"]) {
     const query = parseCommerceGraphQuery({
       kind: "commerce_list_page",
@@ -89,7 +62,7 @@ export async function seedPurchasingContext(
       },
       provenance: {
         kind: "integration_setup",
-        integrationAccountId: accountId,
+        integrationAccountId: mailboxAccountId,
         setupRevision: 1,
         materializationReceiptId: `mail_${listId}`,
       },
@@ -104,7 +77,7 @@ export async function seedPurchasingContext(
       target: grant.value.target,
       provenance: {
         kind: "integration_setup",
-        integrationAccountId: accountId,
+        integrationAccountId: mailboxAccountId,
         setupRevision: 1,
         materializationReceiptId: `mail_operator_${listId}`,
       },

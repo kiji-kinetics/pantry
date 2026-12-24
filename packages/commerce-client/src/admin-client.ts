@@ -226,6 +226,7 @@ import {
 } from "./archive.ts";
 import {
   parseEventPage,
+  parseChanges,
   parseResourceEvents,
   parseFeedConsumer,
   parseWebhookSecretRotated,
@@ -237,6 +238,7 @@ import {
   type RotateCommerceWebhookSecretV1,
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
+  type CommerceChangesV1,
   type CommerceResourceEventsV1,
   type CommerceWebhookSecretRotatedV1,
   type CommerceWebhookSubscriptionCreatedV1,
@@ -1432,6 +1434,39 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/events/${encodeURIComponent(resource.kind)}/${encodeURIComponent(resource.id)}?limit=${resource.limit}`,
       parseResourceEvents,
+    );
+  }
+
+  /**
+   * What people and apps changed in a window, newest first. The sales of the
+   * shop are not in it, unless the read names one record.
+   */
+  async readChanges(
+    merchantId: string,
+    query: Readonly<{
+      from: string;
+      to: string;
+      limit: number;
+      resource?: Readonly<{ kind: string; id: string | null }>;
+      person?: string;
+    }>,
+  ): Promise<CommerceClientResult<CommerceChangesV1>> {
+    const { from, to, limit, resource, person } = query;
+    const parameters = new URLSearchParams({
+      from,
+      to,
+      limit: String(limit),
+      ...(resource === undefined
+        ? {}
+        : { resourceKind: resource.kind }),
+      ...(resource === undefined || resource.id === null
+        ? {}
+        : { resourceId: resource.id }),
+      ...(person === undefined ? {} : { person }),
+    });
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/changes?${parameters.toString()}`,
+      parseChanges,
     );
   }
 

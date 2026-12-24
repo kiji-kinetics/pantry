@@ -361,25 +361,6 @@ function draftReference(result) {
   throw new Error("The draft read returned no draft reference");
 }
 
-/**
- * The draft reference in the Kitchen observation of this model request:
- * what a model that reads no draft first has.
- */
-function observedDraft(body) {
-  const content = turnMessages(body)[0]?.content ?? "";
-  const text =
-    typeof content === "string"
-      ? content
-      : content.map((part) => part.text ?? "").join("");
-  const at = text.indexOf("Kitchen observation");
-  const found = /"draft":\{"revision":(\d+),"digest":"([0-9a-f]{64})"\}/u.exec(
-    text.slice(at),
-  );
-  if (at < 0 || found === null)
-    throw new Error("The model request holds no observed draft");
-  return { revision: Number(found[1]), digest: found[2] };
-}
-
 /** The step that the attached production run awaits. */
 function pendingMode(result) {
   for (const value of objects(result))
@@ -496,6 +477,18 @@ function boardScript(request, turn, edit) {
     ],
   };
 }
+
+/** The agent reads the draft on the page, then runs the shift from it. */
+const RUN_FROM_DRAFT = [
+  { tool: "bakery_surface_read_draft", args: () => ({}) },
+  {
+    tool: "bakery_surface_run_shift",
+    args: (calls) => ({
+      baseDraft: draftReference(calls[0].result),
+      edits: [],
+    }),
+  },
+];
 
 const SCRIPTS = [
   boardScript(BOARD_MOVE, "board-move", (result) => {
@@ -642,96 +635,47 @@ const SCRIPTS = [
   {
     request: RERUN,
     turn: "rerun",
-    steps: [
-      { tool: "bakery_surface_read_draft", args: () => ({}) },
-      {
-        tool: "bakery_surface_run_shift",
-        args: (calls) => ({
-          baseDraft: draftReference(calls[0].result),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
-  // As the real model did on 2026-11-02: it runs from the draft in its
-  // observation, then answers in prose. Prose is the answer.
+  // As the real model did on 2026-11-02: it runs, then answers in prose. Prose
+  // is the answer.
   {
     request: IN_PROSE,
     turn: "in-prose",
     prose: PROSE_ANSWER,
-    steps: [
-      {
-        tool: "bakery_surface_run_shift",
-        args: (_calls, body) => ({
-          baseDraft: observedDraft(body),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
   // An invalid action makes the chat ask again in a second step of the same
-  // request. The model runs from the observation of that step.
+  // request. The model reads the draft again in that step.
   {
     request: OBSERVED,
     turn: "observed",
     invalidFirst: true,
     answer: OBSERVED_ANSWER,
-    steps: [
-      {
-        tool: "bakery_surface_run_shift",
-        args: (_calls, body) => ({
-          baseDraft: observedDraft(body),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
   // The model waits for the journey here, so that the owner changes the draft
-  // after the message was sent and before the run reaches the page.
+  // after the agent read it and before the run reaches the page.
   {
     request: WHILE_EDITED,
     turn: "while-edited",
     hold: true,
-    steps: [
-      {
-        tool: "bakery_surface_run_shift",
-        args: (_calls, body) => ({
-          baseDraft: observedDraft(body),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
   // The model waits while the journey queues a second message. That message
-  // captured the page before this run changed the draft.
+  // was sent before this run changed the draft.
   {
     request: QUEUE_FIRST,
     turn: "queue-first",
     hold: true,
     answer: QUEUE_FIRST_ANSWER,
-    steps: [
-      {
-        tool: "bakery_surface_run_shift",
-        args: (_calls, body) => ({
-          baseDraft: observedDraft(body),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
   {
     request: QUEUE_SECOND,
     turn: "queue-second",
     answer: QUEUE_SECOND_ANSWER,
-    steps: [
-      {
-        tool: "bakery_surface_run_shift",
-        args: (_calls, body) => ({
-          baseDraft: observedDraft(body),
-          edits: [],
-        }),
-      },
-    ],
+    steps: RUN_FROM_DRAFT,
   },
   {
     request: OPEN,
@@ -954,7 +898,12 @@ async function model(request) {
     record();
     return modelToolCall("tool_search", { query: step.tool, limit: 8 }, id);
   }
-  if (script.hold === true && !state.held.has(script.turn)) {
+  // It waits before the run: the read of the draft came first.
+  if (
+    script.hold === true &&
+    step === script.steps.at(-1) &&
+    !state.held.has(script.turn)
+  ) {
     state.held.add(script.turn);
     await holdModel();
   }

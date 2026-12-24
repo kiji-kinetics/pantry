@@ -1,3 +1,9 @@
+import { scheduleRunEvents } from "@kiji-kinetics/area-brain/server/reads/activity-events";
+import {
+  failedPaymentEvents,
+  shopChanges,
+} from "@kiji-kinetics/area-commerce/server/reads/activity-events";
+import { deviceAlarmEvents } from "@kiji-kinetics/area-devices/server/reads/activity-events";
 import type { SessionOwnToolServices } from "@kiji-kinetics/tool-handlers/actors/session/own-tool-services";
 import type { SessionToolWiring } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
@@ -23,8 +29,9 @@ import {
   pageViewCommandExecutor,
 } from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/turn-services";
 import { stageConfigurationDraft } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/configuration-draft";
+import { billingToolServices } from "@kiji-kinetics/area-billing/server/agent-tools/billing/turn-services";
 import { organisationToolServices } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/turn-services";
-import { TOOL_REGISTRY, type ToolServices } from "./registry";
+import { TOOL_REGISTRY, toolPermission, type ToolServices } from "./registry";
 import { slackThreadSideCase } from "@kiji-kinetics/surface-slack/server/side-cases";
 import { sessionConversation } from "@kiji-kinetics/conversation/chat/session-conversation";
 import { proposeSlackSideCaseForHarness } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/side-case-proposal";
@@ -39,13 +46,26 @@ import {
   settleToolEffect,
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import { readPendingDecisionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/pending-decisions";
+import {
+  readForEmbeddedHarness,
+  readPageForEmbeddedHarness,
+} from "@kiji-kinetics/tool-handlers/agent-tools/reads";
 import { readActivityForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/activity";
+import {
+  stopEventWatchForEmbeddedHarness,
+  watchEventForEmbeddedHarness,
+} from "@kiji-kinetics/tool-handlers/agent-tools/event-watches";
+import {
+  readDevice,
+  readGateway,
+} from "@kiji-kinetics/area-devices/server/store";
+import { readSimulationJob } from "@kiji-kinetics/area-kitchen/server/simulation/jobs";
 import { runOperationForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/operations";
 import { OPERATION_REGISTRY } from "../operations";
 import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
-import { pendingDecisionSources } from "../control/pending-decision-parts";
+import { PAGE_CONTENTS } from "../page-contents";
+import { READ_REGISTRY } from "../reads";
 
 /**
  * The services of the families that an area owns. With the families of the
@@ -95,18 +115,21 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       roster: rosterToolServices(turn),
       books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),
+      billing: billingToolServices(turn),
       menu: {
         ...menuToolServices(turn),
         proposeMenuPrice: commerce.proposeMenuPrice,
       },
-      // The decisions that wait for the person, through the Portal's one
-      // read with the stores of this Worker.
-      decisions: {
-        readPendingDecisions: withToolContext(turn)(
-          readPendingDecisionsForEmbeddedHarness.bind(
-            null,
-            pendingDecisionSources(turn.env),
-          ),
+      // The reads of the pages, through the one read gate (FND-12).
+      reads: {
+        runRead: withToolContext(turn)(
+          readForEmbeddedHarness.bind(null, READ_REGISTRY),
+        ),
+        readPage: withToolContext(turn)(
+          readPageForEmbeddedHarness.bind(null, {
+            pages: PAGE_CONTENTS,
+            permissionOf: toolPermission,
+          }),
         ),
       },
       // The activity, with the state of the card drafts that the
@@ -115,10 +138,31 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         readActivity: withToolContext(turn)(
           readActivityForEmbeddedHarness.bind(
             null,
-            { cardDrafts: listOperatorDraftsForCase },
+            {
+              cardDrafts: listOperatorDraftsForCase,
+              events: [
+                shopChanges,
+                failedPaymentEvents,
+                deviceAlarmEvents,
+                scheduleRunEvents,
+              ],
+            },
             OPERATION_REGISTRY,
           ),
         ),
+      },
+      // The events that wake a chat. An area says if a record is there.
+      watches: {
+        watchEvent: withToolContext(turn)(
+          watchEventForEmbeddedHarness.bind(null, {
+            device: async ({ database, organisationId }, id) =>
+              (await readDevice(database, organisationId, id)) !== null ||
+              (await readGateway(database, organisationId, id)) !== null,
+            physics_job: async ({ database, organisationId }, id) =>
+              (await readSimulationJob(database, organisationId, id)) !== null,
+          }),
+        ),
+        stopEventWatch: withToolContext(turn)(stopEventWatchForEmbeddedHarness),
       },
       // The gate of every operation (FND-12).
       operations: {

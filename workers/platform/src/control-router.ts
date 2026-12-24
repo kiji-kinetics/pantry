@@ -1,3 +1,5 @@
+import { pageChangeRecorder } from "@kiji-kinetics/operations/page-changes";
+import { PAGE_CHANGES } from "./page-changes";
 import {
   handleClaudeConnectionRoute,
   matchClaudeConnectionRoute,
@@ -23,7 +25,11 @@ import {
 import {
   handleBillingRoute,
   matchBillingRoute,
-} from "@kiji-kinetics/area-organisation/server/control/routes/billing";
+} from "@kiji-kinetics/area-billing/server/control/routes/billing";
+import {
+  handleOperatorAiWalletRoute,
+  matchOperatorAiWalletRoute,
+} from "@kiji-kinetics/area-billing/server/control/routes/operator-ai-wallet";
 import {
   handleMailAssistantRoute,
   matchMailAssistantRoute,
@@ -297,7 +303,7 @@ import {
   handleSessionControlRoute,
   matchSessionControlRoute,
 } from "@kiji-kinetics/control/worker/routes/sessions";
-import { resolveControlSupportRole } from "@kiji-kinetics/area-organisation/server/data/onboarding-support";
+import { resolveControlSupportRole } from "@kiji-kinetics/control/worker/support-role";
 import {
   handleWorkspaceControlRoute,
   matchWorkspaceControlRoute,
@@ -318,6 +324,11 @@ import {
   handlePendingDecisionsRoute,
   matchPendingDecisionsRoute,
 } from "@kiji-kinetics/control/worker/routes/pending-decisions";
+import {
+  handleReadRoute,
+  matchReadRoute,
+} from "@kiji-kinetics/operations/read-page";
+import { READ_REGISTRY } from "./reads";
 
 /**
  * The families of the control routes, in the order in which the router
@@ -353,6 +364,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   ),
   controlRouteFamily(matchJevFeaturesRoute, handleJevFeaturesRoute),
   controlRouteFamily(matchBillingRoute, handleBillingRoute),
+  controlRouteFamily(matchOperatorAiWalletRoute, handleOperatorAiWalletRoute),
   controlRouteFamily(matchCaseContextDiscoveryRoute, (request, env, route) =>
     handleCaseContextDiscoveryRoute(request, env, route, {
       verifySelection: resolveCaseContextCollectionSelectionVerification,
@@ -404,6 +416,9 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
       route,
       decidePendingDecisionWith(env),
     ),
+  ),
+  controlRouteFamily(matchReadRoute, (request, env, route) =>
+    handleReadRoute(READ_REGISTRY, request, env, route),
   ),
   controlRouteFamily(matchPendingDecisionsRoute, (request, env, route) =>
     handlePendingDecisionsRoute(
@@ -548,6 +563,8 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchOnboardingControlRoute, handleOnboardingControlRoute),
 ];
 
+const recordPageChange = pageChangeRecorder(PAGE_CHANGES);
+
 export function handleControlRequest(
   request: Request,
   env: Env,
@@ -558,5 +575,6 @@ export function handleControlRequest(
     request,
     env,
     execution,
+    recordPageChange,
   );
 }

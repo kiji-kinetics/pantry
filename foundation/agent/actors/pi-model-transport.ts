@@ -44,10 +44,10 @@ type PiModelRouteInput = Pick<
  * request refuses an endpoint that trains on prompts. `zero` also sets
  * OpenRouter's `zdr`: only an endpoint that keeps no prompt after the
  * answer serves it, or one with Google's Safety Retention, which keeps only
- * the prompts that a safety check flags, for abuse checks. Only a `zero`
- * model can receive Gmail content (Google's Limited Use rules; see
- * `mail-inbox/contract/gmail-model-reviews.ts`). `provider` keeps the
- * endpoint's own retention: Qwen3.7 Flash has no zero-retention endpoint.
+ * the prompts that a safety check flags, for abuse checks. The Gmail
+ * reviews of the paid route name these terms, so they take only a `zero`
+ * model (`mail-inbox/gmail-model-reviews.ts`). `provider` keeps
+ * the endpoint's own retention: Qwen3.7 Flash has no zero-retention endpoint.
  */
 const PLATFORM_PI_MODEL_TABLE = {
   "google/gemini-4-hydrogen": { name: "Gemini 4 Hydrogen", retention: "zero" },

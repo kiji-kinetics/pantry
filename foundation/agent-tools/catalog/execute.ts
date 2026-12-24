@@ -3,6 +3,7 @@ import type {
   HarnessToolOutput,
 } from "@kiji-kinetics/contracts";
 import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { AnyRegisteredTool, ToolResultEnvelope } from "../define-tool";
 import {
   actionEffect,
@@ -13,6 +14,7 @@ import {
 } from "../action-record";
 import type { ActivityOutcome } from "@kiji-kinetics/operations/activity";
 import { ToolRequestError } from "../errors";
+import { PictureToolResult, PicturedValue } from "../picture-result";
 import {
   type HarnessPermissionRequestTool,
   PERMISSION_REQUEST_TOOL_NAME,
@@ -34,7 +36,7 @@ import type {
   HarnessToolDefinition,
 } from "./types";
 
-const MAX_CODE_MODE_OUTPUT_BYTES = 24 * 1024;
+const MAX_FAILURE_BYTES = 24 * 1024;
 
 const ENCODER = new TextEncoder();
 
@@ -209,13 +211,13 @@ export async function executeCatalogTool(
     }
     return failed(failure);
   }
-  const output = JSON.stringify({
-    output: boundedOutput(codeModeValue),
-    success: true,
-    code_mode_value: codeModeValue,
-    metadata: null,
-    process_trace: null,
-  });
+  if (codeModeValue instanceof PicturedValue) {
+    return new PictureToolResult(
+      await authorizedRead(succeededToolOutput(codeModeValue.value)),
+      codeModeValue.pictures,
+    );
+  }
+  const output = succeededToolOutput(codeModeValue);
   if (tool?.effect === "surface") {
     return authorizedSurfaceEffect(
       output,
@@ -389,20 +391,23 @@ async function claimToolCapability(
   return null;
 }
 
+/** The value is in the answer one time: the model pays for each copy. */
+function succeededToolOutput(value: unknown): string {
+  return JSON.stringify({ success: true, code_mode_value: value ?? null });
+}
+
 function failedToolOutput(detail: string): string {
   return JSON.stringify({
     output: boundedText(detail),
     success: false,
     code_mode_value: null,
-    metadata: null,
-    process_trace: null,
   });
 }
 
 async function authorizedRead(
   output: string,
   status: "succeeded" | "failed" = "succeeded",
-): Promise<AuthorizedHarnessToolResult> {
+): Promise<Variant<AuthorizedHarnessToolResult, "read">> {
   const value = await inlineToolOutput(output);
   return {
     kind: "read",
@@ -465,24 +470,12 @@ function logicalToolOperationId(
   ]);
 }
 
-function boundedOutput(value: unknown): string {
-  let serialized: string;
-  try {
-    serialized = typeof value === "string" ? value : JSON.stringify(value);
-  } catch {
-    return "Code Mode returned a non-serializable result";
-  }
-  return boundedText(serialized ?? "null");
-}
-
 function boundedText(value: string): string {
   const bytes = ENCODER.encode(value);
-  if (bytes.byteLength <= MAX_CODE_MODE_OUTPUT_BYTES) {
+  if (bytes.byteLength <= MAX_FAILURE_BYTES) {
     return value;
   }
-  const prefix = new TextDecoder().decode(
-    bytes.slice(0, MAX_CODE_MODE_OUTPUT_BYTES),
-  );
+  const prefix = new TextDecoder().decode(bytes.slice(0, MAX_FAILURE_BYTES));
   return `${prefix}\n[output truncated from ${bytes.byteLength} bytes]`;
 }
 

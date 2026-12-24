@@ -17,6 +17,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { wakeDeclinedPaymentWatches } from "./declined-payments";
 import type { PendingCommerceCue } from "./actors/commerce-cues";
 import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
@@ -30,7 +31,7 @@ import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/conne
 import {
   createCommerceEntityPlaneCueEvents,
   createCueQueueMessage,
-  ensureCommerceLowStockCueSnapshot,
+  refreshCueSnapshot,
 } from "@kiji-kinetics/agent/cues/engine";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
@@ -259,7 +260,7 @@ export async function reconcileCommerceOutbox(
       now,
     });
   try {
-    await ensureCommerceLowStockCueSnapshot({
+    await refreshCueSnapshot({
       db: scope.database,
       kv: input.env.POLICY_KV,
       organisationId: input.message.organisationId,
@@ -467,6 +468,16 @@ export async function reconcileCommerceOutbox(
         );
     }
   }
+  // A chat can wait for a declined payment (FND-12). A drain that comes again
+  // for the same events wakes it one time.
+  await wakeDeclinedPaymentWatches({
+    env: input.env,
+    scope,
+    client,
+    merchantId: binding.value.merchantId,
+    events: pending.value,
+    now,
+  });
   // A new event can change what the shop's menu boards show: a sale of the
   // last item, a stock count or a new menu (Plan 40B). The screens read
   // their feed again; a lost signal costs them their next timed read. The
@@ -759,6 +770,8 @@ const FEED_PAGE = 100;
 const FEED_PAGES_PER_RUN = 10;
 
 type FeedEvent = Readonly<{
+  kind: string;
+  occurredAt: string;
   delivery: CommerceReceivedDeliveryV1;
   cursor: string;
   resources: readonly CommerceEventResourceV1[];
@@ -787,6 +800,8 @@ async function readCommerceFeed(
     if (!read.ok) return read;
     for (const event of read.value.events)
       events.push({
+        kind: event.kind,
+        occurredAt: event.occurredAt,
         delivery: event.delivery,
         cursor: event.cursor,
         resources: event.resources,

@@ -11,6 +11,7 @@ import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import { Nullable } from "./client-wire-fields.ts";
 import {
   commerceDeliveryV1Schema,
+  commerceMutationActorV1Schema,
   commerceMutationResultV1Schema,
   commerceReceivedDeliveryV1Schema,
 } from "./api-mutations.ts";
@@ -77,6 +78,32 @@ export type CommerceResourceEventsV1 = Static<
 >;
 export type CommerceResourceEventV1 =
   CommerceResourceEventsV1["events"][number];
+
+/**
+ * What people and apps changed at the merchant, newest first
+ * (`GET …/changes`). A change names its records by id, and the person whom
+ * the app named in the signed receipt.
+ */
+const commerceChangesV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.changes.v1"),
+  changes: ImmutableArray(
+    ReadonlyStrictObject({
+      eventId: text,
+      receiptId: text,
+      /** The event kind of the feed, for example `offer.updated`. */
+      kind: text,
+      occurredAt: utcTimestampSchema,
+      /** The first one is the record that the command changed. */
+      resources: ImmutableArray(commerceEventResourceV1Schema),
+      /** Null for a receipt that an earlier version signed. */
+      actor: Nullable(commerceMutationActorV1Schema),
+    }),
+  ),
+  /** True when the limit left out older changes. */
+  more: Type.Boolean(),
+});
+export type CommerceChangesV1 = Static<typeof commerceChangesV1Schema>;
+export type CommerceChangeV1 = CommerceChangesV1["changes"][number];
 
 const commerceReceivedEventV1Schema = Type.Intersect(
   [
@@ -308,6 +335,7 @@ export const parseCommerceReceivedEventPageV1 = wireRecordParser(
 export const parseCommerceResourceEventsV1 = wireRecordParser(
   commerceResourceEventsV1Schema,
 );
+export const parseCommerceChangesV1 = wireRecordParser(commerceChangesV1Schema);
 export const parseCommerceWebhookEventV1 = wireRecordParser(
   commerceWebhookEventV1Schema,
 );

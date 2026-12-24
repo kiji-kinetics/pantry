@@ -60,6 +60,7 @@ import {
   onlyDraft,
   startChat,
 } from "./chat-journey-support";
+import { toolValue } from "./tool-answer-support";
 
 const FRIDGE = "esphome:kiji-fridge";
 /** The limits of the gateway's own file, and those that the agent proposes. */
@@ -264,7 +265,9 @@ it(
     //    and after the allow the agent answers from the read, with the Mac's
     //    engine and the owner's choice.
     await chatThrough(fixture, author, "READDEVICES");
-    const read = readOutput(lastOutput(journey, "READDEVICES"));
+    const read = toolValue<DeviceReadOutput>(
+      lastOutput(journey, "READDEVICES"),
+    );
     expect(read.devices[0]).toMatchObject({
       deviceId: cobot.deviceId,
       name: "Tray cobot",
@@ -493,9 +496,9 @@ it(
       .toMatchObject({ limits: FILE_LIMITS, limitsInForce: true });
     await chatDirect(fixture, author, "READSENSOR");
     expect(
-      readOutput(lastOutput(journey, "READSENSOR")).devices.find(
-        (device) => device.deviceId === journey.fridgeId,
-      ),
+      toolValue<DeviceReadOutput>(
+        lastOutput(journey, "READSENSOR"),
+      ).devices.find((device) => device.deviceId === journey.fridgeId),
     ).toMatchObject({
       name: "Cold units",
       readings: [
@@ -582,9 +585,9 @@ it(
         method: "PUT",
         body: JSON.stringify({
           status: "passed",
-          read: readOutput(lastOutput(journey, "READSENSOR")).devices.find(
-            (device) => device.deviceId === journey.fridgeId,
-          ),
+          read: toolValue<DeviceReadOutput>(
+            lastOutput(journey, "READSENSOR"),
+          ).devices.find((device) => device.deviceId === journey.fridgeId),
           card: limitsDraft,
           sentToTheGateway: sets(),
           staffConfirm: staffRefusal,
@@ -595,16 +598,10 @@ it(
   },
 );
 
-/** The model receives a tool's value as JSON inside the output's JSON. */
 type DeviceReadOutput = {
   devices: Record<string, unknown>[];
   shopMacs: Record<string, unknown>[];
 };
-
-function readOutput(raw: string): DeviceReadOutput {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as DeviceReadOutput;
-}
 
 function lastOutput(journey: Journey, word: string): string {
   const output = journey.outputs[word]?.at(-1);

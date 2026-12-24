@@ -785,7 +785,7 @@ describe("Plan 16 agent operations", () => {
         db,
         ORGANISATION,
         "commerce",
-        "inventory_shortage",
+        "entity_plane_changed",
       ),
     ).toBeNull();
 

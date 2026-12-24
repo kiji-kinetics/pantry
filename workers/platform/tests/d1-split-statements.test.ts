@@ -85,9 +85,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
   "areas/organisation/server/data/onboarding-support-audit.ts": [
     "operatorSupportAccessStatement",
   ],
-  "areas/organisation/server/data/onboarding-support.ts": [
-    "resolveControlSupportRole",
-  ],
+  "foundation/control/worker/support-role.ts": ["resolveControlSupportRole"],
   "foundation/tenancy/data/organisation.ts": ["ensureSystemUserId"],
   "foundation/tenancy/data/placement-move.ts": [
     "abandonedMoveRecoversSql",
@@ -95,6 +93,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "preparePlacementMovePublication",
     "prepareRecoveryRelocationStart",
   ],
+  "areas/billing/server/wallet/ai-trial.ts": ["claimAiTrial"],
   "areas/cafe/server/data/screen-pairing.ts": [
     "claimScreenPairing",
     "countOpenScreenPairings",
@@ -115,7 +114,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "readSlackConnectionIntegrationAccountId",
   ],
   "areas/organisation/server/data/user-preferences.ts": [
-    "readPersonLanguage",
+    "readChosenPreferences",
     "readUserPreferences",
     "updateUserPreferences",
   ],

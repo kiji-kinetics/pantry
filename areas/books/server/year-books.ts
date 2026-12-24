@@ -15,8 +15,11 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 
 import {
+  allEntries,
   boundLedger,
   failure,
+  LEDGER_ENTRY_PAGE,
+  TOO_LARGE,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
@@ -64,32 +67,36 @@ export async function bindBooksYear(
  * `posted` leaves out an entry and its reversal when both are in the year:
  * they cancel, so each sum is the sum of the trial balance, and a list shows
  * no row that a person took back. A reversal in a later year leaves its
- * entry in this year, as the closed books keep it.
+ * entry in this year, as the closed books keep it. Months with more entries
+ * than `limit` are refused (`books_read_too_large`): a part of them has no sum.
  */
 export async function readYearEntries(
   ledger: LedgerClient,
   booksId: string,
   year: Readonly<{ firstMonth: string; lastMonth: string }>,
   which: "posted" | "live",
+  limit = Number.POSITIVE_INFINITY,
 ): Promise<BooksResult<LedgerEntry[]>> {
   const entries: LedgerEntry[] = [];
+  let read = 0;
   for (
     let month = year.firstMonth;
     month <= year.lastMonth;
     month = ledgerNextMonth(month)
   ) {
-    let cursor: string | undefined;
-    do {
-      const page = await ledger.listEntries(booksId, {
-        month,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
-      if (!page.ok) return { ok: false, error: failure(page) };
-      for (const entry of page.value.entries)
-        if (which === "posted" || ledgerEntryStatus(entry) === "live")
-          entries.push(entry);
-      cursor = page.value.nextCursor ?? undefined;
-    } while (cursor !== undefined);
+    const listed = await allEntries(
+      ledger,
+      booksId,
+      { month },
+      Math.floor((limit - read) / LEDGER_ENTRY_PAGE) + 1,
+    );
+    if (!listed.ok) return listed;
+    read += listed.value.entries.length;
+    if (listed.value.truncated || read > limit)
+      return { ok: false, error: TOO_LARGE };
+    for (const entry of listed.value.entries)
+      if (which === "posted" || ledgerEntryStatus(entry) === "live")
+        entries.push(entry);
   }
   if (which === "live") return { ok: true, value: entries };
   const ids = new Set(entries.map((entry) => entry.entryId));

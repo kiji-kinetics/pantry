@@ -636,3 +636,14 @@ export function moveStoredValue(
   if (storage.getItem(to) === null) storage.setItem(to, value);
   storage.removeItem(from);
 }
+
+/** The first millisecond of the UTC month of `now`, and of the month after it. */
+export function utcMonth(
+  now: number,
+): Readonly<{ start: number; next: number }> {
+  const date = new Date(now);
+  return {
+    start: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1),
+    next: Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
+  };
+}

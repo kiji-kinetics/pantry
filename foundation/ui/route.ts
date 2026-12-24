@@ -410,7 +410,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     navigationLabel: PORTAL_PAGE_LABELS.billing,
     title: "Billing",
     description:
-      "See the Jev use of this month, paid use and the monthly spending limit.",
+      "See the balance and the use of Kiji AI, the plan, the payment and the Jev use.",
     titleOnly: true,
     group: "Settings",
     resource: { kind: "none" },

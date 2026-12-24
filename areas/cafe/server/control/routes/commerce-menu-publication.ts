@@ -14,12 +14,11 @@ import {
 import {
   CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
-  cafeMenuEntry,
   cafeProductPhotos,
   planCafeMenu,
-  publishedCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
+import { readCafeMenuPublication } from "../../menu-publication-options";
 import { menuStockItems } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import {
   cafeServingHours,
@@ -237,66 +236,37 @@ async function readCafeMenuOptions(
   if (!authorized.ok) return authorized.response;
   const merchant = await resolveMerchantControlContext(env, authorized);
   if (merchant instanceof Response) return merchant;
-  const [storefront, stock, shopName, library] = await Promise.all([
-    merchant.client.readStorefront(merchant.merchantId, CAFE_STOREFRONT_ID),
-    merchant.client.readStockSnapshot(merchant.merchantId),
-    merchant.client.readStorefrontShopName(
-      merchant.merchantId,
-      CAFE_STOREFRONT_ID,
-    ),
+  const [read, library] = await Promise.all([
+    readCafeMenuPublication(env, merchant),
     merchant.client.listMedia(merchant.merchantId),
   ]);
-  if (!stock.ok) return controlError("commerce_unavailable", 503);
-  if (!storefront.ok || storefront.value.fulfillment.kind !== "pickup")
+  if (read.kind === "unavailable")
+    return controlError("commerce_unavailable", 503);
+  if (read.kind === "storefront_missing")
     return controlError("cafe_storefront_missing", 409);
-  const cafe = {
-    salesChannelId: storefront.value.salesChannelId,
-    locationId: storefront.value.fulfillment.locationId,
-  };
-  const published = publishedCafeMenu(stock.value);
-  // A Commerce without shop names still serves the menu page.
-  const name = shopName.ok ? shopName.value.name : null;
+  const { published, stock } = read;
   // A failed photo read leaves the products without photos.
   const base = env.COMMERCE_BASE_URL;
   const photos =
     library.ok && base !== undefined
       ? cafeProductPhotos(library.value, base, merchant.merchantId)
       : new Map();
-  const products = stock.value.commerce.resources.products.flatMap((product) =>
-    product.status === "active" &&
-    cafeMenuEntry(
-      stock.value,
-      cafe,
-      {
-        id: "item_option",
-        productId: product.id,
-        displayName: product.title,
-        description: "",
-        placement: { sectionId: "section_option", order: 0 },
-      },
-      undefined,
-    ) !== null
-      ? [
-          {
-            productId: product.id,
-            title: product.title,
-            image: photos.get(product.id) ?? null,
-          },
-        ]
-      : [],
-  );
   return controlJson({
     ok: true,
-    products,
-    shopUrl: orderPageUrl(env, merchant.merchantId, name),
-    shopName: shopNameAddress(env, name),
+    products: read.products.flatMap(({ productId, title, sellable }) =>
+      sellable
+        ? [{ productId, title, image: photos.get(productId) ?? null }]
+        : [],
+    ),
+    shopUrl: read.shopUrl,
+    shopName: shopNameAddress(env, read.shopName),
     published:
-      published === undefined
+      published === null
         ? null
         : { revision: published.revision, entries: published.entries.length },
-    hours: cafeServingHours(stock.value),
+    hours: cafeServingHours(stock),
     // Plan 108 phase 3: the items that an option's stock effect can name.
-    stockItems: menuStockItems(stock.value.commerce.resources.inventoryItems),
+    stockItems: menuStockItems(stock.commerce.resources.inventoryItems),
   });
 }
 

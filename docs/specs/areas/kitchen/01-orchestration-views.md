@@ -528,6 +528,30 @@ The `workflow_canvas` room (FND-10) holds the card positions of one saved run of
   undoes, and continues the chat. The agent uses `workflow_canvas_read` and
   `move_object`. A move checks the turn label against each role that reads the room.
 
+### What an agent reads
+
+An agent and the page route of a read use the reads of FND-12 in
+`areas/kitchen/server/reads/`. A viewer may use each one. They write nothing.
+
+| Read                          | What it gives                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `recipe_steps.read`           | The published steps of one recipe: the time, the earlier steps, the workers and the equipment of each one (80 steps at most)                         |
+| `recipe_proposal.read`        | One proposed change of a recipe: the reason, what it adds, changes and removes, and the steps after it. Only the person who asked for it can read it |
+| `kitchen_scenarios.read`      | The saved scenarios, the newest first (40 at most)                                                                                                   |
+| `kitchen_scenario.read`       | One scenario: staff, products, batches and the last 12 versions, without the single steps                                                            |
+| `kitchen_scenario_costs.read` | What one scenario would cost: staff, energy, waste and lost sales, and if the prices are the prices of the shop                                      |
+| `physics_jobs.read`           | The 20 newest server jobs of the robot physics and their states                                                                                      |
+| `physics_recording.read`      | The robot cells and the files of one job: the kind, the size and the digest, not the content                                                         |
+
+- `recipe_workflow_read` gives the list of recipes, the last run and the digest for a
+  change. `kitchen_floor_layout_read` gives the floors. The reads above do not repeat them.
+- A proposal of another person answers `missing`, as an id that does not exist.
+- `kitchen_scenario_costs.read` runs the simulator. If the commerce of the shop does not
+  answer, it answers `unavailable`. A shop with no commerce gets the default prices, and
+  the read says so (`prices: none`).
+- A job with no stored chunk for a lease reads as `expired`. The read does not write that
+  end: the next submit or the page writes it.
+
 ## Contracts
 
 - **Portal feature:** `areas/kitchen/ui/features/workflow-simulator/` (route, views,

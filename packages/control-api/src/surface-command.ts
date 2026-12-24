@@ -1,11 +1,12 @@
 import { Type, type Static } from "typebox";
 import {
+  literalUnion,
   recordParser,
   NonNegativeInteger,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
-import { KITCHEN_SURFACE } from "./surface-observation.ts";
-import { PORTAL_OPEN_PAGES } from "./portal-pages.ts";
+import { KITCHEN_SURFACE, surfaceName } from "./surface-observation.ts";
+import { COSTS_TABS, PORTAL_OPEN_PAGES } from "./portal-pages.ts";
 
 /**
  * A command that the agent runs on a Portal page in the person's browser
@@ -27,16 +28,13 @@ export const PORTAL_SURFACE = "portal";
 /** The command of the Portal frame. */
 export const PORTAL_NAVIGATION_COMMANDS = ["open_page"] as const;
 
-/** The sheets of Costs & margins; `COSTS_SHEET_TABS` of the sheet package is the same list. */
-export const COSTS_TABS = [
-  "margins",
-  "weekly",
-  "pricing",
-  "recipes",
-  "actuals",
-  "forecast",
-  "supplies",
-] as const;
+/**
+ * The page on the person's screen, whatever page it is. Its command reads
+ * what only the browser has: changes that are not saved, or a basket. A page
+ * lists it when it has such a view, and the message says only that it has.
+ */
+export const SCREEN_SURFACE = "screen";
+export const SCREEN_READ_COMMAND = "read_screen";
 
 /** The view commands of Costs & margins, as the observation lists them. */
 export const COSTS_VIEW_COMMANDS = [
@@ -64,7 +62,7 @@ const identifier = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 const costsViewCommandSchema = Type.Union([
   Type.Object({
     name: Type.Literal("open_tab"),
-    tab: Type.Union(COSTS_TABS.map((tab) => Type.Literal(tab))),
+    tab: literalUnion(COSTS_TABS),
   }),
   Type.Object({
     name: Type.Literal("filter_category"),
@@ -139,9 +137,22 @@ const registerViewCommandSchema = Type.Union([
 
 const portalNavigationCommandSchema = Type.Object({
   name: Type.Literal("open_page"),
-  page: Type.Union(PORTAL_OPEN_PAGES.map((page) => Type.Literal(page))),
+  page: literalUnion(PORTAL_OPEN_PAGES),
   /** The record to open on Products, Orders or Purchasing. */
   recordId: Type.Optional(identifier),
+  /** The tab to open, by its name in `PORTAL_PAGE_TABS`. */
+  tab: Type.Optional(surfaceName),
+  /**
+   * The words for the search field of the page, or the name of one of its
+   * filters. Empty words show everything again.
+   */
+  filter: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
+  /** The person agreed to leave a page with changes that are not saved. */
+  leaveUnsaved: Type.Optional(Type.Boolean()),
+});
+
+const screenReadCommandSchema = Type.Object({
+  name: Type.Literal(SCREEN_READ_COMMAND),
 });
 
 const pageCommandBindingSchema = Type.Object({
@@ -191,6 +202,15 @@ const surfacePageCommandSchema = Type.Union([
   Type.Object({
     kind: Type.Literal("page_command"),
     schemaVersion: Type.Literal(1),
+    surface: Type.Literal(SCREEN_SURFACE),
+    binding: pageCommandBindingSchema,
+    target: pageCommandTargetSchema,
+    command: screenReadCommandSchema,
+    agentLabel: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
+  }),
+  Type.Object({
+    kind: Type.Literal("page_command"),
+    schemaVersion: Type.Literal(1),
     surface: Type.Literal(PORTAL_SURFACE),
     binding: pageCommandBindingSchema,
     command: portalNavigationCommandSchema,
@@ -206,7 +226,9 @@ export type RegisterViewCommand = Static<typeof registerViewCommandSchema>;
 export type PortalNavigationCommand = Static<
   typeof portalNavigationCommandSchema
 >;
+export type ScreenReadCommand = Static<typeof screenReadCommandSchema>;
 export type PageViewCommand =
+  | ScreenReadCommand
   | CostsViewCommand
   | PastryBenchViewCommand
   | RegisterViewCommand
@@ -228,8 +250,11 @@ export function pageViewCommandSurface(
   | typeof COSTS_SURFACE
   | typeof KITCHEN_SURFACE
   | typeof REGISTER_SURFACE
+  | typeof SCREEN_SURFACE
   | typeof PORTAL_SURFACE {
   switch (command.name) {
+    case "read_screen":
+      return SCREEN_SURFACE;
     case "open_page":
       return PORTAL_SURFACE;
     case "open_tab":
@@ -251,7 +276,9 @@ export function pageViewCommandSurface(
  * The element that a command acts on, as the page marks it with
  * `data-surface-target`. The label overlay draws the agent's label there.
  */
-export function surfaceCommandTarget(command: PageViewCommand): string {
+export function surfaceCommandTarget(
+  command: Exclude<PageViewCommand, ScreenReadCommand>,
+): string {
   switch (command.name) {
     // The navigation entry of the page that the agent opened.
     case "open_page":

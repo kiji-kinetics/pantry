@@ -92,14 +92,14 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/control/worker/admission/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
-- Tables (1): `control_oidc_state`
+- Tables (2): `control_oidc_state`, `control_support_role`
 
 ## foundation/operations
 
 - Folders: 1
   - `foundation/operations/`
 - Packages: `foundation/operations`
-- Tables (2): `activity`, `operation_decision`
+- Tables (3): `activity`, `event_watch`, `operation_decision`
 
 ## foundation/ui
 
@@ -117,10 +117,10 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/agent-tools/activity/`
   - `foundation/agent-tools/catalog/`
   - `foundation/agent-tools/context/`
-  - `foundation/agent-tools/decisions/`
   - `foundation/agent-tools/files/`
   - `foundation/agent-tools/messages/`
   - `foundation/agent-tools/operations/`
+  - `foundation/agent-tools/reads/`
   - `foundation/agent-tools/turn/`
 - Packages: `foundation/agent-tools`
 
@@ -196,14 +196,39 @@ import each of its files. A module with no line for one of these has none.
   - `packages/collaboration/worker/`
 - Packages: `packages/collaboration`
 
+## areas/billing
+
+- Folders: 11
+  - `areas/billing/server/`
+  - `areas/billing/server/account/`
+  - `areas/billing/server/agent-tools/billing/`
+  - `areas/billing/server/control/routes/`
+  - `areas/billing/server/meter/`
+  - `areas/billing/server/payments/`
+  - `areas/billing/server/prices/`
+  - `areas/billing/server/reads/`
+  - `areas/billing/server/views/`
+  - `areas/billing/server/wallet/`
+  - `areas/billing/ui/features/billing/`
+- Packages: `areas/billing`
+- Tables (2): `kiji_ai_trial`, `organisation_billing_account`
+
+## areas/billing/contract
+
+- Folders: 2
+  - `areas/billing/contract/server/`
+  - `areas/billing/contract/ui/`
+- Packages: `areas/billing/contract`
+
 ## areas/books
 
-- Folders: 6
+- Folders: 7
   - `areas/books/server/`
   - `areas/books/server/actors/`
   - `areas/books/server/agent-tools/books/`
   - `areas/books/server/control/routes/`
   - `areas/books/server/data/`
+  - `areas/books/server/reads/`
   - `areas/books/ui/features/books/`
 - Packages: `areas/books`, `packages/ledger-client`, `packages/ledger-contracts`, `services/ledger`
 - Tables (5): `books_binding`, `books_card_holder`, `books_payout_bank`, `books_receipt_ask`, `books_year_facts`
@@ -217,13 +242,14 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/brain
 
-- Folders: 8
+- Folders: 9
   - `areas/brain/server/actors/`
   - `areas/brain/server/actors/connector/`
   - `areas/brain/server/case-execution/`
   - `areas/brain/server/control/routes/`
   - `areas/brain/server/evals/`
   - `areas/brain/server/memory/`
+  - `areas/brain/server/reads/`
   - `areas/brain/ui/`
   - `areas/brain/ui/features/brain/`
 - Packages: `areas/brain`
@@ -239,7 +265,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 18
+- Folders: 20
+  - `apps/portal/src/menu-board-screenshot/`
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
@@ -250,6 +277,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
   - `areas/cafe/server/operations/`
+  - `areas/cafe/server/reads/`
   - `areas/cafe/ui/`
   - `areas/cafe/ui/features/`
   - `areas/cafe/ui/features/content-studio/`
@@ -272,7 +300,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 29
+- Folders: 30
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/organisation/`
@@ -287,6 +315,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/operations/`
   - `areas/commerce/server/payout-providers/`
   - `areas/commerce/server/payouts/`
+  - `areas/commerce/server/reads/`
   - `areas/commerce/ui/`
   - `areas/commerce/ui/features/`
   - `areas/commerce/ui/features/bank-payouts/`
@@ -321,12 +350,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/devices
 
-- Folders: 6
+- Folders: 7
   - `areas/devices/server/`
   - `areas/devices/server/actors/`
   - `areas/devices/server/agent-tools/devices/`
   - `areas/devices/server/contract/`
   - `areas/devices/server/control/routes/`
+  - `areas/devices/server/reads/`
   - `areas/devices/ui/features/devices/`
 - Packages: `areas/devices`
 - Tables (7): `device_alert`, `device_alert_setting`, `device_camera_policy`, `device_enrollment`, `device_event`, `device_gateway`, `device_snapshot`
@@ -340,7 +370,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/inbox
 
-- Folders: 18
+- Folders: 19
   - `areas/inbox/server/actors/`
   - `areas/inbox/server/actors/case-inbox/`
   - `areas/inbox/server/actors/connector/`
@@ -356,6 +386,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/inbox/server/mail-inbox/`
   - `areas/inbox/server/mail-inbox/contract/`
   - `areas/inbox/server/mail/`
+  - `areas/inbox/server/reads/`
   - `areas/inbox/server/whatsapp/`
   - `areas/inbox/ui/features/mail-inbox/`
   - `areas/inbox/ui/features/mail-setup/`
@@ -376,7 +407,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 17
+- Folders: 18
   - `areas/integrations/server/agent-tools/integrations/`
   - `areas/integrations/server/agent-tools/jev/`
   - `areas/integrations/server/contract/`
@@ -388,6 +419,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/server/provider-adapters/`
   - `areas/integrations/server/provider-lifecycle/`
   - `areas/integrations/server/provider-workflows/`
+  - `areas/integrations/server/reads/`
   - `areas/integrations/server/slack/`
   - `areas/integrations/ui/`
   - `areas/integrations/ui/features/integrations/`
@@ -410,7 +442,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 39
+- Folders: 40
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -426,6 +458,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/market-indicators/`
   - `areas/kitchen/server/operations/`
   - `areas/kitchen/server/purchasing/`
+  - `areas/kitchen/server/reads/`
   - `areas/kitchen/server/scenarios/`
   - `areas/kitchen/server/simulation/`
   - `areas/kitchen/ui/features/`
@@ -466,28 +499,25 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/organisation
 
-- Folders: 12
+- Folders: 10
   - `areas/organisation/server/actors/organisation/`
   - `areas/organisation/server/agent-tools/organisation/`
-  - `areas/organisation/server/billing/`
   - `areas/organisation/server/contract/`
   - `areas/organisation/server/control/`
   - `areas/organisation/server/control/routes/`
   - `areas/organisation/server/data/`
-  - `areas/organisation/server/gateway/`
+  - `areas/organisation/server/reads/`
   - `areas/organisation/ui/features/access/`
   - `areas/organisation/ui/features/agent-schedules/`
-  - `areas/organisation/ui/features/billing/`
   - `areas/organisation/ui/pages/`
 - Packages: `areas/organisation`
-- Tables (21): `control_support_role`, `onboarding_reconciliation_run`, `onboarding_support_access_audit`, `onboarding_support_reference`, `operator_configuration_draft`, `organisation_activation_attempt`, `organisation_activation_receipt`, `organisation_activation_step`, `organisation_billing_account`, `organisation_communication_destination`, `organisation_first_operational_task`, `organisation_harness_erasure`, `organisation_harness_erasure_object`, `organisation_harness_erasure_session`, `organisation_onboarding_selection`, `organisation_readiness_assessment`, `organisation_setup_snapshot`, `organisation_slack_channel`, `provider_account_tombstone`, `provider_manifest`, `user_preferences`
+- Tables (19): `onboarding_reconciliation_run`, `onboarding_support_access_audit`, `onboarding_support_reference`, `operator_configuration_draft`, `organisation_activation_attempt`, `organisation_activation_receipt`, `organisation_activation_step`, `organisation_communication_destination`, `organisation_first_operational_task`, `organisation_harness_erasure`, `organisation_harness_erasure_object`, `organisation_harness_erasure_session`, `organisation_onboarding_selection`, `organisation_readiness_assessment`, `organisation_setup_snapshot`, `organisation_slack_channel`, `provider_account_tombstone`, `provider_manifest`, `user_preferences`
 - Public files: `areas/organisation/server/contract/`, `areas/organisation/ui/pages/account-invitation-link.ts`
 
 ## areas/organisation/contract
 
-- Folders: 4
+- Folders: 3
   - `areas/organisation/contract/server/`
-  - `areas/organisation/contract/server/billing/`
   - `areas/organisation/contract/ui/features/access/`
   - `areas/organisation/contract/ui/pages/`
 - Packages: `areas/organisation/contract`
@@ -506,7 +536,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## surfaces/portal
 
-- Folders: 17
+- Folders: 18
   - `apps/portal/src/`
   - `apps/portal/src/demo/`
   - `apps/portal/src/demo/generate/`
@@ -517,6 +547,7 @@ import each of its files. A module with no line for one of these has none.
   - `surfaces/portal/server/chat/turn/`
   - `surfaces/portal/server/control/routes/`
   - `surfaces/portal/server/control/routes/chat/`
+  - `surfaces/portal/server/reads/`
   - `surfaces/portal/ui/`
   - `surfaces/portal/ui/features/chat/`
   - `surfaces/portal/ui/features/integrations/`

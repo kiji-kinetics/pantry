@@ -102,6 +102,9 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   changes the card and wakes the waiting mail, which gets its draft from the
   default at once. The removed-model journey of `e2e/inbox-whatsapp.test.ts`
   answers a WhatsApp customer on the default at once.
+- `e2e/mailbox-own-key.test.ts` answers mail on the shop's own OpenAI, Anthropic
+  and Gemini keys. Each change of the provider asks for its terms, the mail
+  waits until the owner accepts, and mail on a ChatGPT sign-in waits.
 - `e2e/case-context-discovery-access.test.ts` is the allowed/denied journey of
   the case context policy route: an administrator publishes the policy, and a
   viewer's read, change and relationship review are refused.
@@ -189,7 +192,9 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   the window: a member of the schedule's Project gets the finished run, with
   the first line of its instruction as its title and no record withheld, as
   their Activity timeline shows it. An administrator without a seat in that
-  Project gets the same run (Plan 27C).
+  Project gets the same run (Plan 27C). The administrator then asks a Portal
+  chat what the schedules did, and the agent reads the run, its steps and one
+  step's text. The private chat of the owner answers as an unknown Case.
 - `e2e/order-queue.test.ts` follows QR orders through the staff queue and the
   pickup board (Plan 40B phase 3): a made-to-order drink and a cookie from
   stock, a sale in the middle of a staff action, an early hand-over, a second
@@ -344,11 +349,21 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   under the baseline grant of the owner role, and a link that the owner did
   not write is refused and never fetched. `e2e/link-fetch-support.ts` holds
   the fake page (`PublicPage`) that the link journeys share.
-- `e2e/chat-agent-pending-decisions.test.ts` follows the Portal chat agent's
-  `pending_decisions_read`: a step of the owner's private chat waits for the
-  owner, the owner's agent lists the decisions that the owner's Portal read
-  shows, and an administrator's agent lists their own Portal's, without that
-  step.
+- `e2e/read-gate.test.ts` follows one read operation (FND-12) from a page and
+  from an agent: the same answer for both, a refusal for a viewer, a held
+  answer in a public Slack channel, and a repeat in a direct message.
+- `e2e/needs-me.test.ts` fills a shop with things that wait and asks "what needs
+  me today?" as the owner, an administrator, staff and a viewer.
+  `e2e/needs-me-slack.test.ts` asks the same in a channel and in a direct
+  message. `e2e/read-journey-support.ts` holds the scripted agent that finds a
+  read with `tool_search` and calls it (`ReadAgent`), and the shop.
+- `e2e/reads-<area>.test.ts` asks for the reads of one area in a chat and on the
+  page, and a person who may not read the record gets a missing record.
+  `e2e/reads-search.test.ts` asks six plain questions for each read
+  (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/page-read.test.ts` asks about each page of the Portal from the place that a
+  message names, and staff ask in Slack. The agent reads each page with `page_read`, and
+  finds each other tool that the page names, or knows its permission.
 - `e2e/chat-agent-recipes-suppliers.test.ts` follows the Portal chat agent through
   recipes and suppliers (Plan 81): a prompt for each missing read and capability,
   the exit check of a private chat, a save that the person's page shows, a stale

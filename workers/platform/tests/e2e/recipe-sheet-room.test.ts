@@ -26,9 +26,9 @@ import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   parseRecipeCollection,
+  recipeSaveInput,
   type CostsSheetWrite,
   type RecipeCollection,
-  type RecipeWrite,
 } from "@kiji-kinetics/kitchen-control-api";
 
 import {
@@ -43,6 +43,7 @@ import {
   dueSocketSweepNow,
   openSocket,
 } from "./hibernatable-socket-support";
+import { operate } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
   changedRows,
@@ -167,30 +168,33 @@ it(
 
     // 4. The owner saves a new revision on the Recipes page: each open page
     //    hears the recipe and the owner, and nothing more.
-    const edit: RecipeWrite = {
-      kind: "edit",
-      merchantRevision: initial.merchantRevision,
-      expectedRecipeRevision: recipe.revision,
-      requestedAt: new Date().toISOString(),
-      recipe: {
-        recipeId: recipe.recipeId,
-        name: recipe.name,
-        inputs: recipe.inputs.map((line, index) =>
-          index === 0
-            ? {
-                ...line,
-                quantity: {
-                  ...line.quantity,
-                  amount: line.quantity.amount + 1,
-                },
-              }
-            : line,
-        ),
-        output: recipe.output,
-      },
-    };
-    const saved = await send(organisationId, owner, "recipes", edit);
-    expect(saved.status, await saved.clone().text()).toBe(200);
+    const saveMore = (person: Person, more: number) =>
+      operate(
+        { organisationId },
+        person,
+        "recipe.save",
+        recipeSaveInput({
+          expectedRecipeRevision: recipe.revision,
+          recipe: {
+            recipeId: recipe.recipeId,
+            name: recipe.name,
+            inputs: recipe.inputs.map((line, index) =>
+              index === 0
+                ? {
+                    ...line,
+                    quantity: {
+                      ...line.quantity,
+                      amount: line.quantity.amount + more,
+                    },
+                  }
+                : line,
+            ),
+            output: recipe.output,
+          },
+        }),
+      );
+    const saved = await saveMore(owner, 1);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const fromRecipes: RecipeSheetEvent = {
       kind: "changed",
       recipeId: recipe.recipeId,
@@ -199,10 +203,13 @@ it(
     for (const page of pages)
       await expect.poll(() => page.events).toEqual([fromRecipes]);
 
-    // 5. The cook saves the same edit late: the save is refused, and the
-    //    refusal tells nobody.
-    const late = await send(organisationId, cook, "recipes", edit);
-    expect(late.status).toBe(409);
+    // 5. The cook saves an edit of the revision before: the save is refused,
+    //    and the refusal tells nobody.
+    const late = await saveMore(cook, 3);
+    expect(late).toMatchObject({
+      status: 409,
+      body: { error: "recipe_changed" },
+    });
 
     // 6. The cook changes a quantity of the recipe in Costs & margins: the
     //    new revision tells each page too, with the cook as its saver.

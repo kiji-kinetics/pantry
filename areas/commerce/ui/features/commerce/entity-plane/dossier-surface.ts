@@ -18,6 +18,7 @@ export function useDossierSurface(
   label: string,
 ): void {
   useSurfaceRecord(
+    page,
     pageSurfaceRecord(page, model.entity.reference.entityId, label),
   );
   useSurfaceSources(dossierSources(page, model));

@@ -262,7 +262,7 @@ import {
   OrganisationCommerce,
   type OrganisationCommerceRpc,
 } from "@kiji-kinetics/area-commerce/server/actors/organisation/organisation-commerce";
-import { OrganisationActorBase } from "./organisation/organisation-actor-base";
+import { OrganisationBillingActor } from "./organisation/organisation-billing-actor";
 import {
   activateOrganisationPolicy,
   admittedEvaluateCaseContextDiscovery,
@@ -332,7 +332,7 @@ function traceBooksReceiptRead(reason: string): void {
 }
 
 export class OrganisationDO
-  extends OrganisationActorBase
+  extends OrganisationBillingActor
   implements
     OrganisationPolicyRpc,
     OrganisationJevRpc,
@@ -386,6 +386,10 @@ export class OrganisationDO
 
   getAction(...input: Parameters<OrganisationCommerce["getAction"]>) {
     return this.commerce.getAction(...input);
+  }
+
+  peekAction(...input: Parameters<OrganisationCommerce["peekAction"]>) {
+    return this.commerce.peekAction(...input);
   }
 
   readActionActivity(
@@ -903,11 +907,7 @@ export class OrganisationDO
   }
 
   async manageJevPaidUse(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      actorId: string;
-      body: unknown;
-    }>,
+    input: Parameters<OrganisationJevRpc["manageJevPaidUse"]>[0],
   ) {
     return this.command(
       input.organisationId,
@@ -916,11 +916,7 @@ export class OrganisationDO
   }
 
   async manageJevFeature(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      actorId: string;
-      body: unknown;
-    }>,
+    input: Parameters<OrganisationJevRpc["manageJevFeature"]>[0],
   ) {
     return this.command(
       input.organisationId,

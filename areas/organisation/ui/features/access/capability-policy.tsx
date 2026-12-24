@@ -1,9 +1,16 @@
+import {
+  namedFilter,
+  useSurfacePlace,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { CircleAlert } from "lucide-react";
 import { Link } from "react-router";
 
-import type { AccessControlCapabilityView, AccessControlView } from "@kiji-kinetics/control-api/portal/access-models";
+import type {
+  AccessControlCapabilityView,
+  AccessControlView,
+} from "@kiji-kinetics/control-api/portal/access-models";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import type { Language } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
@@ -46,6 +53,16 @@ export function CapabilityListView(
   );
   const narrowed = terms.length > 0 || modeFilter !== "all";
   const modeFilters = modeFilterOptions(messages);
+  useSurfacePlace({
+    page: "access",
+    search: { words: search, write: setSearch },
+    filter: namedFilter(
+      modeFilters.map((item) => item.value),
+      "all",
+      modeFilter,
+      setModeFilter,
+    ),
+  });
   return (
     <section
       className="access35-section"

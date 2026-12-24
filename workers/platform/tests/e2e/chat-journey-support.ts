@@ -461,8 +461,10 @@ export async function chatDirect(
   fixture: MemoryFixture,
   person: Member,
   word: string,
-): Promise<void> {
-  await finished(person, await startChat(fixture, person, word));
+): Promise<ConversationId> {
+  const conversationId = await startChat(fixture, person, word);
+  await finished(person, conversationId);
+  return conversationId;
 }
 
 /** Waits until the chat's work is ready again. */

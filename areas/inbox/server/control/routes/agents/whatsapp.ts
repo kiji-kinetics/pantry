@@ -25,7 +25,6 @@ import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   assignWhatsAppSupportAgent,
   ensureWhatsAppSupportContextGrant,
-  listWhatsAppPhoneNumberAccounts,
   listWhatsAppReplyProposalProjections,
   parseWhatsAppIngressPolicyPublishRequest,
   projectWhatsAppReplyProposal,
@@ -43,6 +42,7 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { permissionRequiredResponse } from "@kiji-kinetics/control/worker/permission-required";
 import { whatsappConnector } from "../../../mail-inbox/agent-mailbox-connector";
+import { listWhatsAppAccountSettings } from "../../../whatsapp/accounts";
 import {
   authorizeWhatsAppSupportRead,
   whatsappSupportReadPermission,
@@ -186,25 +186,10 @@ export async function handleWhatsAppAccounts(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const accounts = await listWhatsAppPhoneNumberAccounts({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
   const projected: JsonRecord[] = [];
-  for (const account of accounts) {
-    const [policy, binding] = await Promise.all([
-      readWhatsAppIngressPolicy({
-        db: authorized.executionScope.database,
-        organisationId: authorized.organisationId,
-        integrationAccountId: account.integrationAccountId,
-        connectedAt: 0,
-      }),
-      readWhatsAppSupportBinding({
-        db: authorized.executionScope.database,
-        organisationId: authorized.organisationId,
-        integrationAccountId: account.integrationAccountId,
-      }),
-    ]);
+  for (const { account, policy, binding } of await listWhatsAppAccountSettings(
+    authorized.executionScope,
+  )) {
     const connector = await whatsappConnector(
       env,
       authorized.organisationId,
@@ -213,13 +198,12 @@ export async function handleWhatsAppAccounts(
     const inspected = connector.ok
       ? await connector.value.stub.inspectWhatsAppRuntime()
       : null;
-    const runtime = inspected !== null && inspected.ok ? inspected.value : null;
     projected.push(
       projectAccount(
         account,
         policy,
-        binding.ok ? binding.value : null,
-        runtime,
+        binding,
+        inspected !== null && inspected.ok ? inspected.value : null,
       ),
     );
   }

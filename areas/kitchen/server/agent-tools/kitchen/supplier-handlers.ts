@@ -147,7 +147,7 @@ export async function createSupplierForEmbeddedHarness(
       `${parsed.error.detail ?? "The supplier fields are invalid"}. Nothing changed. Correct the fields, or ask the person.`,
     );
   }
-  const write = await prepareSupplierWrite(context, "staff");
+  const write = await prepareSupplierWrite(context, "operator");
   return {
     kind: "staff_page",
     work: write.work,
@@ -249,7 +249,7 @@ export async function setSupplierInvoiceRegistrationForEmbeddedHarness(
  */
 async function prepareSupplierWrite(
   context: KitchenToolContext,
-  role: "staff" | "admin",
+  role: "operator" | "admin",
 ) {
   const { env, execution, lease, assignment } = context;
   const work = await context.commerce.prepareStaffPageWork(

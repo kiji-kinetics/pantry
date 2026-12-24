@@ -3,7 +3,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { BakeryBrowserBinding } from "@kiji-kinetics/bakery-model/bakery-context";
 import type {
-  BakerySurfaceAttachmentV1,
   BakerySurfaceEffectV1,
   BakerySurfaceReceiptV1,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
@@ -49,14 +48,6 @@ export type BakerySurfaceReads = Readonly<{
     readonly requestIds: readonly string[];
     readonly afterSequence: number;
   }): Promise<readonly BakerySurfaceTimelineEvent[]>;
-  /** The last Kitchen surface that an earlier session of the requests saw. */
-  readLatestSurfaceOfRequests(input: {
-    readonly db: OrganisationDatabase;
-    readonly organisationId: OrganisationId;
-    readonly userId: string;
-    readonly requestIds: readonly string[];
-    readonly currentSessionId: string;
-  }): Promise<BakerySurfaceAttachmentV1 | null>;
   /** The session that waits for the receipt of an effect. */
   readDeliveryTarget(input: {
     readonly db: OrganisationDatabase;

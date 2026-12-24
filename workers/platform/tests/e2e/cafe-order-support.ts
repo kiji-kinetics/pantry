@@ -351,7 +351,10 @@ async function payCheckout(
 }
 
 /** A guest buyer's card payment that the provider declines: no order is placed. */
-export async function declineCafeOrder(merchantId: string): Promise<string> {
+export async function declineCafeOrder(
+  merchantId: string,
+  key = "declined",
+): Promise<string> {
   const buyer = guestBuyer();
   const session = await required(
     buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
@@ -362,7 +365,7 @@ export async function declineCafeOrder(merchantId: string): Promise<string> {
   const cart = await required(
     buyer.createCart(merchantId, CAFE_STOREFRONT_ID, session.token, {
       schemaVersion: "commerce.create-buyer-cart.v1",
-      idempotencyKey: "cart-declined",
+      idempotencyKey: `cart-${key}`,
       lines: [
         {
           kind: "menu" as const,
@@ -377,7 +380,7 @@ export async function declineCafeOrder(merchantId: string): Promise<string> {
   const checkout = await required(
     buyer.createPickupCheckout(merchantId, CAFE_STOREFRONT_ID, session.token, {
       schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
-      idempotencyKey: "checkout-declined",
+      idempotencyKey: `checkout-${key}`,
       cartId: cart.cartId,
       cartRevision: cart.revision,
       buyer: {
@@ -394,7 +397,7 @@ export async function declineCafeOrder(merchantId: string): Promise<string> {
       session.token,
       {
         schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: "payment-declined",
+        idempotencyKey: `payment-${key}`,
         checkoutRevision: checkout.revision,
         quoteDigest: checkout.quote.quoteDigest,
         returnUrl: "https://commerce.test/return",
@@ -408,7 +411,7 @@ export async function declineCafeOrder(merchantId: string): Promise<string> {
     admin.resolveCheckoutPayment({
       merchantId,
       expectedMerchantRevision: snapshot.merchantRevision,
-      idempotencyKey: "decline-declined",
+      idempotencyKey: `decline-${key}`,
       checkoutId: checkout.checkoutId,
       checkoutRevision: payment.checkoutRevision + 1,
       quoteDigest: checkout.quote.quoteDigest,

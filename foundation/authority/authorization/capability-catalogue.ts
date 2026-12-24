@@ -93,6 +93,7 @@ export const CAPABILITY_KEYS = {
   kitchenScenarioRun: "kitchen.scenario.run",
   kitchenScenarioEdit: "kitchen.scenario.edit",
   kitchenPhysicsRun: "kitchen.physics.run",
+  portalPagesRead: "portal.pages.read",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -767,6 +768,17 @@ const CAPABILITY_SEEDS = {
     ),
     category: "commerce",
     risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.portalPagesRead]: {
+    label: capabilityText("Read the pages of the person who asked"),
+    description: capabilityText(
+      "Read what the pages of the Portal show to the person who asked, for example what waits for a person, the members or the work of the other agents. Each page keeps its lowest role, so a page for an admin stays closed to the other roles. A read changes nothing and never returns a secret.",
+    ),
+    category: "agent_operations",
+    risk: "read",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",

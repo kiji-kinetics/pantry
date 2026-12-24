@@ -1,3 +1,7 @@
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { ChevronRight } from "lucide-react";
@@ -39,6 +43,8 @@ export type CommerceBoardListRow = Readonly<{
   /** Stable across revisions, so an open drawer survives a refresh. */
   key: string;
   laneId: string;
+  /** The id of the entry in its list. */
+  recordId: string;
   name: string;
   secondary: string | null;
   columns: readonly CommerceBoardListColumn[];
@@ -52,6 +58,8 @@ type DrawerSelection = Readonly<{ key: string; open: boolean }> | null;
 export function CommerceBoardList(
   props: Readonly<{
     label: string;
+    /** False while another tab of the page covers the list. */
+    shown: boolean;
     lanes: readonly CommerceBoardListLane[];
     rows: readonly CommerceBoardListRow[];
   }>,
@@ -68,6 +76,26 @@ export function CommerceBoardList(
     selection === null
       ? undefined
       : props.rows.find(rowHasKey.bind(null, selection.key));
+  useSurfacePlace({
+    page: "suppliers",
+    filter: props.shown
+      ? {
+          name: active,
+          names: props.lanes.map((lane) => lane.id),
+          choose: setFilter,
+        }
+      : null,
+  });
+  useSurfaceRecord(
+    "suppliers",
+    selected === undefined || selection?.open !== true
+      ? null
+      : {
+          kind: "commerce_list_entry",
+          id: selected.recordId,
+          label: selected.name,
+        },
+  );
   const close = closeDrawer.bind(null, setSelection);
   return (
     <div className="commerce-board-list">

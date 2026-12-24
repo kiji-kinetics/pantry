@@ -86,6 +86,7 @@ export function renderCommerceCollectionBoard(
     <>
       <CommerceBoardPresence model={model} interaction={interaction} />
       <CommerceBoardList
+        shown={interaction.shown}
         label={
           model.view === null
             ? text.fallbackLabel
@@ -150,6 +151,7 @@ function commerceBoardListRow(
   return {
     key: `${String(row.entry.listId)}:${String(row.entry.entryId)}`,
     laneId: lane.id,
+    recordId: String(row.entry.entryId),
     name: row.entity.displayName,
     secondary: summary.secondary,
     columns: summary.columns,

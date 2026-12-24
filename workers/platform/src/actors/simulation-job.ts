@@ -12,6 +12,7 @@ import {
   runSimulationJobStep,
   type SimulationJobMemory,
 } from "@kiji-kinetics/area-kitchen/server/simulation/job-runner";
+import { wakeWatches } from "@kiji-kinetics/operations/event-watch";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 const JOB_KEY = "job";
@@ -78,7 +79,19 @@ export class SimulationJobActor
         },
         Date.now,
       );
-      if (step.kind === "done") return await this.#end();
+      if (step.kind === "done") {
+        // Each end of a job comes here: its last chunk, a fault, a cancel of a
+        // person and a lost lease. A chat can wait for it (FND-12).
+        await wakeWatches(this.env, scope, [
+          {
+            kind: "physics_job.ended",
+            eventId: `ended:${memory.jobId}`,
+            subjectId: memory.jobId,
+            at: Date.now(),
+          },
+        ]);
+        return await this.#end();
+      }
       if ((await storage.get(FAULTS_KEY)) !== undefined)
         await storage.delete(FAULTS_KEY);
       await storage.setAlarm(step.at);

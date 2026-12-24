@@ -241,3 +241,46 @@ export function prepareChatDirectoryRevisionBump(
     )
     .bind(organisationId);
 }
+
+/** The Project of a Case, as one member may see it. */
+export type CaseProjectName = Readonly<{
+  projectId: ProjectId;
+  /** Null when the member may not open the Project. */
+  name: string | null;
+}>;
+
+/**
+ * The Projects of these Cases, by Case id. A Case with no Project is not in
+ * the answer. A member sees the name of the default Project, of their own
+ * personal Projects and of the shared Projects that they are a member of.
+ */
+export async function readCaseProjectNames(
+  database: OrganisationQuerySource,
+  reader: Readonly<{ organisationId: OrganisationId; userId: UserId }>,
+  caseIds: readonly string[],
+): Promise<ReadonlyMap<string, CaseProjectName>> {
+  if (caseIds.length === 0) return new Map();
+  const rows = await database
+    .prepare(
+      `SELECT cp.case_id AS caseId, cp.project_id AS projectId,
+         CASE WHEN (p.access_kind = 'personal' AND p.user_id = ?2)
+           OR EXISTS (SELECT 1 FROM organisation_default_project d
+             WHERE d.organisation_id = p.organisation_id AND d.project_id = p.project_id)
+           OR EXISTS (SELECT 1 FROM project_member member
+             WHERE member.organisation_id = p.organisation_id
+               AND member.project_id = p.project_id AND member.user_id = ?2)
+         THEN p.name END AS name
+       FROM case_project cp
+       JOIN project p ON p.organisation_id = cp.organisation_id AND p.project_id = cp.project_id
+       WHERE cp.organisation_id = ?1 AND cp.case_id IN (SELECT value FROM json_each(?3))`,
+    )
+    .bind(reader.organisationId, reader.userId, JSON.stringify(caseIds))
+    .all<{ caseId: string; projectId: unknown; name: string | null }>();
+  return new Map(
+    rows.results.map(({ caseId, projectId, name }) => {
+      if (!isProjectId(projectId))
+        throw new Error("case_project_storage_invalid");
+      return [caseId, { projectId, name }];
+    }),
+  );
+}

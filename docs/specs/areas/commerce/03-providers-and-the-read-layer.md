@@ -64,6 +64,8 @@ Refactor 19 removed the commerce lab, Shopify, Stripe Connect and the read copy.
   (COM-01 gives the rule). It reads the stock policies and the items of the shop once in
   a run, and only for a delivery with a decrease. No other code makes a commerce cue
   fact.
+- A delivery with a declined payment wakes the chats that watch for it
+  (`payment.declined`, "An event watch" in FND-12). It makes no cue fact.
 - The actor writes each fact to `commerce_cue_outbox` as `pending`, one time for each
   native id (`recordCommerceCues` for the low-stock facts). The caller sends it to
   `CUE_Q` and marks it `enqueued`.

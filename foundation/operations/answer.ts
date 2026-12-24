@@ -11,6 +11,7 @@ import {
   readOperationDecision,
   type OperationDecision,
 } from "./decisions";
+import { wakeWatches } from "./event-watch";
 import {
   allowOperation,
   roleReaches,
@@ -85,6 +86,20 @@ export function mayDecide(
   return decision.askerPersonId === null
     ? roleReaches(member.role, decision.role)
     : decision.askerPersonId === member.personId;
+}
+
+/** The person who may answer, and the person for whom the step was asked. */
+export function mayKnowDecision(
+  decision: Pick<
+    OperationDecision,
+    "askerPersonId" | "role" | "requestedByPersonId"
+  >,
+  member: Pick<OperationMember, "personId" | "role">,
+): boolean {
+  return (
+    mayDecide(decision, member) ||
+    decision.requestedByPersonId === member.personId
+  );
 }
 
 export async function answerOperation(
@@ -189,7 +204,10 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
   }
 }
 
-/** The change is certain now. A message that fails must not say otherwise. */
+/**
+ * Tells the place that asked, and each chat that watches for the answer. The
+ * change is certain now, so a message that fails must not say otherwise.
+ */
 async function tell(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -207,4 +225,17 @@ async function tell(
       error: errorMessage(error).slice(0, 500),
     });
   }
+  // A step that waits again with new values has no answer yet.
+  if (end === "values_changed") return;
+  const { decisionId } = decision;
+  await wakeWatches(env, scope, [
+    {
+      kind: "decision.answered",
+      eventId: `answered:${decisionId}`,
+      subjectId: decisionId,
+      at: Date.now(),
+      mayKnow: (member) => mayKnowDecision(decision, member),
+      toldCaseId: decision.caseId,
+    },
+  ]);
 }

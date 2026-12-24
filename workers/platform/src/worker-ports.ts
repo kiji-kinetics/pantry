@@ -2,6 +2,13 @@
 // entry module loads (Refactor 17). A port reads its implementation at the
 // call, so each part names its function when it runs.
 import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
+import { platformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
+import { billedModelUse } from "@kiji-kinetics/area-billing/server/meter/platform-model-use";
+import { jevBilling } from "@kiji-kinetics/area-billing/server/jev-billing-port";
+import {
+  readJevUseOfMonth,
+  syncJevPayment,
+} from "@kiji-kinetics/area-integrations/server/jev-features/billing";
 import { admitJevPaidUse } from "@kiji-kinetics/area-integrations/server/jev-features/paid-use";
 import { typeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import { provideOrganisationLifecycleParts } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
@@ -106,6 +113,8 @@ import { slackDmSelection } from "@kiji-kinetics/authority/slack/installation-st
 import { permissionRequestNoticeText } from "@kiji-kinetics/surface-slack/server/permission-request-notice";
 import { releaseAgentPermissionDecision } from "@kiji-kinetics/surface-slack/server/permission-request-release";
 import { operationDecider } from "@kiji-kinetics/operations/answer";
+import { eventWakeStarter } from "@kiji-kinetics/operations/event-watch";
+import { startEventWake } from "./approval-follow-up";
 import { OPERATION_DECIDER } from "./control/operation-decider";
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import { shopMacDevices } from "@kiji-kinetics/area-devices/server/contract/shop-mac-devices";
@@ -139,6 +148,7 @@ import {
   readWhatsAppOperatorNotice,
 } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import { readLatestEmailReviewProjectionForCase } from "@kiji-kinetics/area-inbox/server/data/email-review";
+import { resolveCaseContextCollectionSelectionVerification } from "@kiji-kinetics/area-inbox/server/case-context-discovery/source";
 import { readConversationEmailReviews } from "@kiji-kinetics/area-inbox/server/mail-inbox/conversation-email-reviews";
 import { deliverWhatsAppOperatorNotice } from "@kiji-kinetics/surface-slack/server/actors/whatsapp-operator-notice";
 import { registerSupplierOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
@@ -247,7 +257,6 @@ import {
   listBakerySurfaceTimelineEvents,
   listPendingBakerySurfaceEffects,
   readBakerySurfaceDeliveryTarget,
-  readLatestBakerySurfaceOfRequests,
 } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
 import { connectionFlowParts } from "@kiji-kinetics/connections/data/connection-flow-parts";
@@ -417,6 +426,7 @@ supplierPayoutReads.register({
 });
 
 operationDecider.register(OPERATION_DECIDER);
+eventWakeStarter.register(startEventWake);
 
 slackSurfaceParts.register({
   heldOutputNoticeText: (reason) => heldOutputNoticeText(reason),
@@ -495,6 +505,7 @@ inboxServices.register({
     readLatestEmailReviewProjectionForCase(input),
   readConversationEmailReviews: (...input) =>
     readConversationEmailReviews(...input),
+  verifyCaseContextSelection: resolveCaseContextCollectionSelectionVerification,
 });
 
 channelIngress.register({
@@ -549,8 +560,6 @@ bakeProposalRecords.register({
 bakerySurfaceReads.register({
   listPendingEffects: (input) => listPendingBakerySurfaceEffects(input),
   listTimelineEvents: (input) => listBakerySurfaceTimelineEvents(input),
-  readLatestSurfaceOfRequests: (input) =>
-    readLatestBakerySurfaceOfRequests(input),
   readDeliveryTarget: (input) => readBakerySurfaceDeliveryTarget(input),
 });
 
@@ -853,3 +862,10 @@ placementMoveConditions.register({
 // Paid Jev use above the free use (Plan 95 step 6): the ledger of the
 // foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);
+// Each run on the key of Kiji stores its use in the Organisation Actor (BIL-01).
+platformModelUse.register(billedModelUse);
+// Billing gives Jev the payment state and shows its use (ORG-02).
+jevBilling.register({
+  syncPayment: syncJevPayment,
+  readUse: readJevUseOfMonth,
+});

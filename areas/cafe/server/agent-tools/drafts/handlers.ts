@@ -13,7 +13,10 @@ import {
   type MenuBoardEdit,
   type MenuBoardEditResult,
 } from "../../actors/menu-boards";
-import type { MenuBoardTranslationWrite } from "@kiji-kinetics/menu-board-crdt";
+import type {
+  MenuBoardElement,
+  MenuBoardTranslationWrite,
+} from "@kiji-kinetics/menu-board-crdt";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
@@ -21,7 +24,13 @@ import {
   withoutBoardTranslations,
 } from "./menu-draft-agent-read";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
-import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
+import {
+  readCafeImageContents,
+  readCafeImages,
+} from "@kiji-kinetics/area-cafe-contract/server/media";
+import { PicturedValue } from "@kiji-kinetics/agent-tools/picture-result";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import { takeMenuBoardScreenshot } from "../../menu-board-screenshot";
 import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { readMenuStockItems } from "../../menu-option-import";
 import { readPublishedCafeMenu } from "../../control/routes/menu-screens";
@@ -34,10 +43,14 @@ import {
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
-import type { MenuBoardArchiveRequest, MenuBoardCreateRequest } from "./drafts";
+import type {
+  MenuBoardArchiveRequest,
+  MenuBoardCreateRequest,
+  MenuBoardScreenshotRequest,
+} from "./drafts";
 import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { assertNever } from "@kiji-kinetics/std";
+import { assertNever, encodeBase64 } from "@kiji-kinetics/std";
 import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
@@ -63,6 +76,10 @@ export async function readMenuDraftForEmbeddedHarness(
   await requireSessionExecution(execution, lease);
   const result = await organisation.readMenuDraft({ organisationId });
   if (!result.ok) {
+    if (result.error.code === "not_started")
+      throw new MenuDraftRequestError(
+        "There is no menu draft: nobody opened the Menu Designer yet. This is not an outage. menu_publication_read gives the menu that guests see now, with its items and prices.",
+      );
     throw new Error(`Menu draft unavailable: ${result.error.code}`);
   }
   await requireLiveMenuDraftAuthority(execution, storage, lease);
@@ -210,27 +227,18 @@ async function sharedMenuEffect<Value>(
   };
 }
 
-/**
- * Plan 40B phase 4: the shop's menu boards for an agent, with the menu items
- * that they name and each item's live price, deal and availability. A board
- * holds no price; the prices here are the ones that the screens show now.
- */
-export async function readMenuBoardsForEmbeddedHarness(
-  context: SessionToolContext,
-  request: Readonly<{ boardId: string | null }>,
-): Promise<unknown> {
+/** The boards that an agent reads, with the menu copy and the live menu. */
+async function readBoards(context: SessionToolContext, boardId: string | null) {
   const { env, storage, execution, lease } = context;
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;
   await requireLiveMenuDraftAuthority(execution, storage, lease);
   const organisation = await organisationActor(context);
   await requireSessionExecution(execution, lease);
-  const [result, published, images] = await Promise.all([
-    organisation.readMenuBoards({ organisationId, boardId: request.boardId }),
+  const [result, published] = await Promise.all([
+    organisation.readMenuBoards({ organisationId, boardId }),
     readPublishedCafeMenu(env, organisationId),
-    readCafeImages(env, organisationId),
   ]);
-  const facts = published?.facts ?? null;
   if (!result.ok) {
     if (result.error.code === "menu_board_missing") {
       throw new MenuBoardRequestError(
@@ -240,12 +248,125 @@ export async function readMenuBoardsForEmbeddedHarness(
     throw new Error(`Menu boards unavailable: ${result.error.code}`);
   }
   await requireLiveMenuDraftAuthority(execution, storage, lease);
+  return { ...result.value, published };
+}
+
+/** The most bytes of library images that one screenshot carries. */
+const SCREENSHOT_IMAGE_BYTES = 12 * 1024 * 1024;
+
+/**
+ * A screenshot of one board's draft for an agent, as a screen shows it, with
+ * the faults that the page measured. It has the checks of the board read.
+ */
+export async function screenshotMenuBoardForEmbeddedHarness(
+  context: SessionToolContext,
+  request: MenuBoardScreenshotRequest,
+): Promise<PicturedValue> {
+  const { env, execution, lease, storage } = context;
+  const { boards, menu, published } = await readBoards(
+    context,
+    request.boardId,
+  );
+  const [read] = boards;
+  if (read === undefined) throw new Error("The board read gave no board");
+  const { board, documentRevision } = read;
+  const images = await screenshotImages(
+    env,
+    execution.scope.organisationId,
+    board.elements,
+  );
+  const facts = published?.facts ?? null;
+  const taken = await takeMenuBoardScreenshot(env, {
+    board: {
+      title: board.title,
+      layout: board.layout,
+      style: board.style,
+      elements: board.elements,
+    },
+    menu,
+    facts,
+    languages: request.languages,
+    images,
+  });
+  await requireLiveMenuDraftAuthority(execution, storage, lease);
+  if (!taken.ok)
+    throw new MenuBoardRequestError(
+      taken.error.code === "busy"
+        ? "The browser that takes the screenshot is busy. Call menu_board_screenshot one more time. If it is busy again, tell the person that you did not see the menu."
+        : "The screenshot is not available now. Do not say that you looked at the menu: tell the person that you did not see it.",
+    );
+  return new PicturedValue(
+    {
+      boardId: request.boardId,
+      documentRevision,
+      title: board.title,
+      screenshot:
+        "The picture with this answer shows this draft. A later edit is not in it.",
+      ...taken.value.report,
+      unplacedElements: board.unplaced.length,
+      prices:
+        facts === null
+          ? "The shop did not answer, so the picture shows no price."
+          : facts.entries.length === 0
+            ? "The café serves no menu now: it is closed, or no menu is published. So the picture shows no price."
+            : "The live prices. An item that is not on the published menu shows none.",
+    },
+    [taken.value.picture],
+  );
+}
+
+/**
+ * The library images that a board places, as data addresses by media ID. The
+ * report of the page names an image that is not here as missing.
+ */
+async function screenshotImages(
+  env: Env,
+  organisationId: OrganisationId,
+  elements: readonly MenuBoardElement[],
+): Promise<Readonly<Record<string, string>>> {
+  const mediaIds = new Set(
+    elements.flatMap((element) =>
+      element.kind === "image" ? [element.mediaId] : [],
+    ),
+  );
+  if (mediaIds.size === 0) return {};
+  const contents = await readCafeImageContents(
+    env,
+    organisationId,
+    mediaIds,
+    SCREENSHOT_IMAGE_BYTES,
+  );
+  return Object.fromEntries(
+    [...contents].map(([mediaId, { bytes, contentType }]) => [
+      mediaId,
+      `data:${contentType};base64,${encodeBase64(bytes)}`,
+    ]),
+  );
+}
+
+/**
+ * Plan 40B phase 4: the shop's menu boards for an agent, with the menu items
+ * that they name and each item's live price, deal and availability. A board
+ * holds no price; the prices here are the ones that the screens show now.
+ */
+export async function readMenuBoardsForEmbeddedHarness(
+  context: SessionToolContext,
+  request: Readonly<{ boardId: string | null }>,
+): Promise<unknown> {
+  const { env, execution, lease, storage } = context;
+  const { boards, archivedBoards, menu, published } = await readBoards(
+    context,
+    request.boardId,
+  );
+  const images = await readCafeImages(env, execution.scope.organisationId);
+  await requireLiveMenuDraftAuthority(execution, storage, lease);
+  const facts = published?.facts ?? null;
   const live = new Map(
     (facts?.entries ?? []).map((entry) => [entry.menuEntryId, entry]),
   );
-  const languages = result.value.menu.languages ?? [];
+  const languages = menu.languages ?? [];
   return {
-    boards: result.value.boards.map((board) => ({
+    boards: boards.map((board) => ({
       boardId: board.boardId,
       documentRevision: board.documentRevision,
       title: board.board.title,
@@ -276,13 +397,13 @@ export async function readMenuBoardsForEmbeddedHarness(
       screens: board.screens,
     })),
     // Plan 40B, board removal: boards that menu_board_archive can restore.
-    archivedBoards: result.value.archivedBoards,
-    sections: result.value.menu.sections.map((section) => ({
+    archivedBoards: archivedBoards,
+    sections: menu.sections.map((section) => ({
       sectionId: section.id,
       title: section.title,
     })),
     items: [
-      ...result.value.menu.items.map((item) => {
+      ...menu.items.map((item) => {
         const entry = live.get(item.id);
         return {
           itemId: item.id,
@@ -300,10 +421,7 @@ export async function readMenuBoardsForEmbeddedHarness(
       // proposal works with no board and no draft.
       ...(published?.names ?? [])
         .filter(
-          (name) =>
-            !result.value.menu.items.some(
-              (item) => item.id === name.menuEntryId,
-            ),
+          (name) => !menu.items.some((item) => item.id === name.menuEntryId),
         )
         .map((name) => {
           const entry = live.get(name.menuEntryId);

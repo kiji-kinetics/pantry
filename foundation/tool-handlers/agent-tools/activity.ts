@@ -12,6 +12,11 @@ import {
   type ActivityLine,
   type ActivityReference,
 } from "@kiji-kinetics/operations/activity";
+import {
+  readActivityEvents,
+  type ActivityEvent,
+  type ActivityEventSource,
+} from "@kiji-kinetics/operations/activity-events";
 import type { ActionLedgerActivity } from "@kiji-kinetics/authority/actors/action-ledger";
 import {
   ACTION_ACTIVITY_LIMIT,
@@ -26,7 +31,9 @@ import {
 import type { OperationRegistry } from "@kiji-kinetics/operations/registry";
 import { listOrganisationMembers } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { utf8ByteLength } from "@kiji-kinetics/std";
 import { readMemberRecord } from "./member-record-read";
+import { memberReadContext } from "./reads";
 import { untrustedDeviceText } from "./session-support";
 
 /** One card draft, as the store of the cards holds it today. */
@@ -41,7 +48,7 @@ type ActivityCardDraft = Readonly<{
 
 /**
  * The stores that hold the state of what an action names. The Worker gives
- * the reader of the card drafts, because an area owns them. The action
+ * what an area owns: the reader of the card drafts and the events. The action
  * ledger belongs to the foundation, so this file reads it.
  */
 export type ActivityStateSources = Readonly<{
@@ -53,19 +60,38 @@ export type ActivityStateSources = Readonly<{
       now: number;
     }>,
   ): Promise<readonly ActivityCardDraft[]>;
+  /** What the stores of the areas say happened, for the whole Organisation. */
+  events: readonly ActivityEventSource<Env>[];
 }>;
 
 /** The Cases whose card drafts one read joins. */
 const MAX_DRAFT_CASES = 6;
 
 /**
+ * The size of the lines in one answer. A script gets at most 24,576 bytes from
+ * a tool, and a longer answer to the agent would lose its end.
+ */
+const MAX_LINES_BYTES = 20_000;
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
+/**
+ * The days that a read of the Organisation looks back when it names no time:
+ * the last week, or for the history of one record the time that the engine
+ * keeps its events.
+ */
+const DEFAULT_DAYS = 7;
+const RECORD_DAYS = 90;
+
+/**
  * The activity for the person who asked (FND-12). The person must be a member
  * now. The scopes `chat` and `mine` give only the lines of the reader of this
  * turn's authority, and enter the turn with the label of the person's own
  * message. The scope `organisation` adds the operations of other people on
- * records that the role of the person may read. Only that person may read
- * such a list, so a shared conversation does not get it. A line that the
- * person may not read is not counted, and its id answers as a missing id.
+ * records that the role of the person may read, and what the stores of the
+ * areas say happened: the changes of the shop, the declined payments, the
+ * device alarms and the schedule runs. Only that person may read such a list,
+ * so a shared conversation does not get it. A line that the person may not read
+ * is not counted, and its id answers as a missing id.
  */
 export function readActivityForEmbeddedHarness(
   sources: ActivityStateSources,
@@ -89,7 +115,20 @@ export function readActivityForEmbeddedHarness(
         "The person who asked is not a member of this Organisation now. Nothing was read. Tell the person.",
       ),
     read: async (member) => {
+      const subject =
+        request.subjectType === null
+          ? null
+          : { type: request.subjectType, id: request.subjectId };
+      const readContext = memberReadContext(context, member);
+      const { now } = readContext;
+      const since =
+        request.since ??
+        (wide && request.id === null
+          ? (request.until ?? now) -
+            (request.subjectId === null ? DEFAULT_DAYS : RECORD_DAYS) * DAY_MS
+          : null);
       // One line more than the limit says that older lines exist.
+      const readLimit = request.limit + 1;
       const lines = await listActivity({
         db: scope.database,
         organisationId: scope.organisationId,
@@ -98,36 +137,128 @@ export function readActivityForEmbeddedHarness(
         caseId: request.scope === "chat" ? caseId : null,
         status: request.status,
         id: request.id,
-        subject:
-          request.subjectType === null
-            ? null
-            : { type: request.subjectType, id: request.subjectId },
-        since: request.since,
+        subject,
+        personId: request.personId,
+        since,
         until: request.until,
-        limit: request.limit + 1,
+        limit: readLimit,
       });
       if (request.id !== null && lines.length === 0)
         throw new ToolRequestError(
           "No line with this id is in the activity that the person who asked may read. Nothing was read. Do not guess its state.",
         );
-      const shown = lines.slice(0, request.limit);
-      const now = Date.now();
+      // An event is done. It is no line, so an id of a line does not find it.
+      const happened =
+        since === null || !wide || (request.status ?? "done") !== "done"
+          ? { events: [], more: false, notRead: [] }
+          : await readActivityEvents(sources.events, readContext, {
+              from: since,
+              to: (request.until ?? now) + 1,
+              limit: readLimit,
+              subject,
+              personId: request.personId,
+            });
+      const entries = newestFirst(lines, happened.events);
+      const shownEntries = entries.slice(0, request.limit);
+      const shown = shownEntries.flatMap((entry) =>
+        "activityId" in entry ? [entry] : [],
+      );
       const [ledger, drafts, decisions, names] = await Promise.all([
         ledgerStates(env, scope.organisationId, shown),
         draftStates(sources, scope.database, scope.organisationId, shown, now),
         decisionStates(scope.database, scope.organisationId, shown, now),
-        personNames(scope.database, scope.organisationId, shown),
+        personNames(scope.database, scope.organisationId, shownEntries),
       ]);
       const states = { ledger, drafts, decisions };
+      const fitting = fittingLines(
+        shownEntries.map((entry) =>
+          "activityId" in entry
+            ? lineView(entry, caseId, states, names, operations)
+            : eventView(entry, names),
+        ),
+      );
       return {
         scope: request.scope,
-        lines: shown.map((line) =>
-          lineView(line, caseId, states, names, operations),
-        ),
-        more: lines.length > request.limit,
+        since: since === null ? null : new Date(since).toISOString(),
+        lines: fitting,
+        more: entries.length > fitting.length || happened.more,
+        notRead: happened.notRead,
       };
     },
   });
+}
+
+/** The newest lines that one answer holds whole. */
+function fittingLines(lines: readonly ActivityView[]): readonly ActivityView[] {
+  let bytes = 0;
+  const end = lines.findIndex((line) => {
+    bytes += utf8ByteLength(JSON.stringify(line));
+    return bytes > MAX_LINES_BYTES;
+  });
+  return end < 0 ? lines : lines.slice(0, end);
+}
+
+/** The clocks of Pantry and of a store may differ by this time. */
+const CLOCK_SKEW_MS = 5_000;
+
+/**
+ * The lines and the events by time, the newest first. A change of the shop that
+ * a line already tells is there one time, as the line: the line names its
+ * receipt, or it is the operation of the same person on the same record at that
+ * time.
+ */
+function newestFirst(
+  lines: readonly ActivityLine[],
+  events: readonly ActivityEvent[],
+): readonly (ActivityLine | ActivityEvent)[] {
+  const told = (event: ActivityEvent) =>
+    lines.some(
+      ({ reference, subject, personId, startedAt, settledAt }) =>
+        (reference?.kind === "receipt" && reference.id === event.receiptId) ||
+        (event.personId !== null &&
+          event.personId === personId &&
+          subject !== null &&
+          subject.id !== null &&
+          // An engine id is `commerce:<merchant>:<id>`.
+          `:${event.subject.id}`.endsWith(`:${subject.id}`) &&
+          event.at >= startedAt - CLOCK_SKEW_MS &&
+          event.at <= (settledAt ?? startedAt) + CLOCK_SKEW_MS),
+    );
+  const at = (entry: ActivityLine | ActivityEvent) =>
+    "activityId" in entry ? entry.startedAt : entry.at;
+  return [...lines, ...events.filter((event) => !told(event))].sort(
+    (left, right) => at(right) - at(left),
+  );
+}
+
+function eventView(
+  event: ActivityEvent,
+  names: ReadonlyMap<string, string>,
+): ActivityView {
+  return {
+    activityId: event.eventId,
+    at: new Date(event.at).toISOString(),
+    by: event.by,
+    person: personOf(event.personId, names),
+    operation: event.event,
+    subject: event.subject,
+    readWith: event.readWith,
+    tool: null,
+    status: "done",
+    reference: null,
+    thisChat: false,
+    fromScript: false,
+    current: null,
+  };
+}
+
+function personOf(
+  personId: string | null,
+  names: ReadonlyMap<string, string>,
+): ActivityView["person"] {
+  return personId === null
+    ? null
+    : { personId, name: names.get(personId) ?? null };
 }
 
 type States = Readonly<
@@ -149,10 +280,7 @@ function lineView(
     activityId: line.activityId,
     at: new Date(line.startedAt).toISOString(),
     by: line.caller,
-    person:
-      line.personId === null
-        ? null
-        : { personId: line.personId, name: names.get(line.personId) ?? null },
+    person: personOf(line.personId, names),
     operation: line.operation,
     subject: line.subject,
     readWith:
@@ -184,13 +312,13 @@ function currentState(
   }
 }
 
-/** The names of the people of the lines, as the members list has them now. */
+/** The names of the people of the entries, as the members list has them now. */
 async function personNames(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  lines: readonly ActivityLine[],
+  entries: readonly Readonly<{ personId: string | null }>[],
 ): Promise<ReadonlyMap<string, string>> {
-  if (lines.every((line) => line.personId === null)) return new Map();
+  if (entries.every(({ personId }) => personId === null)) return new Map();
   const members = await listOrganisationMembers({ db, organisationId });
   return new Map(
     members.map((member) => [

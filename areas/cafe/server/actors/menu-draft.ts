@@ -203,7 +203,17 @@ export class MenuDraftRooms {
       : controlError(result.error.code, 503);
   }
 
-  read(): MenuDraftCrdtResult<MenuDraftRead> {
+  /** `not_started`: no person opened the Menu Designer, so no draft exists. */
+  read(): Result<
+    MenuDraftRead,
+    Readonly<{ code: MenuDraftCrdtError["code"] | "not_started" }>
+  > {
+    return hasMenuDraft(this.#storage.sql)
+      ? this.#storedDraft()
+      : { ok: false, error: { code: "not_started" } };
+  }
+
+  #storedDraft(): MenuDraftCrdtResult<MenuDraftRead> {
     const stored = readMenuDraft(this.#storage.sql);
     if (!stored.ok) return stored;
     try {
@@ -269,7 +279,7 @@ export class MenuDraftRooms {
       },
     );
     if (!edited.ok) return edited;
-    return this.read();
+    return this.#storedDraft();
   }
 
   review(authorized: AuthorizedOrganisationRequest): Response {
@@ -685,14 +695,7 @@ function initializeMenuDraft(
   sql: SqlStorage,
   userId: UserId,
 ): MenuDraftCrdtResult<StoredMenuDraft> {
-  const exists =
-    sql
-      .exec(
-        "SELECT singleton_id FROM menu_draft WHERE singleton_id = ?",
-        MENU_DRAFT_ID,
-      )
-      .toArray().length > 0;
-  if (exists) return readMenuDraft(sql);
+  if (hasMenuDraft(sql)) return readMenuDraft(sql);
   const document = MenuDraftDoc.create();
   if (!document.ok) return document;
   const section = document.value.addSection({
@@ -723,6 +726,17 @@ function initializeMenuDraft(
     document.value.destroy();
   }
   return readMenuDraft(sql);
+}
+
+function hasMenuDraft(sql: SqlStorage): boolean {
+  return (
+    sql
+      .exec(
+        "SELECT singleton_id FROM menu_draft WHERE singleton_id = ?",
+        MENU_DRAFT_ID,
+      )
+      .toArray().length > 0
+  );
 }
 
 function readMenuDraft(sql: SqlStorage): MenuDraftCrdtResult<StoredMenuDraft> {

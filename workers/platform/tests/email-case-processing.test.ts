@@ -40,7 +40,7 @@ const orchestratorMocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@kiji-kinetics/area-inbox/server/mail-inbox/contract/gmail-inference-eligibility",
+  "@kiji-kinetics/area-inbox/server/mail-inbox/gmail-inference-eligibility",
   () => ({
     readGmailInferenceEligibility:
       orchestratorMocks.readGmailInferenceEligibility,

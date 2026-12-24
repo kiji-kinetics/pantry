@@ -43,16 +43,40 @@ export function controlMediaBase(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/media/content/`;
 }
 
+type CafeImageContent = Readonly<{ bytes: Uint8Array; contentType: string; etag: string | null }>;
+
 /** One library image's bytes, read for the Organisation's shop; null when absent. */
 export async function readCafeImageContent(
   env: Env,
   organisationId: OrganisationId,
   mediaId: string,
-): Promise<Readonly<{ bytes: Uint8Array; contentType: string; etag: string | null }> | null> {
+): Promise<CafeImageContent | null> {
+  const images = await readCafeImageContents(env, organisationId, [mediaId], Number.POSITIVE_INFINITY);
+  return images.get(mediaId) ?? null;
+}
+
+/**
+ * The bytes of some library images, by media ID. An image that is absent, or
+ * that goes over `maximumBytes` for all of them, has no entry. It reads one
+ * image at a time, so that large images do not fill the memory together.
+ */
+export async function readCafeImageContents(
+  env: Env,
+  organisationId: OrganisationId,
+  mediaIds: Iterable<string>,
+  maximumBytes: number,
+): Promise<ReadonlyMap<string, CafeImageContent>> {
+  const images = new Map<string, CafeImageContent>();
   const shop = await cafeShopClient(env, organisationId);
-  if (shop === null) return null;
-  const content = await shop.client.readMediaContent(shop.merchantId, mediaId);
-  return content.ok ? content.value : null;
+  if (shop === null) return images;
+  let bytes = 0;
+  for (const mediaId of mediaIds) {
+    const content = await shop.client.readMediaContent(shop.merchantId, mediaId);
+    if (!content.ok || bytes + content.value.bytes.byteLength > maximumBytes) continue;
+    bytes += content.value.bytes.byteLength;
+    images.set(mediaId, content.value);
+  }
+  return images;
 }
 
 async function cafeShopClient(

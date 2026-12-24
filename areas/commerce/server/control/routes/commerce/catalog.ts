@@ -10,7 +10,7 @@ import {
   enumeratePublishedResources,
 } from "../../../entity-plane/published-resources";
 import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
-import { ensureCommerceLowStockCueSnapshot } from "@kiji-kinetics/agent/cues/engine";
+import { refreshCueSnapshot } from "@kiji-kinetics/agent/cues/engine";
 import {
   commerceCanonicalResourceId,
   commerceProviderResourceId,
@@ -311,7 +311,7 @@ export async function handleCommerceCueRefresh(
     return authorized.response;
   }
 
-  const refreshed = await ensureCommerceLowStockCueSnapshot({
+  const refreshed = await refreshCueSnapshot({
     db: authorized.executionScope.database,
     kv: env.POLICY_KV,
     organisationId: authorized.organisationId,

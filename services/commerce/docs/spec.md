@@ -1519,6 +1519,15 @@ Shopify: webhooks and their topics. Status: **Partial**.
   stored (`event_resource`); the index row goes with the delivery to the
   archive, and this read leaves out archived events. Pantry's Activity
   section of a record reads it.
+- The changes of the merchant (`GET …/changes?from=&to=&limit=`) list, newest
+  first, at most 100 commands of a window: the event kind, the time, the
+  records and the actor of the signed receipt. An app names the person whom it
+  acts for in `Commerce-Actor`, so this read answers who changed a price.
+  `person` keeps one person. `resourceKind` keeps one type of record, and `resourceId` one record; a
+  product also gives its variants, and both give their prices. Without a
+  record, the commands of a sale are not in the list, because the orders and
+  the payments have them. `more` says that older changes exist. The read
+  leaves out archived events. Pantry's `activity_read` reads it.
 - A feed consumer can keep its cursor in Commerce
   (`…/feed-consumers/:consumerId`). Pantry reads the feed this way, with the
   consumer `pantry`. A delivery counts as acknowledged when the slowest
@@ -2059,6 +2068,7 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/notifications`                                                              | `list_notifications`                       | customers:read     |                                                  | §16     |
 | `GET`    | `/v1/admin/merchants/:merchantId/events`                                                                     | `read_events`                              | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/events/:resourceKind/:resourceId`                                           | `read_resource_events`                     | events:read        |                                                  | §18     |
+| `GET`    | `/v1/admin/merchants/:merchantId/changes`                                                                    | `read_changes`                             | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `read_feed_consumer`                       | events:read        |                                                  | §18     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `advance_feed_consumer`                    | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/payment-accounts`                                                           | `list_payment_accounts`                    | settings:read      |                                                  | §12     |

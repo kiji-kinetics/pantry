@@ -1,10 +1,11 @@
-import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { isRecord } from "@kiji-kinetics/std";
 
+import { anthropicTurnEffort, FakeAnthropicApi } from "./anthropic-support";
 import { preparePortalChatJourney } from "./chat-journey-support";
-import { connectAnthropicApiKey } from "./chatgpt-subscription-support";
-import { MODEL_EXIT_EGRESS_HEADER } from "./model-exit-network";
+import {
+  connectAnthropicApiKey,
+  textAnswer,
+} from "./chatgpt-subscription-support";
 import {
   effortOptionsByModel,
   modelIds,
@@ -12,7 +13,6 @@ import {
   readWork,
   sendMessage,
 } from "./chat-model-choice-support";
-import { network } from "./network";
 
 /**
  * An owner chats in Portal on the organisation's own Anthropic API key. The
@@ -39,7 +39,11 @@ const REPLY = "Today's pastry orders are summarised.";
 
 async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   const { session } = await preparePortalChatJourney();
-  const anthropic = new FakeAnthropic(ANTHROPIC_KEY);
+  const anthropic = new FakeAnthropicApi(ANTHROPIC_KEY);
+  anthropic.answer = textAnswer.bind(
+    null,
+    JSON.stringify({ kind: "reply", text: REPLY }),
+  );
   anthropic.install();
   // The chat fixture starts on the Pantry-funded OpenRouter route.
   await connectAnthropicApiKey(ANTHROPIC_KEY);
@@ -80,7 +84,7 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   expect(defaultChat.conversation).toMatchObject({ effort: "medium" });
   expect(anthropic.requests).toHaveLength(1);
   expect(anthropic.requests[0]?.model).toBe("claude-sonnet-5-5");
-  expect(turnEffort(anthropic.requests[0])).toBe("medium");
+  expect(anthropicTurnEffort(anthropic.requests[0])).toBe("medium");
 
   // The owner picks Opus 5.5 and its deepest tier for a new chat.
   expect(
@@ -103,7 +107,7 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   });
   expect(anthropic.requests).toHaveLength(2);
   expect(anthropic.requests[1]?.model).toBe("claude-opus-5-5");
-  expect(turnEffort(anthropic.requests[1])).toBe("max");
+  expect(anthropicTurnEffort(anthropic.requests[1])).toBe("max");
   expect(opusChat.conversation).toMatchObject({ effort: "max" });
 
   // Sonnet 4.6 has no xhigh tier.
@@ -146,116 +150,10 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * A fake Anthropic Messages API for the organisation's own API key. It only
- * records each request and answers it with a Portal reply. Like Anthropic,
- * it refuses a key that it did not issue, and it refuses each request that
- * did not leave through the model exit Worker.
- */
-class FakeAnthropic {
-  readonly requests: Record<string, unknown>[] = [];
-
-  constructor(readonly apiKey: string) {}
-
-  install(): void {
-    network.use(
-      http.post(
-        "https://api.anthropic.com/v1/messages",
-        this.respond.bind(this),
-      ),
-    );
-  }
-
-  private async respond({
-    request,
-  }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
-    if (!request.headers.has(MODEL_EXIT_EGRESS_HEADER))
-      return anthropicError(403, "forbidden", "Request not allowed");
-    if (request.headers.get("x-api-key") !== this.apiKey)
-      return anthropicError(401, "authentication_error", "invalid x-api-key");
-    const body: unknown = await request.json();
-    if (!isRecord(body)) throw new Error("Messages request body is invalid");
-    const id = `msg_e2e_model_choice_${String(this.requests.push(body))}`;
-    const text = JSON.stringify({ kind: "reply", text: REPLY });
-    const events = [
-      {
-        type: "message_start",
-        message: {
-          id,
-          type: "message",
-          role: "assistant",
-          model: body.model,
-          content: [],
-          stop_reason: null,
-          usage: { input_tokens: 12, output_tokens: 0 },
-        },
-      },
-      {
-        type: "content_block_start",
-        index: 0,
-        content_block: { type: "text", text: "" },
-      },
-      {
-        type: "content_block_delta",
-        index: 0,
-        delta: { type: "text_delta", text },
-      },
-      { type: "content_block_stop", index: 0 },
-      {
-        type: "message_delta",
-        delta: { stop_reason: "end_turn", stop_sequence: null },
-        usage: { output_tokens: 3 },
-      },
-      { type: "message_stop" },
-    ];
-    return new HttpResponse(
-      events
-        .map(
-          (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
-        )
-        .join(""),
-      { headers: { "content-type": "text/event-stream" } },
-    );
-  }
-}
-
-function anthropicError(
-  status: number,
-  type: string,
-  message: string,
-): Response {
-  return HttpResponse.json(
-    {
-      type: "error",
-      error: { type, message },
-      request_id: "req_e2e_model_choice",
-    },
-    { status },
-  );
-}
-
-/**
- * The effort of the turn that a request asks for. A Claude 5.5 request
- * marks the effort of each turn with a system message; the last marker
- * applies to the answer.
- */
-function turnEffort(body: Record<string, unknown> | undefined): unknown {
-  const messages = Array.isArray(body?.messages) ? body.messages : [];
-  const marker: unknown = messages.findLast(
-    (message: unknown) =>
-      isRecord(message) &&
-      message.role === "system" &&
-      isRecord(message.output_config),
-  );
-  return isRecord(marker) && isRecord(marker.output_config)
-    ? marker.output_config.effort
-    : null;
-}
-
 function requestSummary(body: Record<string, unknown>): unknown {
   return {
     model: body.model,
-    turnEffort: turnEffort(body),
+    turnEffort: anthropicTurnEffort(body),
     outputConfig: body.output_config ?? null,
     thinking: body.thinking ?? null,
   };

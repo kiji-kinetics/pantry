@@ -1,5 +1,6 @@
-// The cache of a Worker that a test runs from its build, such as the commerce
-// engine's fixture Worker (Plan 76 phase 1) and the ledger engine (Plan 110).
+// The cache of what a test runs from its build: a Worker, such as the commerce
+// engine's fixture Worker (Plan 76 phase 1) and the ledger engine (Plan 110),
+// or the Portal's page of a menu board's screenshot (CAFE-01).
 // A build runs once for each state of its sources; two test processes that
 // build the same state keep one copy.
 import { execFileSync } from "node:child_process";
@@ -19,8 +20,8 @@ import { fileURLToPath } from "node:url";
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /**
- * The directory of a built Worker. It builds the Worker with the script when
- * a source changed, and else answers the cached directory.
+ * The directory of a build. The script builds it when a source changed; else
+ * this answers the cached directory.
  */
 export function builtWorkerArtifact(
   input: Readonly<{
@@ -32,10 +33,12 @@ export function builtWorkerArtifact(
     script: string;
     /** More arguments of the build script after the out dir. */
     scriptArguments?: readonly string[];
+    /** A file that the finished build holds; `worker.js` of a Worker. */
+    file?: string;
   }>,
 ): string {
   const cache = join(tmpdir(), input.cacheName, sourceKey(input.sources));
-  if (existsSync(join(cache, "worker.js"))) return cache;
+  if (existsSync(join(cache, input.file ?? "worker.js"))) return cache;
   const building = `${cache}.building-${process.pid}-${Date.now()}`;
   mkdirSync(dirname(cache), { recursive: true });
   execFileSync(
@@ -75,6 +78,7 @@ function listFiles(path: string): string[] {
   if (!existsSync(path)) return [];
   if (statSync(path).isFile()) return [path];
   return readdirSync(path, { withFileTypes: true })
+    .filter((entry) => entry.name !== "node_modules")
     .sort((left, right) => left.name.localeCompare(right.name))
     .flatMap((entry) => listFiles(join(path, entry.name)));
 }

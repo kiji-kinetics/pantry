@@ -96,6 +96,30 @@ wait in a view.
 />
 ```
 
+### The place on a page
+
+`useSurfacePlace` (`features/surface-observation.ts`) tells the chat where the
+person is on a page: the open tab, the filter or the search words, the selected
+rows, and changes that are not saved. It also gives the agent the way to open a
+tab or to set the filter: pass the state change of the page. The names of the tabs are
+in `PORTAL_PAGE_TABS` of `@kiji-kinetics/control-api`; a page with new tabs adds
+them there. `useSurfaceRecord` names the record that a page opens in a dialog or
+a panel. A page whose records open in place (`PLACE_RECORD_PAGES`: Recipes and
+Devices) also gives `records`: `has(id)` says if the page shows the record, and
+`open(id)` opens it as the click of the person does. A class component renders
+`SurfacePlaceMark`. A page with a `LeaveGuard`
+gives no `unsaved`. A page whose changes stay when the person leaves, such as a
+shared draft, gives `draft`.
+
+```tsx
+useSurfacePlace({
+  page: "inventory",
+  tab: { open: view, show: setView },
+  search: { words: query, write: setQuery },
+  filter: namedFilter(FILTERS, "all", filter, setFilter),
+});
+```
+
 ### SegmentedChoice
 
 `SegmentedChoice` is one choice of two to four short options in a form, as a
@@ -491,7 +515,7 @@ Cancel beside the action. Use `ConfirmInPlace` for an action that a person can
 undo.
 
 `LeaveGuard` (`leave-guard.tsx`) asks before a person leaves a page with
-changes that leaving loses. Give it `unsaved`, a function that it reads at each
+changes that leaving loses. Give it `page`, `unsaved`, a function that it reads at each
 move, and the question in the person's language. A link to another page address
 opens its dialog (the default is **Keep editing**); a reload or a closed tab gets
 the question of the browser. The chat that opens beside the page does not leave

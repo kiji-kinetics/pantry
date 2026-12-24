@@ -19,6 +19,12 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { activateOrganisation } from "./organisation-fixture";
+import {
+  AMOUNT_MINOR,
+  PAYOUT_ID,
+  seedOutstandingPayout,
+  SUPPLIER_ID,
+} from "./supplier-payout-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -44,9 +50,6 @@ it(
 );
 
 const MERCHANT_ID = "merchant_bakery_c3_portal_payout";
-const SUPPLIER_ID = "supplier_flour_mill";
-const PAYOUT_ID = "supplier_payout_flour";
-const AMOUNT_MINOR = 186000;
 const REFUSAL = {
   ok: false,
   error: "supplier_payout_read_unavailable",
@@ -70,7 +73,7 @@ async function portalPayoutReadJourney(test: TestContext): Promise<void> {
     owner.identity.userId,
     MERCHANT_ID,
   );
-  await seedOutstandingPayout(organisationId);
+  await seedOutstandingPayout(organisationId, MERCHANT_ID);
 
   // 1. Nobody has allowed payout reads: the owner sees no figure.
   const before = await readPayouts(organisationId, owner.session);
@@ -247,51 +250,5 @@ async function addViewer(
         "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, 'person_payout_viewer', 'viewer', 'active', ?, NULL)",
       )
       .bind(organisationId, userId, Date.now()),
-  ]);
-}
-
-/** A flour payout whose outcome Pantry does not know, so it is outstanding. */
-async function seedOutstandingPayout(
-  organisationId: OrganisationId,
-): Promise<void> {
-  const now = Date.now();
-  await fixtureDatabase().batch([
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO supplier_payable (
-         organisation_id, payable_id, merchant_id, supplier_id, purchase_request_id,
-         currency, gross_amount_minor, in_flight_minor, settled_minor,
-         lifecycle, revision, payable_json, updated_at
-       ) VALUES (?, 'supplier_payable_flour', ?, ?, 'purchase_request_flour',
-         'JPY', ?, ?, 0, 'approved', 1, '{}', ?)`,
-      )
-      .bind(
-        organisationId,
-        MERCHANT_ID,
-        SUPPLIER_ID,
-        AMOUNT_MINOR,
-        AMOUNT_MINOR,
-        now,
-      ),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO supplier_payout (
-         organisation_id, payout_id, payable_id, supplier_id, purchase_request_id,
-         rail, integration_account_id, destination_revision_id, currency,
-         recipient_amount_minor, fee_ceiling_minor, idempotency_key,
-         state_kind, approval_digest, payout_json, revision, created_at, updated_at
-       ) VALUES (?, ?, 'supplier_payable_flour', ?, 'purchase_request_flour',
-         'gmo_aozora_private', 'integration_gmo', 'destination_revision_flour',
-         'JPY', ?, 500, 'payout-flour-1', 'indeterminate', ?, '{}', 2, ?, ?)`,
-      )
-      .bind(
-        organisationId,
-        PAYOUT_ID,
-        SUPPLIER_ID,
-        AMOUNT_MINOR,
-        "ab".repeat(32),
-        now,
-        now,
-      ),
   ]);
 }

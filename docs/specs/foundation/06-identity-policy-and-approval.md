@@ -135,7 +135,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   `provider_resource`, a `file_resource`, a `commerce_read` or a `commerce_command`. A `provider_resource` grant with the scope
   `*` admits each resource of its integration account, in a capability claim and in a
   ledger proposal.
-- **AI budget.** `workspace_ai_budget` limits one run: 64,000 tokens, 180 s of active
+- **AI budget.** `workspace_ai_budget` limits one run: 500,000 tokens, 180 s of active
   time and 20 tool calls. An admin can raise it to 1,000,000 tokens, 600 s and 200
   calls. A change publishes a new policy snapshot.
 - **Prompt in place.** A Portal action outside the grants of a person answers 403
@@ -440,10 +440,9 @@ The boundaries:
   removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.
 - **The one read and the one decide call.** Today calls `GET …/decisions` for the
-  operations that wait. Each other page reads the list of its own store. The Portal chat
-  agent reads the list with
-  `pending_decisions_read` (FND-09): `listPendingDecisions` takes an
-  `OrganisationReader`, which a request and a Portal chat turn of the person both give. The Slack buttons of a
+  operations that wait. Each other page reads the list of its own store. An agent reads
+  the decisions with `needs_me_read` (FND-12), in a Portal chat and in Slack. Each store
+  takes a `MemberReader`: a live member, from a request or from a turn. The Slack buttons of a
   commerce action and the Deny of a permission request call their stores directly. Each
   store answers with a `Response`, not a `Result`.
 - **Other decisions** are not in the one read. Examples are configuration drafts, side

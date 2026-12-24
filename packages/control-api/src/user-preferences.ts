@@ -24,7 +24,7 @@ type LanguagePreferences = Readonly<{ language: Language }>;
 export type AppearanceOverride =
   | Readonly<{ kind: "inherit"; value?: never }>
   | Readonly<{ kind: "custom"; value: AppearancePreferences }>;
-type PreferenceValues = {
+export type PreferenceValues = Readonly<{
   appearance: AppearancePreferences;
   chat: Readonly<{
     dockedPanelWidthPx: number;
@@ -38,7 +38,7 @@ type PreferenceValues = {
   language: LanguagePreferences;
   /** The view of the Recipes page: whether each recipe shows its method. */
   recipes: Readonly<{ methodShown: boolean }>;
-};
+}>;
 type PreferenceDocument<A extends PreferenceArea> = Readonly<{
   userId: UserId;
   area: A;
@@ -110,6 +110,14 @@ const DEFAULT_LANGUAGE_PREFERENCES: LanguagePreferences = {
  * until the person asks for it. */
 const DEFAULT_RECIPES_PREFERENCES: PreferenceValues["recipes"] = {
   methodShown: false,
+};
+/** What a person has before they choose anything. */
+export const DEFAULT_PREFERENCES: PreferenceValues = {
+  appearance: DEFAULT_APPEARANCE,
+  chat: DEFAULT_CHAT_PREFERENCES,
+  kitchen: DEFAULT_BAKERY_PREFERENCES,
+  language: DEFAULT_LANGUAGE_PREFERENCES,
+  recipes: DEFAULT_RECIPES_PREFERENCES,
 };
 export const MAX_PREFERENCE_BYTES = 8192;
 

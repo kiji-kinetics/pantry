@@ -39,6 +39,19 @@ export type DeviceSample = Readonly<{
 export type DeviceSourceSample = DeviceSample &
   Readonly<{ sourceKey: string; position: number }>;
 
+/** One measure of a device in a time window that is cut into equal parts. */
+export type DeviceMeasure = Readonly<{
+  name: string;
+  unit: string;
+  latest: Readonly<{ value: number; at: number }>;
+  /** The parts that have a sample, oldest first; `index` 0 starts the window. */
+  parts: readonly Readonly<{
+    index: number;
+    lowest: number;
+    highest: number;
+  }>[];
+}>;
+
 /**
  * Per-terminal exclusive collection state inside DeviceFleetActor (Plan 90 D7).
  * A LAN payment terminal runs at most one collection at a time, and locks in
@@ -209,6 +222,11 @@ export interface DeviceFleetRpc extends Rpc.DurableObjectBranded {
     since: number,
     limit: number,
   ): readonly DeviceSourceSample[];
+  measures(
+    gatewayId: string,
+    sourceKey: string,
+    window: Readonly<{ start: number; end: number; parts: number }>,
+  ): readonly DeviceMeasure[];
   erase(): Promise<void>;
 }
 

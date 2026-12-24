@@ -19,7 +19,7 @@ export type ChatSurfaceState = Readonly<{ digest: string }>;
 export type ChatSurfaces<State extends ChatSurfaceState = ChatSurfaceState> =
   Readonly<{
   /**
-   * The observation with its state checked and the view that the server
+   * The observation with its state checked and the commands that the server
    * makes from the state. Null when the state breaks its contract, names
    * another surface instance or browser than the message, or belongs to a
    * surface with no typed state.

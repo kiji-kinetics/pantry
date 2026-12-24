@@ -198,6 +198,22 @@ then reports its usage (`actors/session-goal-usage.ts`).
   Project (`chat_work_unfinished`, `case_work_unfinished`). A person can delete only an
   archived chat. The delete also erases each fork of it.
 
+### What an agent reads of the chats and the projects
+
+An agent reads the chats and the projects of the person who asks (FND-12), with the checks
+of the Portal:
+
+- `chats_read` gives the chats that the person can open, by list or by words of a title.
+- `chat_read` gives one chat: its last 20 messages and older ones in pages, its goal, its
+  readers and its Slack drafts. The page, the live stream and this read ask the same
+  question first: `chatRefusal` (`surfaces/portal/server/chat/open-chat.ts`). A chat that
+  the person may not open now answers as a chat that does not exist.
+- `projects_read` gives the projects, and `project_read` gives one project with its brief,
+  its members, its records and the work filed in it. A record that the person may not see
+  now has no name.
+- The answers belong to the person who asked, so a shared chat or a shared channel does not
+  show them without a decision. A read starts no Case and marks no message as read.
+
 ### Chat expiry (Plan 112)
 
 - The rule is a row of `plan_chat_retention` in the global D1, for each plan: `list_days`
@@ -206,7 +222,7 @@ then reports its usage (`actors/session-goal-usage.ts`).
   `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
   same values again write nothing.
 - The rule follows the plan of the Organisation. Settings › Billing and the agent's
-  `billing_account_read` show it as `plan.chatHistory` (ORG-02). Kiji staff move an
+  `billing_account_read` show it as `plan.chatHistory` (BIL-01). Kiji staff move an
   Organisation to another plan with `PUT /v1/control/operator/organisations/{id}/plan`
   (`support_admin`, `tenancy/plan-move.ts`). The regional row of the Organisation is
   the record, and the rule reads the plan from it; the request also copies the plan and
@@ -245,8 +261,9 @@ then reports its usage (`actors/session-goal-usage.ts`).
   cites it, a started side Case names it, or it waits for an approval that a person
   can still decide; such a Case keeps its journal. A Memory or an Eval cites a Case with
   any revision, also a superseded, rejected or withdrawn one (BRN-01).
-- The erase deletes the activity lines and the decisions of the chat's Case (`activity`
-  and `operation_decision`, FND-12), also when a record keeps the Case. A cold move does the same for the Case that it leaves.
+- The erase deletes the activity lines, the decisions and the event watches of the chat's
+  Case (`activity`, `operation_decision` and `event_watch`, FND-12), also when a record
+  keeps the Case. A cold move does the same for the Case that it leaves.
 - The erase removes the search rows of the chat's Case (`context_projection`, FND-05)
   first, and again in the batch that deletes the chat row, also when a record keeps
   the Case. The text of an erased chat then leaves the context of later turns. The
@@ -369,10 +386,13 @@ commerce feed drain -> OrganisationDO.recordCommerceCues (low stock)
   -> assignment and proposal -> Case outbox -> Slack channel
 ```
 
-| Source     | Event types                                                                                                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commerce` | `payment_failed`, `inventory_shortage`, `inventory_low_stock`, `order_unshipped`, `tracking_stalled`, `delivery_exception`, `cancellation_refund_proposed`, `entity_plane_changed` |
+| Source     | Event types                                   |
+| ---------- | --------------------------------------------- |
+| `commerce` | `inventory_low_stock`, `entity_plane_changed` |
 
+- Each event type has a module that tells it. A rule for another type is refused, and an
+  old one is left out of the snapshot. For a declined payment, a person watches
+  `payment.declined` in a private chat (FND-12).
 - A `cue_subscription` row is one rule: a source and an event type, a Slack scope, a
   debounce time, a maximum for each hour and an action. The enabled rows go to
   `POLICY_KV` as one snapshot (`cue:<organisationId>:latest`). The match reads only this

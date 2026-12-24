@@ -1,3 +1,8 @@
+import {
+  namedFilter,
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import {
   DEVICE_STATIONS,
@@ -171,6 +176,24 @@ export function DevicesRoute(
     );
   }, [historyRead]);
 
+  const all = loaded.kind === "ready" ? loaded.value.devices : [];
+  const selected = all.find((device) => device.deviceId === selectedId) ?? null;
+  useSurfacePlace({
+    page: "devices",
+    search: { words: query, write: setQuery },
+    filter: namedFilter<Filter>(["all", "attention"], "all", filter, setFilter),
+    records: {
+      has: (id) => all.some((device) => device.deviceId === id),
+      open: setSelectedId,
+    },
+  });
+  useSurfaceRecord(
+    "devices",
+    selected === null
+      ? null
+      : { kind: "device", id: selected.deviceId, label: selected.name },
+  );
+
   if (loaded.kind === "loading")
     return <PageSkeleton label={words.page.loading} />;
   if (loaded.kind === "failed")
@@ -191,8 +214,6 @@ export function DevicesRoute(
       (location === "all" || locationOf(device, devices) === location) &&
       (needle === "" || searchText(device).includes(needle)),
   );
-  const selected =
-    devices.find((device) => device.deviceId === selectedId) ?? null;
   const mayAdd = role === "owner" || role === "admin";
   const kinds = kindItems(words);
   const addButton = (

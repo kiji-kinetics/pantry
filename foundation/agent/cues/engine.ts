@@ -55,28 +55,6 @@ type CommerceCueEventBase = Omit<
   source: "commerce";
 };
 
-type CommercePaymentFailedCueEvent = CommerceCueEventBase & {
-  eventType: "payment_failed";
-  payload: {
-    orderId: string;
-    paymentId: string;
-    amountMinor: number;
-    currency: string;
-    reason: string;
-  };
-};
-
-type CommerceInventoryShortageCueEvent = CommerceCueEventBase & {
-  eventType: "inventory_shortage";
-  payload: {
-    orderId: string;
-    sku: string;
-    requested: number;
-    available: number;
-    locationId: string;
-  };
-};
-
 type CommerceInventoryLowStockCueEvent = CommerceCueEventBase & {
   eventType: "inventory_low_stock";
   payload: {
@@ -92,48 +70,6 @@ type CommerceInventoryLowStockCueEvent = CommerceCueEventBase & {
     locationId: string;
   };
 };
-
-type CommerceOrderUnshippedCueEvent = CommerceCueEventBase & {
-  eventType: "order_unshipped";
-  payload: {
-    orderId: string;
-    fulfillmentId: string;
-    expectedBy: number;
-  };
-};
-
-type CommerceTrackingStalledCueEvent = CommerceCueEventBase & {
-  eventType: "tracking_stalled";
-  payload: {
-    orderId: string;
-    shipmentId: string;
-    trackingNumber: string;
-    lastEventAt: number;
-  };
-};
-
-export type CommerceDeliveryExceptionCueEvent = CommerceCueEventBase & {
-  eventType: "delivery_exception";
-  payload: {
-    orderId: string;
-    shipmentId: string;
-    trackingNumber: string;
-    status: string;
-    reason: string;
-  };
-};
-
-export type CommerceCancellationRefundProposedCueEvent =
-  CommerceCueEventBase & {
-    eventType: "cancellation_refund_proposed";
-    payload: {
-      orderId: string;
-      paymentId: string;
-      amountMinor: number;
-      currency: string;
-      reason: string;
-    };
-  };
 
 export type CommerceEntityPlaneCueSelector =
   | {
@@ -167,16 +103,14 @@ export type CommerceEntityPlaneCueEvent = CommerceCueEventBase & {
 };
 
 export type CommerceCueEvent =
-  | CommercePaymentFailedCueEvent
-  | CommerceInventoryShortageCueEvent
-  | CommerceInventoryLowStockCueEvent
-  | CommerceOrderUnshippedCueEvent
-  | CommerceTrackingStalledCueEvent
-  | CommerceDeliveryExceptionCueEvent
-  | CommerceCancellationRefundProposedCueEvent
-  | CommerceEntityPlaneCueEvent;
+  CommerceInventoryLowStockCueEvent | CommerceEntityPlaneCueEvent;
 
 export type CommerceCueEventType = CommerceCueEvent["eventType"];
+/** Each cue that a module of the shop tells. A new kind needs its producer. */
+const COMMERCE_CUE_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "inventory_low_stock",
+  "entity_plane_changed",
+] satisfies readonly CommerceCueEventType[]);
 export type NormalizedCueEvent = CommerceCueEvent;
 export type CueSource = NormalizedCueEvent["source"];
 export type NormalizedCueEventType = NormalizedCueEvent["eventType"];
@@ -355,6 +289,8 @@ export function parseCueSnapshot(
   const subscriptions: TierOneCueSubscription[] = [];
 
   for (const value of raw.subscriptions) {
+    // A stored snapshot can still name a kind that nothing tells any more.
+    if (isRecord(value) && !isCommerceCueEventType(value.eventType)) continue;
     const subscription = parseTierOneCueSubscription(value);
 
     if (!subscription.ok) {
@@ -399,7 +335,7 @@ export async function compileAndStoreCueSnapshot(input: {
  * read, and each shop's run repeats every few minutes. A stale read can skip
  * one write; the next run makes it.
  */
-async function refreshCueSnapshot(input: {
+export async function refreshCueSnapshot(input: {
   db: OrganisationDatabase;
   kv: KVNamespace;
   organisationId: OrganisationId;
@@ -440,9 +376,10 @@ async function compileCueSnapshot(input: {
          enabled
        FROM cue_subscription
        WHERE organisation_id = ? AND enabled = 1
+         AND event_type IN (SELECT value FROM json_each(?))
        ORDER BY subscription_id`,
     )
-    .bind(input.organisationId)
+    .bind(input.organisationId, JSON.stringify([...COMMERCE_CUE_EVENT_TYPES]))
     .all<CueSubscriptionRow>();
   const subscriptions = rows.results.map(parseCueSubscriptionRow);
   const version = subscriptions.reduce(maxSubscriptionVersion, 0);
@@ -452,53 +389,6 @@ async function compileCueSnapshot(input: {
     subscriptions,
     createdAt: input.now,
   };
-}
-
-/**
- * Backfills the commerce low-stock subscription for organisations activated before
- * that cue was added, then refreshes the single compiled snapshot.
- */
-export async function ensureCommerceLowStockCueSnapshot(input: {
-  db: OrganisationDatabase;
-  kv: KVNamespace;
-  organisationId: OrganisationId;
-  now: number;
-}): Promise<CueSnapshot> {
-  const current = await refreshCueSnapshot(input);
-  if (
-    current.subscriptions.some(
-      (subscription) =>
-        subscription.source === "commerce" &&
-        subscription.eventType === "inventory_low_stock",
-    )
-  ) {
-    return current;
-  }
-
-  const inventoryShortage = current.subscriptions.find(
-    (subscription) =>
-      subscription.source === "commerce" &&
-      subscription.eventType === "inventory_shortage",
-  );
-  if (inventoryShortage?.surfaceScope.kind !== "slack") {
-    return current;
-  }
-
-  await writeTierOneCommerceSubscription({
-    db: input.db,
-    organisationId: input.organisationId,
-    subscriptionId: "onboarding-commerce-inventory-low-stock",
-    workspaceId: inventoryShortage.surfaceScope.workspaceId,
-    channelId: inventoryShortage.surfaceScope.channelId,
-    threadKey: inventoryShortage.surfaceScope.threadKey,
-    eventType: "inventory_low_stock",
-    template:
-      "Inventory crossed the stock policy reorder point. Review the item and propose replenishment.",
-    delivery: { kind: "immediate" },
-    debounceMs: 30 * 60 * 1000,
-    maxPerHour: 6,
-  });
-  return compileAndStoreCueSnapshot(input);
 }
 
 export async function writeTierOneCommerceSubscription(input: {
@@ -620,20 +510,8 @@ function renderCommerceCueProposal(
   event: CommerceCueEvent,
 ): string {
   switch (event.eventType) {
-    case "payment_failed":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nPayment: ${event.payload.paymentId}\nAmount: ${formatMinorAmount(event.payload.amountMinor, event.payload.currency)}\nReason: ${event.payload.reason}`;
-    case "inventory_shortage":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nSKU: ${event.payload.sku}\nLocation: ${event.payload.locationId}\nRequested: ${event.payload.requested}\nAvailable: ${event.payload.available}`;
     case "inventory_low_stock":
       return `${subscription.action.template}\nInventory item: ${event.payload.itemName}\nCode: ${event.payload.merchantCode}\nLocation: ${event.payload.locationId}\nAvailable: ${formatQuantity(event.payload.available)}\nReorder point: ${formatQuantity(event.payload.reorderPoint)}`;
-    case "order_unshipped":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nFulfillment: ${event.payload.fulfillmentId}\nExpected by: ${new Date(event.payload.expectedBy).toISOString()}`;
-    case "tracking_stalled":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nShipment: ${event.payload.shipmentId}\nTracking: ${event.payload.trackingNumber}\nLast event: ${new Date(event.payload.lastEventAt).toISOString()}`;
-    case "delivery_exception":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nShipment: ${event.payload.shipmentId}\nTracking: ${event.payload.trackingNumber}\nStatus: ${event.payload.status}\nReason: ${event.payload.reason}`;
-    case "cancellation_refund_proposed":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderId}\nPayment: ${event.payload.paymentId}\nProposed refund: ${formatMinorAmount(event.payload.amountMinor, event.payload.currency)}\nReason: ${event.payload.reason}\nApproval is required before any provider effect.`;
     case "entity_plane_changed":
       return renderCommerceEntityPlaneProposal(subscription, event);
     default:
@@ -668,13 +546,6 @@ function renderCommerceEntityPlaneSelector(
     default:
       return assertNever(selector);
   }
-}
-
-function formatMinorAmount(amountMinor: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountMinor / 100);
 }
 
 function formatQuantity(
@@ -712,23 +583,8 @@ export function parseCommerceCueEvent(
   }
 
   switch (raw.eventType) {
-    case "payment_failed":
-      return parseCommercePaymentFailedCueEvent(raw.payload, common.value);
-    case "inventory_shortage":
-      return parseCommerceInventoryShortageCueEvent(raw.payload, common.value);
     case "inventory_low_stock":
       return parseCommerceInventoryLowStockCueEvent(raw.payload, common.value);
-    case "order_unshipped":
-      return parseCommerceOrderUnshippedCueEvent(raw.payload, common.value);
-    case "tracking_stalled":
-      return parseCommerceTrackingStalledCueEvent(raw.payload, common.value);
-    case "delivery_exception":
-      return parseCommerceDeliveryExceptionCueEvent(raw.payload, common.value);
-    case "cancellation_refund_proposed":
-      return parseCommerceCancellationRefundProposedCueEvent(
-        raw.payload,
-        common.value,
-      );
     case "entity_plane_changed":
       return parseCommerceEntityPlaneCueEvent(raw.payload, common.value);
     default:
@@ -888,74 +744,6 @@ function commerceListEntryCueSelectors(
   ];
 }
 
-function parseCommercePaymentFailedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommercePaymentFailedCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.paymentId) ||
-    !nonNegativeSafeInteger(payload.amountMinor) ||
-    !isNonEmptyString(payload.currency) ||
-    !isNonEmptyString(payload.reason)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "payment_failed",
-      payload: {
-        orderId: payload.orderId,
-        paymentId: payload.paymentId,
-        amountMinor: payload.amountMinor,
-        currency: payload.currency,
-        reason: payload.reason,
-      },
-    },
-  };
-}
-
-function parseCommerceInventoryShortageCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommerceInventoryShortageCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.sku) ||
-    !nonNegativeSafeInteger(payload.requested) ||
-    !nonNegativeSafeInteger(payload.available) ||
-    !isNonEmptyString(payload.locationId)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "inventory_shortage",
-      payload: {
-        orderId: payload.orderId,
-        sku: payload.sku,
-        requested: payload.requested,
-        available: payload.available,
-        locationId: payload.locationId,
-      },
-    },
-  };
-}
-
 function parseCommerceInventoryLowStockCueEvent(
   payload: JsonObject,
   common: ParsedCueEventCommon<"commerce">,
@@ -999,136 +787,6 @@ function parseCommerceInventoryLowStockCueEvent(
         available,
         reorderPoint,
         locationId: payload.locationId,
-      },
-    },
-  };
-}
-
-function parseCommerceOrderUnshippedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommerceOrderUnshippedCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.fulfillmentId) ||
-    !nonNegativeSafeInteger(payload.expectedBy)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "order_unshipped",
-      payload: {
-        orderId: payload.orderId,
-        fulfillmentId: payload.fulfillmentId,
-        expectedBy: payload.expectedBy,
-      },
-    },
-  };
-}
-
-function parseCommerceTrackingStalledCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommerceTrackingStalledCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.shipmentId) ||
-    !isNonEmptyString(payload.trackingNumber) ||
-    !nonNegativeSafeInteger(payload.lastEventAt)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "tracking_stalled",
-      payload: {
-        orderId: payload.orderId,
-        shipmentId: payload.shipmentId,
-        trackingNumber: payload.trackingNumber,
-        lastEventAt: payload.lastEventAt,
-      },
-    },
-  };
-}
-
-function parseCommerceDeliveryExceptionCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommerceDeliveryExceptionCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.shipmentId) ||
-    !isNonEmptyString(payload.trackingNumber) ||
-    !isNonEmptyString(payload.status) ||
-    !isNonEmptyString(payload.reason)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "delivery_exception",
-      payload: {
-        orderId: payload.orderId,
-        shipmentId: payload.shipmentId,
-        trackingNumber: payload.trackingNumber,
-        status: payload.status,
-        reason: payload.reason,
-      },
-    },
-  };
-}
-
-function parseCommerceCancellationRefundProposedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"commerce">,
-): Result<CommerceCancellationRefundProposedCueEvent, CueBoundaryError> {
-  if (
-    !isNonEmptyString(payload.orderId) ||
-    !isNonEmptyString(payload.paymentId) ||
-    !nonNegativeSafeInteger(payload.amountMinor) ||
-    !isNonEmptyString(payload.currency) ||
-    !isNonEmptyString(payload.reason)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      at: common.at,
-      eventType: "cancellation_refund_proposed",
-      payload: {
-        orderId: payload.orderId,
-        paymentId: payload.paymentId,
-        amountMinor: payload.amountMinor,
-        currency: payload.currency,
-        reason: payload.reason,
       },
     },
   };
@@ -1420,20 +1078,13 @@ function parseCueSubscriptionMatch(
   }
 }
 
+/** If a module tells this cue. A rule for any other cue would never run. */
+export function isToldCue(source: string, eventType: string): boolean {
+  return parseCueSubscriptionMatch(source, eventType).ok;
+}
+
 function isCommerceCueEventType(raw: unknown): raw is CommerceCueEventType {
-  switch (raw) {
-    case "payment_failed":
-    case "inventory_shortage":
-    case "inventory_low_stock":
-    case "order_unshipped":
-    case "tracking_stalled":
-    case "delivery_exception":
-    case "cancellation_refund_proposed":
-    case "entity_plane_changed":
-      return true;
-    default:
-      return false;
-  }
+  return typeof raw === "string" && COMMERCE_CUE_EVENT_TYPES.has(raw);
 }
 
 function parseCueDeliveryMode(

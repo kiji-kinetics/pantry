@@ -17,6 +17,7 @@
 // keeps 8% and 10%, 適格, the mill's name and its T-number.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { recipeSaveInput } from "@kiji-kinetics/kitchen-control-api";
 import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
@@ -233,28 +234,30 @@ it(
     const firstInput = recipe?.inputs[0];
     if (recipe === undefined || firstInput === undefined)
       throw new Error("The demo has no recipe");
-    const recipeSaved = await operate(fixture, fixture.author, "recipe.save", {
-      recipeId: recipe.recipeId,
-      expectedRecipeRevision: recipe.revision,
-      name: recipe.name,
-      inputs: recipe.inputs.map((line) =>
-        line === firstInput
-          ? {
-              ...line,
-              quantity: {
-                ...line.quantity,
-                amount: line.quantity.amount + 1,
-              },
-            }
-          : line,
-      ),
-      output:
-        recipe.output.kind === "immediate"
-          ? { kind: "immediate", inventoryItemId: null, yieldQuantity: null }
-          : recipe.output,
-      method: null,
-      flavour: null,
-    });
+    const recipeSaved = await operate(
+      fixture,
+      fixture.author,
+      "recipe.save",
+      recipeSaveInput({
+        expectedRecipeRevision: recipe.revision,
+        recipe: {
+          recipeId: recipe.recipeId,
+          name: recipe.name,
+          inputs: recipe.inputs.map((line) =>
+            line === firstInput
+              ? {
+                  ...line,
+                  quantity: {
+                    ...line.quantity,
+                    amount: line.quantity.amount + 1,
+                  },
+                }
+              : line,
+          ),
+          output: recipe.output,
+        },
+      }),
+    );
     expect(recipeSaved.status, JSON.stringify(recipeSaved.body)).toBe(200);
     await costsPage.sync();
     expect(costsPage.changes).toBe(1);

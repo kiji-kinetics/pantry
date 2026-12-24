@@ -1,8 +1,5 @@
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   parseTerminalAssignment,
-  type PointOfSaleConfiguration,
   type TerminalAssignment,
 } from "@kiji-kinetics/commerce-contracts";
 
@@ -21,7 +18,6 @@ import {
   listIntegrationAccounts,
   type IntegrationAccount,
 } from "@kiji-kinetics/connections/data/integration-account";
-import { listProviderResourcePage } from "@kiji-kinetics/connections/data/provider-resource";
 import {
   activateTerminalAssignment,
   readActiveTerminalAssignment,
@@ -30,14 +26,18 @@ import {
   counterCollectionRefusal,
   retireCounterTerminal,
 } from "../../terminal-retirement";
-import { readTerminalOperations } from "../../data/terminal-operations-readback";
-import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import {
+  readCounterTerminals,
+  readTerminalConfiguration,
+  SQUARE_SANDBOX_TEST_DEVICES,
+  type SquareAccountChoice,
+  type SquareLocationChoice,
+  type TerminalConfiguration,
+} from "../../counter-terminals";
 import {
   parseIntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   resolveCommerceMerchant,
   type CommerceMerchant,
@@ -173,34 +173,6 @@ export function handleTerminalOperationsControlRoute(
   }
 }
 
-/** The counters, with the Square locations that Commerce has linked. */
-async function readTerminalOperationsOf(
-  env: Env,
-  authorized: AuthorizedRequest,
-  now: number,
-) {
-  const merchant = await resolveCommerceMerchant(
-    env,
-    authorized.executionScope,
-    authorized.organisationId,
-  );
-  const accounts =
-    merchant === null
-      ? null
-      : await merchant.client.listPaymentAccounts(merchant.merchantId);
-  const linkedLocationIds = new Set<string>();
-  if (accounts?.ok === true)
-    for (const account of accounts.value.accounts)
-      if (account.provider === "square")
-        linkedLocationIds.add(account.locationId);
-  return readTerminalOperations({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    now,
-    linkedLocationIds,
-  });
-}
-
 async function handleTerminalOperationsRead(
   request: Request,
   env: Env,
@@ -218,216 +190,18 @@ async function handleTerminalOperationsRead(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const operations = await readTerminalOperationsOf(
+  const operations = await readCounterTerminals(
     env,
-    authorized,
+    authorized.executionScope,
     Date.now(),
   );
   const configuration = await readTerminalConfiguration(
     env,
     authorized.executionScope,
   );
-  return configuration.kind === "error"
-    ? configuration.response
+  return configuration.kind === "unavailable"
+    ? controlError("commerce_unavailable", 503)
     : controlJson({ ok: true, terminalOperations: operations, configuration });
-}
-
-type TerminalConfiguration =
-  | Readonly<{ kind: "blocked"; reason: "commerce_system_missing" }>
-  | Readonly<{
-      kind: "ready";
-      merchantId: string;
-      /**
-       * A development organisation binds Sandbox test devices; a production
-       * one pairs physical Terminals.
-       */
-      environment: "development" | "production";
-      pantryLocations: readonly PantryLocationChoice[];
-      squareAccounts: readonly SquareAccountChoice[];
-      testDevices: readonly SandboxTestDevice[];
-    }>
-  | Readonly<{ kind: "error"; response: Response }>;
-
-type SquareAccountChoice = Readonly<{
-  integrationAccountId: string;
-  providerAccountId: string;
-  displayName: string;
-  locations: readonly SquareLocationChoice[];
-}>;
-
-type PantryLocationChoice = Readonly<{
-  pantryLocationId: string;
-  currency: string;
-  supportedItems: readonly Readonly<{
-    variantId: string;
-    maxQuantityPerLine: number;
-  }>[];
-}>;
-
-type SquareLocationChoice = Readonly<{
-  providerLocationId: string;
-  displayName: string;
-  country: string;
-  currency: string;
-}>;
-
-type SandboxTestDevice = Readonly<{
-  testDeviceId: string;
-  label: string;
-  expectedOutcome: "success" | "buyer_cancel" | "timeout";
-}>;
-
-const SQUARE_SANDBOX_TEST_DEVICES: readonly SandboxTestDevice[] = [
-  {
-    testDeviceId: "9fa747a2-25ff-48ee-b078-04381f7c828f",
-    label: "Successful payment",
-    expectedOutcome: "success",
-  },
-  {
-    testDeviceId: "841100b9-ee60-4537-9bcf-e30b2ba5e215",
-    label: "Buyer cancels",
-    expectedOutcome: "buyer_cancel",
-  },
-  {
-    testDeviceId: "0a956d49-619a-4530-8e5e-8eac603ffc5e",
-    label: "Checkout times out",
-    expectedOutcome: "timeout",
-  },
-];
-
-async function readTerminalConfiguration(
-  env: Env,
-  scope: OrganisationExecutionScope,
-): Promise<TerminalConfiguration> {
-  const organisationId = scope.organisationId;
-  const environment = await readOrganisationEnvironment(
-    scope.database,
-    organisationId,
-  );
-  if (environment === null)
-    return { kind: "blocked", reason: "commerce_system_missing" };
-  const binding = await resolveOrganisationCommerceMerchantBinding({
-    db: scope.database,
-    organisationId,
-    environment,
-  });
-  if (!binding.ok)
-    return { kind: "blocked", reason: "commerce_system_missing" };
-  const client = createCommerceClient(env, undefined, {
-    kind: "organisation",
-    organisationId: String(organisationId),
-  });
-  if (client === null) {
-    return {
-      kind: "error",
-      response: controlError("commerce_unavailable", 503),
-    };
-  }
-  const policies = await client.listPointOfSaleConfigurations(
-    binding.value.merchantId,
-  );
-  if (!policies.ok) {
-    return {
-      kind: "error",
-      response: controlError("commerce_unavailable", 503),
-    };
-  }
-  const accounts = await listIntegrationAccounts({
-    db: scope.database,
-    organisationId,
-  });
-  return {
-    kind: "ready",
-    merchantId: binding.value.merchantId,
-    environment,
-    pantryLocations: policies.value.map(pointOfSaleLocation),
-    squareAccounts: await readSquareAccountChoices(
-      scope.database,
-      organisationId,
-      accounts,
-      environment,
-    ),
-    testDevices:
-      environment === "development" ? SQUARE_SANDBOX_TEST_DEVICES : [],
-  };
-}
-
-function pointOfSaleLocation(
-  policy: PointOfSaleConfiguration,
-): PantryLocationChoice {
-  return {
-    pantryLocationId: policy.pantryLocationId,
-    currency: policy.currency,
-    supportedItems: policy.supportedItems,
-  };
-}
-
-async function readSquareAccountChoices(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-  accounts: readonly IntegrationAccount[],
-  environment: "development" | "production",
-): Promise<readonly SquareAccountChoice[]> {
-  const choices: SquareAccountChoice[] = [];
-  for (const account of accounts) {
-    if (
-      account.provider !== "square" ||
-      account.environment !== environment ||
-      account.lifecycle.kind !== "active"
-    )
-      continue;
-    const page = await listProviderResourcePage({
-      db,
-      organisationId,
-      integrationAccountId: account.integrationAccountId,
-      query: "",
-      cursor: null,
-      now: Date.now(),
-    });
-    const locations: SquareLocationChoice[] = [];
-    if (page.ok) {
-      for (const resource of page.value.resources) {
-        const location = squareLocationChoice(resource);
-        if (location !== null) locations.push(location);
-      }
-    }
-    choices.push({
-      integrationAccountId: account.integrationAccountId,
-      providerAccountId: account.providerAccountId,
-      displayName: account.displayName,
-      locations,
-    });
-  }
-  return choices;
-}
-
-function squareLocationChoice(
-  resource: Readonly<{
-    provider_resource_id: string;
-    display_label: string;
-    access_state: "accessible" | "inaccessible";
-    provider_revision: string;
-    resource_kind: string;
-  }>,
-): SquareLocationChoice | null {
-  if (
-    resource.resource_kind !== "payment_location" ||
-    resource.access_state !== "accessible"
-  ) {
-    return null;
-  }
-  const match =
-    /^square-location:[^:]+:([A-Z]{2}):([A-Z]{3}):payments-enabled$/u.exec(
-      resource.provider_revision,
-    );
-  return match === null || match[1] === undefined || match[2] === undefined
-    ? null
-    : {
-        providerLocationId: resource.provider_resource_id,
-        displayName: resource.display_label,
-        country: match[1],
-        currency: match[2],
-      };
 }
 
 async function handleTerminalSandboxConfiguration(
@@ -448,23 +222,21 @@ async function handleTerminalSandboxConfiguration(
   const selection = parseTerminalConfigurationRequest(body.value);
   if (selection === null)
     return controlError("terminal_configuration_invalid", 422);
-  const admitted = await admitUserMutation({
+  const mutation = await beginCounterMutation(
     request,
     env,
     authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/terminal-operations`,
-    operation: "terminal.assignment.configure_sandbox",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
+    body.value,
+    "terminal.assignment.configure_sandbox",
+    "",
+  );
+  if (mutation instanceof Response) return mutation;
   const configuration = await readTerminalConfiguration(
     env,
     authorized.executionScope,
   );
-  if (configuration.kind === "error") return configuration.response;
+  if (configuration.kind === "unavailable")
+    return controlError("commerce_unavailable", 503);
   if (configuration.kind === "blocked") {
     return controlError(configuration.reason, 409);
   }
@@ -523,24 +295,9 @@ async function handleTerminalSandboxConfiguration(
       location,
     )
   ) {
-    const now = Date.now();
-    const responseBody = {
-      ok: true,
-      terminalOperations: await readTerminalOperationsOf(env, authorized, now),
+    return finishWithCounters(request, env, authorized, mutation, {
       configuration,
-    };
-    const recordedMutationReceipt = await recordCommerceMutationReceipt({
-      authorized,
-      identity,
-      scope,
-      boundary,
-      request,
-      responseBody,
-      now,
     });
-    if (!recordedMutationReceipt.ok)
-      return controlError(recordedMutationReceipt.error.code, 409);
-    return controlJson(responseBody);
   }
   const refusal = current.ok
     ? await counterCollectionRefusal(
@@ -573,23 +330,9 @@ async function handleTerminalSandboxConfiguration(
     now,
   });
   if (!activated.ok) return controlError(activated.error.code, 409);
-  const responseBody = {
-    ok: true,
-    terminalOperations: await readTerminalOperationsOf(env, authorized, now),
+  return finishWithCounters(request, env, authorized, mutation, {
     configuration,
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
   });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
 }
 
 function parseTerminalConfigurationRequest(
@@ -1092,16 +835,9 @@ async function assignCounterTarget(
     });
     if (!activated.ok) return controlError(activated.error.code, 409);
   }
-  const responseBody = {
-    ok: true,
-    terminalOperations: await readTerminalOperationsOf(
-      change.env,
-      authorized,
-      now,
-    ),
+  return finishWithCounters(request, change.env, authorized, mutation, {
     configuration: context.configuration,
-  };
-  return finishCounterMutation(request, authorized, mutation, responseBody);
+  });
 }
 
 type CounterMutation = Readonly<{
@@ -1141,6 +877,25 @@ async function beginCounterMutation(
   };
 }
 
+/** The counters after a change, as the answer that a replay also gets. */
+async function finishWithCounters(
+  request: Request,
+  env: Env,
+  authorized: AuthorizedRequest,
+  mutation: CounterMutation,
+  more: Readonly<{ configuration?: TerminalConfiguration }> = {},
+): Promise<Response> {
+  return finishCounterMutation(request, authorized, mutation, {
+    ok: true,
+    terminalOperations: await readCounterTerminals(
+      env,
+      authorized.executionScope,
+      Date.now(),
+    ),
+    ...more,
+  });
+}
+
 async function finishCounterMutation(
   request: Request,
   authorized: AuthorizedRequest,
@@ -1170,7 +925,8 @@ async function pairingContext(
     env,
     authorized.executionScope,
   );
-  if (configuration.kind === "error") return configuration.response;
+  if (configuration.kind === "unavailable")
+    return controlError("commerce_unavailable", 503);
   if (configuration.kind === "blocked")
     return controlError(configuration.reason, 409);
   if (configuration.environment !== "production")
@@ -1338,18 +1094,15 @@ async function handleTerminalRetirement(
   if (!authorized.ok) return authorized.response;
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("terminal_retirement_invalid", 422);
-  const admitted = await admitUserMutation({
+  const mutation = await beginCounterMutation(
     request,
     env,
     authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/terminal-operations/${route.pantryLocationIdRaw}/retirement`,
-    operation: "terminal.assignment.retire",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
+    body.value,
+    "terminal.assignment.retire",
+    `/${route.pantryLocationIdRaw}/retirement`,
+  );
+  if (mutation instanceof Response) return mutation;
 
   const now = Date.now();
   const retired = await retireCounterTerminal({
@@ -1364,22 +1117,7 @@ async function handleTerminalRetirement(
       retired.error.code,
       RETIREMENT_ERROR_STATUS[retired.error.code],
     );
-  const responseBody = {
-    ok: true,
-    terminalOperations: await readTerminalOperationsOf(env, authorized, now),
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
+  return finishWithCounters(request, env, authorized, mutation);
 }
 
 const RETIREMENT_ERROR_STATUS = {

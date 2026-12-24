@@ -8,14 +8,21 @@ import type {
   PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  createAccessGrant,
+  type CreateAccessGrantInput,
+} from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { ConversationId } from "@kiji-kinetics/control-api/ids";
+import { approvalFollowUpOutcome } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
 
+import { OPERATION_REGISTRY } from "../../src/operations";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
-import type { Member } from "./memory-support";
+import { storedConversation, type Member } from "./memory-support";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -133,14 +140,48 @@ export async function allowBySpeaking(
   return { ...answer, phrase };
 }
 
-/** The person allows the newest operation that waits for them. */
+/**
+ * The person allows the newest operation that waits for them, which the agent
+ * asked for in `chat`. The agent then knows the end of it.
+ */
 export async function allowWaitingOperation(
   shop: Shop,
-  person: Pick<Member, "session">,
+  person: Member,
+  chat: ConversationId,
 ): Promise<Answer> {
   const [decision] = await waitingOperations(shop, person);
   if (decision === undefined) throw new Error("No operation waits");
-  return decideOperation(shop, person, decision, "allow");
+  const answer = await decideOperation(shop, person, decision, "allow");
+  await agentKnowsTheEnd(person, chat);
+  return answer;
+}
+
+/**
+ * Waits until the agent answered the turn that tells it the end of a card in
+ * this chat, and the chat is at rest. A turn that fails, or that never
+ * starts, fails the journey here. No turn then runs after the journey.
+ */
+export async function agentKnowsTheEnd(
+  person: Member,
+  chat: ConversationId,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const stored = await storedConversation(person, chat);
+        if (stored === null) return null;
+        const { work, pendingInputs, completedRequests } = stored.conversation;
+        return {
+          work: work.kind,
+          waiting: pendingInputs.length,
+          told: completedRequests.some(
+            (requestId) => approvalFollowUpOutcome(requestId) !== null,
+          ),
+        };
+      },
+      { timeout: 60_000 },
+    )
+    .toEqual({ work: "ready", waiting: 0, told: true });
 }
 
 /** How many lines the activity holds of one caller, by operation and status. */
@@ -150,9 +191,13 @@ export async function activityCounts(
 ): Promise<unknown> {
   const rows = await organisationDatabase(shop.organisationId)
     .prepare(
-      "SELECT operation, status, COUNT(*) AS n FROM activity WHERE organisation_id = ? AND caller = ? AND operation IS NOT NULL GROUP BY operation, status ORDER BY operation, status",
+      "SELECT operation, status, COUNT(*) AS n FROM activity WHERE organisation_id = ? AND caller = ? AND operation IN (SELECT value FROM json_each(?)) GROUP BY operation, status ORDER BY operation, status",
     )
-    .bind(shop.organisationId, caller)
+    .bind(
+      shop.organisationId,
+      caller,
+      JSON.stringify(OPERATION_REGISTRY.list.map(({ id }) => id)),
+    )
     .all();
   return rows.results;
 }
@@ -173,40 +218,99 @@ export async function openDemoShop(
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
 }
 
+type GrantedRole = "owner" | "admin" | "operator";
+
 /** These roles hold the capabilities from now on, as the Access page grants. */
-export async function grantToRoles(
+export function grantToRoles(
   owner: Pick<Member, "organisationId" | "session">,
   capabilities: readonly string[],
-  roles: readonly ("owner" | "admin" | "operator")[] = ["owner", "admin"],
+  roles: readonly GrantedRole[] = ["owner", "admin"],
+): Promise<void> {
+  return grantTargets(
+    owner,
+    capabilities.map((capabilityId) => ({
+      name: capabilityId,
+      target: {
+        kind: "platform_capability",
+        capabilityId,
+        capabilityVersion: 1,
+      },
+    })),
+    roles,
+  );
+}
+
+/**
+ * The agents of these roles read the shop's records of these types from now
+ * on, as after a person allowed the card of the chat.
+ */
+export function allowRecordReads(
+  owner: Pick<Member, "organisationId" | "session">,
+  types: readonly ("order" | "product" | "recipe_revision")[],
+  roles: readonly GrantedRole[],
+): Promise<void> {
+  return grantTargets(
+    owner,
+    [
+      {
+        name: CAPABILITY_KEYS.commerceEntityPlaneContext,
+        target: {
+          kind: "platform_capability",
+          capabilityId: CAPABILITY_KEYS.commerceEntityPlaneContext,
+          capabilityVersion: 1,
+        },
+      },
+      ...types.map((typeId) => ({
+        name: `read_${typeId}`,
+        target: {
+          kind: "commerce_read" as const,
+          capabilityId: CAPABILITY_KEYS.commerceEntityRead,
+          capabilityVersion: 1,
+          scope: {
+            kind: "entity_type" as const,
+            entityTypeId: { origin: "system" as const, typeId },
+          },
+        },
+      })),
+    ],
+    roles,
+  );
+}
+
+async function grantTargets(
+  owner: Pick<Member, "organisationId" | "session">,
+  grants: readonly Readonly<{
+    name: string;
+    target: CreateAccessGrantInput["target"];
+  }>[],
+  roles: readonly GrantedRole[],
 ): Promise<void> {
   const scope = await requireOrganisationExecutionScope(
     env,
     owner.organisationId,
   );
-  for (const capabilityId of capabilities) {
+  for (const capabilityId of new Set(
+    grants.map(({ target }) => target.capabilityId),
+  ))
     await enableCapability(owner.organisationId, owner.session, capabilityId);
+  for (const { name, target } of grants)
     for (const role of roles) {
       const granted = await createAccessGrant({
         db: scope.database,
         organisationId: owner.organisationId,
-        grantId: `grant_operation_${role}_${capabilityId}`,
+        grantId: `grant_operation_${role}_${name}`,
         subject: { kind: "organisation_role", role },
-        target: {
-          kind: "platform_capability",
-          capabilityId,
-          capabilityVersion: 1,
-        },
+        target,
         provenance: {
           kind: "baseline",
           profile: "read_and_propose",
           profileVersion: 1,
-          materializationReceiptId: `receipt_operation_${role}_${capabilityId}`,
+          materializationReceiptId: `receipt_operation_${role}_${name}`,
         },
         now: Date.now(),
       });
       if (!granted.ok) throw new Error(granted.error.code);
     }
-  }
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: owner.organisationId,

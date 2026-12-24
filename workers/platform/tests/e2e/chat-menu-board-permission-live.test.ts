@@ -10,12 +10,13 @@
 //   PANTRY_PI_ACCEPTANCE_API_KEY=<OpenRouter key> \
 //   ./node_modules/.bin/vitest run --config vitest.e2e.config.ts tests/e2e/chat-menu-board-permission-live.test.ts
 import { env } from "cloudflare:workers";
-import { bypass, http, type HttpResponseResolver } from "msw";
+import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { answers, ask, pausedRequest, resumeChat } from "./chat-permission-support";
+import { askLiveModel, OPENROUTER_CHAT, type LiveModelCall } from "./live-model-support";
 import { createConversation, installMemoryFixture, postJson, workKind } from "./memory-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
@@ -30,8 +31,6 @@ declare module "vitest" {
 
 const BOARD = "Window specials";
 const MERCHANT_ID = "merchant_board_permission_live";
-
-type ModelCall = Readonly<{ model: string; tools: readonly string[]; called: readonly string[] }>;
 
 it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
   "lets a real model ask for the menu draft read before it reads a board that is not on screen",
@@ -49,9 +48,13 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
       createdAt: new Date().toISOString(),
     });
     if (!demo.ok) throw new Error(JSON.stringify(demo.error));
-    const calls: ModelCall[] = [];
+    const calls: LiveModelCall[] = [];
     network.use(
-      http.post("https://openrouter.ai/api/v1/chat/completions", forward.bind(null, calls)),
+      http.post(OPENROUTER_CHAT, async ({ request }) => {
+        const { response, call } = await askLiveModel(request);
+        if (call !== null) calls.push(call);
+        return response;
+      }),
     );
 
     // The owner makes a board from the two-column template: a heading with
@@ -118,47 +121,3 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
     };
   },
 );
-
-/** Sends each model request to OpenRouter and records which tools it offered and called. */
-async function forward(
-  calls: ModelCall[],
-  { request }: Parameters<HttpResponseResolver>[0],
-): Promise<Response> {
-  const body = await request.text();
-  const parsed: unknown = JSON.parse(body);
-  const response = await fetch(bypass(request.url, { method: "POST", headers: request.headers, body }));
-  if (!response.ok) throw new Error(`OpenRouter status ${response.status}`);
-  const stream = await response.clone().text();
-  calls.push({
-    model: isRecord(parsed) && typeof parsed.model === "string" ? parsed.model : "",
-    tools: isRecord(parsed) && Array.isArray(parsed.tools)
-      ? parsed.tools.flatMap((tool: unknown) =>
-          isRecord(tool) && isRecord(tool.function) && typeof tool.function.name === "string" ? [tool.function.name] : [])
-      : [],
-    called: calledTools(stream),
-  });
-  return response;
-}
-
-/** The tool names that a streamed answer calls. */
-function calledTools(stream: string): string[] {
-  const names: string[] = [];
-  for (const line of stream.split("\n")) {
-    if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
-    try {
-      const value: unknown = JSON.parse(line.slice(6));
-      const choices = isRecord(value) && Array.isArray(value.choices) ? value.choices : [];
-      for (const choice of choices) {
-        const calls = isRecord(choice) && isRecord(choice.delta) && Array.isArray(choice.delta.tool_calls)
-          ? choice.delta.tool_calls
-          : [];
-        for (const call of calls)
-          if (isRecord(call) && isRecord(call.function) && typeof call.function.name === "string")
-            names.push(call.function.name);
-      }
-    } catch {
-      continue;
-    }
-  }
-  return names;
-}

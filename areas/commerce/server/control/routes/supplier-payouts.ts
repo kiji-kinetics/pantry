@@ -7,7 +7,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
-  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -34,10 +33,7 @@ import {
 import { proposeSupplierPayout } from "../../payouts/supplier-payout-service";
 import { applySupplierPayableCommandWithLexicon } from "../../commerce-wasm";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
-import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
-import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
-import { evaluateFlowLabelSink } from "@kiji-kinetics/authority/policy/index";
-import { supplierPayoutLabel } from "../../payouts/supplier-payout-access";
+import { mayReadSupplierPayouts } from "../../payouts/supplier-payout-access";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
@@ -178,7 +174,7 @@ async function handleSupplierPayouts(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  if (!(await payoutReadAllowed(authorized)))
+  if (!(await mayReadSupplierPayouts(authorized)))
     return controlError("supplier_payout_read_unavailable", 403);
   if (url.searchParams.get("view") === "exceptions") {
     const cursor = url.searchParams.get("after") ?? "0";
@@ -250,7 +246,7 @@ async function handleSupplierPayoutRead(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  if (!(await payoutReadAllowed(authorized)))
+  if (!(await mayReadSupplierPayouts(authorized)))
     return controlError("supplier_payout_read_unavailable", 403);
   const payout = await readSupplierPayout(
     authorized.executionScope.database,
@@ -280,7 +276,7 @@ async function handleSupplierPayoutAudit(
   const cursor = url.searchParams.get("after") ?? "0";
   if (!/^\d+$/u.test(cursor) || !Number.isSafeInteger(Number(cursor)))
     return controlError("audit_cursor_invalid", 422);
-  if (!(await payoutReadAllowed(authorized)))
+  if (!(await mayReadSupplierPayouts(authorized)))
     return controlError("supplier_payout_read_unavailable", 403);
   const payout = await readSupplierPayout(
     authorized.executionScope.database,
@@ -319,45 +315,6 @@ async function handleSupplierPayoutAudit(
   );
   response.headers.set("cache-control", "no-store");
   return response;
-}
-
-/**
- * Whether this person may see supplier payout figures.
- *
- * A Portal read reaches only the person who asks, so a payout read grant to
- * that person or to their role admits it, and the organisation must have
- * enabled payout reads. The route's role says who may open the page; the
- * grant says who may see the figures on it.
- */
-async function payoutReadAllowed(
-  authorized: AuthorizedOrganisationRequest,
-): Promise<boolean> {
-  const db = authorized.executionScope.database;
-  const organisationId = authorized.organisationId;
-  const [authority, grants] = await Promise.all([
-    memberControlAuthority(authorized),
-    listAccessGrants({ db, organisationId, lifecycle: "active" }),
-  ]);
-  if (authority === null || !grants.ok) return false;
-  const selected = selectActiveGrants({
-    organisationId,
-    authority,
-    grants: grants.value,
-  });
-  if (!selected.ok) return false;
-  const label = await supplierPayoutLabel({
-    db,
-    organisationId,
-    grants: selected.value,
-  });
-  return (
-    label !== null &&
-    evaluateFlowLabelSink({
-      flowLabel: label,
-      organisationAuthz: null,
-      sink: { kind: "conversation_delivery", destinationAuthority: authority },
-    }).kind === "allow"
-  );
 }
 
 /**

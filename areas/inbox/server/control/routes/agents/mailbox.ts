@@ -42,8 +42,11 @@ import {
   agentMailboxConnector,
   emailLimitsFromPolicy,
 } from "../../../mail-inbox/agent-mailbox-connector";
-import { readAgentMailboxProjection } from "../../../mail-inbox/agent-mailbox-projection";
-import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox/contract/gmail-inference-eligibility";
+import {
+  agentMailboxWire,
+  readAgentMailboxState,
+} from "../../../mail-inbox/agent-mailbox-projection";
+import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox/gmail-inference-eligibility";
 import { consentToGmailModel } from "../../../mail-inbox/gmail-model-consent";
 import { parseMailboxModelConsentRequest } from "@kiji-kinetics/control-api";
 
@@ -92,14 +95,14 @@ export async function handleAgentMailbox(
     if (!authorized.ok) return authorized.response;
     const accountId = parseIntegrationAccountId(integrationAccountIdRaw);
     if (!accountId.ok) return controlError("agent_mailbox_not_connected", 404);
-    const projection = await readAgentMailboxProjection(
+    const mailbox = await readAgentMailboxState(
       env,
       authorized.executionScope,
       accountId.value,
     );
-    if (projection === null)
+    if (mailbox === null)
       return controlError("agent_mailbox_not_connected", 404);
-    return controlJson({ ok: true, mailbox: projection });
+    return controlJson({ ok: true, mailbox: agentMailboxWire(mailbox) });
   }
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(

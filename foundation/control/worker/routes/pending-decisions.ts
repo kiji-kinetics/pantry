@@ -1,5 +1,5 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { authorizeOrganisationRequest } from "../authorization";
+import { authorizeOrganisationRequest, memberReader } from "../authorization";
 import { controlError, controlJson } from "../http";
 import {
   listPendingDecisions,
@@ -50,7 +50,10 @@ export async function handlePendingDecisionsRoute(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const decisions = await listPendingDecisions(sources, authorized);
+  const decisions = await listPendingDecisions(
+    sources,
+    memberReader(authorized),
+  );
   return decisions === null
     ? controlError("pending_decisions_unavailable", 503)
     : controlJson(decisions);

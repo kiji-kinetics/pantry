@@ -16,6 +16,7 @@ import type {
   AgentOperationsError,
   AgentResponsibilityScope,
 } from "../agent-operations";
+import { isToldCue } from "../../cues/engine";
 import { fail } from "./failure";
 
 export function parseAreaInput(
@@ -475,7 +476,7 @@ export function parseCueBindingInput(
   if (cueSource === null) {
     return invalid("cueSource");
   }
-  if (cueEventType === null) {
+  if (cueEventType === null || !isToldCue(cueSource, cueEventType)) {
     return invalid("cueEventType");
   }
   if (enabled === null) {

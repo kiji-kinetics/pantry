@@ -1,3 +1,5 @@
+import { type PortalPageTab } from "@kiji-kinetics/control-api";
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { DeliveryScheduleAction } from "../../orders/delivery-schedule";
@@ -622,6 +624,7 @@ function renderCommerceGraphRoute(
             mutate: props.mutate,
             presence: props.presence,
             fetcher: props.fetcher,
+            shown: true,
             names: commerceCollectionNames(state.collection),
             intent: boardMoveIntent,
             setIntent: setBoardMoveIntent,
@@ -784,17 +787,45 @@ function CommerceCollectionPanel(
   const [payoutStatus, setPayoutStatus] =
     React.useState<CommercePayoutsTabStatus>({ readable: true, attention: 0 });
   const attention = payoutStatus.attention;
-  if (props.metadata.lists.length === 0 && props.metadata.views.length === 0)
-    return null;
   const payoutsTab = props.payouts !== undefined && payoutStatus.readable;
   const showPayouts = payoutsShown && payoutsTab;
-  const selection = showPayouts ? null : props.selection;
   const choose = chooseCommerceCollection.bind(
     null,
     setPayoutsShown,
     props.selection,
     props.setSelection,
   );
+  const selection = showPayouts ? null : props.selection;
+  const tabs: readonly ViewTab[] = [
+    ...props.metadata.views.map(commerceViewTab.bind(null, selection, choose)),
+    ...unpresentedCommerceLists(props.metadata).map(
+      commerceListTab.bind(null, selection, choose),
+    ),
+    ...(payoutsTab
+      ? [
+          {
+            id: "payouts",
+            label: text.payouts,
+            selected: showPayouts,
+            select: setPayoutsShown.bind(null, true),
+            ...(attention === 0
+              ? {}
+              : { attention: { count: attention, label: text.needAttention } }),
+          },
+        ]
+      : []),
+  ];
+  const open = supplierTabName(tabs.find((tab) => tab.selected)?.id);
+  useSurfacePlace({
+    page: "suppliers",
+    tab: open && {
+      open,
+      show: (name) =>
+        tabs.find((tab) => supplierTabName(tab.id) === name)?.select(),
+    },
+  });
+  if (props.metadata.lists.length === 0 && props.metadata.views.length === 0)
+    return null;
   return (
     <section
       className="commerce-collection"
@@ -804,42 +835,17 @@ function CommerceCollectionPanel(
         {text.views}
       </h3>
       <div className="commerce-collection-bar">
-        <ViewTabs
-          label={text.views}
-          tabs={[
-            ...props.metadata.views.map(
-              commerceViewTab.bind(null, selection, choose),
-            ),
-            ...unpresentedCommerceLists(props.metadata).map(
-              commerceListTab.bind(null, selection, choose),
-            ),
-            ...(payoutsTab
-              ? [
-                  {
-                    id: "payouts",
-                    label: text.payouts,
-                    selected: showPayouts,
-                    select: setPayoutsShown.bind(null, true),
-                    ...(attention === 0
-                      ? {}
-                      : {
-                          attention: {
-                            count: attention,
-                            label: text.needAttention,
-                          },
-                        }),
-                  },
-                ]
-              : []),
-          ]}
-        />
+        <ViewTabs label={text.views} tabs={tabs} />
         {props.actions}
       </div>
       <div hidden={showPayouts}>
         <CommerceCollectionContent
           collection={props.collection}
           resourceHref={props.resourceHref}
-          boardInteraction={props.boardInteraction}
+          boardInteraction={{
+            ...props.boardInteraction,
+            shown: !showPayouts,
+          }}
         />
       </div>
       {/* Mounted while hidden, so the tab's mark reads the payouts too. */}
@@ -848,6 +854,23 @@ function CommerceCollectionPanel(
       )}
     </section>
   );
+}
+
+/** A tab of the page by its view, by its list without a view, or Payouts. */
+function supplierTabName(
+  id: string | undefined,
+): PortalPageTab<"suppliers"> | null {
+  switch (id) {
+    case SUPPLIERS_VIEW_ID:
+    case SUPPLIER_DIRECTORY_LIST_ID:
+      return "suppliers";
+    case REPLENISHMENT_QUEUE_LIST_ID: // Its view has the same id.
+      return "replenishment";
+    case "payouts":
+      return "payouts";
+    default:
+      return null;
+  }
 }
 
 /**
@@ -1336,6 +1359,10 @@ function CommerceEntityTable(
 ): React.ReactNode {
   const [pendingQuery, setPendingQuery] = React.useState(props.queryText);
   const text = useMessages(ENTITY_PLANE_MESSAGES).route;
+  useSurfacePlace({
+    page: props.state.page,
+    search: { words: props.queryText, write: props.setQueryText },
+  });
   const typeId = pageEntityType(props.state.page);
   const model = buildEntityTypeTableModel(props.state.result, {
     origin: "system",

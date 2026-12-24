@@ -27,6 +27,7 @@ import {
   scriptedChat,
   type ScriptedTools,
 } from "./scripted-agent-support";
+import { toolValue } from "./tool-answer-support";
 
 const SCRIPTS: ScriptedTools = {
   READJEV: {
@@ -64,7 +65,9 @@ it(
     // 1. The read asks first. After the allow, the agent gets the same view
     //    that the page shows.
     await scriptedChat(fixture, author, "READJEV");
-    const read = toolValue(lastScriptedOutput(journey, "READJEV"));
+    const read = parseJevFeaturesView(
+      toolValue(lastScriptedOutput(journey, "READJEV")),
+    );
     expect(read).toEqual(await features(fixture, author));
     expect(read).toMatchObject({
       funding: "pantry_platform",
@@ -148,12 +151,6 @@ it(
       expect(name).not.toMatch(/^jev_features_(set|write|enable|disable)/u);
   },
 );
-
-/** The tool's value, which the model receives as JSON inside JSON. */
-function toolValue(raw: string): JevFeaturesView {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return parseJevFeaturesView(JSON.parse(message.output));
-}
 
 async function features(
   fixture: MemoryFixture,

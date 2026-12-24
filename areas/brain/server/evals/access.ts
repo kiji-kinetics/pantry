@@ -18,6 +18,7 @@ import { assertNever, sameJson } from "@kiji-kinetics/std";
 
 import {
   requireActiveOrganisationActorAtPlacement,
+  findActiveConnectorActorAtScope,
   resolveActiveConnectorActorAtPlacement,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
@@ -88,18 +89,20 @@ export async function readEvalViews(
   execution?: OrganisationExecutionScope,
 ): Promise<Result<readonly EvalView[], EvalAccessError>> {
   const viewer = await resolveMemoryViewer(env, scope, execution);
-  if (viewer === null) return failure("eval_unavailable");
+  return viewer === null ? failure("eval_unavailable") : evalViewsOf(viewer);
+}
+
+/** The Evals of a person whose right to read them is already known. */
+export async function evalViewsOf(
+  viewer: MemoryViewer,
+): Promise<Result<readonly EvalView[], EvalAccessError>> {
+  const { organisationId } = viewer.scope;
   const organisation = await organisationActor(viewer);
-  const stored = await organisation.readEvals({
-    organisationId: scope.organisationId,
-  });
+  const stored = await organisation.readEvals({ organisationId });
   if (!stored.ok) return failure("eval_unavailable");
   const review = createReviewMemo();
   const views = await reviewTogether(stored.value, async (serialized) => {
-    const restored = await restoreSerializedEval(
-      scope.organisationId,
-      serialized,
-    );
+    const restored = await restoreSerializedEval(organisationId, serialized);
     // A record that fails verification is withheld like a hidden one.
     return restored !== null &&
       (await viewerMayInspect(viewer, restored, review))
@@ -434,14 +437,29 @@ export async function readEvalRunViews(
   evalId: string,
 ): Promise<Result<readonly EvalRunView[], EvalAccessError>> {
   const viewer = await resolveMemoryViewer(env, scope);
-  if (viewer === null) return failure("eval_unavailable");
+  const read = viewer === null ? null : await readEvalWithRuns(viewer, evalId);
+  return read === null || !read.ok
+    ? failure("eval_unavailable")
+    : { ok: true, value: read.value.runs };
+}
+
+/**
+ * One Eval with its runs, for a person whose right to read is already known.
+ * Null is an Eval that does not exist or that is not theirs to inspect.
+ */
+export async function readEvalWithRuns(
+  viewer: MemoryViewer,
+  evalId: string,
+): Promise<Result<
+  Readonly<{ view: EvalView; runs: readonly EvalRunView[] }>,
+  EvalAccessError
+> | null> {
   const organisation = await organisationActor(viewer);
   const stored = await inspectableEval(viewer, organisation, evalId);
   const subject = stored?.revisions.at(-1)?.subject;
-  if (stored === null || subject === undefined)
-    return failure("eval_unavailable");
+  if (stored === null || subject === undefined) return null;
   const runs: EvalRunView[] = [];
-  const connector = await subjectConnector(viewer, subject);
+  const connector = await findSubjectConnector(viewer, subject);
   if (connector !== null) {
     const progress = await connector.actor.readEvalRunProgress({
       identity: connector.identity,
@@ -462,7 +480,7 @@ export async function readEvalRunViews(
           runs.push(run);
   }
   const results = await organisation.readEvalRunResults({
-    organisationId: scope.organisationId,
+    organisationId: viewer.organisationId,
     evalId,
   });
   if (!results.ok) return failure("eval_unavailable");
@@ -480,7 +498,7 @@ export async function readEvalRunViews(
     )
       runs.push(settled.result);
   }
-  return { ok: true, value: runs };
+  return { ok: true, value: { view: evalView(stored), runs } };
 }
 
 /** True when this person may inspect each candidate Memory a run tries. */
@@ -519,29 +537,46 @@ async function viewerMayReadRun(
 }
 
 /** The Connector of the mailbox agent an Eval tries, or null. */
+/** The mailbox that an Eval tries, for a command that starts or stops a run. */
 async function subjectConnector(
+  viewer: MemoryViewer,
+  subject: EvalContent["subject"],
+) {
+  const identity = subjectConnectorIdentity(viewer, subject);
+  if (identity === null) return null;
+  const actor = await resolveActiveConnectorActorAtPlacement({
+    env: viewer.env,
+    namespace: viewer.env.CONNECTOR,
+    ...identity,
+    placement: viewer.execution.placement,
+    now: Date.now(),
+  });
+  return actor.ok ? { actor: actor.value, identity } : null;
+}
+
+/** The mailbox that an Eval tries, for a read: it creates no mailbox actor. */
+async function findSubjectConnector(
+  viewer: MemoryViewer,
+  subject: EvalContent["subject"],
+) {
+  const identity = subjectConnectorIdentity(viewer, subject);
+  if (identity === null) return null;
+  const actor = await findActiveConnectorActorAtScope({
+    scope: viewer.execution,
+    namespace: viewer.env.CONNECTOR,
+    connectorId: identity.connectorId,
+  });
+  return actor === null ? null : { actor, identity };
+}
+
+function subjectConnectorIdentity(
   viewer: MemoryViewer,
   subject: EvalContent["subject"],
 ) {
   const account = parseIntegrationAccountId(subject.integrationAccountId);
   const connectorId = account.ok ? gmailConnectorId(account.value) : account;
-  if (!connectorId.ok) return null;
-  const actor = await resolveActiveConnectorActorAtPlacement({
-    env: viewer.env,
-    namespace: viewer.env.CONNECTOR,
-    organisationId: viewer.organisationId,
-    connectorId: connectorId.value,
-    placement: viewer.execution.placement,
-    now: Date.now(),
-  });
-  return actor.ok
-    ? {
-        actor: actor.value,
-        identity: {
-          organisationId: viewer.organisationId,
-          connectorId: connectorId.value,
-        },
-      }
+  return connectorId.ok
+    ? { organisationId: viewer.organisationId, connectorId: connectorId.value }
     : null;
 }
 

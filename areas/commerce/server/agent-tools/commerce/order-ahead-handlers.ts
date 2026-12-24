@@ -70,7 +70,7 @@ export async function setOrderAheadForEmbeddedHarness(
     assignment,
     "order",
     "order ahead",
-    orderAheadChangeRole(patch) === "admin" ? "admin" : "staff",
+    orderAheadChangeRole(patch) === "admin" ? "admin" : "operator",
   );
   const sink = {
     kind: "tool_effect" as const,

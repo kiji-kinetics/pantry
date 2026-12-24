@@ -7,7 +7,7 @@ import type {
   PendingOperation,
   PendingPermissionRequest,
 } from "@kiji-kinetics/control-api";
-import type { OrganisationReader } from "./authorization";
+import type { MemberReader } from "./authorization";
 
 /**
  * The stores of the decisions that wait for a person. Each store gives the
@@ -17,23 +17,21 @@ import type { OrganisationReader } from "./authorization";
 export type PendingDecisionSources = Readonly<{
   /** The action ledger of the Organisation actor. Null when it does not answer. */
   governedActions(
-    authorized: OrganisationReader,
+    authorized: MemberReader,
   ): Promise<readonly PendingGovernedAction[] | null>;
   /** The held outputs in regional D1. */
-  heldOutputs(
-    authorized: OrganisationReader,
-  ): Promise<readonly PendingHeldOutput[]>;
+  heldOutputs(authorized: MemberReader): Promise<readonly PendingHeldOutput[]>;
   /** The permission requests in regional D1. */
   permissionRequests(
-    authorized: OrganisationReader,
+    authorized: MemberReader,
   ): Promise<readonly PendingPermissionRequest[]>;
   /** The email proposals that wait for an approval. */
   emailReviews(
-    authorized: OrganisationReader,
+    authorized: MemberReader,
   ): Promise<readonly PendingEmailReview[]>;
   /** The operations that wait for a person (FND-12). */
   operations(
-    authorized: OrganisationReader,
+    authorized: MemberReader,
   ): Promise<readonly PendingOperation[]>;
 }>;
 
@@ -46,7 +44,7 @@ export type PendingDecisionSources = Readonly<{
  */
 export async function listPendingDecisions(
   sources: PendingDecisionSources,
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<PendingDecisionList | null> {
   const [actions, held, permissions, emails, operations] = await Promise.all([
     sources.governedActions(authorized),

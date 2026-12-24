@@ -77,6 +77,7 @@ import {
   menuBoardEdit,
   menuBoardHistory,
   menuBoardRead,
+  menuBoardScreenshot,
   menuBoardStack,
   menuDraftEdit,
   menuDraftRead,
@@ -115,7 +116,7 @@ import {
   booksYearClose,
   booksYearRead,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/year-end";
-import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
+import { billingAccountRead } from "@kiji-kinetics/area-billing/server/agent-tools/billing/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
   bakeProposal,
@@ -164,9 +165,18 @@ import {
   messageLinkRead,
 } from "@kiji-kinetics/agent-tools/messages/messages";
 import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
-import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
-import { pendingDecisionsRead } from "@kiji-kinetics/agent-tools/decisions/decisions";
+import {
+  portalOpenPage,
+  portalScreenRead,
+} from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
+import { pageRead } from "@kiji-kinetics/agent-tools/reads/page-read";
+import { readTools } from "@kiji-kinetics/agent-tools/reads/reads";
+import { READS } from "../reads";
 import { activityRead } from "@kiji-kinetics/agent-tools/activity/activity";
+import {
+  eventWatch,
+  eventWatchStop,
+} from "@kiji-kinetics/agent-tools/activity/event-watch";
 import {
   chatKeep,
   followUp,
@@ -247,6 +257,7 @@ export const TOOLS = [
   menuBoardArchive,
   menuBoardStack,
   menuPriceProposal,
+  menuBoardScreenshot,
   emailDraftRead,
   emailDraftEdit,
   configurationProposal,
@@ -316,13 +327,19 @@ export const TOOLS = [
   ...PASTRY_BENCH_VIEW_TOOLS,
   ...REGISTER_VIEW_TOOLS,
   portalOpenPage,
+  portalScreenRead,
   // The tools that a turn offers by its origin.
   memoryProposal,
   followUp,
   sideCaseProposal,
-  pendingDecisionsRead,
   chatKeep,
+  // The reads of the pages (FND-12): each tool comes from its read, and a
+  // turn finds them with `tool_search`.
+  ...readTools(READS),
+  pageRead,
   activityRead,
+  eventWatch,
+  eventWatchStop,
   // The operations (FND-12): each one of the list has its tool.
   ...operationTools(OPERATIONS),
 ] as const;
@@ -330,6 +347,15 @@ export const TOOLS = [
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);
 
 type Tool = (typeof TOOLS)[number];
+
+/** The name of a tool that the Worker has. */
+export type ToolName = Tool["name"];
+
+/** The capability that a tool needs. Null: the turn gives the tool itself. */
+export function toolPermission(name: string): string | null {
+  const selection = TOOLS.find((tool) => tool.name === name)?.selection;
+  return selection?.kind === "capability" ? selection.capability : null;
+}
 
 type ServicesOf<T> =
   T extends RegisteredTool<string, string, infer Services> ? Services : never;

@@ -1,5 +1,8 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { CONTEXT_CASE_READ_SCOPE } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import {
+  CONTEXT_CASE_READ_SCOPE,
+  SUPPLIER_PAYOUT_READ_SCOPE,
+} from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import {
   CAPABILITY_KEYS,
   EMAIL_MAILBOX_RESOURCE_SCOPE,
@@ -42,6 +45,15 @@ import type {
 
 export const MAX_CODE_MODE_SOURCE_BYTES = 64 * 1024;
 
+/**
+ * The scopes of the capabilities that select no tool. The code that serves
+ * the record checks the grant itself.
+ */
+const SCOPES_WITH_NO_TOOL: ReadonlySet<string> = new Set([
+  CONTEXT_CASE_READ_SCOPE,
+  SUPPLIER_PAYOUT_READ_SCOPE,
+]);
+
 export function harnessCapabilitiesFromCapabilityKeys(
   capabilityKeys: readonly string[],
 ): Result<readonly HarnessCapabilityName[], HarnessResourceScopeError> {
@@ -49,9 +61,7 @@ export function harnessCapabilitiesFromCapabilityKeys(
   const seen = new Set<HarnessCapabilityName>();
   const resourceDerived = new Set<HarnessCapabilityName>();
   for (const scope of capabilityKeys) {
-    if (scope === CONTEXT_CASE_READ_SCOPE) {
-      continue;
-    }
+    if (SCOPES_WITH_NO_TOOL.has(scope)) continue;
     if (scope.startsWith("provider:")) {
       const providerCapability = capabilityFromProviderResourceScope(scope);
       if (providerCapability === null) {

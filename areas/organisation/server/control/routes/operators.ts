@@ -26,8 +26,8 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   lookupOperatorOnboardingCases,
+  isSupportReference,
   readMerchantSupportDiagnostics,
-  resolveControlSupportRole,
   type OperatorOnboardingLookup,
 } from "../../data/onboarding-support";
 import {
@@ -76,6 +76,10 @@ import {
   readJsonRecord,
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
+import {
+  authorizeSupportAdmin,
+  resolveControlSupportRole,
+} from "@kiji-kinetics/control/worker/support-role";
 import {
   activationErrorStatus,
   runtimeAdmissionStatus,
@@ -269,7 +273,7 @@ async function handleMerchantSupport(
   if (!authorized.ok) {
     return authorized.response;
   }
-  if (!/^PANTRY-[A-Za-z0-9-]{16,80}$/u.test(supportReferenceRaw)) {
+  if (!isSupportReference(supportReferenceRaw)) {
     return controlError("support_reference_not_found", 404);
   }
   const diagnostics = await readMerchantSupportDiagnostics({
@@ -1238,31 +1242,6 @@ function parseOperatorOnboardingLookup(
     selected = { kind: candidate.kind, value: normalized };
   }
   return selected;
-}
-
-async function authorizeSupportAdmin(
-  request: Request,
-  env: Env,
-  mutation: boolean,
-): Promise<
-  | {
-      readonly ok: true;
-      readonly userId: ActiveControlSession["userId"];
-    }
-  | { readonly ok: false; readonly response: Response }
-> {
-  const authenticated = mutation
-    ? await authenticateControlMutation(request, env)
-    : await authenticateControlRead(request, env);
-  if (!authenticated.ok) return authenticated;
-
-  const role = await resolveControlSupportRole({
-    db: env.DB,
-    userId: authenticated.value.session.userId,
-  });
-  return role?.kind === "support_admin"
-    ? { ok: true, userId: role.userId }
-    : { ok: false, response: controlError("support_admin_role_required", 403) };
 }
 
 function vaultRootRotationErrorResponse(

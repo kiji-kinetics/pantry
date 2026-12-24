@@ -35,10 +35,15 @@ type YearFiles = Readonly<{
 
 const FILE_NOT_FOUND = { code: "books_file_not_found", status: 404 } as const;
 
-/** The files of a business year of the books, each in Shift_JIS. */
+/**
+ * The files of a business year of the books, each in Shift_JIS. With a
+ * `limit`, the year and the months before it are refused when one of the two
+ * has more entries.
+ */
 async function yearFiles(
   scope: BooksScope,
   year: string,
+  limit?: number,
 ): Promise<BooksResult<YearFiles>> {
   const bound = await bindBooksYear(scope, year);
   if (!bound.ok) return bound;
@@ -66,12 +71,14 @@ async function yearFiles(
         lastMonth: ledgerPreviousMonth(read.firstMonth),
       },
       "posted",
+      limit,
     ),
     readYearEntries(
       ledger,
       booksId,
       { firstMonth: read.firstMonth, lastMonth: read.lastMonth },
       "posted",
+      limit,
     ),
   ]);
   if (!before.ok) return before;
@@ -112,8 +119,9 @@ async function yearFiles(
 export async function readBooksYearFiles(
   scope: BooksScope,
   year: string,
+  limit?: number,
 ): Promise<BooksResult<BooksYearFilesView>> {
-  const files = await yearFiles(scope, year);
+  const files = await yearFiles(scope, year, limit);
   return files.ok ? { ok: true, value: files.value.view } : files;
 }
 

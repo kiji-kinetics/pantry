@@ -134,8 +134,10 @@ a Square problem.
   different problem. A fault or a warning that stands when a person confirms the device
   opens its alert then. When a person revokes a device or its gateway, each open health
   alert of the device ends, and its card says that the device was removed.
+- An alert that is due also wakes the private chats that watch it (`event_watch`, FND-12),
+  with or without an operations channel. The delivery marks of an alert say what is told.
 - `deliverOperationsCard` sends the card to the operations Slack channel through the
-  Connector, which keeps the receipt. No agent turn takes part. A send that fails in the
+  Connector, which keeps the receipt. No agent turn takes part in the card. A send that fails in the
   Actor alarm or at a health report goes again after 60 s, and the Actor arms its alarm
   for the end of a warning's 5 minutes. A send that fails in a route command (confirm,
   revoke, settle) waits for the next alarm of that Actor, at most one day. With no operations
@@ -247,6 +249,25 @@ it holds the capability. No image reaches a model.
 | `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                                                                                                                                      |
 | `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                                                                                                                                               |
 | `device_propose`       | `device.read`        | Proposal | Stages a restriction, a resume or a sensor's new limits (`set_limits`) as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat. New limits are setup of the shop: an admin or the owner confirms them           |
+
+### What an agent reads
+
+An agent and the page route of a read use the reads of FND-12 in
+`areas/devices/server/reads/`. They write nothing.
+
+| Read                         | Lowest role | What it gives                                                                                                                                                    |
+| ---------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_alarms.read`         | Operator    | The alerts that were open at a time of a window (92 days at most), of one device or of all: the kind, the text, and when each one opened and closed              |
+| `device_activity.read`       | Operator    | The changes of one gateway or device in a window (32 days at most), and its measures: the latest value, and the lowest and highest value of 12 parts of a window |
+| `device_alert_settings.read` | Viewer      | The offline delay, whether an offline alert waits for the shop hours, the wait of a warning, and whether cameras may take pictures                               |
+
+- `device_read` gives the devices, their state now and their limits. The reads above do
+  not repeat them.
+- An id that the shop does not have answers `missing`. If the `DeviceFleetActor` does not
+  answer for the measures, the read answers `unavailable`, not an empty list.
+- Each name and each text of a device counts as written outside the Organisation.
+- No read gives a camera picture. `device_snapshot_read` gives its time and its reason,
+  and a person looks at the picture on the Devices page.
 
 ## Contracts
 

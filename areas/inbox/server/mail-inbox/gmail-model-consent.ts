@@ -22,11 +22,11 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   prepareGmailModelConsentAfterReceipt,
   readGmailInferenceEligibility,
-} from "./contract/gmail-inference-eligibility";
+} from "./gmail-inference-eligibility";
 import {
   findGmailModelReview,
   type GmailModelReview,
-} from "./contract/gmail-model-reviews";
+} from "./gmail-model-reviews";
 import { wakeMailboxesAfterModelAcceptance } from "./agent-mailbox-connector";
 
 /**
@@ -171,6 +171,8 @@ function reviewView(review: GmailModelReview): MailboxModelReview {
     name: review.name,
     recipients: review.disclosedRecipients,
     termsUrl: review.evidenceReference,
+    retention: review.retention,
+    accountCondition: review.accountCondition,
     reviewExpiresAt: review.reviewExpiresAt,
   };
 }

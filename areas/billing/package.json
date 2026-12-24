@@ -1,0 +1,43 @@
+{
+  "name": "@kiji-kinetics/area-billing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server/*": {
+      "types": "./server/*.ts",
+      "default": "./server/*.ts"
+    },
+    "./ui/*": {
+      "types": "./ui/*.ts",
+      "default": "./ui/*.ts"
+    },
+    "./ui/features/billing/ai-balance": "./ui/features/billing/ai-balance.tsx",
+    "./ui/features/billing/route": "./ui/features/billing/route.tsx"
+  },
+  "dependencies": {
+    "@kiji-kinetics/actor-runtime": "workspace:*",
+    "@kiji-kinetics/agent": "workspace:*",
+    "@kiji-kinetics/agent-tools": "workspace:*",
+    "@kiji-kinetics/area-billing-contract": "workspace:*",
+    "@kiji-kinetics/area-integrations-contract": "workspace:*",
+    "@kiji-kinetics/authority": "workspace:*",
+    "@kiji-kinetics/control": "workspace:*",
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/conversation": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*",
+    "@kiji-kinetics/tool-handlers": "workspace:*",
+    "@kiji-kinetics/type-utils": "workspace:*",
+    "@kiji-kinetics/ui": "workspace:*",
+    "react": "^19.1.1",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260707.1",
+    "@types/react": "^19.1.12",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}

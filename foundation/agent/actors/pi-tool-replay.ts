@@ -38,6 +38,11 @@ export type PiToolRules = Readonly<{
   modelOnly: boolean;
   /** The schema of the value that a script receives, when the tool has one. */
   structuredOutput: TSchema | undefined;
+  /**
+   * The words that people use for a tool that the agent only finds with
+   * `tool_search`, in each language. Null: a turn can offer the tool itself.
+   */
+  search: string | null;
 }>;
 
 /** The rules of a tool, from the one list of the agent tools. */
@@ -47,6 +52,10 @@ export function piToolRules(registry: ToolRegistry, name: string): PiToolRules {
     replay: piToolReplay(registry, name),
     modelOnly: registered?.modelOnly === true,
     structuredOutput: registered?.structuredOutput,
+    search:
+      registered?.search === undefined
+        ? null
+        : Object.values(registered.search).join(" "),
   };
 }
 

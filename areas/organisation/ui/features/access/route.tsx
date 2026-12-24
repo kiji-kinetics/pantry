@@ -1,7 +1,9 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import { CaseScreenObservations } from "./case-screen-observations";
 import React from "react";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import { pageLink } from "@kiji-kinetics/ui/page-address";
 
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import { AccessCheckPanel } from "./access-check";
@@ -122,10 +124,25 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
   const [reviewedHeldOutput, setReviewedHeldOutput] = React.useState<
     string | null
   >(null);
+  const navigate = useNavigate();
   const loadRevision = React.useRef(0);
   const grantTrigger = React.useRef<HTMLButtonElement | null>(null);
   const initialFileSetupOpened = React.useRef(false);
 
+  useSurfacePlace({
+    page: "access",
+    tab: {
+      open: props.subview === "data_flow" ? "data-flow" : props.subview,
+      show: (tab) => {
+        const link = pageLink(
+          location,
+          props.paths[tab === "data-flow" ? "data_flow" : tab],
+        );
+        void navigate(link.to, { state: link.state });
+      },
+    },
+    selected: props.subview === "data_flow" ? [...selectedSources] : [],
+  });
   React.useEffect(startLoad.bind(null, props, loadRevision, setContent), [
     props.organisationId,
     props.subview,

@@ -3,24 +3,16 @@ import {
   OrganisationExecutionScope,
   type OrganisationPlacementBindings,
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { type UserId } from "@kiji-kinetics/control-api/ids";
+import {
+  parseOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   QuerySource,
   OrganisationQuerySource,
   GlobalQuerySource,
 } from "@kiji-kinetics/tenancy/data/query-source";
-
-type ControlSupportRole =
-  | {
-      readonly kind: "support_agent";
-      readonly userId: UserId;
-    }
-  | {
-      readonly kind: "support_admin";
-      readonly userId: UserId;
-    };
 
 type MerchantSupportDiagnostics = {
   readonly kind: "support_diagnostics";
@@ -134,31 +126,9 @@ type ManifestRow = {
   readonly health: unknown;
 };
 
-export async function resolveControlSupportRole(input: {
-  readonly db: GlobalQuerySource;
-  readonly userId: UserId;
-}): Promise<ControlSupportRole | null> {
-  const row = await input.db
-    .prepare(
-      `SELECT role FROM control_support_role
-     WHERE user_id = ? AND revoked_at IS NULL`,
-    )
-    .bind(input.userId)
-    .first<{ readonly role: unknown }>();
-  switch (row?.role) {
-    case "support_agent":
-      return {
-        kind: "support_agent",
-        userId: input.userId,
-      };
-    case "support_admin":
-      return {
-        kind: "support_admin",
-        userId: input.userId,
-      };
-    default:
-      return null;
-  }
+/** The number that a person reads out to the support of Pantry. */
+export function isSupportReference(raw: string): boolean {
+  return /^PANTRY-[A-Za-z0-9-]{16,80}$/u.test(raw);
 }
 
 export async function readMerchantSupportDiagnostics(input: {
@@ -226,9 +196,13 @@ export async function lookupOperatorOnboardingCases(input: {
     const organisationIds = await lookupOrganisationIds(database, input.lookup);
     for (const rawOrganisationId of organisationIds) {
       const parsedOrganisationId = parseOrganisationId(rawOrganisationId);
-      if (!parsedOrganisationId.ok) throw new Error("operator organisation id is invalid");
+      if (!parsedOrganisationId.ok)
+        throw new Error("operator organisation id is invalid");
       const organisationId = parsedOrganisationId.value;
-      const execution = await OrganisationExecutionScope.resolve(input.env, organisationId);
+      const execution = await OrganisationExecutionScope.resolve(
+        input.env,
+        organisationId,
+      );
       if (!execution.ok) throw new Error(execution.error.code);
       if (execution.value.database !== database) continue;
       const row = await database
@@ -242,7 +216,11 @@ export async function lookupOperatorOnboardingCases(input: {
         .first<OrganisationCaseRow>();
       if (row !== null) {
         cases.push(
-          await buildOperatorCase(database, input.env.DB, parseOrganisationCase(row)),
+          await buildOperatorCase(
+            database,
+            input.env.DB,
+            parseOrganisationCase(row),
+          ),
         );
       }
     }
@@ -511,7 +489,10 @@ function parseOrganisationCase(
     throw new Error("operator organisation environment is invalid");
   }
   return {
-    organisationId: requireString(row.organisationId, "operator organisation id"),
+    organisationId: requireString(
+      row.organisationId,
+      "operator organisation id",
+    ),
     environment,
     lifecycle: requireString(row.lifecycle, "operator organisation lifecycle"),
     configurationVersion: requireNumber(

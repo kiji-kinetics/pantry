@@ -1,3 +1,4 @@
+import { acceptedRevision, openCandidate } from "@kiji-kinetics/control-api";
 import type {
   MemoryContent,
   MemoryEvidence,
@@ -84,26 +85,6 @@ const MESSAGES = defineMessages({
 
 function messages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
-}
-
-/** The revision now in use, when a person accepted one that still stands. */
-export function acceptedRevision(
-  memory: MemoryView,
-): MemoryRevisionView | null {
-  return (
-    memory.revisions.find((revision) => revision.kind === "accepted") ?? null
-  );
-}
-
-/** The candidate waiting for a decision, when the newest revision is one. */
-export function openCandidate(memory: MemoryView): MemoryRevisionView | null {
-  const head = memory.revisions.at(-1);
-  return head?.kind === "candidate" ? head : null;
-}
-
-/** The revision a reader should see first: what is in use, else the newest. */
-export function leadRevision(memory: MemoryView): MemoryRevisionView | null {
-  return acceptedRevision(memory) ?? memory.revisions.at(-1) ?? null;
 }
 
 export function memoryStatuses(
@@ -222,41 +203,6 @@ function calendarDateLabel(day: string): string {
     dateStyle: "medium",
     timeZone: "UTC",
   });
-}
-
-/**
- * When a version was last proposed or decided. An Eval version has the same
- * states, so the Evals of the Knowledge list use it too.
- */
-export function revisionChangedAt(
-  revision: MemoryRevisionState,
-): number | null {
-  switch (revision.kind) {
-    case "candidate":
-      return null;
-    case "accepted":
-      return revision.acceptance.decidedAt;
-    case "rejected":
-      return revision.rejection.decidedAt;
-    case "superseded":
-      return revision.supersession.supersededAt;
-    case "revoked":
-      return revision.revocation.decidedAt;
-    default:
-      return assertNever(revision, "Unexpected value");
-  }
-}
-
-/** The time of the last proposal or decision on a Memory. */
-export function lastChangedAt(memory: MemoryView): number {
-  let latest = 0;
-  for (const revision of memory.revisions)
-    latest = Math.max(
-      latest,
-      revision.proposedAt,
-      revisionChangedAt(revision) ?? 0,
-    );
-  return latest;
 }
 
 /** What the Overview counts. A Memory can be in use and have a candidate. */

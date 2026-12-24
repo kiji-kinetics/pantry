@@ -58,6 +58,7 @@ import {
   mailModelNoticeMailbox,
   mailModelNoticeOfUpdate,
 } from "@kiji-kinetics/area-inbox/server/mail-inbox/contract/mail-model-notice-delivery";
+import { isAiBalanceNotice } from "@kiji-kinetics/area-billing-contract/server/ai-balance-notice";
 import {
   deviceAlertCardBlocks,
   devicesPortalUrl,
@@ -565,7 +566,9 @@ async function noticeCardDeliveryBlocks(
   const requestId = heldNoticeRequestId(deliveryId);
   const budget = isBudgetNoticeDelivery(deliveryId);
   const mailbox = mailModelNoticeMailbox(deliveryId);
-  if (requestId === null && !budget && mailbox === null) return null;
+  const balance = isAiBalanceNotice(deliveryId);
+  if (requestId === null && !budget && mailbox === null && !balance)
+    return null;
   let address: Readonly<{
     organisationHandle: string;
     workspaceHandle: string;
@@ -598,6 +601,17 @@ async function noticeCardDeliveryBlocks(
               address,
               `inbox?settings=${encodeURIComponent(mailbox)}`,
             ),
+          },
+    );
+  if (balance)
+    return noticeCardBlocks(
+      text,
+      address === null
+        ? null
+        : {
+            actionId: "ai_balance_open",
+            label: "Open Billing",
+            url: workspacePortalUrl(env, address, "billing"),
           },
     );
   return budgetCardBlocks(

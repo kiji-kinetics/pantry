@@ -32,6 +32,7 @@
     "./preferences/context": "./preferences/context.tsx",
     "./preferences/language-choice": "./preferences/language-choice.tsx",
     "./reasoning-steps": "./reasoning-steps.tsx",
+    "./segmented-choice": "./segmented-choice.tsx",
     "./select": "./select.tsx",
     "./settings-card": "./settings-card.tsx",
     "./stepper-field": "./stepper-field.tsx",

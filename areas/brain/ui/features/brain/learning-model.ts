@@ -1,3 +1,4 @@
+import { acceptedRevision } from "@kiji-kinetics/control-api";
 import type {
   EvalRunView,
   EvalView,
@@ -11,8 +12,8 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { evalConfigurationVerdict } from "@kiji-kinetics/control-api";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-import { acceptedEval, isRunInProgress } from "./evals-model";
-import { acceptedRevision, evidenceKindLabel, evidenceText } from "./model";
+import { isRunInProgress } from "./evals-model";
+import { evidenceKindLabel, evidenceText } from "./model";
 
 /** The words of the learning flow and of each line of its log. */
 const MESSAGES = defineMessages({
@@ -200,7 +201,8 @@ export function learningFlow(
     memoriesInUse: memories.filter(
       (memory) => acceptedRevision(memory) !== null,
     ).length,
-    evalsInUse: evals.filter((entry) => acceptedEval(entry) !== null).length,
+    evalsInUse: evals.filter((entry) => acceptedRevision(entry) !== null)
+      .length,
   };
 }
 
@@ -344,7 +346,8 @@ export function learningLog(
         });
     }
     const title = shorten(
-      (acceptedEval(entry) ?? entry.revisions.at(-1))?.title ?? words.anEval,
+      (acceptedRevision(entry) ?? entry.revisions.at(-1))?.title ??
+        words.anEval,
     );
     for (const run of runs[entry.evalId] ?? [])
       events.push({

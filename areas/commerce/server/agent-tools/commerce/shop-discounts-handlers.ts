@@ -9,7 +9,7 @@ import { prepareStaffPageWork, readShopSetting } from "./read-support";
 export async function readDiscountsForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ discounts: readonly ShopDiscount[] }>> {
-  const work = await discountWork(context, "staff");
+  const work = await discountWork(context, "operator");
   return readShopSetting(context, work, "discounts", async () => {
     const discounts = await readShopDiscounts(work.context, Date.now());
     return discounts === null ? null : { discounts };
@@ -18,7 +18,7 @@ export async function readDiscountsForEmbeddedHarness(
 
 function discountWork(
   { env, execution, lease, assignment }: SessionToolContext,
-  role: "staff" | "admin",
+  role: "operator" | "admin",
 ): Promise<StaffPageWork> {
   return prepareStaffPageWork(
     env,

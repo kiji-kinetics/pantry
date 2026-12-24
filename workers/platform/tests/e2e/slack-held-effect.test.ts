@@ -39,7 +39,9 @@ import {
   signedSlackRequest,
   slackEnvelope,
   slackSimulator,
+  requireLastToolOutput,
 } from "./slack-journey-support";
+import { toolValue } from "./tool-answer-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -165,10 +167,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
     ),
   );
   const shown = (): string[] => slack.messages.map(readSlackMessageText);
-  const lastOutput = (body: Record<string, unknown>): string => {
-    const text = JSON.stringify(body.input ?? body.messages);
-    return text.slice(-2_000);
-  };
   const accountRefFrom = (body: Record<string, unknown>): string => {
     const match = /integration_ref_[0-9a-f]{64}/u.exec(JSON.stringify(body));
     if (match === null) throw new Error("No Slack account reference");
@@ -192,7 +190,7 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
   const finish =
     (id: string, text: string): Step =>
     (body) => {
-      toolOutputs.push(lastOutput(body));
+      toolOutputs.push(requireLastToolOutput(body));
       return openRouterText(text, `answer_${id}`);
     };
 
@@ -247,7 +245,7 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
         "propose_pass",
       ),
     (body) => {
-      toolOutputs.push(lastOutput(body));
+      toolOutputs.push(requireLastToolOutput(body));
       return openRouterToolCall(
         "slack_message_propose",
         { accountRef: accountRefFrom(body), channel: null, text: DRAFT_TEXT },
@@ -265,7 +263,7 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
   expect(firstCard?.blocks).not.toContain("Review in Portal");
   const drafted = toolOutputs.at(-2) ?? "";
   expect(drafted).not.toContain(STOPPED);
-  expect(drafted).toContain('\\"success\\":true');
+  expect(toolValue(drafted).kind).toBe("proposed");
   expect(toolOutputs.at(-1)).toContain(STOPPED);
   expect((await decide(member, effectRequest, "allow")).status).toBe(200);
 

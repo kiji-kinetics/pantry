@@ -1,25 +1,52 @@
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { resolveActiveConnectorActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   readAgentMailboxBinding,
   readEmailMailboxAccount,
   readMailboxIngressPolicy,
+  type MailboxIngressPolicy,
 } from "../data/email-mailbox";
+import type { EmailRuntimeStatus } from "../actors/connector/email";
+import type { EmailMailboxAccount } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
-import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
+import {
+  resolveIntegrationAccount,
+  type IntegrationAccount,
+} from "@kiji-kinetics/connections/data/integration-account";
 import type { MailboxSetupModel } from "@kiji-kinetics/control-api";
 import { readGmailModelState } from "./gmail-model-consent";
-import {
-  parseConnectorId,
-  type IntegrationAccountId,
-} from "@kiji-kinetics/kernel/ids";
+import { findInboxConnector } from "./agent-mailbox-connector";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 
-export async function readAgentMailboxProjection(
+/** One connected mailbox: its account, its policy and its agent. */
+export type AgentMailboxState = Readonly<{
+  mailbox: EmailMailboxAccount;
+  account: IntegrationAccount;
+  binding: Readonly<{
+    mailboxBindingId: string;
+    currentRevision: number;
+    installationId: string;
+    responsePolicy: "cue_routed";
+  }> | null;
+  policy: MailboxIngressPolicy;
+  runtime: AgentMailboxRuntime;
+  model: MailboxSetupModel;
+}>;
+
+/**
+ * The live processing of a mailbox. `none`: no agent ever worked there.
+ * `unreachable`: the Connector did not answer, and the mailbox still shows.
+ */
+type AgentMailboxRuntime =
+  | Readonly<{ kind: "read"; status: EmailRuntimeStatus }>
+  | Readonly<{ kind: "none" | "unreachable" }>;
+
+/** The state of one mailbox. The Inbox page and the agent's read use it. */
+export async function readAgentMailboxState(
   env: Env,
   scope: OrganisationExecutionScope,
   integrationAccountId: IntegrationAccountId,
-): Promise<Record<string, unknown> | null> {
+): Promise<AgentMailboxState | null> {
   const target = {
     db: scope.database,
     organisationId: scope.organisationId,
@@ -42,21 +69,48 @@ export async function readAgentMailboxProjection(
     readGmailModelState({ env, scope, now: Date.now() }),
   ]);
   return {
-    integration_account_id: integrationAccountId,
-    environment: mailbox.value.environment,
-    observed_address: mailbox.value.observedAddress,
-    address_observed_at: mailbox.value.addressObservedAt,
-    connection_lifecycle: account.value.lifecycle.kind,
+    mailbox: mailbox.value,
+    account: account.value,
     binding: binding.ok
       ? {
-          mailbox_binding_id: binding.value.binding.mailboxBindingId,
-          current_revision: binding.value.binding.currentRevision,
-          installation_id: binding.value.currentRevision.installationId,
-          response_policy: binding.value.currentRevision.responsePolicy,
+          mailboxBindingId: binding.value.binding.mailboxBindingId,
+          currentRevision: binding.value.binding.currentRevision,
+          installationId: binding.value.currentRevision.installationId,
+          responsePolicy: binding.value.currentRevision.responsePolicy,
         }
       : null,
     policy,
     runtime,
+    model,
+  };
+}
+
+/** The mailbox as the control API gives it. */
+export function agentMailboxWire({
+  mailbox,
+  account,
+  binding,
+  policy,
+  runtime,
+  model,
+}: AgentMailboxState): Record<string, unknown> {
+  return {
+    integration_account_id: account.integrationAccountId,
+    environment: mailbox.environment,
+    observed_address: mailbox.observedAddress,
+    address_observed_at: mailbox.addressObservedAt,
+    connection_lifecycle: account.lifecycle.kind,
+    binding:
+      binding === null
+        ? null
+        : {
+            mailbox_binding_id: binding.mailboxBindingId,
+            current_revision: binding.currentRevision,
+            installation_id: binding.installationId,
+            response_policy: binding.responsePolicy,
+          },
+    policy,
+    runtime: runtime.kind === "read" ? runtimeProjection(runtime.status) : null,
     model: modelProjection(model),
   };
 }
@@ -77,32 +131,27 @@ function modelProjection(model: MailboxSetupModel): Record<string, unknown> {
   }
 }
 
-/**
- * Live processing status is best-effort decoration on the durable projection:
- * a Connector that cannot be reached leaves the mailbox visible with
- * runtime null rather than failing the whole read.
- */
 async function readAgentMailboxRuntime(
   env: Env,
   scope: OrganisationExecutionScope,
   integrationAccountId: IntegrationAccountId,
-): Promise<Record<string, unknown> | null> {
-  const connectorId = parseConnectorId(
+): Promise<AgentMailboxRuntime> {
+  const connector = await findInboxConnector(
+    env,
+    scope,
     gmailConnectorIdValue(integrationAccountId),
   );
-  if (!connectorId.ok) return null;
-  // The reservation checks the placement of the request's scope in its own
-  // batch, so the directory is not read again.
-  const connector = await resolveActiveConnectorActorAtScope({
-    scope,
-    namespace: env.CONNECTOR,
-    connectorId: connectorId.value,
-    now: Date.now(),
-  });
-  if (!connector.ok) return null;
-  const inspected = await connector.value.inspectEmailRuntime();
-  if (!inspected.ok || inspected.value === null) return null;
-  const runtime = inspected.value;
+  if (connector === null) return { kind: "none" };
+  const inspected = await connector.stub.inspectEmailRuntime();
+  if (!inspected.ok) return { kind: "unreachable" };
+  return inspected.value === null
+    ? { kind: "none" }
+    : { kind: "read", status: inspected.value };
+}
+
+function runtimeProjection(
+  runtime: EmailRuntimeStatus,
+): Record<string, unknown> {
   return {
     policy_version: runtime.policyVersion,
     processing: runtime.processing,

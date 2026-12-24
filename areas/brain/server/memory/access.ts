@@ -13,7 +13,11 @@ import type {
   MemoryView,
 } from "@kiji-kinetics/control-api";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
-import { assertNever, canonicalJson, parseJsonOrNull } from "@kiji-kinetics/std";
+import {
+  assertNever,
+  canonicalJson,
+  parseJsonOrNull,
+} from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
@@ -126,18 +130,22 @@ export async function readMemoryViews(
   execution?: OrganisationExecutionScope,
 ): Promise<Result<readonly MemoryView[], MemoryAccessError>> {
   const viewer = await resolveMemoryViewer(env, scope, execution);
-  if (viewer === null) return failure("memory_unavailable");
+  return viewer === null
+    ? failure("memory_unavailable")
+    : memoryViewsOf(viewer);
+}
+
+/** The Memories of a person whose right to read them is already known. */
+export async function memoryViewsOf(
+  viewer: MemoryViewer,
+): Promise<Result<readonly MemoryView[], MemoryAccessError>> {
+  const { organisationId } = viewer.scope;
   const organisation = await organisationActor(viewer);
-  const stored = await organisation.readMemories({
-    organisationId: scope.organisationId,
-  });
+  const stored = await organisation.readMemories({ organisationId });
   if (!stored.ok) return failure("memory_unavailable");
   const review = createReviewMemo();
   const views = await reviewTogether(stored.value, async (serialized) => {
-    const memory = await restoreSerializedMemory(
-      scope.organisationId,
-      serialized,
-    );
+    const memory = await restoreSerializedMemory(organisationId, serialized);
     // A record that fails verification is withheld like a hidden one.
     return memory !== null && (await viewerMayInspect(viewer, memory, review))
       ? memoryView(memory)
@@ -628,7 +636,9 @@ export async function resolveMemoryViewer(
   if (authority === null || !policy.ok) return null;
   // The gate of the request, the turn authority and the capability ask the
   // account the same question. This read asks it one time.
-  const accountAccess = organisationAccessOfOneRead(resolved.value.accountAccess);
+  const accountAccess = organisationAccessOfOneRead(
+    resolved.value.accountAccess,
+  );
   const compiled = await compileTurnAuthority({
     db,
     accountAccess,

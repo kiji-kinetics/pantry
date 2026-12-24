@@ -4,7 +4,8 @@ A spec describes what is built, for one subsystem. A plan describes work that is
 built. [Refactor 17](../refactor-17.md) gives the rules and the reasons.
 
 State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). KIT-05
-came on 7 December 2026, BKS-01 on 13 December 2026 and FND-12 on 23 December 2026, so the index lists 36 specs. A
+came on 7 December 2026, BKS-01 on 13 December 2026, FND-12 on 23 December 2026 and BIL-01 on 24 December 2026, so
+the index lists 37 specs. A
 written spec is the reference for its subsystem. 57 source plans and 3 other source
 documents are in `docs/history/`. A plan that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
@@ -20,7 +21,7 @@ Then `node scripts/move-plan-to-history.mjs <plan>` moves each source plan uncha
 
 ```text
 surfaces/     portal · slack · email · whatsapp · webhooks · storefront · shop · voice · docs-site
-areas/        commerce · cafe · kitchen · books · inbox · brain · integrations · devices · organisation
+areas/        commerce · cafe · kitchen · books · inbox · brain · integrations · devices · organisation · billing
 foundation/   std · kernel · contracts · tenancy · actor-runtime · authority · connections
               control · agent-tools · agent · conversation · collaboration · ui · testing
 ```
@@ -53,7 +54,7 @@ each source file its module.
 | FND-09  | [Agent tools and screen context](foundation/09-agent-tools-and-screen-context.md)      | `foundation/`         | Plans 81 and 87                                                                       | Written 2026-11-23 |
 | FND-10  | [Shared drafts](foundation/10-shared-drafts.md)                                        | `foundation/`         | Plans 40 and 40C                                                                      | Written 2026-11-23 |
 | FND-11  | [Contracts](foundation/11-contracts.md)                                                | `foundation/`         | Plan 78                                                                               | Written 2026-11-23 |
-| FND-12  | [Operations](foundation/12-operations.md)                                              | `foundation/`         | Plan 200, wave 1                                                                      | Written 2026-12-23 |
+| FND-12  | [Operations](foundation/12-operations.md)                                              | `foundation/`         | Plan 200, waves 1, 2                                                                  | Written 2026-12-23 |
 | COM-01  | [Commerce domain](areas/commerce/01-commerce-domain.md)                                | `areas/commerce/`     | `history/commerce-domain-architecture.md`, `history/commerce-monorepo.md`, Plan 22    | Written 2026-11-23 |
 | COM-02  | [Commerce engine](areas/commerce/02-commerce-engine.md)                                | `areas/commerce/`     | Plans 76, 76A, 77 and 80                                                              | Written 2026-11-23 |
 | COM-03  | [Providers and the read layer](areas/commerce/03-providers-and-the-read-layer.md)      | `areas/commerce/`     | Plans 9 and 47, Refactor 19                                                           | Written 2026-11-23 |
@@ -72,6 +73,7 @@ each source file its module.
 | DEV-01  | [Devices](areas/devices/01-devices.md)                                                 | `areas/devices/`      | Plan 85                                                                               | Written 2026-11-22 |
 | ORG-01  | [Onboarding and lifecycle](areas/organisation/01-onboarding-and-lifecycle.md)          | `areas/organisation/` | `architecture/onboarding.md`, `history/organisation-setup-flow.md`                    | Written 2026-11-23 |
 | ORG-02  | [Jev from Kiji](areas/organisation/02-jev-from-kiji.md)                                | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
+| BIL-01  | [Billing](areas/billing/01-billing.md)                                                 | `areas/billing/`      | Plan 95 step 6, split from ORG-02                                                     | Written 2026-12-24 |
 | PRT-01  | [The Portal](surfaces/portal/01-portal.md)                                             | `surfaces/portal/`    | Plan 21, `history/portal-ui-inventory.md`, `style-guide.md`                           | Written 2026-11-23 |
 | VOX-01  | [Voice control](surfaces/voice/01-voice-control.md)                                    | `surfaces/voice/`     | Plans 82 and 82C, the voice handover                                                  | Written 2026-11-23 |
 | ENG-01  | [Decision log](engineering/01-decision-log.md)                                         | `engineering/`        | Plan 3                                                                                | Written 2026-11-23 |

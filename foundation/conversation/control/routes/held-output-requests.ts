@@ -10,7 +10,6 @@ import {
   type PendingHeldOutput,
 } from "@kiji-kinetics/control-api";
 
-import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { capabilityDefinitionById } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { readChatControlAuthority } from "../../chat/information-flow";
@@ -31,8 +30,8 @@ import { policyLevel } from "@kiji-kinetics/authority/policy/information-flow/la
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import {
   authorizeOrganisationRequest,
-  type AuthorizedOrganisationRequest,
-  type OrganisationReader,
+  memberReader,
+  type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
@@ -94,9 +93,10 @@ export async function handleHeldOutputRequestRoute(
       false,
     );
     if (!authorized.ok) return authorized.response;
-    const stored = await readDecidable(env, authorized, route.requestId);
+    const reader = memberReader(authorized);
+    const stored = await readDecidable(env, reader, route.requestId);
     if (stored === null) return controlError("held_output_not_found", 404);
-    const view = await heldOutputView(env, authorized, stored);
+    const view = await heldOutputView(env, reader, stored);
     return view === null
       ? controlError("held_output_unavailable", 503)
       : controlJson(view);
@@ -136,7 +136,7 @@ export async function decideHeldOutput(
     true,
   );
   if (!authorized.ok) return authorized.response;
-  const stored = await readDecidable(env, authorized, call.id);
+  const stored = await readDecidable(env, memberReader(authorized), call.id);
   if (stored === null) return controlError("held_output_not_found", 404);
   const now = Date.now();
   let decided = stored;
@@ -165,7 +165,7 @@ export async function decideHeldOutput(
 /** The held answers that wait for this member, for the pending list. */
 export async function heldOutputSummaries(
   env: Env,
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<readonly HeldOutputSummary[]> {
   const now = Date.now();
   const pending = await listPendingHeldOutputRequests(
@@ -195,7 +195,7 @@ export async function heldOutputSummaries(
 /** The held answers that wait for this member, as entries of the one read. */
 export async function pendingHeldOutputs(
   env: Env,
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<readonly PendingHeldOutput[]> {
   const summaries = await heldOutputSummaries(env, authorized);
   return summaries.map((summary) => ({
@@ -207,7 +207,7 @@ export async function pendingHeldOutputs(
 
 async function readDecidable(
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  authorized: MemberReader,
   requestId: string,
 ): Promise<HeldOutputRequest | null> {
   const stored = await readHeldOutputRequest(
@@ -224,12 +224,13 @@ async function readDecidable(
 
 async function memberViewer(
   env: Env,
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<MemberViewer | null> {
-  const scope = authenticatedConversationScope(
-    authorized.organisationId,
-    authorized.authenticated.session,
-  );
+  const scope = {
+    organisationId: authorized.organisationId,
+    userId: authorized.membership.userId,
+    accountAuthority: authorized.accountAuthority,
+  };
   const authority = await readChatControlAuthority(
     authorized.executionScope.database,
     scope,
@@ -254,7 +255,7 @@ async function restoredLabel(
 
 async function mayDecide(
   viewer: MemberViewer,
-  authorized: OrganisationReader,
+  authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<boolean> {
   const label = await restoredLabel(stored);
@@ -272,7 +273,7 @@ async function mayDecide(
 
 async function heldOutputView(
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<HeldOutputView | null> {
   const label = await restoredLabel(stored);
@@ -334,7 +335,7 @@ function effectLabel(stored: HeldOutputRequest): string | null {
  * the chat opens its prompt. Null for a Slack thread.
  */
 async function chatConversationId(
-  authorized: OrganisationReader,
+  authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<string | null> {
   if (stored.effect === null || stored.requestAuthority.kind !== "control")
@@ -351,7 +352,7 @@ async function chatConversationId(
  * provider's adapter wrote it whole (`#kitchen`), so a page adds no sign.
  */
 async function destinationName(
-  authorized: OrganisationReader,
+  authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<string | null> {
   if (stored.channelId === null) return null;

@@ -4,6 +4,12 @@ import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, type SessionId } from "@kiji-kinetics/kernel/ids";
 import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  createPlatformUseMeter,
+  PLATFORM_MODEL_BALANCE_USED_UP,
+  platformModelUse,
+  type ModelUseSource,
+} from "../../models/platform-model-use";
 import { MODEL_EXIT_COLO_HEADER } from "../../model-exit/protocol";
 import { modelProviderFetch } from "../../model-exit/provider-fetch";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -36,26 +42,43 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
   readonly scope: OrganisationExecutionScope;
   readonly sessionId: SessionId;
   readonly modelRoute: ModelRoute;
+  readonly source: ModelUseSource;
 }): Promise<
   Result<
     EmbeddedHarnessModelRouteLease,
-    { readonly code: "embedded_harness_model_authority_unavailable" }
+    {
+      readonly code:
+        | "embedded_harness_model_authority_unavailable"
+        | typeof PLATFORM_MODEL_BALANCE_USED_UP;
+    }
   >
 > {
-  if (!(await input.scope.isActive())) {
+  const platformKey =
+    input.modelRoute.keySource === "platform" &&
+    input.modelRoute.provider === "openai-compatible";
+  const [active, admission] = await Promise.all([
+    input.scope.isActive(),
+    platformKey ? admitPlatformUse(input.env, input.scope) : null,
+  ]);
+  if (!active || admission === "unavailable") {
     return {
       ok: false,
       error: { code: "embedded_harness_model_authority_unavailable" },
     };
   }
-  if (
-    input.modelRoute.keySource === "platform" &&
-    input.modelRoute.provider === "openai-compatible"
-  ) {
+  if (admission === "used_up")
+    return { ok: false, error: { code: PLATFORM_MODEL_BALANCE_USED_UP } };
+  if (platformKey) {
     return {
       ok: true,
       value: {
         kind: "platform_api_key",
+        use: createPlatformUseMeter({
+          env: input.env,
+          scope: input.scope,
+          model: input.modelRoute.model,
+          source: input.source,
+        }),
         resolveModelApiKey: resolveEmbeddedSessionModelApiKey.bind(
           null,
           input.env,
@@ -229,6 +252,28 @@ const API_KEY_LEASE_KIND = {
   >
 >;
 
+/**
+ * Asks billing if the Organisation may use the key of Kiji. Without an answer
+ * the run does not start, as with any other authority that does not answer.
+ */
+async function admitPlatformUse(
+  env: Env,
+  scope: OrganisationExecutionScope,
+): Promise<"admitted" | "used_up" | "unavailable"> {
+  try {
+    return (await platformModelUse.use().admit({ env, scope }))
+      ? "admitted"
+      : "used_up";
+  } catch (error) {
+    traceWarn("session.platform_model_use_not_admitted", {
+      requestId: newRequestId(),
+      organisation_id: scope.organisationId,
+      reason: errorMessage(error),
+    });
+    return "unavailable";
+  }
+}
+
 async function resolveEmbeddedSessionModelApiKey(
   env: Env,
   authority: {
@@ -318,6 +363,7 @@ export function authorizedTransientModelLease(
     case "platform_api_key":
       return {
         kind: lease.kind,
+        use: lease.use,
         resolveModelApiKey: authorizedTransientModelKey.bind(
           null,
           lease.resolveModelApiKey,

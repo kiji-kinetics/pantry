@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { ChevronLeft, ChevronRight, Redo2, Undo2 } from "lucide-react";
 import {
@@ -314,6 +315,17 @@ function ShopHoursEditor(
     setDayShown(date);
     setEditing(null);
   };
+  const showView = (next: "week" | "day"): void =>
+    showDay(
+      next === "week"
+        ? null
+        : (dayShown ?? (dates.includes(today) ? today : weekStart)),
+    );
+  const viewShown = dayShown === null ? "week" : "day";
+  useSurfacePlace({
+    page: "shop-hours",
+    tab: { open: viewShown, show: showView },
+  });
   const moveWeek = (start: string, day: string | null): void => {
     setWeekStart(start);
     showDay(day);
@@ -354,18 +366,12 @@ function ShopHoursEditor(
       <div className="shop-hours-bar">
         <SegmentedChoice
           label={messages.view}
-          value={dayShown === null ? "week" : "day"}
+          value={viewShown}
           options={[
             { value: "week", label: messages.week },
             { value: "day", label: messages.day },
           ]}
-          onChange={(next) =>
-            showDay(
-              next === "week"
-                ? null
-                : (dayShown ?? (dates.includes(today) ? today : weekStart)),
-            )
-          }
+          onChange={showView}
         />
         <span className="shop-hours-weeks">
           <button
@@ -535,6 +541,7 @@ function ShopHoursEditor(
       />
       {props.location}
       <LeaveGuard
+        page="shop-hours"
         unsaved={() => unsaved}
         title={messages.leaveTitle}
         detail={messages.leaveDetail}

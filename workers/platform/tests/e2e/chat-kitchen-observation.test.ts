@@ -1,6 +1,6 @@
-// Plan 87 J4: the Kitchen sends its current view on the v2 screen
-// envelope. The view is the observation's state, the server makes the view
-// that the model reads, and a message keeps one screen part.
+// Plan 87 J4: the Kitchen sends its state on the v2 screen envelope, for its
+// commands. The server checks the state, the prompt names the tool that reads
+// the workspace, and a message keeps one screen part.
 import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -38,14 +38,14 @@ const BROWSER = "browser-j4";
 
 /**
  * Plan 87 J4. A Kitchen message carries one observation whose state is the
- * Kitchen's current view, captured by the Portal's own Kitchen code. The
- * model reads the Kitchen view and a short page summary that the server
- * made from that state. A state that names another surface session is
+ * Kitchen's current state, captured by the Portal's own Kitchen code. The
+ * model learns that the person is on the Kitchen and which tool reads the
+ * workspace, and gets no state. A state that names another surface session is
  * refused. A chat shared with a Project leaves the Kitchen out, as every
  * page that not every member may open.
  */
 it(
-  "carries the Kitchen view on the v2 screen envelope",
+  "carries the Kitchen state on the v2 screen envelope, and keeps it out of the prompt",
   { timeout: 300_000 },
   async ({ task }: TestContext): Promise<void> => {
     const { author, reviewer, route, paths } = await installMemoryFixture();
@@ -75,16 +75,14 @@ it(
     expect(privateInput).toContain(
       "The current request carries Workflow simulator from the operator's screen",
     );
-    expect(privateInput).toContain("Kitchen view");
-    expect(privateInput).toContain("Open view");
-    // The Kitchen block reads the state, with the digest that the server made.
-    expect(privateInput).toContain(context.surfaceSessionId);
-    expect(privateInput).toContain(kitchen.digest);
+    // The agent asks the browser for the workspace when the request needs it.
+    expect(privateInput).toContain("read it with bakery_surface_inspect");
+    expect(privateInput).not.toContain(context.surfaceSessionId);
+    expect(privateInput).not.toContain(kitchen.digest);
     const storedPrivate = await latestUserParts(author, privateChat);
     expect(screenPartKinds(storedPrivate)).toEqual(["surface_observation"]);
     const storedObservation = storedPrivate.find(isObservationPart);
     expect(storedObservation?.observation.state).toEqual(context);
-    expect(storedObservation?.observation.view[0]?.title).toBe("Kitchen view");
     // The observation lists what the agent may do on the Kitchen now.
     expect(storedObservation?.observation.commands).toEqual(
       context.supportedCommands,

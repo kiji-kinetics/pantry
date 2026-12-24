@@ -1,13 +1,11 @@
+import { utcMonth } from "@kiji-kinetics/std";
 import type { JevAllowance } from "@kiji-kinetics/control-api/portal/jev-features";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   JEV_MONTHLY_ALLOWANCE_MICROUSD,
   type TypeSafeUsageLimits,
 } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
-import {
-  readMonthlyPantryTypeSafeCost,
-  typeSafeMonth,
-} from "@kiji-kinetics/agent/typesafe/usage-store";
+import { readMonthlyPantryTypeSafeCost } from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Daily limits of Related Cases when the Jev switch turns it on. They stay
@@ -37,7 +35,7 @@ export function jevAllowanceView(
   return {
     usedMicrousd: used,
     limitMicrousd: JEV_MONTHLY_ALLOWANCE_MICROUSD,
-    resetsAt: typeSafeMonth(now).next,
+    resetsAt: utcMonth(now).next,
     reached:
       used + SMALLEST_RESERVATION_MICROUSD > JEV_MONTHLY_ALLOWANCE_MICROUSD,
   };

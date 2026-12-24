@@ -1,3 +1,4 @@
+import { CostsPagePlace } from "./costs-page-place";
 import React from "react";
 import { ArrowUpRight, ChevronRight, PanelRight, Zap } from "lucide-react";
 import { Link } from "react-router";
@@ -1200,6 +1201,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.lotsOpen === true &&
       selectedSupplyItem !== null &&
       state.tab === "supplies";
+    const shownSupplies = new Set(filteredSupplies.map((item) => item.id));
     this.pageView.snapshot = {
       state,
       projected,
@@ -1211,7 +1213,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       actuals: actualsCalculation,
       actualsRows: filteredActualsRows,
       forecast: forecastCalculation,
-      supplies: filteredSupplies,
+      supplies: effectiveOverview.items.filter((item) =>
+        shownSupplies.has(item.id),
+      ),
     };
 
     const actualShelfText =
@@ -1319,6 +1323,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
     return (
       <div ref={this.surfaceRef} className="costs-sheet-page">
+        <CostsPagePlace
+          state={state}
+          sections={sections}
+          filters={!oneRecipe}
+          draft={this.pageView.snapshot.unsaved}
+          product={showDrawer || oneRecipe ? selectedProduct : null}
+          supply={showLotsDrawer ? selectedSupplyItem : null}
+          show={(tab) => this.selectTab(tab)}
+          change={(next) => this.setState({ ...state, ...next })}
+        />
         <SheetPointers
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}

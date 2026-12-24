@@ -62,6 +62,7 @@ export async function prepareTransientReceiptRead(
       ...input,
       harnessInstructions: RECEIPT_READ_INSTRUCTIONS,
       recordImages: [input.receipt],
+      work: "receipt",
       readKind: "books_receipt_read_v1",
     },
     reauthorizeReceiptRead.bind(null, host.env, input),

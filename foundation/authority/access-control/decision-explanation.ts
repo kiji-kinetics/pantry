@@ -80,7 +80,7 @@ type ExplanationInput = Readonly<{
   scope: OrganisationExecutionScope;
   env: Env;
   organisationId: OrganisationId;
-  requesterMembership: ActiveOrganisationMembership;
+  requesterMembership: Pick<ActiveOrganisationMembership, "personId" | "role">;
   question: AccessDecisionQuestion;
   now: number;
 }>;

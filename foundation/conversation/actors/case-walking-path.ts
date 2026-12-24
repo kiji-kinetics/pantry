@@ -55,6 +55,7 @@ import {
   type ConnectorCaseTurnStreamResult,
 } from "./case-turn-stream";
 import { parseSessionTurnInputDigest } from "@kiji-kinetics/agent/actors/agent-session-turn-input-digest";
+import { PLATFORM_MODEL_BALANCE_USED_UP } from "@kiji-kinetics/agent/models/platform-model-use";
 import { serializeContextBundle } from "@kiji-kinetics/agent/actors/actor-journal/parsers";
 import type {
   InitializedCaseSessionCommit,
@@ -1474,16 +1475,12 @@ async function runOngoingSessionTurn(
           }
         : failure(binding.error.code);
     }
-    if (completed.error.code === "budget_exhausted") {
-      const settled = await settleOngoingBudgetExhaustion(
-        input,
-        assignment,
-        assignmentStartId,
-        completed.error.exhaustion,
-      );
-      if (!settled.ok) return settled;
-    }
-    return sessionTurnFailure(completed.error, assignment.budget);
+    return failOngoingTurn(
+      input,
+      assignment,
+      assignmentStartId,
+      completed.error,
+    );
   }
   const streamInput = ongoingCaseStreamInput(input);
   if (!streamInput.ok) return streamInput;
@@ -1495,22 +1492,19 @@ async function runOngoingSessionTurn(
   if (!streamed.ok) {
     if (
       streamed.error.code === "budget_exhausted" ||
+      streamed.error.code === PLATFORM_MODEL_BALANCE_USED_UP ||
       streamed.error.code === "session_turn_not_found" ||
       streamed.error.code === "embedded_harness_turn_failed_with_usage" ||
       streamed.error.code === "embedded_harness_model_usage_missing"
     ) {
       const completed = await completedPromise;
       if (!completed.ok) {
-        if (completed.error.code === "budget_exhausted") {
-          const settled = await settleOngoingBudgetExhaustion(
-            input,
-            assignment,
-            assignmentStartId,
-            completed.error.exhaustion,
-          );
-          if (!settled.ok) return settled;
-        }
-        return sessionTurnFailure(completed.error, assignment.budget);
+        return failOngoingTurn(
+          input,
+          assignment,
+          assignmentStartId,
+          completed.error,
+        );
       }
     }
     const streamError = `session_stream:${streamed.error.code}`;
@@ -1526,16 +1520,12 @@ async function runOngoingSessionTurn(
   }
   const completed = await completedPromise;
   if (!completed.ok) {
-    if (completed.error.code === "budget_exhausted") {
-      const settled = await settleOngoingBudgetExhaustion(
-        input,
-        assignment,
-        assignmentStartId,
-        completed.error.exhaustion,
-      );
-      if (!settled.ok) return settled;
-    }
-    return sessionTurnFailure(completed.error, assignment.budget);
+    return failOngoingTurn(
+      input,
+      assignment,
+      assignmentStartId,
+      completed.error,
+    );
   }
   if (streamed.value.canonicalMessage !== completed.value.finalMessage) {
     return failure("session_stream_message_mismatch");
@@ -1778,6 +1768,32 @@ async function releaseCaseStream(
     input.env,
   );
   return decision.ok ? "allow" : "deny";
+}
+
+/**
+ * The failure of a turn. A turn that a limit stopped settles its assignment
+ * first, because no retry can end it. The next message can start a new turn.
+ */
+async function failOngoingTurn(
+  input: OngoingCaseTurnInput,
+  assignment: CaseAssignment,
+  assignmentStartId: Parameters<typeof settleOngoingBudgetExhaustion>[2],
+  error: CanonicalEmbeddedHarnessTextTurnError,
+): Promise<Result<never, CaseWalkingPathError>> {
+  const settled =
+    error.code === "budget_exhausted"
+      ? await settleOngoingBudgetExhaustion(
+          input,
+          assignment,
+          assignmentStartId,
+          error.exhaustion,
+        )
+      : error.code === PLATFORM_MODEL_BALANCE_USED_UP
+        ? await settleOngoingSessionFailure(input, assignment, error.code)
+        : null;
+  return settled === null || settled.ok
+    ? sessionTurnFailure(error, assignment.budget)
+    : settled;
 }
 
 async function settleOngoingBudgetExhaustion(

@@ -702,3 +702,11 @@ CREATE TABLE market_indicator_history (
   sample_count INTEGER NOT NULL CHECK (sample_count > 0),
   PRIMARY KEY (indicator_id, week_start)
 ) STRICT;
+
+-- One trial of Kiji AI for each person who owns shops (BIL-01). The row stays
+-- when its shop is deleted, so the person gets no second trial.
+CREATE TABLE kiji_ai_trial (
+  user_id TEXT PRIMARY KEY REFERENCES app_user (user_id),
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  given_at INTEGER NOT NULL CHECK (given_at > 0)
+) STRICT;

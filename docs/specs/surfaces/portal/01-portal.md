@@ -274,7 +274,8 @@ kinds come in this order.
    Payments page (`…/commerce/failed-payments`), because a declined Kiji Checkout
    payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
    no payment row. When a count could not be read, one row with no action says so: a
-   failed read does not look like a day with no problem.
+   failed read does not look like a day with no problem. The last row is for the owner and
+   an admin: the Kiji AI balance is low or used up (BIL-01). It opens Billing.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
@@ -812,7 +813,7 @@ The Portal owns no domain lifecycle and no provider effect.
 | -------------------------------------- | ---------------------------------------------------------------------------- |
 | FND-03, FND-06, FND-07                 | The chat conversation; sign-in, roles and approvals; information-flow labels |
 | FND-09, FND-10, FND-11                 | Agent tools and screen context; shared drafts; the contract packages         |
-| ORG-01, ORG-02, INT-01                 | Onboarding, members and lifecycle; Jev and its billing; connectors           |
+| ORG-01, ORG-02, BIL-01, INT-01         | Onboarding, members and lifecycle; Jev; billing; connectors                  |
 | COM-01 to COM-05, Plan 90              | The Commerce pages and their records; the Register                           |
 | CAFE-01, KIT-01 to KIT-05              | Menus, boards and the order queue; the Kitchen pages                         |
 | INB-01, BRN-01, DEV-01, VOX-01, ENG-02 | The Inbox, Brain, Devices, voice control and repository lints                |
