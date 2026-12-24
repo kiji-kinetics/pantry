@@ -4,9 +4,14 @@ import {
   type BillingView,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
+  parseAiUseView,
+  type AiUseView,
+} from "@kiji-kinetics/control-api/portal/ai-use";
+import {
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
+import { readOnPage } from "@kiji-kinetics/control/portal/page-read";
 
 /** The control API answered without the billing state or the Stripe address. */
 export class BillingUnavailableError extends Error {
@@ -49,4 +54,18 @@ export async function openBillingPayment(
   if (!isRecord(raw) || raw.ok !== true || typeof raw.url !== "string")
     throw new BillingUnavailableError();
   return raw.url;
+}
+
+/** The use of Kiji AI in a month: of the shop, or of the member who asks. */
+export function readAiUse(
+  organisationId: string,
+  month: "this" | "last",
+  signal: AbortSignal,
+): Promise<AiUseView> {
+  return readOnPage(
+    organisationId,
+    { id: "ai_use.read", input: { month } },
+    parseAiUseView,
+    signal,
+  );
 }

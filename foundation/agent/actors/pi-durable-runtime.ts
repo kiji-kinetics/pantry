@@ -285,7 +285,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       return {
         ok: true,
         value: {
-          complete: this.complete.bind(this),
+          complete: this.finish.bind(this),
           cancel: this.cancel.bind(this),
           steer: this.steer.bind(this),
           stopAtNextStep: this.stopAtNextStep.bind(this),
@@ -886,6 +886,15 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     if (context !== null && usage.totalTokens > 0)
       this.modelUsage.latestContext = contextUsage(usage.totalTokens, context);
     this.saveUsage();
+    const lease = this.input.modelRouteLease;
+    // A provider that refused the call did no work.
+    if (lease.kind === "platform_api_key" && usage.totalTokens > 0)
+      lease.use.record({
+        newInput: usage.input,
+        cachedInput: usage.cacheRead,
+        cacheWrite: usage.cacheWrite,
+        output: usage.output,
+      });
   }
   private saveUsage(): void {
     if (this.input.persistence.kind === "actor") {
@@ -894,6 +903,17 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         this.input.turnLease,
         this.modelUsage,
       );
+    }
+  }
+  /** The end of the turn, with the use of Kiji AI stored. */
+  private async finish(): Promise<
+    Result<EmbeddedHarnessTurnResult, EmbeddedHarnessTurnError>
+  > {
+    try {
+      return await this.complete();
+    } finally {
+      const lease = this.input.modelRouteLease;
+      if (lease.kind === "platform_api_key") await lease.use.settled();
     }
   }
   private async complete(): Promise<

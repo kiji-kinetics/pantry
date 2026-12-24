@@ -1,0 +1,96 @@
+import type { AiWork } from "@kiji-kinetics/control-api/portal/ai-use";
+import type { PlatformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
+
+/**
+ * The use of Kiji AI in the SQLite of the Organisation Actor: one row for each
+ * run of a turn. A row names no text of the turn. It keeps the member, the
+ * Case, the kind of work, the model, the tokens and what they cost Kiji.
+ */
+
+/** Called inside the owning Actor's synchronous schema transaction. */
+export function createAiUseSchema(sql: SqlStorage): void {
+  sql.exec(`CREATE TABLE IF NOT EXISTS ai_use (
+    run_id TEXT PRIMARY KEY,
+    turn_id TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    person_id TEXT,
+    work TEXT NOT NULL,
+    model TEXT NOT NULL,
+    calls INTEGER NOT NULL CHECK (calls > 0),
+    new_input_tokens INTEGER NOT NULL CHECK (new_input_tokens >= 0),
+    cached_input_tokens INTEGER NOT NULL CHECK (cached_input_tokens >= 0),
+    cache_write_tokens INTEGER NOT NULL CHECK (cache_write_tokens >= 0),
+    output_tokens INTEGER NOT NULL CHECK (output_tokens >= 0),
+    cost_microusd INTEGER NOT NULL CHECK (cost_microusd >= 0),
+    started_at INTEGER NOT NULL
+  ) WITHOUT ROWID`);
+  sql.exec("CREATE INDEX IF NOT EXISTS ai_use_started ON ai_use (started_at)");
+}
+
+/**
+ * Stores the use of a run so far. Each count holds the whole run, so only a
+ * count with more calls changes the row. The first count sets its time.
+ */
+export function writeAiUse(
+  sql: SqlStorage,
+  use: PlatformModelUse,
+  costMicrousd: number,
+  now: number,
+): void {
+  sql.exec(
+    `INSERT INTO ai_use (run_id, turn_id, case_id, person_id, work, model, calls,
+       new_input_tokens, cached_input_tokens, cache_write_tokens, output_tokens,
+       cost_microusd, started_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (run_id) DO UPDATE SET
+       calls = excluded.calls,
+       new_input_tokens = excluded.new_input_tokens,
+       cached_input_tokens = excluded.cached_input_tokens,
+       cache_write_tokens = excluded.cache_write_tokens,
+       output_tokens = excluded.output_tokens,
+       cost_microusd = excluded.cost_microusd
+     WHERE excluded.calls > ai_use.calls`,
+    use.runId,
+    use.turnId,
+    use.caseId,
+    use.personId,
+    use.work,
+    use.model,
+    use.calls,
+    use.tokens.newInput,
+    use.tokens.cachedInput,
+    use.tokens.cacheWrite,
+    use.tokens.output,
+    costMicrousd,
+    now,
+  );
+}
+
+/** The use of one member in one Case for one kind of work. */
+export type AiUseSum = Readonly<{
+  personId: string | null;
+  caseId: string;
+  work: AiWork;
+  /** The turns. A turn that started again is one answer. */
+  answers: number;
+  costMicrousd: number;
+}>;
+
+/** The sums of a time window, for one member or, with null, for all. */
+export function readAiUseSums(
+  sql: SqlStorage,
+  window: Readonly<{ start: number; end: number; personId: string | null }>,
+): readonly AiUseSum[] {
+  return sql
+    .exec<AiUseSum>(
+      `SELECT person_id AS personId, case_id AS caseId, work,
+         COUNT(DISTINCT turn_id) AS answers, SUM(cost_microusd) AS costMicrousd
+       FROM ai_use
+       WHERE started_at >= ? AND started_at < ? AND (?3 IS NULL OR person_id = ?3)
+       GROUP BY person_id, case_id, work`,
+      window.start,
+      window.end,
+      window.personId,
+    )
+    .toArray();
+}

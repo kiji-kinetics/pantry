@@ -281,6 +281,7 @@ export function admittedSessionModelRoute(
     case "platform_api_key":
       return {
         kind: route.kind,
+        use: route.use,
         resolveModelApiKey: releaseModelKeyUnderAdmission.bind(
           null,
           authority,

@@ -99,6 +99,32 @@ export function SettingsAmount(
   );
 }
 
+type SettingsShare = Readonly<{
+  id: string;
+  name: string;
+  /** The part of the whole, from 0 to 100. */
+  percent: number;
+  /** The words beside the name, such as the percentage. */
+  amount: string;
+}>;
+
+/** The parts of a whole, each with its name, its words and a bar. */
+export function SettingsShares(
+  props: Readonly<{ label: string; parts: readonly SettingsShare[] }>,
+): React.ReactElement {
+  return (
+    <ul className="pantry-settings-shares" aria-label={props.label}>
+      {props.parts.map((part) => (
+        <li key={part.id}>
+          <span>{part.name}</span>
+          <span>{part.amount}</span>
+          <LevelBar share={part.percent / 100} mark={null} tone="accent" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * One setting: its name and what it does at the start, its control at the
  * end, and its details below.

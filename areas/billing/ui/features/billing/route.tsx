@@ -19,6 +19,7 @@ import {
 } from "@kiji-kinetics/ui/settings-card";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { AiUse } from "./ai-use";
 import {
   BillingUnavailableError,
   openBillingPayment,
@@ -28,7 +29,8 @@ import { planName } from "@kiji-kinetics/area-billing-contract/ui/plan-name";
 
 const MESSAGES = defineMessages({
   en: {
-    ownerOrAdminOnly: "Only the owner or an admin can see billing.",
+    ownerOrAdminOnly:
+      "Only the owner or an admin can see the plan and the payment.",
     loading: "Loading billing…",
     changePaidUse: "Change paid use in Jev",
     notOpen:
@@ -74,7 +76,8 @@ const MESSAGES = defineMessages({
     },
   },
   ja: {
-    ownerOrAdminOnly: "請求を見られるのは、オーナーと管理者だけです。",
+    ownerOrAdminOnly:
+      "プランと支払いを見られるのは、オーナーと管理者だけです。",
     loading: "請求を読み込んでいます…",
     changePaidUse: "Jev で有料利用を変更",
     notOpen:
@@ -127,11 +130,11 @@ type BillingMessages = (typeof MESSAGES)["en"];
 
 /**
  * Settings › Billing (Plan 95 step 6): the plan with its chat history (Plan
- * 112), the payment state, the free and paid Jev use of the month and the
- * spending limit. The owner opens
- * Stripe Checkout with "Set up payment" and the Stripe Customer Portal with
- * "Manage payment". Pantry shows no card form and keeps no card data. The
- * owner and an admin read the page.
+ * 112), the payment state, the use of Kiji AI, the free and paid Jev use of
+ * the month and the spending limit. The owner opens Stripe Checkout with "Set
+ * up payment" and the Stripe Customer Portal with "Manage payment". Pantry
+ * shows no card form and keeps no card data. The owner and an admin read the
+ * page. Another member reads their own use of Kiji AI.
  */
 type LoadState =
   | Readonly<{ kind: "loading" }>
@@ -170,7 +173,12 @@ export function BillingRoute(props: {
   }, [reload]);
 
   if (!canRead)
-    return <p className="pantry-settings-muted">{messages.ownerOrAdminOnly}</p>;
+    return (
+      <div className="pantry-settings-page">
+        <p className="pantry-settings-muted">{messages.ownerOrAdminOnly}</p>
+        <AiUse organisationId={organisationId} of="you" />
+      </div>
+    );
   if (load.kind === "loading")
     return (
       <p className="pantry-settings-muted" role="status">
@@ -193,6 +201,7 @@ export function BillingRoute(props: {
         view={view}
         isOwner={props.isOwner}
       />
+      <AiUse organisationId={organisationId} of="organisation" />
       <SettingsGroup title={messages.jevUse}>
         <SettingsCard>
           <SettingsFacts

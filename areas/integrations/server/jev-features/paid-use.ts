@@ -1,3 +1,4 @@
+import { utcMonth } from "@kiji-kinetics/std";
 import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -7,10 +8,7 @@ import {
   type OrganisationPlan,
 } from "@kiji-kinetics/tenancy/plans";
 import type { TypeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
-import {
-  typeSafeMonth,
-  type TypeSafePurpose,
-} from "@kiji-kinetics/agent/typesafe/usage-store";
+import { type TypeSafePurpose } from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Plan 88 section 4 and Plan 95 step 6: paid Jev use above the free use of
@@ -253,7 +251,7 @@ export function readJevPaidSpendMinor(
   organisationId: OrganisationId,
   now: number,
 ): number {
-  const month = typeSafeMonth(now);
+  const month = utcMonth(now);
   return jevMonthChargeMinor(
     readMonthlyPantryJevTokens(sql, organisationId, month.start, month.next),
   );
@@ -272,7 +270,7 @@ export const admitJevPaidUse: TypeSafePaidUse = (sql, call) => {
   if (!paid.enabled) return { ok: false, error: "allowance_reached" };
   if (readJevPaymentAccount(sql, call.organisationId).paymentState !== "active")
     return { ok: false, error: "paid_use_unfunded" };
-  const month = typeSafeMonth(call.now);
+  const month = utcMonth(call.now);
   const chargeMinor = jevMonthChargeMinor(
     readMonthlyPantryJevTokens(
       sql,

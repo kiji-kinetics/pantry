@@ -185,7 +185,7 @@ async function member(
 
 /** A control request of one person: a read when `body` is null. */
 export function post(
-  user: Member,
+  user: Pick<Member, "session">,
   path: string,
   body: unknown,
 ): Promise<Response> {
@@ -193,7 +193,7 @@ export function post(
 }
 
 export async function postJson(
-  user: Member,
+  user: Pick<Member, "session">,
   path: string,
   body: unknown,
 ): Promise<Readonly<{ status: number; body: unknown }>> {

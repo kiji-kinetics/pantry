@@ -346,6 +346,32 @@ export async function controlSend(
   body: Blob,
   headers: Readonly<Record<string, string>>,
 ): Promise<unknown> {
+  return postOnce(path, body, headers);
+}
+
+/**
+ * A read whose question is a JSON body, so it goes as a POST. It changes
+ * nothing, so the shared reads stay.
+ */
+export async function controlQuery(
+  path: string,
+  question: unknown,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  return postOnce(
+    path,
+    JSON.stringify(question),
+    { "content-type": "application/json" },
+    signal,
+  );
+}
+
+async function postOnce(
+  path: string,
+  body: Blob | string,
+  headers: Readonly<Record<string, string>>,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   return responseJson(
     await fetch(path, {
@@ -355,6 +381,7 @@ export async function controlSend(
         ...(csrf === null ? {} : { "x-pantry-csrf": csrf }),
       },
       body,
+      signal,
     }),
   );
 }

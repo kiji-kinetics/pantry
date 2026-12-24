@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
+import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
@@ -122,9 +123,41 @@ function billingView(): BillingView {
   };
 }
 
+/** `?case=used` has no answer in the month. Another member sees their own. */
+function aiUseView(): AiUseView {
+  const answers = used ? 0 : admin ? 4 : 1;
+  const whole = { answers, sharePercent: 100 };
+  const list = <Part,>(parts: readonly Part[]) => ({
+    list: used ? [] : parts,
+    more: false,
+  });
+  return {
+    start: "2026-12-01T00:00:00.000Z",
+    end: "2027-01-01T00:00:00.000Z",
+    of: admin ? "organisation" : "you",
+    answers,
+    work: list(
+      admin
+        ? [
+            { work: "chat" as const, answers: 3, sharePercent: 100 },
+            { work: "whatsapp" as const, answers: 1, sharePercent: 0 },
+          ]
+        : [{ work: "chat" as const, ...whole }],
+    ),
+    members: list([
+      { kind: "former_member" as const, personId: null, name: null, ...whole },
+    ]),
+    projects: list([
+      { kind: "closed" as const, projectId: null, name: null, ...whole },
+    ]),
+  };
+}
+
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const path = String(input);
+  if (path.endsWith("/reads/ai_use.read"))
+    return Response.json({ ok: true, view: aiUseView() });
   if (/\/billing(\/(checkout|portal))?$/u.test(path)) {
     await new Promise((resolve) => setTimeout(resolve, 400));
     if (init?.method !== "POST")

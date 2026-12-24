@@ -1,3 +1,4 @@
+import { utcMonth } from "@kiji-kinetics/std";
 import { assertRequiredColumns } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
@@ -46,17 +47,6 @@ export function readDailyTypeSafeUsage(
   return row;
 }
 
-/** The first millisecond of the UTC month of `now`, and of the month after it. */
-export function typeSafeMonth(
-  now: number,
-): Readonly<{ start: number; next: number }> {
-  const date = new Date(now);
-  return {
-    start: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1),
-    next: Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
-  };
-}
-
 /**
  * The TypeSafe cost of Pantry's key this UTC month, across every Jev feature
  * (Plan 88 section 3). A settled call counts its measured cost; a call with no
@@ -67,7 +57,7 @@ export function readMonthlyPantryTypeSafeCost(
   organisationId: OrganisationId,
   now: number,
 ): number {
-  const month = typeSafeMonth(now);
+  const month = utcMonth(now);
   const row = sql
     .exec<{ cost: number }>(
       `SELECT COALESCE(SUM(CASE

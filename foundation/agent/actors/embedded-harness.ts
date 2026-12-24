@@ -1,3 +1,4 @@
+import type { PlatformUseMeter } from "../models/platform-model-use";
 import type { GoalModelCallControl } from "./goal-model-calls";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
 import type {
@@ -191,6 +192,8 @@ export type { HarnessCodeModeSandbox, HarnessNativeCodeMode };
 export type EmbeddedHarnessModelRouteLease =
   | {
       readonly kind: "platform_api_key";
+      /** Kiji pays for this key, so each run counts its use (BIL-01). */
+      readonly use: PlatformUseMeter;
       resolveModelApiKey(): Promise<string>;
     }
   | {

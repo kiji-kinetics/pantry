@@ -1,4 +1,9 @@
-import { backoffDelay, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import {
+  backoffDelay,
+  canonicalJson,
+  sha256Hex,
+  utcMonth,
+} from "@kiji-kinetics/std";
 import {
   sendStripeJevMeterEvent,
   stripeBillingConfig,
@@ -15,10 +20,7 @@ import {
   readJevPaymentAccount,
   type JevPaidFeature,
 } from "./paid-use";
-import {
-  typeSafeMonth,
-  type TypeSafePurpose,
-} from "@kiji-kinetics/agent/typesafe/usage-store";
+import { type TypeSafePurpose } from "@kiji-kinetics/agent/typesafe/usage-store";
 
 /**
  * Plan 88 section 3: each closed UTC hour of Jev use on Pantry's key becomes one
@@ -272,7 +274,7 @@ function paidTokensOfHour(
   organisationId: OrganisationId,
   hour: PendingHour,
 ): number {
-  const month = typeSafeMonth(hour.hour_start);
+  const month = utcMonth(hour.hour_start);
   const before =
     sql
       .exec<{ tokens: number }>(

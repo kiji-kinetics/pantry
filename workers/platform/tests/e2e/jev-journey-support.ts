@@ -10,9 +10,8 @@ import {
   parseJevFeaturesView,
   type JevFeaturesView,
 } from "@kiji-kinetics/control-api/portal/jev-features";
-import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { encodeBase64Url, isRecord, utcMonth } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   bootstrapOrganisation,
@@ -52,7 +51,7 @@ export function seedTokenUse(
   _actor: unknown,
   state: DurableObjectState,
 ): void {
-  const at = Math.max(typeSafeMonth(Date.now()).start, Date.now() - 5_000);
+  const at = Math.max(utcMonth(Date.now()).start, Date.now() - 5_000);
   state.storage.sql.exec(
     `INSERT INTO typesafe_evaluation (
       organisation_id, purpose, evaluation_id, request_digest, policy_revision, funding,

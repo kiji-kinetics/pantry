@@ -4,6 +4,10 @@ import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, type SessionId } from "@kiji-kinetics/kernel/ids";
 import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  createPlatformUseMeter,
+  type ModelUseSource,
+} from "../../models/platform-model-use";
 import { MODEL_EXIT_COLO_HEADER } from "../../model-exit/protocol";
 import { modelProviderFetch } from "../../model-exit/provider-fetch";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -36,6 +40,7 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
   readonly scope: OrganisationExecutionScope;
   readonly sessionId: SessionId;
   readonly modelRoute: ModelRoute;
+  readonly source: ModelUseSource;
 }): Promise<
   Result<
     EmbeddedHarnessModelRouteLease,
@@ -56,6 +61,12 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
       ok: true,
       value: {
         kind: "platform_api_key",
+        use: createPlatformUseMeter({
+          env: input.env,
+          scope: input.scope,
+          model: input.modelRoute.model,
+          source: input.source,
+        }),
         resolveModelApiKey: resolveEmbeddedSessionModelApiKey.bind(
           null,
           input.env,
@@ -318,6 +329,7 @@ export function authorizedTransientModelLease(
     case "platform_api_key":
       return {
         kind: lease.kind,
+        use: lease.use,
         resolveModelApiKey: authorizedTransientModelKey.bind(
           null,
           lease.resolveModelApiKey,

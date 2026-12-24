@@ -1,3 +1,4 @@
+import { TEST_MODEL_USE_SOURCE } from "../fixtures/plan25-turn";
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
@@ -17,6 +18,7 @@ import { FakeGemini, type GeminiAnswer } from "./gemini-support";
 import { joinMember } from "./memory-support";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
+import { readOnPage } from "./read-journey-support";
 import { connectorOf, readReceipt } from "./slack-follow-up-support";
 import {
   ORGANISATION_ID,
@@ -157,6 +159,17 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ]);
   expect(gemini.requestKeys).toEqual([FIRST_KEY, FIRST_KEY, FIRST_KEY]);
 
+  // The shop's own key pays for these answers, so Pantry counts none of them.
+  const aiUse = async (): Promise<unknown> =>
+    (
+      await readOnPage(
+        { organisationId: ORGANISATION_ID, session: admin },
+        "ai_use.read",
+        { month: "this" },
+      )
+    ).body;
+  expect(await aiUse()).toMatchObject({ view: { answers: 0 } });
+
   // The admin changes the AI account to Kiji AI. Pantry removes the key.
   expect(
     await changeAiAccount(admin, ORGANISATION_ID, "key-removal-to-kiji-ai", {
@@ -174,6 +187,7 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     scope,
     sessionId: sessionId.value,
     modelRoute: keyRoute.value,
+    source: TEST_MODEL_USE_SOURCE,
   });
   if (!lease.ok) throw new Error(lease.error.code);
   await expect(lease.value.resolveModelApiKey()).rejects.toThrow(
@@ -248,6 +262,13 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ]);
   expect(gemini.requestKeys.slice(3)).toEqual([SECOND_KEY, SECOND_KEY]);
   expect(kijiAi).toHaveLength(1);
+  // The one answer of Kiji AI is the only use that Billing shows.
+  expect(await aiUse()).toMatchObject({
+    view: {
+      answers: 1,
+      work: { list: [{ work: "slack", answers: 1, sharePercent: 100 }] },
+    },
+  });
 
   Object.assign(test.task.meta, {
     modelKeyRemoval: {

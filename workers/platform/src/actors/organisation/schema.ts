@@ -11,6 +11,7 @@ import { createCaseContextCollectionEvidenceSchema } from "@kiji-kinetics/agent/
 import { createTypeSafeConnectionSchema } from "@kiji-kinetics/agent/typesafe/connection";
 import { createJevScreenRelevanceSchema } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
 import { createJevUsageRecordSchema } from "@kiji-kinetics/area-integrations/server/jev-features/usage-records";
+import { createAiUseSchema } from "@kiji-kinetics/area-billing/server/meter/ai-use-store";
 import { createJevPaidUseSchema } from "@kiji-kinetics/area-integrations/server/jev-features/paid-use";
 import { createCaseContextCollectionRelationshipSchema } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 
@@ -46,6 +47,7 @@ export function createOrganisationSchema(storage: DurableObjectStorage): void {
   transaction(createJevScreenRelevanceSchema.bind(null, sql));
   transaction(createJevUsageRecordSchema.bind(null, sql));
   transaction(createJevPaidUseSchema.bind(null, sql));
+  transaction(createAiUseSchema.bind(null, sql));
   transaction(createMailEvaluationSchema.bind(null, sql));
   transaction(createCaseContextCollectionRelationshipSchema.bind(null, sql));
   transaction(createCaseContextCollectionEvidenceSchema.bind(null, sql));

@@ -91,6 +91,39 @@
   padding-block-end: 6px;
 }
 
+/* A choice of short words does not fill the card. */
+.pantry-settings-facts .pantry-segmented {
+  max-inline-size: 280px;
+}
+
+/* The parts of a whole: the name and its words on one line, the bar below. */
+.pantry-settings-shares {
+  display: grid;
+  gap: 14px;
+  max-inline-size: 420px;
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+}
+
+.pantry-settings-shares li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+}
+
+.pantry-settings-shares li > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.pantry-settings-shares li > :nth-child(2) {
+  color: var(--ink-2);
+}
+
+.pantry-settings-shares .pantry-level-bar {
+  grid-column: 1 / -1;
+}
+
 .pantry-settings-muted {
   color: var(--ink-2);
 }

@@ -6,6 +6,7 @@ import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
+import { TEST_MODEL_USE_SOURCE } from "./fixtures/plan25-turn";
 import { describe, expect, test, vi } from "vitest";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
@@ -55,6 +56,7 @@ async function resolvesPlatformOpenRouterKey(): Promise<void> {
     scope: await leaseScope(),
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
 
   expect(resolved).toMatchObject({
@@ -71,6 +73,7 @@ async function resolvesPlatformOpenRouterKey(): Promise<void> {
     scope: await leaseScope(),
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
   expect(missing).toMatchObject({
     ok: true,
@@ -107,6 +110,7 @@ async function resolvesOrganisationOpenAiKey(): Promise<void> {
     scope,
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
   expect(resolved).toMatchObject({
     ok: true,

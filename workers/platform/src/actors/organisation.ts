@@ -295,6 +295,11 @@ import {
   type OrganisationJevHost,
   type OrganisationJevRpc,
 } from "@kiji-kinetics/area-integrations/server/jev-features/organisation-settings";
+import {
+  readAiUseForOrganisation,
+  storeAiUseForOrganisation,
+  type OrganisationBillingRpc,
+} from "@kiji-kinetics/area-billing/server/meter/organisation-part";
 import type {
   OrganisationActivatePolicyInput,
   OrganisationPolicyActivation,
@@ -336,6 +341,7 @@ export class OrganisationDO
   implements
     OrganisationPolicyRpc,
     OrganisationJevRpc,
+    OrganisationBillingRpc,
     OrganisationCaseContextCollectionRpc,
     OrganisationCommerceRpc,
     OrganisationActivationRpc,
@@ -907,11 +913,7 @@ export class OrganisationDO
   }
 
   async manageJevPaidUse(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      actorId: string;
-      body: unknown;
-    }>,
+    input: Parameters<OrganisationJevRpc["manageJevPaidUse"]>[0],
   ) {
     return this.command(
       input.organisationId,
@@ -920,11 +922,7 @@ export class OrganisationDO
   }
 
   async manageJevFeature(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      actorId: string;
-      body: unknown;
-    }>,
+    input: Parameters<OrganisationJevRpc["manageJevFeature"]>[0],
   ) {
     return this.command(
       input.organisationId,
@@ -938,6 +936,21 @@ export class OrganisationDO
     return this.command(
       input.organisationId,
       syncJevPaymentAccountForOrganisation.bind(null, this.#jevHost(), input),
+    );
+  }
+
+  /** The use of Kiji AI (BIL-01). */
+  async storeAiUse(input: Parameters<OrganisationBillingRpc["storeAiUse"]>[0]) {
+    return this.command(
+      input.organisationId,
+      storeAiUseForOrganisation.bind(null, this.#jevHost(), input.use),
+    );
+  }
+
+  async readAiUse(input: Parameters<OrganisationBillingRpc["readAiUse"]>[0]) {
+    return this.command(
+      input.organisationId,
+      readAiUseForOrganisation.bind(null, this.#jevHost(), input.window),
     );
   }
 
