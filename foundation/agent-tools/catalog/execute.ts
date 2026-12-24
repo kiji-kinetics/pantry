@@ -3,6 +3,7 @@ import type {
   HarnessToolOutput,
 } from "@kiji-kinetics/contracts";
 import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { AnyRegisteredTool, ToolResultEnvelope } from "../define-tool";
 import {
   actionEffect,
@@ -13,6 +14,7 @@ import {
 } from "../action-record";
 import type { ActivityOutcome } from "@kiji-kinetics/operations/activity";
 import { ToolRequestError } from "../errors";
+import { PictureToolResult, PicturedValue } from "../picture-result";
 import {
   type HarnessPermissionRequestTool,
   PERMISSION_REQUEST_TOOL_NAME,
@@ -209,11 +211,13 @@ export async function executeCatalogTool(
     }
     return failed(failure);
   }
-  // The value is in the answer one time: the model pays for each copy.
-  const output = JSON.stringify({
-    success: true,
-    code_mode_value: codeModeValue ?? null,
-  });
+  if (codeModeValue instanceof PicturedValue) {
+    return new PictureToolResult(
+      await authorizedRead(succeededToolOutput(codeModeValue.value)),
+      codeModeValue.pictures,
+    );
+  }
+  const output = succeededToolOutput(codeModeValue);
   if (tool?.effect === "surface") {
     return authorizedSurfaceEffect(
       output,
@@ -387,6 +391,11 @@ async function claimToolCapability(
   return null;
 }
 
+/** The value is in the answer one time: the model pays for each copy. */
+function succeededToolOutput(value: unknown): string {
+  return JSON.stringify({ success: true, code_mode_value: value ?? null });
+}
+
 function failedToolOutput(detail: string): string {
   return JSON.stringify({
     output: boundedText(detail),
@@ -398,7 +407,7 @@ function failedToolOutput(detail: string): string {
 async function authorizedRead(
   output: string,
   status: "succeeded" | "failed" = "succeeded",
-): Promise<AuthorizedHarnessToolResult> {
+): Promise<Variant<AuthorizedHarnessToolResult, "read">> {
   const value = await inlineToolOutput(output);
   return {
     kind: "read",

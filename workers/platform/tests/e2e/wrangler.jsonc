@@ -4,10 +4,6 @@
   "main": "./runtime-worker.ts",
   "compatibility_date": "2026-07-07",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "../../../../apps/portal/public",
-    "binding": "ASSETS",
-  },
   "secrets_store_secrets": [
     {
       "binding": "DATA_ENCRYPTION_ROOT",

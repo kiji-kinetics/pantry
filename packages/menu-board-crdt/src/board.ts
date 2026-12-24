@@ -1180,6 +1180,9 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
   },
 };
 
+/** WCAG AA for normal text; a menu read from across a shop needs at least this. */
+export const READABLE_CONTRAST = 4.5;
+
 /** The WCAG contrast ratio of two colours, from 1 to 21. */
 export function contrastRatio(first: string, second: string): number {
   const light = Math.max(luminance(first), luminance(second));

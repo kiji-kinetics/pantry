@@ -616,6 +616,7 @@ agent does not add, rename, remove or restore a person. The capabilities are
 | `menu_draft_edit`                   | `commerce.menu_draft.edit`        | Draft     | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit)                                                  |
 | `commerce_propose_menu_publication` | `commerce.action.propose`         | Proposal  | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                                                                                                                                                                                    |
 | `menu_board_read`                   | `commerce.menu_draft.read`        | Read      | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                            |
+| `menu_board_screenshot`             | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                              |
 | `menu_translation_write`            | `commerce.menu_draft.edit`        | Draft     | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text                                                                                                                                                                        |
 | `menu_board_edit`                   | `commerce.menu_draft.edit`        | Draft     | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                                                                                                                                                                                                                                                                                         |
 | `menu_board_stack`                  | `commerce.menu_draft.edit`        | Draft     | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                                                                                                                                                                                                                                                                                       |
@@ -650,6 +651,36 @@ agent does not add, rename, remove or restore a person. The capabilities are
   edit takes its place. The room shows an applied edit's tag for 5 s
   (`AGENT_ACTIVITY_HOLD_MS`).
 - The "Pricing and promotions" skill (`data/merchant-agent-skills.ts`) names the tool.
+
+**Sous Chef looks at a menu.** `menu_board_create`, `menu_board_edit` and
+`menu_board_stack` tell the agent to look at the board after its last change, to correct
+what is wrong and to look again, before it says that the menu is ready.
+
+- `takeMenuBoardScreenshot` (`areas/cafe/server/menu-board-screenshot.ts`) reads one page
+  of the Portal's build, `menu-board-screenshot.txt`, from the binding `ASSETS`. It writes
+  the draft, the live facts and the library images into the page, and gives the page to
+  Cloudflare Browser Run (the binding `BROWSER`, the quick action `snapshot`). No address
+  serves the draft or its images.
+- The page (`board-screenshot.tsx`) draws the board with the renderer of the editor and
+  the TV. The browser window has the shape of the screen: 1280 × 720, 720 × 1280 or
+  1200 × 900 pixels. The pickup codes are samples.
+- The page measures each text and image (`board-faults.ts`) and names the element:
+  `text_cut_off` with the board units that a text goes past the part that shows,
+  `text_covered` with the element in front, `image_missing`, and `low_contrast`. A text in
+  the ink or the accent below 24 pixels needs a contrast of 4.5, and each other text needs 3. The name of a
+  sold-out item and a text on an image have no contrast check.
+- The picture goes to the model beside the text of the answer (`PictureToolResult`,
+  FND-04). It is in no message, no activity line and no accepted history.
+- The images of one screenshot have at most 12 MB (`SCREENSHOT_IMAGE_BYTES`). The report
+  names an image above that as missing.
+- If the browser is busy or gives no picture, the tool tells the agent to say that it did
+  not see the menu.
+- An idle Organisation costs nothing: only a call starts a browser. The trace
+  `menu_board.screenshot` has the browser time of each call.
+- The browser has other fonts than a TV may have: the Portal ships no font, so each device
+  uses its own. A text that just fits in the picture can be cut off on a TV.
+- `wrangler dev` has no quick actions, so the tool gives no picture there. The journey
+  `pi-menu-board-screenshot` uses a local Chrome in the place of Browser Run.
 
 ### What an agent reads
 
@@ -748,7 +779,7 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 
 | Action                                                        | Viewer | Operator | Admin and owner   | Agent                                                                                           |
 | ------------------------------------------------------------- | ------ | -------- | ----------------- | ----------------------------------------------------------------------------------------------- |
-| Read boards, facts, screens, comments, versions               | Yes    | Yes      | Yes               | `menu_board_read`                                                                               |
+| Read boards, facts, screens, comments, versions               | Yes    | Yes      | Yes               | `menu_board_read`, `menu_board_screenshot`                                                      |
 | Edit the draft or a board, comment, save or restore a version | No     | Yes      | Yes               | Draft tools, as an operator or higher                                                           |
 | Publish a board                                               | No     | Yes      | Yes               | `menu_board_publish`, which the person who asked confirms                                       |
 | Pair or change a screen                                       | No     | Yes      | Yes               | No                                                                                              |
@@ -817,7 +848,7 @@ comments and the releases, and no person asked for that.
 - **FND-10** owns the shared draft rooms. **FND-09** owns the read of the page that prompt
   to edit uses. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
-  one request, a replay of the board history and an agent check of a render.
+  one request and a replay of the board history.
 
 ## Open work
 
@@ -847,7 +878,8 @@ comments and the releases, and no person asked for that.
 - The board stopped two times in production with `invalid_message` during an agent
   edit; the cause is not known. The room writes `collaboration.socket_refused` with the
   cause, and no later case is recorded.
-- Not run: a real TV, a second real person, and a real model route to a viewer's browser.
+- Not run: a real TV, a second real person, a real model route to a viewer's browser, and
+  a menu screenshot through Browser Run in production.
 
 ## Sources
 

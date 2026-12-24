@@ -265,7 +265,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 19
+- Folders: 20
+  - `apps/portal/src/menu-board-screenshot/`
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`

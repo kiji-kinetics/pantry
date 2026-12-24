@@ -58,6 +58,9 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import { defineToolFamily, jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
+import type { PicturedValue } from "@kiji-kinetics/agent-tools/picture-result";
+import { MENU_LANGUAGES, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { Type } from "typebox";
 import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
 import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -77,6 +80,16 @@ type MenuDraftEditTool = (
 type MenuBoardReadTool = (
   request: Readonly<{ boardId: string | null }>,
 ) => Promise<unknown>;
+
+/** Which board an agent looks at, in which languages of a screen. */
+export type MenuBoardScreenshotRequest = Readonly<{
+  boardId: string;
+  languages: readonly MenuLanguage[];
+}>;
+
+type MenuBoardScreenshotTool = (
+  request: MenuBoardScreenshotRequest,
+) => Promise<PicturedValue>;
 
 type MenuBoardEditTool = (
   request: Readonly<{ boardId: string; edit: MenuBoardEdit }>,
@@ -130,6 +143,7 @@ export type MenuToolServices = {
   readonly readMenuStockItems: MenuStockItemsReadTool;
   readonly editMenuDraft: MenuDraftEditTool;
   readonly readMenuBoards: MenuBoardReadTool;
+  readonly screenshotMenuBoard: MenuBoardScreenshotTool;
   readonly editMenuBoard: MenuBoardEditTool;
   readonly translateMenuBoard: MenuBoardTranslateTool;
   readonly createMenuBoard: MenuBoardCreateTool;
@@ -283,6 +297,40 @@ export const menuBoardRead = defineMenuTool({
       : (request) => readMenuBoards(request),
 });
 
+export const menuBoardScreenshot = defineMenuTool({
+  name: "menu_board_screenshot",
+  description:
+    "See a menu board: a picture of its draft exactly as a TV or tablet shows it, with the live prices, photos and sold-out marks. " +
+    "Judge the picture as a designer and as a guest who stands three metres away: is the most important thing the first thing that you see, can you read each text, is the space even, do the photos and colours fit together, does something look empty, crowded or out of line? " +
+    "faults lists what the page measured, for each elementId with its first texts and their count: text_cut_off (a box or the edge hides a part; hiddenWidth and hiddenHeight are the board units that the text goes past it), text_covered (the element coveredBy is in front of the text), low_contrast (the colour of the text is too close to its background: contrast is below needed) and image_missing. An empty list does not prove that the menu looks good: look at the picture. " +
+    "Call it after the last change of a board that you made or changed. Correct what is wrong with menu_board_edit or menu_board_stack, then call it again. Two or three rounds are enough. Only then tell the person that the menu is ready, and what you corrected. Also call it when a person asks how a menu looks. " +
+    "Give boardId, and languages: the languages of the screen (the first sets the texts, a second one adds a smaller line), or an empty list for the language of the menu. The picture is of the draft, and only you see it.",
+  input: Type.Object(
+    {
+      boardId: Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
+      languages: Type.Array(
+        Type.Union(MENU_LANGUAGES.map((language) => Type.Literal(language))),
+        { maxItems: 2 },
+      ),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): MenuBoardScreenshotRequest => input,
+  effect: "read",
+  rerun: { kind: "any_caller", reason: "A read changes nothing." },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceMenuDraftRead,
+  },
+  // A script cannot look at a picture.
+  modelOnly: true,
+  unavailable: "menu board screenshot is unavailable",
+  handler: ({ screenshotMenuBoard }) =>
+    screenshotMenuBoard === undefined
+      ? undefined
+      : (request) => screenshotMenuBoard(request),
+});
+
 export const menuBoardEdit = defineMenuTool({
   name: "menu_board_edit",
   description:
@@ -292,7 +340,7 @@ export const menuBoardEdit = defineMenuTool({
     "add_item: give boardId, frameId, itemId (a menu draft item from menu_board_read) and text, its look: card, row, tile or price (the name and a big price); on a free canvas board give frameId canvas and also x, y, width and height. set_look: give boardId, elementId of a featured element and text, its look. A product shows its live price and sold-out mark; an item that is not on the published menu shows no price until a person publishes the menu. " +
     "add_image (free canvas boards): give boardId, itemId (the mediaId of an image in menu_board_read images), text (what the image shows, for people who cannot see it), x, y, width and height; the image fills its rect. set_fit: give boardId, elementId of an image and text, cover (fill the rect, cropped) or contain (the whole image inside the rect). set_image_style: give boardId, elementId of an image, prop (opacity or radius) and text: for opacity a whole number of per cent from 10 to 100, for radius the corner radius in whole board units from 0 to 400, or an empty text for the default (100 per cent, square corners). set_layer (free canvas boards): give boardId, elementId and text, front (in front of every other element) or back (behind them, as a background). For a background image, call place_on_canvas with the whole board as its rect, then set_layer back. " +
     "Set every other field to null. Use ids from menu_board_read. Text is at most 280 characters. " +
-    "This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_board_propose_price." +
+    "After your last change, look at the board with menu_board_screenshot and correct what is wrong. This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_board_propose_price." +
     STORED_ACCESS_ENDED_NOTE,
   // The rect comes before the text: a model writes the fields in this
   // order, so the board shows the box before its text (Plan 40B phase 7).
@@ -549,7 +597,7 @@ export const menuBoardCreate = defineMenuTool({
     "Make a new menu board for the shop's screens, as a person does with New menu on the Menu Designer page. Give title (the board's name), layout and start. " +
     "layout: three_columns, two_columns or pickup_board for a landscape TV; portrait_list or portrait_pickup for a portrait TV; tablet_two_columns for a tablet; canvas_landscape, canvas_portrait or canvas_tablet for a free canvas in that shape. " +
     "start: template fills the layout from the shop's menu (sections, a featured item, the order QR code). blank is an empty free canvas. A designed menu is a free canvas with a style and an item row, filled from the menu with one band of product photos for each section: poster (each photo on a white card with the name and price), catalogue (each photo over a thin rule, with a number, the name and the description) or gallery (the section's name at the left, each photo on a grey ground with its name and description). price_list sets the sections in columns, each item with a small round photo, as a printed café menu. leaflet shows the first half of the sections in bands of round photos and the others as short lists. night_market shows the order codes and the QR code. Every start except template needs a canvas_* layout. " +
-    "The board starts as a draft: screens show it only when a person publishes it. Returns the board's summary with its boardId; read it with menu_board_read.",
+    "The board starts as a draft: screens show it only when a person publishes it. Returns the board's summary with its boardId; read it with menu_board_read, and look at it with menu_board_screenshot before you tell the person that it is ready.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -602,7 +650,7 @@ export const menuBoardStack = defineMenuTool({
   description:
     "Arrange elements of a free canvas menu board (layout canvas_*) in an auto-layout stack, as in Figma. A stack places its elements one after another, down (vertical) or across (horizontal), with a gap between them and padding inside its rect; each element keeps its size along the stack, and across it the stack aligns them (start, center, end) or makes them fill it (stretch). In menu_board_read a stack is an element of kind stack, and each element in it has placement frameId stack with its stackId, order and size; canvasRects gives where each element shows. " +
     "kind stack_elements: give boardId, elementIds (2 to 12 canvas elements, in the order that the stack shows them), direction, gap, padding and align. set_stack: give boardId, elementId of a stack, direction, gap, padding and align. move_in_stack: give boardId, elementId of an element in a stack and order, its new place in the stack from 0. unstack: give boardId and elementId of a stack; its elements stay where they show, on the canvas. Set every other field to null. Gap and padding are whole board units from 0 to 400. " +
-    "To take one element out of a stack, call menu_board_edit place_on_canvas. This changes the draft only, as menu_board_edit does.",
+    "To take one element out of a stack, call menu_board_edit place_on_canvas. Look at the result with menu_board_screenshot. This changes the draft only, as menu_board_edit does.",
   input: jsonSchema({
     type: "object",
     properties: {

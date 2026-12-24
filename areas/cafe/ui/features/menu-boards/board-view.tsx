@@ -390,12 +390,13 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
       return renderPickupCodes(context, element.stage, element.title);
     case "text":
       return <p className="menu-board-text">{element.text}</p>;
-    case "image":
-      return context.content.mediaBase === undefined
+    case "image": {
+      const address = imageAddress(context.content, element.mediaId);
+      return address === null
         ? <div className="menu-board-image-missing" role="img" aria-label={element.altText} />
         : <img
           className="menu-board-image"
-          src={`${context.content.mediaBase}${encodeURIComponent(element.mediaId)}`}
+          src={address}
           alt={element.altText}
           data-fit={element.fit}
           style={imageStyle(element)}
@@ -403,12 +404,20 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
           decoding="async"
           draggable={false}
         />;
+    }
     case "stack":
       // A stack shows nothing itself; its elements show in its place.
       return null;
     default:
       return element satisfies never;
   }
+}
+
+/** Where the board reads one library image; null when it cannot. */
+function imageAddress(content: BoardContent, mediaId: string): string | null {
+  const own = content.images?.[mediaId];
+  if (own !== undefined) return own;
+  return content.mediaBase === undefined ? null : `${content.mediaBase}${encodeURIComponent(mediaId)}`;
 }
 
 /** The opacity and the corners of an image; an image with neither has no style. */

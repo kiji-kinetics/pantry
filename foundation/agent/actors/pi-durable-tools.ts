@@ -50,6 +50,7 @@ import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog
 import { PAGE_READ_TOOL_NAME } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
+import { PictureToolResult } from "@kiji-kinetics/agent-tools/picture-result";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
 import type { ToolCallSummary } from "@kiji-kinetics/agent-tools/action-record";
 import {
@@ -1237,8 +1238,14 @@ function authorizedResult(
   result: AuthorizedHarnessToolResult,
 ): ToolExecutionResult {
   requireTrustedResult(result);
+  // The pictures go to the model beside the text. The details, and so the
+  // accepted history, hold the text only.
+  const pictures = result instanceof PictureToolResult ? result.pictures : [];
   return {
-    output: [{ type: "text", text: toolText(result) }],
+    output: [
+      { type: "text", text: toolText(result) },
+      ...pictures.map((picture) => ({ type: "image" as const, ...picture })),
+    ],
     details: {
       pantryAuthority: result.authority,
       pantryOutput: JSON.parse(canonicalJson(result.output)),

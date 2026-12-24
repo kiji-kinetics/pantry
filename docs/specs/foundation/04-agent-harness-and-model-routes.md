@@ -277,6 +277,11 @@ OpenRouter route of Kiji AI goes direct.
 - Each tool has a replay rule for a call that a lost process left in flight:
   `any_caller` (a repeat is safe), `script` (only a Code Mode script may repeat it) or
   `none` (the turn waits).
+- A read can give the model pictures beside its text: its handler returns a
+  `PicturedValue`, and the result is a `PictureToolResult`
+  (`foundation/agent-tools/picture-result.ts`). Pi keeps the pictures in its own
+  transcript. The result digest and the accepted history cover the text only, so a run
+  that starts from the history has no picture.
 - The adapter streams answer text in parts of 256 characters or 250 ms. In one SQLite
   transaction, the Actor sink writes each accepted event to `turn_delivery_segment`
   and to `session_event`, the table of the Session event stream. A transient runtime

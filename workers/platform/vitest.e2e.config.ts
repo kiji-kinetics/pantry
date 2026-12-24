@@ -8,8 +8,10 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
+import { browserRunAdapter } from "./tests/browser-run-adapter";
 import { builtWorkerArtifact } from "./tests/built-worker-cache";
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
+import { portalAssets } from "./tests/portal-assets";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
 import { simulationContainerAdapters } from "./tests/simulation-container-adapters";
 import { ShardByTime, laneFiles } from "./tests/e2e-shards";
@@ -269,6 +271,12 @@ async function cloudflareOptions() {
           name: RUNNER_WORKER,
           entrypoint: "OnePasswordNetwork",
         },
+        // The Portal's build, as far as the Worker reads it (CAFE-01).
+        ASSETS: portalAssets,
+        // The E2E runtime has no Quick Actions of Browser Run; an entrypoint
+        // of the runner carries them to a local Chrome.
+        BROWSER: { name: RUNNER_WORKER, entrypoint: "BrowserRunNetwork" },
+        BROWSER_RUN_ADAPTER: browserRunAdapter,
         // The real shop gateway's printer and terminal adapters (Plan 90).
         SHOP_GATEWAY_ADAPTERS: shopGatewayAdapters,
         // The real job server of the Kitchen simulation container (Plan 107).

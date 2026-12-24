@@ -1037,7 +1037,7 @@
 }
 
 @container label (max-width: 200px) {
-  .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label > :is(.menu-board-item-copy, .menu-board-price, .menu-board-sold-out) {
+  .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label > :is(.menu-board-item-copy, .menu-board-price) {
     flex-basis: 100%;
   }
 }

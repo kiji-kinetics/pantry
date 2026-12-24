@@ -19,6 +19,8 @@ declare global {
       SIMULATION_JOB: DurableObjectNamespace;
       /** `tests/simulation-container-adapters.ts`: the real job server. */
       SIMULATION_CONTAINER_ADAPTERS: Fetcher;
+      /** `tests/browser-run-adapter.ts`: a local Chrome for Browser Run. */
+      BROWSER_RUN_ADAPTER: Fetcher;
       JOURNEY_ARTIFACTS: Fetcher;
       /** `tests/module-pack.ts`: the modules that an earlier file received. */
       MODULE_PACK: Fetcher;

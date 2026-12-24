@@ -225,6 +225,10 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
       },
       { tool: "menu_board_read", shows: "The menu boards and their elements" },
       {
+        tool: "menu_board_screenshot",
+        shows: "How one menu looks on a screen, as a picture",
+      },
+      {
         tool: "google_profile_read",
         shows: "The Google Maps section",
       },

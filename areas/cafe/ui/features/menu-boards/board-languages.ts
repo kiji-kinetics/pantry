@@ -30,6 +30,11 @@ export type BoardContent = Readonly<{
    * ending in "/"; absent on a board with no image.
    */
   mediaBase?: string;
+  /**
+   * The address of single library images, by media ID. It wins over
+   * `mediaBase`: the screenshot of a draft carries its images with it.
+   */
+  images?: Readonly<Record<string, string>>;
   /** Plan 103: the language of the menu's text, when the menu names one. */
   sourceLanguage?: MenuLanguage;
   /** The language that the texts show in (`localizeBoardContent`). */

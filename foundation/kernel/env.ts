@@ -30,6 +30,11 @@ export interface Env {
   VOICE_DNS_ZONE_ID?: string;
   VOICE_DNS_ZONE_NAME?: string;
   ASSETS: Fetcher;
+  /**
+   * Browser Run: a browser that draws one page and gives its screenshot.
+   * Sous Chef looks at a menu board through it (CAFE-01).
+   */
+  BROWSER: Pick<BrowserRun, "quickAction">;
   /** Global identity, placement directory and relocation journal. */
   DB: GlobalDatabase;
   /** Only cells with a deployed binding can accept organisation work. */
