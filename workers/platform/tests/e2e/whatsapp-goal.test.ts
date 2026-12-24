@@ -35,7 +35,7 @@ import {
 import { storedContent } from "./case-execution-support";
 import { exportedItemCount } from "./placement-move-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
-import { runArmedAlarm } from "./durable-object-alarm-support";
+import { runAlarmHandler } from "./durable-object-alarm-support";
 
 it(
   "fences transient WhatsApp proposals at goal stops and timeout, preserves usage after restart, and retains no transcript",
@@ -146,7 +146,8 @@ async function whatsappGoalJourney(context: TestContext): Promise<void> {
       "WA_PRIVATE_REPLY",
     );
     await evictDurableObject(session);
-    await runArmedAlarm(session);
+    // The alarm is due within a second, so the runtime can run it first.
+    await runAlarmHandler(session);
     expect(await owner.readGoal(identity)).toEqual(goal);
     if (phase === "timeout") {
       if (!goal.ok) throw new Error(goal.error.code);
