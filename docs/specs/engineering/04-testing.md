@@ -321,7 +321,8 @@ the next 30 seconds.
 
 A journey that asks a real model is an eval, and each run costs money. Nothing starts
 it by itself: CI has no model key. Run evals at most once a day, and only after a change
-of the agent, its tools or its model. State the cost to the owner before the run.
+of the agent, its tools or its model. State the cost to the owner before the run. A run
+stops when it spent `PANTRY_LIVE_BUDGET_USD` (1 when it is not set).
 
 | Journey                                                                                                                                                                                                    | Real service                                   | Needs                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |

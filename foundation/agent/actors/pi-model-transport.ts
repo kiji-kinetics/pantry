@@ -53,6 +53,10 @@ const PLATFORM_PI_MODEL_TABLE = {
   "google/gemini-4-hydrogen": { name: "Gemini 4 Hydrogen", retention: "zero" },
   "moonshotai/kimi-k3": { name: "Kimi K3", retention: "zero" },
   "qwen/qwen3.7-flash": { name: "Qwen3.7 Flash", retention: "provider" },
+  "mistralai/mistral-5-flash": {
+    name: "Mistral 5 Flash",
+    retention: "provider",
+  },
 } as const satisfies Record<
   string,
   Readonly<{ name: string; retention: "zero" | "provider" }>

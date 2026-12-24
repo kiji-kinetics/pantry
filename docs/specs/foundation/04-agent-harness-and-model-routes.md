@@ -85,7 +85,7 @@ OpenRouter route of Kiji AI goes direct.
   route. The harness selects no other route.
 - With no stored selection, the inference source is `codex_subscription`.
 - `PANTRY_PLATFORM_PI_MODEL` selects another model of `PLATFORM_PI_MODELS` for the
-  Kiji AI route. A journey with a real key runs on `qwen/qwen3.7-flash`
+  Kiji AI route. A journey with a real key runs on `mistralai/mistral-5-flash`
   (`vitest.e2e.config.ts`). An earlier default stays in the list while a Session
   can pin it.
 - On OpenRouter, the context window is 256,000 tokens and the output limit is the

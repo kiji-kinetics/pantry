@@ -96,11 +96,12 @@ const OWN_KEY_REVIEW = {
 };
 
 /**
- * The reviewed routes. Two routes are not on the list:
+ * The reviewed routes. These routes are not on the list:
  *
  * - Qwen3.7 Flash on the paid route: its one OpenRouter endpoint (Alibaba)
  *   states no time after which it deletes a prompt, so the consent has no
  *   time to show.
+ * - Mistral 5 Flash on the paid route: only the evals of Pantry use it.
  * - A ChatGPT sign-in or a Claude account: the person chooses model training
  *   in the settings of that account. The API terms of the same provider
  *   exclude it, so the shop uses an API key for mail.

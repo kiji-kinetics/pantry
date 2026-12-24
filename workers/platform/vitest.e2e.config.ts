@@ -21,17 +21,19 @@ import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
 /**
- * The model of the paid route when a journey calls OpenRouter for real: the
- * cheapest one, for each live journey. Without a real key the paid route has
- * its default model, as in production. A wrong answer can be a fault of this
- * model: the calls in the notes of the journey show what the tools gave.
+ * The model of the paid route when a journey calls OpenRouter for real. On
+ * 24 December 2026, Mistral 5 Flash held the facts in 8 of 10 page questions
+ * for USD 0.08, and the default model of production in 9 for USD 0.91. A wrong
+ * answer can be a fault of this model: ask the default model the same question
+ * before you change a tool. Without a real key the paid route has its default
+ * model, as in production.
  */
 const LIVE_MODEL_BINDINGS: Readonly<Record<string, string>> =
   process.env.PANTRY_PI_ACCEPTANCE_API_KEY === undefined
     ? {}
     : {
         PANTRY_PLATFORM_PI_MODEL:
-          process.env.PANTRY_PLATFORM_PI_MODEL ?? "qwen/qwen3.7-flash",
+          process.env.PANTRY_PLATFORM_PI_MODEL ?? "mistralai/mistral-5-flash",
       };
 
 const TEST_SECRET_BINDINGS = {
@@ -257,6 +259,7 @@ async function cloudflareOptions() {
         TEST_REGIONAL_MIGRATIONS: regionalMigrations,
         TEST_PRODUCTION_CRONS: productionCrons(),
         TEST_PAGE_QUESTIONS: process.env.PANTRY_PAGE_QUESTIONS ?? "",
+        TEST_LIVE_BUDGET_USD: process.env.PANTRY_LIVE_BUDGET_USD ?? "1",
         PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({
           kind: "affinity",
           placementCellId: "regional-wnam",

@@ -282,7 +282,7 @@ an exact purpose before resolving a credential for one trusted operation.
 `OPENROUTER_API_KEY` is a platform deployment secret used only by the explicit
 Kiji-funded Pi route. That route runs `google/gemini-4-hydrogen` (Plan 96);
 open Slack threads that started on `moonshotai/kimi-k3` stay on it. Tests that
-call OpenRouter run on the cheaper `qwen/qwen3.7-flash`: `vitest.e2e.config.ts`
+call OpenRouter run on the cheaper `mistralai/mistral-5-flash`: `vitest.e2e.config.ts`
 sets the Worker variable `PANTRY_PLATFORM_PI_MODEL`.
 
 See the [Vault operations guide](apps/docs/src/operate/vault.md), the

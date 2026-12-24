@@ -29,6 +29,13 @@ const MODEL_PRICES = {
     cacheWrite: 0.125,
     output: 0.4,
   },
+  // Only evals use it. OpenRouter took 50% off this price on that day.
+  "mistralai/mistral-5-flash": {
+    newInput: 0.105,
+    cachedInput: 0.0125,
+    cacheWrite: 0.105,
+    output: 0.3,
+  },
 } as const satisfies Record<PlatformPiModel, ModelPrice>;
 
 /** What the tokens cost Kiji, in millionths of a US dollar, rounded up. */
