@@ -86,31 +86,8 @@ export type MailboxSetupChange =
     }>;
 
 /**
- * How long a provider keeps mail, for its abuse checks only. `everyDays` is
- * the time of each message: 0 when the provider keeps none after the answer.
- * `flaggedDays` is the time of a message that a safety check flags.
- */
-export type MailRetention = Readonly<{
-  everyDays: number;
-  flaggedDays: number;
-}>;
-
-/**
- * What must be true of the Organisation's own account for the terms to hold.
- * Pantry cannot read it from the account, so the person confirms it with the
- * consent.
- */
-export type MailAccountCondition =
-  /** The key's Google Cloud project has billing on. */
-  | "billing_on"
-  /** The account does not share its API data with the provider. */
-  | "data_sharing_off";
-
-/**
- * A model route that Kiji reviewed for mailbox content (Gmail's Limited
- * Use rules): the provider trains on no mail, and `retention` says how long
- * it keeps mail for its abuse checks. A person accepts it before new mail
- * goes to it.
+ * A model route that can receive mailbox content. An owner or admin accepts
+ * sending new mail to this provider and model before mail runs on it.
  */
 export type MailboxModelReview = Readonly<{
   keySource: string;
@@ -120,11 +97,9 @@ export type MailboxModelReview = Readonly<{
   name: string;
   /** Who receives the content of new mail. */
   recipients: string;
-  /** The data terms that Kiji's review read. The consent names them. */
+  /** The provider terms URL named by the acceptance. */
   termsUrl: string;
-  retention: MailRetention;
-  accountCondition: MailAccountCondition | null;
-  /** When Kiji's review ends. Each consent ends with it. */
+  /** When this entry expires. Each consent ends with it. */
   reviewExpiresAt: number;
 }>;
 
@@ -345,21 +320,10 @@ function parseModelReview(raw: unknown): MailboxModelReview | null {
       "name",
       "recipients",
       "termsUrl",
-      "retention",
-      "accountCondition",
       "reviewExpiresAt",
     ]) ||
     !isNonBlankString(raw.name) ||
     !isNonBlankString(raw.recipients) ||
-    !isRecord(raw.retention) ||
-    !hasExactKeys(raw.retention, ["everyDays", "flaggedDays"]) ||
-    !isNonNegativeInteger(raw.retention.everyDays) ||
-    !isNonNegativeInteger(raw.retention.flaggedDays) ||
-    !(
-      raw.accountCondition === null ||
-      raw.accountCondition === "billing_on" ||
-      raw.accountCondition === "data_sharing_off"
-    ) ||
     !isNonNegativeInteger(raw.reviewExpiresAt)
   )
     return null;
@@ -367,11 +331,6 @@ function parseModelReview(raw: unknown): MailboxModelReview | null {
     ...route,
     name: raw.name,
     recipients: raw.recipients,
-    retention: {
-      everyDays: raw.retention.everyDays,
-      flaggedDays: raw.retention.flaggedDays,
-    },
-    accountCondition: raw.accountCondition,
     reviewExpiresAt: raw.reviewExpiresAt,
   };
 }

@@ -24,6 +24,7 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     soldOutToday: "Sold out today",
     markEndsAtMidnight: "A mark ends at midnight.",
     markSoldOut: "Mark sold out",
+    noneInStock: "None in stock",
     backOnSale: "Put back on sale",
     didNotChange: (title: string) => `${title} did not change. Try again.`,
     /** Where each order was sold. */
@@ -90,6 +91,7 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     soldOutToday: "本日売り切れ",
     markEndsAtMidnight: "売り切れの表示は深夜0時に終わります。",
     markSoldOut: "売り切れにする",
+    noneInStock: "在庫なし",
     backOnSale: "販売を再開",
     didNotChange: (title) =>
       `${title}を変更できませんでした。もう一度お試しください。`,

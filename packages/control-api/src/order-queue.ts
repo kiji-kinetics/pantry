@@ -160,11 +160,20 @@ export type OrderQueueAction = "start" | "ready" | "hand_over";
 export type SoldOutItem = Readonly<{
   variantId: string;
   title: string;
-  /** When the mark ends; null when the item is on sale. */
+  /** When the mark of the staff ends; null when the item has no mark. */
   soldOutUntil: string | null;
+  /** The counted stock does not cover one piece, so no guest can buy it. */
+  outOfStock: boolean;
   /** The first photo of the item's product, when it has one. */
   image?: OrderLineImage;
 }>;
+
+const SOLD_OUT_ITEM_KEYS = [
+  "variantId",
+  "title",
+  "soldOutUntil",
+  "outOfStock",
+] as const;
 
 export function parseSoldOutItems(
   value: unknown,
@@ -175,11 +184,12 @@ export function parseSoldOutItems(
     if (
       !isRecord(raw) ||
       !(
-        hasExactKeys(raw, ["variantId", "title", "soldOutUntil"]) ||
-        hasExactKeys(raw, ["variantId", "title", "soldOutUntil", "image"])
+        hasExactKeys(raw, SOLD_OUT_ITEM_KEYS) ||
+        hasExactKeys(raw, [...SOLD_OUT_ITEM_KEYS, "image"])
       ) ||
       typeof raw.variantId !== "string" ||
       typeof raw.title !== "string" ||
+      typeof raw.outOfStock !== "boolean" ||
       (raw.soldOutUntil !== null && typeof raw.soldOutUntil !== "string")
     )
       return null;
@@ -187,6 +197,7 @@ export function parseSoldOutItems(
       variantId: raw.variantId,
       title: raw.title,
       soldOutUntil: raw.soldOutUntil,
+      outOfStock: raw.outOfStock,
       image: orderLineImage(raw.image),
     });
   }

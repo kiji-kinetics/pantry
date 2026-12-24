@@ -123,6 +123,11 @@
   text-decoration: line-through;
 }
 
+.order-queue-out-of-stock {
+  margin-inline-start: auto;
+  color: var(--ink-2);
+}
+
 .order-queue-sold-out-name {
   display: inline-flex;
   align-items: center;

@@ -9,7 +9,9 @@ import type {
 } from "@earendil-works/pi-ai";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
+import { cloudflareWorkersAIProvider } from "@earendil-works/pi-ai/providers/cloudflare-workers-ai";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
+import { googleVertexProvider } from "@earendil-works/pi-ai/providers/google-vertex";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
 import { assertNever } from "@kiji-kinetics/std";
@@ -51,8 +53,13 @@ type PiModelRouteInput = Pick<
  */
 const PLATFORM_PI_MODEL_TABLE = {
   "google/gemini-4-hydrogen": { name: "Gemini 4 Hydrogen", retention: "zero" },
+  "@cf/google/gemma-4-26b-a4b-it": { name: "Gemma 4 26B", retention: "zero" },
   "moonshotai/kimi-k3": { name: "Kimi K3", retention: "zero" },
   "qwen/qwen3.7-flash": { name: "Qwen3.7 Flash", retention: "provider" },
+  "mistralai/mistral-5-flash": {
+    name: "Mistral 5 Flash",
+    retention: "provider",
+  },
 } as const satisfies Record<
   string,
   Readonly<{ name: string; retention: "zero" | "provider" }>
@@ -124,6 +131,20 @@ type OrganisationAnthropicLease = Variant<
  */
 export type PiInferenceRoute =
   | {
+      readonly kind: "google-vertex";
+      readonly model: Model<"google-vertex">;
+      readonly provider: Provider<"google-vertex">;
+      readonly providerFetch: typeof fetch;
+      resolveModelApiKey(): Promise<string>;
+    }
+  | {
+      readonly kind: "cloudflare-workers-ai";
+      readonly model: Model<"openai-completions">;
+      readonly provider: Provider<"openai-completions">;
+      readonly accountId: string;
+      resolveModelApiKey(): Promise<string>;
+    }
+  | {
       readonly kind: "openrouter";
       readonly model: Model<"openai-completions">;
       readonly provider: Provider<"openai-completions" | "anthropic-messages">;
@@ -183,7 +204,7 @@ export function resolvePiInferenceRoute(
   }
   switch (input.modelRouteLease.kind) {
     case "platform_api_key":
-      return resolvePiOpenRouterRoute(input, input.modelRouteLease);
+      return resolvePiPlatformRoute(input, input.modelRouteLease);
     case "organisation_openai_api_key":
       return resolvePiOpenAiRoute(input, input.modelRouteLease);
     case "organisation_claude_oauth":
@@ -196,6 +217,146 @@ export function resolvePiInferenceRoute(
     default:
       return assertNever(input.modelRouteLease);
   }
+}
+
+function resolvePiPlatformRoute(
+  input: PiModelRouteInput,
+  lease: PlatformApiKeyLease,
+): Result<PiInferenceRoute, EmbeddedHarnessConstructionError> {
+  if (!isPlatformPiModel(input.model)) {
+    return { ok: false, error: { code: "embedded_harness_model_unsupported" } };
+  }
+  const host = lease.host ?? "openrouter";
+  switch (host) {
+    case "google_vertex":
+      return resolvePiGoogleVertexRoute(input, lease);
+    case "google_gemini":
+      return resolvePiPlatformGoogleGeminiRoute(input, lease);
+    case "cloudflare_workers_ai":
+      return resolvePiCloudflareWorkersAiRoute(input, lease);
+    case "openrouter":
+      return resolvePiOpenRouterRoute(input, lease);
+    default:
+      return assertNever(host);
+  }
+}
+
+function resolvePiGoogleVertexRoute(
+  input: PiModelRouteInput,
+  lease: PlatformApiKeyLease,
+): Result<PiInferenceRoute, EmbeddedHarnessConstructionError> {
+  const vertexModelId = input.model.startsWith("google/")
+    ? input.model.slice("google/".length)
+    : input.model;
+  const provider = googleVertexProvider();
+  const model = provider
+    .getModels()
+    .find(googleVertexModelHasId.bind(null, vertexModelId));
+  if (model === undefined) {
+    return { ok: false, error: { code: "embedded_harness_model_unsupported" } };
+  }
+  return {
+    ok: true,
+    value: {
+      kind: "google-vertex",
+      model: {
+        ...model,
+        contextWindow: Math.min(model.contextWindow, PI_CONTEXT_WINDOW),
+        maxTokens: Math.min(
+          model.maxTokens,
+          input.modelTokenAllowance,
+          PI_MAX_OUTPUT_TOKENS,
+        ),
+      },
+      provider,
+      providerFetch: lease.providerFetch ?? runtimeFetch,
+      resolveModelApiKey: lease.resolveModelApiKey,
+    },
+  };
+}
+
+function googleVertexModelHasId(
+  id: string,
+  model: Model<"google-vertex">,
+): boolean {
+  return model.id === id;
+}
+
+function resolvePiPlatformGoogleGeminiRoute(
+  input: PiModelRouteInput,
+  lease: PlatformApiKeyLease,
+): Result<PiInferenceRoute, EmbeddedHarnessConstructionError> {
+  const geminiModelId = input.model.startsWith("google/")
+    ? input.model.slice("google/".length)
+    : input.model;
+  const provider = googleProvider();
+  const model = provider
+    .getModels()
+    .find(googleModelHasId.bind(null, geminiModelId));
+  if (model === undefined) {
+    return { ok: false, error: { code: "embedded_harness_model_unsupported" } };
+  }
+  return {
+    ok: true,
+    value: {
+      kind: "google",
+      model: {
+        ...model,
+        contextWindow: Math.min(model.contextWindow, PI_CONTEXT_WINDOW),
+        maxTokens: Math.min(
+          model.maxTokens,
+          input.modelTokenAllowance,
+          PI_MAX_OUTPUT_TOKENS,
+        ),
+      },
+      provider,
+      providerFetch: lease.providerFetch ?? runtimeFetch,
+      resolveModelApiKey: lease.resolveModelApiKey,
+    },
+  };
+}
+
+function resolvePiCloudflareWorkersAiRoute(
+  input: PiModelRouteInput,
+  lease: PlatformApiKeyLease,
+): Result<PiInferenceRoute, EmbeddedHarnessConstructionError> {
+  const accountId = lease.cloudflareAccountId?.trim() ?? "";
+  if (accountId.length === 0) {
+    return { ok: false, error: { code: "embedded_harness_model_unsupported" } };
+  }
+  const provider = cloudflareWorkersAIProvider();
+  const model = provider
+    .getModels()
+    .find(cloudflareModelHasId.bind(null, input.model));
+  if (model === undefined) {
+    return { ok: false, error: { code: "embedded_harness_model_unsupported" } };
+  }
+  return {
+    ok: true,
+    value: {
+      kind: "cloudflare-workers-ai",
+      model: {
+        ...model,
+        baseUrl: model.baseUrl.replaceAll("{CLOUDFLARE_ACCOUNT_ID}", accountId),
+        contextWindow: Math.min(model.contextWindow, PI_CONTEXT_WINDOW),
+        maxTokens: Math.min(
+          model.maxTokens,
+          input.modelTokenAllowance,
+          PI_MAX_OUTPUT_TOKENS,
+        ),
+      },
+      provider,
+      accountId,
+      resolveModelApiKey: lease.resolveModelApiKey,
+    },
+  };
+}
+
+function cloudflareModelHasId(
+  id: string,
+  model: Model<"openai-completions">,
+): boolean {
+  return model.id === id && model.api === "openai-completions";
 }
 
 function resolvePiOpenRouterRoute(
@@ -484,6 +645,29 @@ function streamPiProvider(
   streamOptions: SimpleStreamOptions,
 ): AssistantMessageEventStream {
   switch (inferenceRoute.kind) {
+    case "google-vertex":
+      return inferenceRoute.provider.streamSimple(
+        inferenceRoute.model,
+        context,
+        reportingStreamOptions(
+          streamOptions,
+          inferenceRoute.providerFetch,
+          inferenceRoute.model,
+        ),
+      );
+    case "cloudflare-workers-ai":
+      return inferenceRoute.provider.streamSimple(
+        inferenceRoute.model,
+        context,
+        {
+          ...reportingStreamOptions(
+            streamOptions,
+            runtimeFetch,
+            inferenceRoute.model,
+          ),
+          env: { CLOUDFLARE_ACCOUNT_ID: inferenceRoute.accountId },
+        },
+      );
     case "openrouter":
       // OpenRouter is reached from the Worker itself, not the model exit.
       return inferenceRoute.provider.streamSimple(

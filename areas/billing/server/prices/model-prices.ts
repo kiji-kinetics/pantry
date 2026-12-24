@@ -22,12 +22,26 @@ const MODEL_PRICES = {
     cacheWrite: 0.192,
     output: 15.9,
   },
+  // Cheap Kiji AI model on Cloudflare Workers AI.
+  "@cf/google/gemma-4-26b-a4b-it": {
+    newInput: 0.1,
+    cachedInput: 0.05,
+    cacheWrite: 0,
+    output: 0.3,
+  },
   // The price of a prompt of 32,000 tokens or more, as most prompts are.
   "qwen/qwen3.7-flash": {
     newInput: 0.1,
     cachedInput: 0.02,
     cacheWrite: 0.125,
     output: 0.4,
+  },
+  // Only evals use it. OpenRouter took 50% off this price on that day.
+  "mistralai/mistral-5-flash": {
+    newInput: 0.105,
+    cachedInput: 0.0125,
+    cacheWrite: 0.105,
+    output: 0.3,
   },
 } as const satisfies Record<PlatformPiModel, ModelPrice>;
 

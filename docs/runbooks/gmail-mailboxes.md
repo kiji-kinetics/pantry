@@ -48,65 +48,41 @@ the same client, with the topic `pantry-gmail-push-local`.
 `roles/pubsub.publisher` to `gmail-api-push@system.gserviceaccount.com` or the
 watch call fails outright.
 
-## Model review
+## Model eligibility
 
-Mail goes only to a model route that Kiji reviewed for Google's Limited Use
-rules. The provider trains on no prompt. It keeps a prompt only for its abuse
-checks, and for the time that the review states. The reviews are in
-`areas/inbox/server/mail-inbox/gmail-model-reviews.ts`, and
-[Plan 83](../history/plan-83-one-inbox.md#model-review-and-consent) gives the design.
-No operator writes a row by hand. An owner or admin accepts the reviewed
-model's terms with the checkbox above **Turn on**, and the Portal writes the
-row of `gmail_inference_eligibility`.
+Every connected shop AI provider can handle Gmail once an owner or admin
+confirms sending new mail to that provider with the checkbox above **Turn on**.
+The supported routes are in `areas/inbox/server/mail-inbox/gmail-model-reviews.ts`.
+Choice of provider and its terms belong to the shop. No operator writes a row by
+hand: the Portal writes `gmail_inference_eligibility` when an owner or admin
+accepts the checkbox.
 
-| Route                                       | State on 2026-12-24 | Terms                                                                                                      |
-| ------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Paid route, Gemini 4 Hydrogen (the default) | Reviewed            | OpenRouter zero data retention; Google Vertex AI keeps a flagged prompt for 90 days, for abuse checks only |
-| Paid route, Kimi K3                         | Reviewed            | OpenRouter zero data retention; no Safety Retention                                                        |
-| Paid route, Qwen3.7 Flash                   | Not reviewed        | The endpoint states no time after which it deletes a prompt                                                |
-| Own OpenAI API key, GPT-5.6 Luna            | Reviewed            | No training unless the account shares its data; each prompt is kept for up to 30 days                      |
-| Own Anthropic API key, Claude Sonnet 5.5    | Reviewed            | No training; each prompt is kept for up to 30 days, and a flagged one for up to 2 years                    |
-| Own Gemini API key, Gemini 4 Hydrogen       | Reviewed            | No training for a project with billing turned on; each prompt is kept for 55 days                          |
-| ChatGPT sign-in, Claude account             | Not reviewed        | The person chooses model training in their own settings                                                    |
+| Route                                       | State on 2026-12-24 | Recipients                                   |
+| ------------------------------------------- | ------------------- | -------------------------------------------- |
+| Paid route, Gemini 4 Hydrogen (the default) | Supported           | OpenRouter and Google Vertex AI              |
+| Paid route, Kimi K3                         | Supported           | OpenRouter                                   |
+| Own OpenAI API key, GPT-5.6 Luna            | Supported           | OpenAI                                       |
+| ChatGPT sign-in, GPT-5.6 Luna               | Supported           | OpenAI                                       |
+| Own Anthropic API key, Claude Sonnet 5.5    | Supported           | Anthropic                                    |
+| Claude sign-in, Claude Sonnet 5.5           | Supported           | Anthropic                                    |
+| Own Gemini API key, Gemini 4 Hydrogen       | Supported           | Google                                       |
 
-Pantry cannot read two facts from an Organisation's own account: that a Google
-Cloud project has billing turned on, and that an OpenAI account does not share
-its API data. The checkbox names the fact, and the person confirms it.
+When a route entry's `reviewExpiresAt` passes, the dispatch check pauses new
+mail for that model until dates in `PAID_ROUTE_REVIEW` or `SHOP_ACCOUNT_REVIEW`
+are renewed and released.
 
-Each review ends 90 days after it: the paid route on 2027-02-20, the own API
-keys on 2027-03-24. When a review ends, the dispatch check stops new mail for that model in every
-Organisation, and the mail journeys fail. Before the end:
-
-1. Read the terms of the review again (`evidenceReference`), and Gemini's
-   [abuse monitoring](https://ai.google.dev/gemini-api/docs/usage-policies) for
-   the days. For the paid route, read also OpenRouter's list of zero-retention
-   endpoints (`https://openrouter.ai/api/v1/endpoints/zdr`).
-2. Check that each request of a paid model still sets `data_collection: "deny"`
-   and `zdr: true` (`PLATFORM_PI_MODEL_TABLE` in
-   `foundation/agent/actors/pi-model-transport.ts`).
-3. Check in OpenRouter's privacy settings of the Kiji account that Input &
-   Output Logging is off, and that "ZDR only" for Google models is off.
-   "ZDR only" refuses every Gemini request: Google Vertex AI serves Gemini
-   with Safety Retention.
-4. Move the dates of `PAID_ROUTE_REVIEW` or `OWN_KEY_REVIEW` in the reviews
-   file, correct `retention` if the days changed, and release.
-   Each owner accepts the renewed terms again at the next Turn on or
-   **Continue**.
-
-To add a model route, add it to the reviews file with the terms that show no
-training, and with the time that the provider keeps a prompt. Mail on an own
-API key runs on the default model of the provider, so a new default needs its
-review in the same release. The type of a reviewed paid route accepts only a
-model whose `retention` is `zero`, because the review names those terms. To
-withdraw a route,
-remove its review; new mail for it stops at the next dispatch.
+To add a model route, add it to `GMAIL_MODEL_REVIEWS` with its provider terms
+URL and recipients. Mail on a shop account runs on the default model of its
+chosen source, so a new default needs an entry in the same release. To withdraw
+a route, remove its entry; new mail for it pauses at the next dispatch.
 
 The chat agent cannot accept the terms for a person. Only an owner or admin
 with a Portal session reaches `POST …/agent-mailboxes/{account}/model-consent`.
 
 The release that brought the review list added the column
-`consented_by_user_id`. Each deployed regional database holds it, and its patch
-script `gmail-model-consent-d1-patch.sql` is in git history.
+`consented_by_user_id`. Adding Claude sign-in (`organisation_oauth` + `anthropic`)
+to the `CHECK` constraint ships with
+`workers/platform/scripts/gmail-eligibility-claude-oauth-regional-d1-patch.sql`.
 
 ## Normal operating loop
 

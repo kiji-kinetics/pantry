@@ -9,14 +9,14 @@ const HINT_TEXT = defineMessages({
     ready: (agent: string) =>
       `${agent} sends routine replies and keeps sensitive ones as drafts for your approval in Inbox. Owners and admins can also read this mailbox in Pantry.`,
     notReviewed: (model: string) =>
-      `Kiji has not reviewed this connection to ${model} for email. Choose an API key or Kiji AI under AI account.`,
+      `${model} is not available for email. Choose another AI provider under AI account.`,
     unavailable: "Connect an AI model under AI account first.",
   },
   ja: {
     ready: (agent) =>
       `${agent} は定型の返信を送り、慎重に扱うべき返信は、受信トレイであなたの承認を待つ下書きとして残します。オーナーと管理者も、Pantry でこのメールボックスを読めます。`,
     notReviewed: (model) =>
-      `Kiji は ${model} へのこの接続方法をメール用に審査していません。「AIアカウント」で API キーか Kiji AI を選んでください。`,
+      `${model} はメールでは使えません。「AIアカウント」で別の AI プロバイダーを選んでください。`,
     unavailable: "先に「AIアカウント」でAIモデルを接続してください。",
   },
 });

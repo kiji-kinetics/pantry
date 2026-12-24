@@ -20,6 +20,22 @@ import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
 const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
+/**
+ * The model of the paid route when a journey calls OpenRouter for real. On
+ * 24 December 2026, Mistral 5 Flash held the facts in 8 of 10 page questions
+ * for USD 0.08, and the default model of production in 9 for USD 0.91. A wrong
+ * answer can be a fault of this model: ask the default model the same question
+ * before you change a tool. Without a real key the paid route has its default
+ * model, as in production.
+ */
+const LIVE_MODEL_BINDINGS: Readonly<Record<string, string>> =
+  process.env.PANTRY_PI_ACCEPTANCE_API_KEY === undefined
+    ? {}
+    : {
+        PANTRY_PLATFORM_PI_MODEL:
+          process.env.PANTRY_PLATFORM_PI_MODEL ?? "mistralai/mistral-5-flash",
+      };
+
 const TEST_SECRET_BINDINGS = {
   GMAIL_OAUTH_CLIENT_SECRET: "gmail-e2e-secret",
   GOOGLE_OIDC_CLIENT_SECRET: "google-oidc-e2e-secret",
@@ -237,11 +253,13 @@ async function cloudflareOptions() {
         OPENROUTER_API_KEY:
           process.env.PANTRY_PI_ACCEPTANCE_API_KEY ??
           TEST_SECRET_BINDINGS.OPENROUTER_API_KEY,
+        ...LIVE_MODEL_BINDINGS,
         ...TEST_VALUE_BINDINGS,
         TEST_MIGRATIONS: migrations,
         TEST_REGIONAL_MIGRATIONS: regionalMigrations,
         TEST_PRODUCTION_CRONS: productionCrons(),
         TEST_PAGE_QUESTIONS: process.env.PANTRY_PAGE_QUESTIONS ?? "",
+        TEST_LIVE_BUDGET_USD: process.env.PANTRY_LIVE_BUDGET_USD ?? "1",
         PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({
           kind: "affinity",
           placementCellId: "regional-wnam",

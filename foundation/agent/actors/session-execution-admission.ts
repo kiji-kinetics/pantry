@@ -281,6 +281,13 @@ export function admittedSessionModelRoute(
     case "platform_api_key":
       return {
         kind: route.kind,
+        ...(route.host === undefined ? {} : { host: route.host }),
+        ...(route.cloudflareAccountId === undefined
+          ? {}
+          : { cloudflareAccountId: route.cloudflareAccountId }),
+        ...(route.providerFetch === undefined
+          ? {}
+          : { providerFetch: route.providerFetch }),
         use: route.use,
         resolveModelApiKey: releaseModelKeyUnderAdmission.bind(
           null,

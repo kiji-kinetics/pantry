@@ -21,6 +21,7 @@
     "@kiji-kinetics/area-kitchen-contract": "workspace:*",
     "@kiji-kinetics/cafe-control-api": "workspace:*",
     "@kiji-kinetics/commerce-client": "workspace:*",
+    "@kiji-kinetics/commerce-contracts": "workspace:*",
     "@kiji-kinetics/connections": "workspace:*",
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",

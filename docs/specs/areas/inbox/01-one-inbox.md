@@ -189,30 +189,26 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
 
 ### The model gate for Gmail
 
-- Kiji reviews each model route in code (`GMAIL_MODEL_REVIEWS`). A review names the
-  route, the terms, the recipients, the purpose `email_processing`, the time that the
-  provider keeps mail, `reviewedAt` and `reviewExpiresAt`. The rule: the provider trains
-  on no mail, and it keeps mail only for its abuse checks and for the time that the
-  review states.
-- The list has these routes:
+- Every connected shop provider can handle Gmail (`GMAIL_MODEL_REVIEWS`). Each entry
+  names the route, the provider terms link, the recipients, the purpose
+  `email_processing`, `reviewedAt` and `reviewExpiresAt`. Choice of provider and its
+  terms belong to the shop.
+- The list covers all connected shop routes plus Kiji AI:
 
-  | Route                                                        | The provider keeps mail                              | The person also confirms                       |
-  | ------------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------------------- |
-  | Kiji AI, `google/gemini-4-hydrogen` and `moonshotai/kimi-k3` | Not after the answer; Gemini a flagged email 90 days | Nothing                                        |
-  | Own OpenAI API key, `gpt-5.6-luna`                           | 30 days                                              | The account does not share its API data        |
-  | Own Anthropic API key, `claude-sonnet-5-5`                   | 30 days; a flagged email 2 years                     | Nothing                                        |
-  | Own Gemini API key, `gemini-4-hydrogen`                      | 55 days                                              | The Google Cloud project has billing turned on |
+  | Route                                                        | Recipients                      |
+  | ------------------------------------------------------------ | ------------------------------- |
+  | Kiji AI, `google/gemini-4-hydrogen` and `moonshotai/kimi-k3` | OpenRouter and Google Vertex AI / OpenRouter |
+  | OpenAI API key, `gpt-5.6-luna`                               | OpenAI                          |
+  | ChatGPT sign-in, `gpt-5.6-luna`                              | OpenAI                          |
+  | Anthropic API key, `claude-sonnet-5-5`                       | Anthropic                       |
+  | Claude sign-in, `claude-sonnet-5-5`                          | Anthropic                       |
+  | Gemini API key, `gemini-4-hydrogen`                          | Google                          |
 
-  The Kiji AI requests set `data_collection: "deny"` and `zdr: true`
-  (`pi-model-transport.ts`). An own key runs mail on the default model of its provider.
+  A shop's own account runs mail on the default model of its chosen source.
 
-- The file names each route that is left off, with the reason: Qwen3.7 Flash, a ChatGPT
-  sign-in and a Claude account. The person chooses model training in the settings of the
-  last two, so a shop with such an account uses an API key or Kiji AI for mail.
-- An owner or admin accepts the terms with one checkbox above **Turn on**. It names the
-  model, the recipients, the terms, the time that the provider keeps mail, and what must
-  be true of the shop's own account. The acceptance and its receipt are one batch in
-  `gmail_inference_eligibility`
+- An owner or admin confirms sending new mail to the selected model with one checkbox
+  above **Turn on**. It names the model, the recipients and the provider terms link. The
+  acceptance and its receipt are one batch in `gmail_inference_eligibility`
   (`consent_reference`, `consented_at`, `consented_by_user_id`).
 - Each mail turn reads the row against the list (`readGmailInferenceEligibility`). A new
   model, new terms, a route that leaves the list, an ended review or a withdrawn

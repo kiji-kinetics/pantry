@@ -10,7 +10,10 @@ import {
 import type { TypeSafeInferenceSink } from "@kiji-kinetics/authority/policy/information-flow/types";
 import type { SerializedFlowLabel } from "@kiji-kinetics/authority/policy/information-flow/types";
 import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/labels";
-import type { TypeSafeCredential } from "../typesafe/credential";
+import type {
+  ClassifierBackend,
+  TypeSafeCredential,
+} from "../typesafe/credential";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 export const CASE_CONTEXT_DISCOVERY_JEV_MODEL = "jev-1.13.0";
@@ -127,7 +130,11 @@ export class JevRelationshipRequest {
   > {
     const raw = await this.disclosure.post(input);
     if (!raw.ok) return raw;
-    const evaluated = parseEvaluation(raw.value, this.#candidates);
+    const evaluated = parseEvaluation(
+      raw.value,
+      this.#candidates,
+      input.credential.backend,
+    );
     if (!evaluated.ok) return evaluated;
     return {
       ok: true,
@@ -193,6 +200,7 @@ function validEvidence(value: string): boolean {
 function parseEvaluation(
   raw: unknown,
   candidates: readonly Candidate[],
+  backend?: ClassifierBackend,
 ): Result<JevEvaluation, JevError> {
   if (
     !isRecord(raw) ||
@@ -204,7 +212,7 @@ function parseEvaluation(
     Object.keys(raw.answers).length !== candidates.length
   )
     return failure("jev_response_invalid");
-  const costMicrousd = jevInputCostMicrousd(raw.usage.input_tokens);
+  const costMicrousd = jevInputCostMicrousd(raw.usage.input_tokens, backend);
   if (!Number.isSafeInteger(costMicrousd))
     return failure("jev_response_invalid");
   const decisions: JevRelationshipDecision[] = [];

@@ -769,6 +769,9 @@ importers:
       '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../../../packages/commerce-client
+      '@kiji-kinetics/commerce-contracts':
+        specifier: workspace:*
+        version: link:../../../packages/commerce-contracts
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections

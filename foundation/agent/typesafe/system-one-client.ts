@@ -1,21 +1,37 @@
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { retryAfterMs } from "@kiji-kinetics/std";
+import {
+  isNonNegativeInteger,
+  isRecord,
+  retryAfterMs,
+} from "@kiji-kinetics/std";
+import type { ClassifierBackend } from "./credential";
 import { parseSystemOneJson } from "./response-json";
 
 const SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone";
+const VERTEX_DECISIONS_URL =
+  "https://aiplatform.googleapis.com/v1beta1/decisions";
+const GEMINI_DECISIONS_URL =
+  "https://generativelanguage.googleapis.com/v1beta/decisions";
+const GEMINI_DECISION_MODEL = "gemini-decision-2";
 const MAX_RESPONSE_BYTES = 32_768;
 export const SYSTEM_ONE_MAX_REQUEST_BYTES = 24_576;
 
 /**
- * What TypeSafe bills for one Jev call, in millionths of a dollar: the pinned
- * Jev 1.13 input costs $0.042 for each million tokens, and output is free.
+ * What the selected classifier backend bills per million input tokens (output
+ * tokens cost $0 on all backends):
+ * - TypeSafe Jev 1.13: $0.042 / 1M input tokens
+ * - Google Decisions API `gemini-decision-2` (Gemini API or Vertex AI): $0.10 / 1M input tokens
  */
-export function jevInputCostMicrousd(inputTokens: number): number {
-  return Math.ceil(inputTokens * 0.042);
+export function jevInputCostMicrousd(
+  inputTokens: number,
+  backend: ClassifierBackend = "typesafe",
+): number {
+  const rate = backend === "typesafe" ? 0.042 : 0.1;
+  return Math.ceil(inputTokens * rate);
 }
 
-/** The wait after a TypeSafe 429 with no usable `Retry-After` header. */
+/** The wait after a 429 with no usable `Retry-After` header. */
 const RATE_LIMIT_RETRY_MS = 60_000;
 
 export type JevError = Readonly<{
@@ -28,12 +44,13 @@ export type JevError = Readonly<{
     | "jev_unavailable"
     | "jev_rate_limited"
     | "jev_response_invalid";
-  /** With `jev_rate_limited`: the wait that TypeSafe asked for. */
+  /** With `jev_rate_limited`: the wait that the provider asked for. */
   retryAfterMs?: number;
 }>;
 
 /** Transport only. The owning feature authorizes egress and builds/parses its contract. */
 export async function postSystemOne(input: {
+  readonly backend?: ClassifierBackend;
   readonly apiKey: string;
   readonly body: string;
   readonly timeoutMs: number;
@@ -52,20 +69,20 @@ export async function postSystemOne(input: {
     return failure("jev_input_invalid");
   }
   if (input.signal.aborted) return failure("jev_cancelled");
+  const backend: ClassifierBackend = input.backend ?? "typesafe";
+  const prepared = prepareProviderRequest(backend, apiKey, input.body);
+  if (!prepared.ok) return prepared;
   // The deadline ends with the request, so it keeps no Actor awake.
   const deadline = new RequestDeadline(input.timeoutMs, input.signal);
   const signal = deadline.signal;
   const fetcher = input.fetcher;
   try {
-    const response = await fetcher(SYSTEM_ONE_URL, {
+    const response = await fetcher(prepared.value.url, {
       method: "POST",
       redirect: "manual",
       signal,
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        "content-type": "application/json",
-      },
-      body: input.body,
+      headers: prepared.value.headers,
+      body: prepared.value.body,
     });
     if (!response.ok) {
       logProviderFailure({ kind: "http_error", status: response.status });
@@ -74,7 +91,7 @@ export async function postSystemOne(input: {
         return failure("jev_credential_rejected");
       }
       if (response.status === 402) return failure("jev_budget_exhausted");
-      // TypeSafe did not run the call: the caller may try it again later.
+      // Provider did not run the call: the caller may try it again later.
       if (response.status === 429)
         return {
           ok: false,
@@ -88,7 +105,14 @@ export async function postSystemOne(input: {
         };
       return failure("jev_unavailable");
     }
-    return await readResponse(response, signal);
+    const parsed = await readResponse(response, signal);
+    if (!parsed.ok) return parsed;
+    return backend === "typesafe"
+      ? parsed
+      : normalizeGeminiDecisionResponse(
+          parsed.value,
+          prepared.value.requestedModel,
+        );
   } catch {
     // Provider bodies and exception messages may contain input or credentials.
     logProviderFailure({ kind: signal.aborted ? "cancelled" : "fetch_error" });
@@ -96,6 +120,107 @@ export async function postSystemOne(input: {
   } finally {
     deadline.end();
   }
+}
+
+type PreparedClassifierRequest = Readonly<{
+  url: string;
+  headers: Readonly<Record<string, string>>;
+  body: string;
+  requestedModel: string;
+}>;
+
+function prepareProviderRequest(
+  backend: ClassifierBackend,
+  apiKey: string,
+  body: string,
+): Result<PreparedClassifierRequest, JevError> {
+  if (backend === "typesafe") {
+    return {
+      ok: true,
+      value: {
+        url: SYSTEM_ONE_URL,
+        headers: {
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+        },
+        body,
+        requestedModel: "",
+      },
+    };
+  }
+  try {
+    const parsed = parseSystemOneJson(body);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed.model !== "string" ||
+      !isRecord(parsed.questions) ||
+      parsed.state === undefined
+    ) {
+      return failure("jev_input_invalid");
+    }
+    const decisionBody = JSON.stringify({
+      model: GEMINI_DECISION_MODEL,
+      input:
+        typeof parsed.state === "string"
+          ? parsed.state
+          : JSON.stringify(parsed.state),
+      questions: parsed.questions,
+    });
+    return {
+      ok: true,
+      value: {
+        url:
+          backend === "google_vertex"
+            ? VERTEX_DECISIONS_URL
+            : GEMINI_DECISIONS_URL,
+        headers: {
+          "x-goog-api-key": apiKey,
+          "content-type": "application/json",
+        },
+        body: decisionBody,
+        requestedModel: parsed.model,
+      },
+    };
+  } catch {
+    return failure("jev_input_invalid");
+  }
+}
+
+/**
+ * Translates Google Decisions API response (`usageMetadata`) into the shared
+ * System One response envelope so every caller uses one parser and ledger.
+ */
+function normalizeGeminiDecisionResponse(
+  raw: unknown,
+  requestedModel: string,
+): Result<unknown, JevError> {
+  if (
+    !isRecord(raw) ||
+    !isRecord(raw.answers) ||
+    !isRecord(raw.usageMetadata) ||
+    !isNonNegativeInteger(raw.usageMetadata.promptTokenCount)
+  ) {
+    return failure("jev_response_invalid");
+  }
+  const candidatesTokenCount = raw.usageMetadata.candidatesTokenCount;
+  const outputTokens =
+    candidatesTokenCount === undefined
+      ? 0
+      : isNonNegativeInteger(candidatesTokenCount)
+        ? candidatesTokenCount
+        : null;
+  if (outputTokens === null) return failure("jev_response_invalid");
+  return {
+    ok: true,
+    value: {
+      model: requestedModel,
+      answers: raw.answers,
+      usage: {
+        input_tokens: raw.usageMetadata.promptTokenCount,
+        output_tokens: outputTokens,
+      },
+    },
+  };
 }
 
 type ProviderFailureDiagnostic =

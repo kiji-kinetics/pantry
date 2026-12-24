@@ -304,6 +304,7 @@
       "journeys": [
         "kiji-ai-use",
         "kiji-ai-wallet",
+        "kiji-ai-hosts",
         "plan-95-stripe-billing",
         "plan-88-jev-*"
       ]

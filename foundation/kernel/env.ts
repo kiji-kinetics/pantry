@@ -128,16 +128,42 @@ export interface Env {
   WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID?: string;
   GOOGLE_OIDC_CLIENT_ID?: string;
   GOOGLE_OIDC_CLIENT_SECRET?: string;
+  /**
+   * Kiji's Google Cloud Vertex AI Express API key for Kiji AI (Gemini 4
+   * Hydrogen) and the optional `gemini-decision-2` classifier backend.
+   */
+  VERTEX_API_KEY?: string;
+  /**
+   * Kiji's Google Gemini Developer API key for Kiji AI (Gemini 4 Hydrogen)
+   * and the optional `gemini-decision-2` classifier backend when
+   * `VERTEX_API_KEY` is not set.
+   */
+  GEMINI_API_KEY?: string;
+  /**
+   * Cloudflare account ID and Workers AI API token for cheap Kiji AI models
+   * (`@cf/...`).
+   */
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_WORKERS_AI_TOKEN?: string;
+  /**
+   * Legacy OpenRouter key for Kiji AI, kept until Vertex AI is verified in
+   * production.
+   */
   OPENROUTER_API_KEY?: string;
+  /**
+   * Selectable classifier backend on Kiji's funding: `"jev"` (default) or
+   * `"gemini-decision-2"` (Google Vertex AI Decisions API).
+   */
+  PANTRY_CLASSIFIER_BACKEND?: string;
   /**
    * Pantry's own TypeSafe key (Plan 88). Jev features of an Organisation with
    * no key of its own call TypeSafe with it.
    */
   TYPESAFE_API_KEY?: string;
   /**
-   * The OpenRouter model of Pantry's paid route, one of PLATFORM_PI_MODELS.
-   * Unset in production, which runs PLATFORM_DEFAULT_PI_MODEL; tests that call
-   * OpenRouter set a cheaper model.
+   * The model of Pantry's Kiji AI route, one of PLATFORM_PI_MODELS.
+   * Unset in production, which runs PLATFORM_DEFAULT_PI_MODEL; tests or cheap
+   * deployments can select another Kiji AI model.
    */
   PANTRY_PLATFORM_PI_MODEL?: string;
   COMMERCE_BASE_URL?: string;
