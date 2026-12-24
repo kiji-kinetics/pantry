@@ -103,7 +103,7 @@ const ENGLISH_GRAMMAR: ReadonlySet<string> = new Set(
     "a an the is are was were be been am do does did have has had can could " +
     "will would should may i me my we us our you your it its this that these " +
     "those there what which of to in on at for from by with and or as if any " +
-    "please now today"
+    "please now today one more again"
   ).split(" "),
 );
 

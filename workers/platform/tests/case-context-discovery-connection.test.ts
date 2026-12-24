@@ -168,6 +168,7 @@ async function lifecycle(): Promise<void> {
   const credential = await resolveTypeSafeConnection(f);
   expect(credential).toEqual({
     provider: "typesafe",
+    backend: "typesafe",
     apiKey: KEY,
     authority: { kind: "organisation_byo", connectionRevision: 1 },
   });
