@@ -34,7 +34,7 @@ import type {
   HarnessToolDefinition,
 } from "./types";
 
-const MAX_CODE_MODE_OUTPUT_BYTES = 24 * 1024;
+const MAX_FAILURE_BYTES = 24 * 1024;
 
 const ENCODER = new TextEncoder();
 
@@ -209,12 +209,10 @@ export async function executeCatalogTool(
     }
     return failed(failure);
   }
+  // The value is in the answer one time: the model pays for each copy.
   const output = JSON.stringify({
-    output: boundedOutput(codeModeValue),
     success: true,
-    code_mode_value: codeModeValue,
-    metadata: null,
-    process_trace: null,
+    code_mode_value: codeModeValue ?? null,
   });
   if (tool?.effect === "surface") {
     return authorizedSurfaceEffect(
@@ -394,8 +392,6 @@ function failedToolOutput(detail: string): string {
     output: boundedText(detail),
     success: false,
     code_mode_value: null,
-    metadata: null,
-    process_trace: null,
   });
 }
 
@@ -465,24 +461,12 @@ function logicalToolOperationId(
   ]);
 }
 
-function boundedOutput(value: unknown): string {
-  let serialized: string;
-  try {
-    serialized = typeof value === "string" ? value : JSON.stringify(value);
-  } catch {
-    return "Code Mode returned a non-serializable result";
-  }
-  return boundedText(serialized ?? "null");
-}
-
 function boundedText(value: string): string {
   const bytes = ENCODER.encode(value);
-  if (bytes.byteLength <= MAX_CODE_MODE_OUTPUT_BYTES) {
+  if (bytes.byteLength <= MAX_FAILURE_BYTES) {
     return value;
   }
-  const prefix = new TextDecoder().decode(
-    bytes.slice(0, MAX_CODE_MODE_OUTPUT_BYTES),
-  );
+  const prefix = new TextDecoder().decode(bytes.slice(0, MAX_FAILURE_BYTES));
   return `${prefix}\n[output truncated from ${bytes.byteLength} bytes]`;
 }
 

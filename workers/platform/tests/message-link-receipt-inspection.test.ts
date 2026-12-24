@@ -48,8 +48,6 @@ describe("message link receipt inspection", function messageLinkReceiptInspectio
                     },
                     url: "http://127.0.0.1/private",
                   },
-                  metadata: null,
-                  process_trace: null,
                 }),
               },
             ],

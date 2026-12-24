@@ -58,6 +58,7 @@ import {
 } from "./slack-journey-support";
 import { controlBase } from "./device-fleet-support";
 import { operate } from "./operation-support";
+import { toolAnswer } from "./tool-answer-support";
 
 export const ORIGIN = "https://localhost";
 export const BASE = `${ORIGIN}/v1/control/organisations/${ORGANISATION_ID}`;
@@ -377,17 +378,9 @@ export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (!messages.some((item) => isRecord(item) && item.role === "tool"))
     return "";
-  const text = lastListingToolText(body);
-  let wrapped: unknown;
-  try {
-    wrapped = JSON.parse(text);
-  } catch {
-    // A refused call answers in words, not JSON.
-    return text;
-  }
-  return isRecord(wrapped) && typeof wrapped.output === "string"
-    ? wrapped.output
-    : JSON.stringify(wrapped);
+  // A refused call answers in words, not JSON.
+  const value = toolAnswer(lastListingToolText(body));
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 export function draftItemId(toolText: string, displayName: string): string {

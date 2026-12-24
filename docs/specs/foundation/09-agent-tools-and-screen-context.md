@@ -176,10 +176,10 @@ also holds the changes of people and workflows.
 - A direct call whose read no grant admits asks a person for the read grant
   (`requestDeniedRead`). The person gets an Allow prompt, not a denial. In a script,
   the refusal text tells the agent to call `request_permission`.
-- The result is an envelope. Its `output` field holds the value as text, cut at 24 KiB
-  with a note that gives the size. Its `code_mode_value` field holds the whole value.
-  A direct call gives the whole envelope to the model, so a successful result can be
-  larger than 24 KiB. The text of a failure is cut at 24 KiB.
+- The result is an envelope. `success` says if the call succeeded. The
+  `code_mode_value` field of a success holds the whole value, one time: a direct call
+  gives the envelope to the model, and the model pays for each byte. The `output` field
+  of a failure holds its text, cut at 24 KiB with a note that gives the size.
   `commerce_entity_context` keeps its own result form.
 
 ### Code Mode
@@ -556,7 +556,7 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | Bridge poll: an effect waits and no signal socket is live; an effect waits and a socket is live; no effect waits. Effects at one time | 150 ms; 1 s; 2 s, then up to 5 s. 4   | `ACTIVE_POLL_MS`, `SIGNALLED_POLL_MS`, `IDLE_POLL_INITIAL_MS`, `IDLE_POLL_MAX_MS`, `MAX_IN_FLIGHT`                |
 | Repair of the chat record of an effect                                                                                                | 12 tries, 1 s to 15 minutes           | `SURFACE_EFFECT_REPAIR_ATTEMPTS`, `SURFACE_EFFECT_MAX_BACKOFF_MS`                                                 |
 | Agent label                                                                                                                           | 5 s                                   | `AGENT_LABEL_HOLD_MS`, `AGENT_ACTIVITY_HOLD_MS`                                                                   |
-| The `output` field of a tool result; the text of a failure                                                                            | 24 KiB                                | `MAX_CODE_MODE_OUTPUT_BYTES`                                                                                      |
+| The text of a failure                                                                                                                 | 24 KiB                                | `MAX_FAILURE_BYTES`                                                                                               |
 | Action record: lines in a chat prompt; lines of one read; retention; lines deleted in one daily pass                                  | 20; 50; 90 days; 1,000                | `AGENT_ACTION_PROMPT_LINES`, `AGENT_ACTION_READ_LIMIT`, `AGENT_ACTION_RETENTION_MS`, `AGENT_ACTION_DELETE_PAGE`   |
 | Script call list: calls, bytes, characters of one id; nested call ids read after a failure outside the script                         | 16; 2 KiB; 160; 32                    | `MAX_LISTED_SCRIPT_CALLS`, `MAX_SCRIPT_CALL_LIST_BYTES`, `MAX_LISTED_ID_CHARS`, `MAX_PROBED_SCRIPT_CALLS`         |
 | Script: source, time, calls, calls at one time, output                                                                                | 64 KiB, 30 s, 8, 2, 24 KiB            | `CODE_MODE_PILOT_BUDGET`, `MAX_CODE_MODE_SOURCE_BYTES`                                                            |

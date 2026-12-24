@@ -279,11 +279,7 @@ export function entryId(body: unknown): string {
   return body.entryId;
 }
 
-/** The tool's value, which the model receives as JSON inside JSON. */
-export function toolValue<Value = unknown>(raw: string): Value {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as Value;
-}
+export { toolValue } from "./tool-answer-support";
 
 /**
  * A PNG that states width × height pixels. The engine reads only the header,

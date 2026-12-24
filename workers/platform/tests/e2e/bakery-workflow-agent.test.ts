@@ -43,6 +43,7 @@ import {
 } from "./slack-journey-support";
 import { WorkflowDraftPeer } from "./workflow-draft-peer";
 import { draftAction, messageWord, startChat } from "./chat-journey-support";
+import { toolValue } from "./tool-answer-support";
 
 const WORKFLOW = "latte-j7";
 const FIELDS = {
@@ -645,12 +646,6 @@ async function send(
     status: response.status,
     body: text.length === 0 ? null : (JSON.parse(text) as unknown),
   };
-}
-
-/** The model receives a tool's value as JSON inside the output's JSON. */
-function toolValue(raw: string): Record<string, unknown> {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as Record<string, unknown>;
 }
 
 function lastOutput(journey: Journey, word: string): string {

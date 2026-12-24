@@ -6,9 +6,11 @@ import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import {
   newConversationId,
+  PORTAL_PAGE_LABELS,
   type ConversationId,
   type PortalPage,
   type SurfaceObservationV2,
+  type SurfaceRecord,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -34,6 +36,7 @@ import {
   USER_ID,
   WORKSPACE_ID,
 } from "./slack-journey-support";
+import { toolAnswer } from "./tool-answer-support";
 
 /** The direct message of the Slack person with Pantry. */
 export const DM_CHANNEL_ID = "D0E2EACTOR";
@@ -212,6 +215,34 @@ export class ReadAgent {
   }
 }
 
+/** The page on the screen, as the browser sends it: a place, no content. */
+export function pageOnScreen(
+  page: PortalPage,
+  record: SurfaceRecord | null,
+  browserInstanceId: string,
+  place: Readonly<{ tab: string | null; filter: string | null }> = {
+    tab: null,
+    filter: null,
+  },
+): SurfaceObservationV2 {
+  return {
+    kind: "surface-observation",
+    schemaVersion: 2,
+    surface: page,
+    area: "commerce",
+    instance: { browserInstanceId, surfaceSessionId: `page-${page}`, epoch: 0 },
+    title: PORTAL_PAGE_LABELS[page],
+    path: `/portal/nuki/shop/${page}`,
+    record,
+    place: { ...place, selected: [], unsaved: false },
+    capturedAt: Date.now(),
+    view: [],
+    state: null,
+    commands: [],
+    sources: [],
+  };
+}
+
 /** The answer of the page route of a read, for this person. */
 export function readOnPage(
   person: Member,
@@ -274,21 +305,6 @@ export async function askInSlack(
     ),
   );
   expect(response.status).toBe(200);
-}
-
-/** The value of a tool, from the message that the model gets. */
-export function toolAnswer(raw: string): unknown {
-  let value: unknown = raw;
-  for (let depth = 0; depth < 4 && typeof value === "string"; depth += 1) {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return value;
-    }
-  }
-  return isRecord(value) && typeof value.output === "string"
-    ? toolAnswer(value.output)
-    : value;
 }
 
 /** The names in an answer of `tool_search`, best first. */

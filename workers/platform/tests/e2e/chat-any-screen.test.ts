@@ -10,13 +10,7 @@
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import {
-  newConversationId,
-  PORTAL_PAGE_LABELS,
-  type PortalPage,
-  type SurfaceObservationV2,
-  type SurfaceRecord,
-} from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { parseRecipeCollection } from "@kiji-kinetics/kitchen-control-api";
@@ -42,6 +36,7 @@ import {
   askInSlack,
   DM_CHANNEL_ID,
   openReadShop,
+  pageOnScreen,
   ReadAgent,
   type AskedRead,
 } from "./read-journey-support";
@@ -195,11 +190,11 @@ it(
     agent.listen();
     const conversationId = newConversationId();
     await createConversation(owner, conversationId, route);
-    const onScreen = pageOnScreen("orders", {
-      kind: "customer_order",
-      id: "order_1042",
-      label: "#1042",
-    });
+    const onScreen = pageOnScreen(
+      "orders",
+      { kind: "customer_order", id: "order_1042", label: "#1042" },
+      BROWSER,
+    );
     const askHere = (read: AskedRead) =>
       agent.askIn(fixture, owner, conversationId, { ...read, onScreen });
 
@@ -240,11 +235,11 @@ it(
           {
             receipt: await createBakerySurfaceReceipt(effect, {
               kind: "page_completed",
-              observation: pageOnScreen("recipes", {
-                kind: "recipe",
-                id,
-                label: cookie.name,
-              }),
+              observation: pageOnScreen(
+                "recipes",
+                { kind: "recipe", id, label: cookie.name },
+                BROWSER,
+              ),
             }),
           },
         )
@@ -349,32 +344,6 @@ it(
 );
 
 /** The page on the person's screen, as the browser sends it: no content. */
-function pageOnScreen(
-  page: PortalPage,
-  record: SurfaceRecord,
-): SurfaceObservationV2 {
-  return {
-    kind: "surface-observation",
-    schemaVersion: 2,
-    surface: page,
-    area: "commerce",
-    instance: {
-      browserInstanceId: BROWSER,
-      surfaceSessionId: `page-${page}`,
-      epoch: 0,
-    },
-    title: PORTAL_PAGE_LABELS[page],
-    path: `/portal/nuki/shop/${page}`,
-    record,
-    place: { tab: null, filter: null, selected: [], unsaved: false },
-    capturedAt: Date.now(),
-    view: [],
-    state: null,
-    commands: [],
-    sources: [],
-  };
-}
-
 async function keep(name: string, record: unknown): Promise<void> {
   const written = await env.JOURNEY_ARTIFACTS.fetch(
     `http://artifacts/plan-200/${name}`,

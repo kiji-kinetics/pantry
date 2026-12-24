@@ -10,6 +10,7 @@ import { ask } from "./chat-permission-support";
 import { workKind, type Member, type MemoryFixture } from "./memory-support";
 import { network } from "./network";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import { toolValue } from "./tool-answer-support";
 
 /** One answer of the scripted model, from the request that it got. */
 export type Step = (
@@ -55,10 +56,9 @@ export class ChatSteps {
     return output;
   }
 
-  /** The value of the tool in the last result, which is JSON inside JSON. */
+  /** The value of the tool in the last result. */
   lastValue<Value>(): Value {
-    const message = JSON.parse(this.lastOutput()) as { output: string };
-    return JSON.parse(message.output) as Value;
+    return toolValue<Value>(this.lastOutput());
   }
 
   /** Finds tools by their names, so that the next step can call them. */
