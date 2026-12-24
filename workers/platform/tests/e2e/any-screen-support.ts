@@ -1,16 +1,10 @@
 // The shop of the journeys that ask about any screen of the Portal (FND-12).
 import { http } from "msw";
 import { expect } from "vitest";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 
 import type { Member } from "./memory-support";
 import { network } from "./network";
-import {
-  allowRecordReads,
-  grantToRoles,
-  SHOP_TIME_ZONE,
-  saveShopHours,
-} from "./operation-support";
+import { SHOP_TIME_ZONE, saveShopHours } from "./operation-support";
 import { openReadShop } from "./read-journey-support";
 import {
   connectSquare,
@@ -63,15 +57,4 @@ export async function openAnyScreenShop(
     specialDaysFrom: day(0),
   });
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-  // The owner allowed the agent to read the hours and the records before.
-  await grantToRoles(
-    owner,
-    [CAPABILITY_KEYS.shopHoursRead],
-    ["owner", "admin", "operator"],
-  );
-  await allowRecordReads(
-    owner,
-    ["order", "product", "recipe_revision"],
-    ["owner", "admin", "operator"],
-  );
 }

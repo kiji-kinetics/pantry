@@ -33,8 +33,6 @@ import {
   orderAheadSet,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
 import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
-import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
-import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
   deliveryScheduleRead,
   deliveryScheduleSet,
@@ -43,7 +41,6 @@ import {
   shopLocationRead,
   shopLocationSet,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
-import { discountsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
 import {
   captureResolutionProposal,
   ordersReviewRead,
@@ -97,8 +94,6 @@ import {
   jevFeaturesManage,
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
-import { shopHoursRead } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
-import { rosterRead } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import {
   booksBillPay,
   booksFixedEntryPropose,
@@ -127,7 +122,6 @@ import {
   costsGoogleSheetPull,
   costsGoogleSheetPush,
   costsPlanSave,
-  costsRead,
   costsSheetEdit,
   handBakeProposal,
   kitchenFloorLayoutDelete,
@@ -143,16 +137,13 @@ import {
   lotCostSave,
   marketIndicatorsSearch,
   sellOutReportRead,
-  bakePlanRead,
   PASTRY_BENCH_VIEW_TOOLS,
   productionPlanEdit,
   productionPlanRead,
-  recipeRead,
   recipeWorkflowProposal,
   recipeWorkflowRead,
   savedBakeryRunRead,
   shopDayClosePropose,
-  shopDayRead,
   supplierCreate,
   supplierInvoiceRegistrationSet,
   supplierRead,
@@ -212,16 +203,12 @@ export const TOOLS = [
   commerceEntityContext,
   orderQueueRead,
   paymentsRead,
-  salesRead,
-  bankPayoutsRead,
   paymentRoutesRead,
   ordersReviewRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,
   sellOutAskRecord,
-  recipeRead,
-  costsRead,
   supplyCostSave,
   lotCostSave,
   costsPlanSave,
@@ -276,7 +263,6 @@ export const TOOLS = [
   messageLinkRead,
   bakeRead,
   sellOutReportRead,
-  bakePlanRead,
   bakeProposal,
   bakeStockLevelProposal,
   bakeRunRead,
@@ -292,18 +278,14 @@ export const TOOLS = [
   kitchenScenarioSweep,
   kitchenPhysicsVerify,
   kitchenFloorLayoutDelete,
-  shopDayRead,
   shopDayClosePropose,
   orderAheadRead,
   orderAheadSet,
-  discountsRead,
   deliveryScheduleRead,
   deliveryScheduleSet,
   shopLocationRead,
   shopLocationSet,
   googleProfileRead,
-  shopHoursRead,
-  rosterRead,
   ledgerRead,
   ledgerEntryReverse,
   ledgerDraftPropose,

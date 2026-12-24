@@ -4136,6 +4136,18 @@ CREATE TABLE organisation_billing_account (
 CREATE UNIQUE INDEX organisation_billing_account_customer
   ON organisation_billing_account (stripe_customer_id);
 
+CREATE TABLE organisation_plan_subscription (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  stripe_subscription_id TEXT NOT NULL CHECK (stripe_subscription_id LIKE 'sub_%'),
+  subscription_created_at INTEGER NOT NULL CHECK (subscription_created_at > 0),
+  plan_id TEXT NOT NULL CHECK (plan_id IN ('starter', 'growth', 'pro')),
+  payment_state TEXT NOT NULL CHECK (payment_state IN ('active', 'past_due', 'canceled')),
+  period_end INTEGER NOT NULL CHECK (period_end > 0),
+  renews INTEGER NOT NULL CHECK (renews IN (0, 1)),
+  started_by_user_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE device_gateway (
   gateway_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),

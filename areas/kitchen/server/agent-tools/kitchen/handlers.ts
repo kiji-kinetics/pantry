@@ -14,13 +14,8 @@ import {
 import {
   RecipeWorkflowRequestError,
   type RecipeWorkflowReadRequest,
-  type RecipeToolRead,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
-import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
-import { recipeCollectionOf } from "../../recipe-commands";
-import {
-  untrustedDeviceText,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { untrustedDeviceText } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { KitchenToolContext } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 
@@ -120,49 +115,4 @@ export function readRecipeWorkflowForEmbeddedHarness(
       return value;
     },
   });
-}
-
-export async function readRecipesForEmbeddedHarness(
-  context: KitchenToolContext,
-): Promise<RecipeToolRead> {
-  const { env, storage, execution, lease, assignment } = context;
-  const work = await context.commerce.prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "recipe_revision",
-    "recipe",
-  );
-  await requireSessionExecution(execution, lease);
-  const snapshot = await work.context.client.readStockSnapshot(
-    work.context.merchantId,
-  );
-  await requireSessionExecution(execution, lease);
-  if (!snapshot.ok) {
-    throw new Error("recipes unavailable");
-  }
-  const collection = recipeCollectionOf(snapshot.value);
-  const value: RecipeToolRead = {
-    recipes: collection.recipes.map((recipe) => ({
-      recipeId: recipe.recipeId,
-      revision: recipe.revision,
-      name: recipe.name,
-      inputs: recipe.inputs,
-      output: recipe.output,
-      method: recipe.method ?? [],
-      flavour: recipe.flavour ?? null,
-      state: recipe.lifecycle.state,
-    })),
-    items: collection.items,
-  };
-  await context.commerce.admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    collection.merchantRevision,
-    "recipe",
-  );
-  return value;
 }

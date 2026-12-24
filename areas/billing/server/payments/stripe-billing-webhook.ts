@@ -36,10 +36,10 @@ export async function handleStripeBillingWebhook(
   });
   if (applied.ok) {
     if (applied.value.kind === "changed")
-      traceLog("billing.payment_state_changed", {
+      traceLog("billing.changed", {
         requestId: newRequestId(),
         organisation_id: applied.value.organisationId,
-        payment_state: applied.value.paymentState,
+        change: applied.value.change,
       });
     return jsonResponse({ ok: true, outcome: applied.value.kind });
   }

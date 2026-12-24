@@ -250,16 +250,16 @@ sell-out.
 
 - `sell_out_report_read` (Kitchen family): the report of 7, 14, 28 or 56 days, in the
   shop's time zone. Capability `kitchen.bake.read`.
-- `bake_plan_read` (Kitchen family): the plan of tomorrow, without the chart days.
-  Capability `kitchen.bake.read`.
+- `bake_plan.read` (`areas/kitchen/server/reads/bake-plan.ts`, FND-12): the plan of
+  tomorrow, without the chart days. With `timeZone` null, it uses the zone of the shop
+  hours. Each member may read it.
 - `bake_stock_level_propose` takes `decideByMinute`, `limitPieces` and `day` (a weekday
   level from a first date). An admin or the owner confirms it on a card, and the Slack
   card names the weekday. Capability `kitchen.bake.propose`.
 - `sell_out_ask_record` (Café family), above.
 - A dismissal has no tool.
-- `shop_day_read` (Kitchen family, `agent-tools/kitchen/shop-day.ts`): the
-  `ShopDayView` of the Close the day sheet, for an operator or above, through the
-  member boundary of the board. Capability `cafe.shop_day.read` (risk read).
+- `shop_day.read` (`areas/kitchen/server/reads/shop-day.ts`, FND-12): the day of the
+  Close the day sheet, for an operator or above.
 - `shop_day_close_propose` (Kitchen family): stages the card family `shop_day_close`
   with the counted cash, the cash paid out, the next float and, on the first close
   only, the opening float. The tool reads the open day itself, and the card keeps its
@@ -292,10 +292,10 @@ sell-out.
 - Every member reads the yen columns, as every member reads Costs & margins.
 - Product names come from people; the tools say so to the agent.
 - No capability of the plan is new: the plan reads with `kitchen.bake.read`, and
-  Accept takes the role that sets a level. The day close adds `cafe.shop_day.read`
-  and `cafe.shop_day.close` (Plan 110 phase 2). The access defaults enable the two and
-  grant them to the owner, admin and operator roles (FND-06), so a shop needs no
-  permission prompt before its first close.
+  Accept takes the role that sets a level. The day close adds
+  `cafe.shop_day.close` (Plan 110 phase 2). The access defaults enable it and grant it
+  to the owner, admin and operator roles (FND-06), so a shop needs no permission prompt
+  before its first close.
 - A card of the day close writes the rows of a card; its read and its tools add no
   cron, alarm, poll or queue.
 

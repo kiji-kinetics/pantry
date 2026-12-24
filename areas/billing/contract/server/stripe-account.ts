@@ -17,23 +17,33 @@ export type StripeBillingBindings = Readonly<{
   PANTRY_STRIPE_BILLING_SECRET_KEY?: string;
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET?: string;
   PANTRY_STRIPE_BILLING_PRICE_ID?: string;
+  PANTRY_KIJI_AI_SALES_FROM?: string;
 }>;
 
 type StripeBillingConfig = Readonly<{
   secretKey: string;
   webhookSecret: string;
-  /** The one metered price, on the meter of `STRIPE_JEV_METER_EVENT_NAME`. */
-  priceId: string;
+  /**
+   * The metered price of Jev, on the meter of `STRIPE_JEV_METER_EVENT_NAME`.
+   * Null: paid Jev use is closed.
+   */
+  jevPriceId: string | null;
+  /** The first moment of the sale of plans and credits. Null: it is closed. */
+  salesFrom: number | null;
 }>;
+
+/** The version of the Stripe API that this code reads and writes. */
+export const STRIPE_API_VERSION = "2026-12-16.endive";
 
 /** The event name of the Stripe meter for Jev input tokens above the free use. */
 const STRIPE_JEV_METER_EVENT_NAME = "pantry_jev_input_tokens";
 
 /**
  * The billing configuration of this deployment, or null when billing is
- * closed. Billing is closed without the two secrets and the price id. In
- * production it is also closed with a test-mode key, so that no Organisation
- * gets paid use for a test card.
+ * closed. Billing is closed without the two secrets. In production it is also
+ * closed with a test-mode key, so that no Organisation gets something for a
+ * test card. Each product opens alone: Jev with its price, and the plans and
+ * credits with their first day.
  */
 export function stripeBillingConfig(
   env: StripeBillingBindings,
@@ -45,9 +55,7 @@ export function stripeBillingConfig(
     secretKey === undefined ||
     !/^(?:sk|rk)_(?:test|live)_[A-Za-z0-9_]+$/u.test(secretKey) ||
     webhookSecret === undefined ||
-    !/^whsec_[A-Za-z0-9_]+$/u.test(webhookSecret) ||
-    priceId === undefined ||
-    !/^price_[A-Za-z0-9_]+$/u.test(priceId)
+    !/^whsec_[A-Za-z0-9_]+$/u.test(webhookSecret)
   )
     return null;
   if (
@@ -55,7 +63,24 @@ export function stripeBillingConfig(
     !/^(?:sk|rk)_live_/u.test(secretKey)
   )
     return null;
-  return { secretKey, webhookSecret, priceId };
+  const salesFrom = Date.parse(env.PANTRY_KIJI_AI_SALES_FROM ?? "");
+  return {
+    secretKey,
+    webhookSecret,
+    jevPriceId:
+      priceId !== undefined && /^price_[A-Za-z0-9_]+$/u.test(priceId)
+        ? priceId
+        : null,
+    salesFrom: Number.isNaN(salesFrom) ? null : salesFrom,
+  };
+}
+
+/** The configuration for paid Jev use, or null while that is closed. */
+export function jevStripeConfig(
+  env: StripeBillingBindings,
+): StripeBillingConfig | null {
+  const config = stripeBillingConfig(env);
+  return config?.jevPriceId == null ? null : config;
 }
 
 export type StripeBillingError =
@@ -70,12 +95,14 @@ export type StripeBillingCall = Readonly<{
   fetcher?: typeof fetch;
 }>;
 
-/** One POST to the Stripe API with a form body. */
+/** One request to the Stripe API. A POST has a form body. */
 export async function stripeBillingRequest(
   call: StripeBillingCall,
   request: Readonly<{
     path: string;
-    form: Readonly<Record<string, string>>;
+    /** Without a form the request reads, or deletes with `method`. */
+    form?: Readonly<Record<string, string>>;
+    method?: "DELETE";
     /** Stripe returns the first answer again for the same key. */
     idempotencyKey?: string;
   }>,
@@ -84,15 +111,20 @@ export async function stripeBillingRequest(
   let response: Response;
   try {
     response = await fetcher(`https://api.stripe.com${request.path}`, {
-      method: "POST",
+      method: request.method ?? (request.form === undefined ? "GET" : "POST"),
       headers: {
         authorization: `Bearer ${call.config.secretKey}`,
-        "content-type": "application/x-www-form-urlencoded",
+        "stripe-version": STRIPE_API_VERSION,
+        ...(request.form === undefined
+          ? {}
+          : { "content-type": "application/x-www-form-urlencoded" }),
         ...(request.idempotencyKey === undefined
           ? {}
           : { "idempotency-key": request.idempotencyKey }),
       },
-      body: new URLSearchParams(request.form).toString(),
+      ...(request.form === undefined
+        ? {}
+        : { body: new URLSearchParams(request.form).toString() }),
     });
   } catch {
     return { ok: false, error: { code: "stripe_billing_unavailable" } };

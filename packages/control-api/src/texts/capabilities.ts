@@ -133,12 +133,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read the billing state": "請求の状態を読む",
   "Read the plan, the payment state, the free and paid Jev use of the month and the spending limit, as on the Settings › Billing page. Only for the owner or an admin. It shows no card.":
     "「設定 › 請求」のページと同じように、プラン、支払いの状態、今月の Jev の無料と有料の利用、上限額を読みます。オーナーまたは管理者だけが使えます。カードの情報は表示しません。",
-  "Set up payment and the spending limit": "支払いと上限額を設定する",
-  "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.":
-    "オーナーが「設定 › 請求」のページで行うように、支払いの設定を始め、支払いのページを開き、毎月の上限額を変更します。この操作はオーナーだけが、そのページで行います。エージェントにはこのためのツールはありません。",
-  "Read the shop hours": "ショップの営業時間を読む",
-  "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.":
-    "「営業時間とシフト」のページと同じように、ショップが開いている時間を読みます。1週間の時間、祝日などの特別な日、今開いているかが対象です。",
+  "Buy credits for Kiji AI": "Kiji AI のクレジットを購入する",
+  "Buy credits for Kiji AI on the Settings › Billing page. The owner can always do this. Give it to an admin who must buy credits too. The plan and the card stay with the owner. An agent has no tool for it.":
+    "「設定 › 請求」のページで Kiji AI のクレジットを購入します。オーナーはいつでも購入できます。購入が必要な管理者にもこの権限を付与できます。プランとカードの管理はオーナーだけが行います。エージェントにはこのためのツールはありません。",
   "Propose a change of the shop hours": "ショップの営業時間の変更を提案する",
   "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.":
     "祝日などの1日、または1つの曜日の新しい営業時間を提案します。依頼した人が、カードで正確な時間を確定します。その後、QR の注文ページとデバイスの通知がその時間を使います。",
@@ -166,15 +163,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose the close of a business year": "事業年度の締めを提案する",
   "Propose the close of a business year of the books that has ended, as on the Year sheet of the Books page, with the net income and the total assets of its statements. An admin or the owner confirms it on a card. The year closes only when each month is closed, no row waits, and the person accepted each item of its checks. Pantry files no return.":
     "「帳簿」のページの「決算」のシートと同じように、終わった事業年度の帳簿の締めを、決算書の当期純利益と資産合計とともに提案します。管理者またはオーナーがカードで確定します。すべての月が締まっていて、確認待ちの行がなく、確認の各項目を本人が了承したときだけ、年度が締まります。Pantry は申告書を提出しません。",
-  "Read the shop's day": "ショップの1日を読む",
-  "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.":
-    "「閉店処理」のシートと同じように、いま開いているショップの1日を読みます。チャネルと税率ごとの売上、返金、支払い方法、レジにあるはずの現金、そしてショップがその日を閉めたときはその閉店処理です。オペレーター、管理者、オーナーだけが使えます。",
   "Propose the close of the day": "閉店処理を提案する",
   "Propose the close of the shop's day with the cash that the person counted, on a card that a person confirms. An operator, an admin or the owner who asked confirms it; then the day closes, as on the Close the day sheet.":
     "依頼した人が数えた現金で、ショップの1日の閉店処理をカードで提案します。依頼したオペレーター、管理者、オーナーが確定すると、「閉店処理」のシートと同じようにその日が閉じます。",
-  "Read the staff roster": "スタッフのシフトを読む",
-  "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.":
-    "「営業時間とシフト」のページと同じように、ショップの人、1週間のシフト、ショップが開いているのに誰も働いていない時間を読みます。オペレーター、管理者、オーナーだけが使えます。",
   "Change a shift": "シフトを変更する",
   "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.":
     "「営業時間とシフト」のページと同じように、1人の1日のシフトを追加、変更、削除します。依頼したオペレーター、管理者、オーナーだけが使えます。人の追加、名前の変更、アーカイブはしません。",

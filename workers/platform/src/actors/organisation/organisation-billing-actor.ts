@@ -1,4 +1,5 @@
 import {
+  applyAiPaymentForOrganisation,
   markAiWalletToldForOrganisation,
   openAiWalletForOrganisation,
   readAiUseForOrganisation,
@@ -42,6 +43,13 @@ export abstract class OrganisationBillingActor
     return this.command(
       organisationId,
       openAiWalletForOrganisation.bind(null, this.ctx.storage, opening),
+    );
+  }
+
+  async applyAiPayment({ organisationId, payment }: Input<"applyAiPayment">) {
+    return this.command(
+      organisationId,
+      applyAiPaymentForOrganisation.bind(null, this.ctx.storage, payment),
     );
   }
 

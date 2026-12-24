@@ -292,22 +292,46 @@ export async function memberMutation(
   method: "PATCH" | "DELETE",
   body: unknown,
 ): Promise<Response> {
-  const scope = await requireOrganisationExecutionScope(env, organisationId);
-  const current = await scope.database
-    .prepare(
-      "SELECT configuration_version AS configurationVersion FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ configurationVersion: number }>();
-  if (current === null) throw new Error("The organisation has no onboarding");
   const headers = commerceHeaders(manager.session);
   headers.set("idempotency-key", crypto.randomUUID());
   headers.set(
     "x-pantry-configuration-version",
-    String(current.configurationVersion),
+    await configurationVersion(organisationId),
   );
   return exports.default.fetch(
     `https://localhost/v1/control/organisations/${organisationId}/members/${target.identity.userId}`,
     { method, headers, body: JSON.stringify(body) },
   );
+}
+
+/** The archive or the restore of an Organisation, as its owner does it. */
+export async function lifecycleCommand(
+  organisationId: OrganisationId,
+  owner: IssuedControlSession,
+  command: "archive" | "restore",
+): Promise<Response> {
+  const headers = commerceHeaders(owner);
+  headers.set("idempotency-key", crypto.randomUUID());
+  headers.set(
+    "x-pantry-configuration-version",
+    await configurationVersion(organisationId),
+  );
+  return exports.default.fetch(
+    `https://localhost/v1/control/organisations/${organisationId}/${command}`,
+    { method: "POST", headers, body: "{}" },
+  );
+}
+
+async function configurationVersion(
+  organisationId: OrganisationId,
+): Promise<string> {
+  const scope = await requireOrganisationExecutionScope(env, organisationId);
+  const version = await scope.database
+    .prepare(
+      "SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?",
+    )
+    .bind(organisationId)
+    .first<number>("configuration_version");
+  if (version === null) throw new Error("The organisation has no onboarding");
+  return String(version);
 }

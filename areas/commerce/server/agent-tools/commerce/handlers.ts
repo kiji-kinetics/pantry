@@ -1,6 +1,6 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
-import type { BankPayoutsReadRequest, PaymentsReadRequest } from "./services";
+import type { PaymentsReadRequest } from "./services";
 import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
 import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import type {
@@ -38,15 +38,7 @@ import {
   type SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import { presentPayments, type PaymentsToolRead } from "../../payments-read";
-import { presentSales, type SalesToolRead } from "../../sales-read";
-import {
-  presentBankPayouts,
-  type BankPayoutsToolRead,
-} from "../../bank-payouts-read";
-import {
-  parseSalesTimeline,
-  type OrderQueueChange,
-} from "@kiji-kinetics/control-api";
+import type { OrderQueueChange } from "@kiji-kinetics/control-api";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   recordSellOutAsk,
@@ -510,87 +502,6 @@ export async function readPaymentsForEmbeddedHarness(
     value,
     Number(payments.value.merchantRevision),
     "payments",
-  );
-  return value;
-}
-
-/**
- * The sales of a window, from the same read as the Sales today and Busy hours
- * cards of Today.
- */
-export async function readSalesForEmbeddedHarness(
-  context: SessionToolContext,
-  request: PaymentsReadRequest,
-): Promise<SalesToolRead> {
-  const { env, storage, execution, lease, assignment } = context;
-  const work = await prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "order",
-    "sales",
-  );
-  await requireSessionExecution(execution, lease);
-  const timeline = await work.context.client.readSalesTimeline(
-    work.context.merchantId,
-    request,
-  );
-  await requireSessionExecution(execution, lease);
-  if (!timeline.ok) {
-    throw new Error("sales unavailable");
-  }
-  const value = presentSales(parseSalesTimeline(timeline.value));
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    Number(timeline.value.merchantRevision),
-    "sales",
-  );
-  return value;
-}
-
-/**
- * The bank payouts of a window, from the same read as the Payouts page and
- * the Money card of Today. The commerce engine asks Square at the call.
- */
-export async function readBankPayoutsForEmbeddedHarness(
-  context: SessionToolContext,
-  request: BankPayoutsReadRequest,
-): Promise<BankPayoutsToolRead> {
-  const { env, storage, execution, lease, assignment } = context;
-  const work = await prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "order",
-    "bank payouts",
-  );
-  await requireSessionExecution(execution, lease);
-  const payouts = await work.context.client.readBankPayouts(
-    work.context.merchantId,
-    request,
-  );
-  await requireSessionExecution(execution, lease);
-  // An engine with no payment provider gives no revision to record.
-  if (!payouts.ok || payouts.value.merchantRevision === undefined) {
-    throw new Error("bank payouts unavailable");
-  }
-  const value = presentBankPayouts({
-    sources: payouts.value.sources,
-    truncated: payouts.value.truncated,
-    payouts: payouts.value.payouts,
-  });
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    Number(payouts.value.merchantRevision),
-    "bank payouts",
   );
   return value;
 }

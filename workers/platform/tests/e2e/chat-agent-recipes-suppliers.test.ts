@@ -247,12 +247,9 @@ it(
 
     await chatThrough(fixture, "GETREADY", {});
 
-    // 1. A refused recipe read asks in the chat. The agent then reads what the
-    //    page shows, and no text sends the owner to a settings page.
-    const recipeRead = await chatThrough(fixture, "READRECIPES", {
-      action: "Read recipes",
-    });
-    evidence.recipeReadAction = recipeRead.action;
+    // 1. The agent reads the recipes as the page shows them to the person who
+    //    asks. It needs no prompt for that.
+    await chatDirect(fixture, author, "READRECIPES");
     const before = await library();
     const source = before.recipes.find(
       (recipe) => recipe.output.kind === "stocked" && recipe.inputs.length > 0,

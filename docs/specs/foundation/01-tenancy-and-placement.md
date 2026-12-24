@@ -41,7 +41,7 @@ domain state.
   `workers/platform/migrations-global/0001_current_schema.sql`, with 33 tables.
 - The Worker binds one regional database for each cell: `ORGANISATION_DB_WNAM`,
   `ORGANISATION_DB_APAC` or `ORGANISATION_DB_EU`. A profile can also bind a cell to
-  `DB` itself. The baseline is `migrations-regional/0001_current_schema.sql`, with 193
+  `DB` itself. The baseline is `migrations-regional/0001_current_schema.sql`, with 211
   tables.
 - Each handle has a type (`foundation/kernel/database-handles.ts`). `GlobalDatabase`
   is `env.DB`. `OrganisationDatabase` is the regional database that the placement
@@ -247,7 +247,8 @@ The production Worker has three cron triggers (`workers/platform/wrangler.jsonc`
   `organisation_onboarding`, `onboarding_event`, `onboarding_audit_event`,
   `organisation_archive_cleanup`, `organisation_archive_tombstone`,
   `surface_installation` and `workspace_ai_budget`.
-- `organisation`: `organisation_id`, `name`, `plan` (default `beta`), `created_at`,
+- `organisation`: `organisation_id`, `name`, `plan` (default `beta`; a paid plan sets it,
+  BIL-01), `created_at`,
   `organisation_handle` and `status` (`active`, `suspended`, `deleted`, `purged`).
 - `organisation_placement`: the key is `(organisation_id, placement_epoch)`. A unique
   index permits one `active` row for each Organisation. `environment` is `development`
@@ -379,10 +380,8 @@ The boundaries:
   A choice waits for a second production cell.
 - A move has no Portal page, no capability and no agent tool. Only the admin routes
   start and continue it.
-- No code writes the status `suspended` to the `organisation` row. The plan is always
-  `beta`.
-- Subscription plans are not built. The two baselines have no table for a plan tier or
-  a quota. Other modules have spend limits: the monthly allowance of Jev from Kiji
+- No code writes the status `suspended` to the `organisation` row.
+- A plan has no quota of calls or storage. It has an amount of Kiji AI (BIL-01). Other modules have spend limits: the monthly allowance of Jev from Kiji
   (ORG-02), and the daily and monthly Code Mode cost limits of each Organisation
   (`actors/code-mode-budget.ts`) and of the whole platform
   (`actors/code-mode-platform-governor.ts`). `economics-costs.md` gives plan tiers,

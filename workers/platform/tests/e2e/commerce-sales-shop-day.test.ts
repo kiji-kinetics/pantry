@@ -187,8 +187,7 @@ it(
           start: new Date(dayStart).toISOString(),
           end: new Date(dayAfter(dayStart, 1, TIME_ZONE)).toISOString(),
         },
-        ask: ["commerce.entity_plane.context"],
-        reads: ["order"],
+        ask: [],
       },
     });
     await scriptedChat(fixture, owner, "SALESDAY");

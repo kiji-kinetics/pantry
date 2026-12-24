@@ -4,18 +4,13 @@
 // records and answers. Product code makes the customer and the Checkout,
 // keeps the billing account, admits or refuses each Jev call, counts the
 // tokens above the free use and sends the meter event.
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import {
-  parseBillingView,
-  type BillingView,
-} from "@kiji-kinetics/control-api/portal/billing";
+import { parseBillingView } from "@kiji-kinetics/control-api/portal/billing";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { bytesToHex, isRecord } from "@kiji-kinetics/std";
 
 import { controlFetch } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";
@@ -31,7 +26,6 @@ import {
   shop,
 } from "./jev-journey-support";
 import { installMemoryFixture } from "./memory-support";
-import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
 import { addOrganisationMember } from "./organisation-fixture";
 import {
@@ -39,12 +33,19 @@ import {
   lastScriptedOutput,
   scriptedChat,
 } from "./scripted-agent-support";
+import {
+  billing,
+  installFakeStripe,
+  sendEvent,
+  signedEvent,
+  type FakeStripe,
+  type StripeCall,
+} from "./stripe-billing-support";
 import { WriteMeter } from "./write-meter";
 import { toolValue } from "./tool-answer-support";
 
 // The values of vitest.e2e.config.ts.
 const BILLING_KEY = "sk_test_pantry_billing_e2e";
-const WEBHOOK_SECRET = "whsec_pantrybillinge2e";
 const PRICE_ID = "price_pantryjeve2e";
 
 const HOUR_MS = 3_600_000;
@@ -53,19 +54,6 @@ const FREE_TOKENS = 23_809_523;
 /** The measured input tokens of each mail call of the fake TypeSafe. */
 const MAIL_TOKENS = 60_000;
 const RETURN_PATH = "/portal/jev-billing/billing";
-
-type StripeCall = Readonly<{
-  key: string;
-  path: string;
-  form: Readonly<Record<string, string>>;
-  idempotencyKey: string | null;
-}>;
-
-type FakeStripe = {
-  readonly calls: StripeCall[];
-  /** The customer ids that the fake gave. */
-  readonly customers: string[];
-};
 
 it(
   "J6: the owner sets up payment and turns on paid use; a failed payment stops paid use and free use continues; the spending limit stops the next call; a replayed webhook writes nothing; the meter gets only the tokens above the free use; an admin cannot open Checkout",
@@ -99,6 +87,7 @@ async function paidUseJourney(): Promise<void> {
       highestSpendingLimitMinor: 1_000,
       chatHistory: null,
     },
+    sales: null,
     open: true,
     paymentState: "none",
     freeUse: {
@@ -312,6 +301,7 @@ async function paidUseJourney(): Promise<void> {
     url: "https://billing.stripe.test/session/1",
   });
   expect(stripe.calls.at(-1)?.form).toEqual({
+    configuration: "bpc_pantry",
     customer: customerId,
     return_url: `${PUBLIC_ORIGIN}${RETURN_PATH}`,
   });
@@ -379,98 +369,6 @@ function meterEvents(stripe: FakeStripe): readonly StripeCall[] {
   return stripe.calls.filter(
     (call) => call.path === "/v1/billing/meter_events",
   );
-}
-
-/** The fake Stripe: it records each request, and answers an id or an address. */
-function installFakeStripe(): FakeStripe {
-  const stripe: FakeStripe = { calls: [], customers: [] };
-  network.use(
-    http.post("https://api.stripe.com/v1/*", async ({ request }) => {
-      const path = new URL(request.url).pathname;
-      stripe.calls.push({
-        key: (request.headers.get("authorization") ?? "").replace(
-          /^Bearer /u,
-          "",
-        ),
-        path,
-        form: Object.fromEntries(new URLSearchParams(await request.text())),
-        idempotencyKey: request.headers.get("idempotency-key"),
-      });
-      switch (path) {
-        case "/v1/customers": {
-          const id = `cus_${crypto.randomUUID().replaceAll("-", "").slice(0, 14)}`;
-          stripe.customers.push(id);
-          return HttpResponse.json({ id, object: "customer" });
-        }
-        case "/v1/checkout/sessions":
-          return HttpResponse.json({
-            id: "cs_test_1",
-            url: "https://checkout.stripe.test/session/1",
-          });
-        case "/v1/billing_portal/sessions":
-          return HttpResponse.json({
-            id: "bps_1",
-            url: "https://billing.stripe.test/session/1",
-          });
-        case "/v1/billing/meter_events":
-          return HttpResponse.json({ object: "billing.meter_event" });
-        default:
-          return new Response("unknown", { status: 404 });
-      }
-    }),
-  );
-  return stripe;
-}
-
-/** One Stripe event with the signature of the billing webhook secret. */
-async function signedEvent(
-  type: string,
-  created: number,
-  object: Readonly<Record<string, unknown>>,
-): Promise<Readonly<{ body: string; timestamp: number; signature: string }>> {
-  const body = JSON.stringify({
-    id: `evt_${crypto.randomUUID().replaceAll("-", "")}`,
-    type,
-    created,
-    data: { object },
-  });
-  const timestamp = Math.floor(Date.now() / 1_000);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(WEBHOOK_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`${String(timestamp)}.${body}`),
-  );
-  return {
-    body,
-    timestamp,
-    signature: `t=${String(timestamp)},v1=${bytesToHex(new Uint8Array(mac))}`,
-  };
-}
-
-function sendEvent(body: string, signature: string): Promise<Response> {
-  return exports.default.fetch(`${PUBLIC_ORIGIN}/webhooks/stripe-billing`, {
-    method: "POST",
-    headers: { "stripe-signature": signature },
-    body,
-  });
-}
-
-async function billing(
-  organisationId: OrganisationId,
-  session: IssuedControlSession,
-): Promise<BillingView> {
-  const response = await controlFetch(organisationId, session, "billing", null);
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (!isRecord(raw)) throw new Error("Invalid billing answer");
-  return parseBillingView(raw.value);
 }
 
 function paymentPage(

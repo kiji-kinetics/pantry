@@ -24,18 +24,13 @@ import {
   proposeBakeForEmbeddedHarness,
   readBakeRunForEmbeddedHarness,
   readBakesForEmbeddedHarness,
-  readShopDayForEmbeddedHarness,
   readSellOutsForEmbeddedHarness,
-  readBakePlanForEmbeddedHarness,
 } from "./bake-handlers";
 import {
   embeddedHarnessCostsTools,
   type CostsCommerce,
 } from "./costs-handlers";
-import {
-  readRecipeWorkflowForEmbeddedHarness,
-  readRecipesForEmbeddedHarness,
-} from "./handlers";
+import { readRecipeWorkflowForEmbeddedHarness } from "./handlers";
 import {
   createSupplierForEmbeddedHarness,
   readSuppliersForEmbeddedHarness,
@@ -142,7 +137,6 @@ export function kitchenToolServices(
       surfaceReadiness: { kind: "unprepared" },
     }),
     executePageViewCommand,
-    readRecipes: tool(readRecipesForEmbeddedHarness),
     ...embeddedHarnessCostsTools(
       turn.env,
       turn.storage,
@@ -164,7 +158,6 @@ export function kitchenToolServices(
     ),
     readBakes: tool(readBakesForEmbeddedHarness),
     readSellOuts: tool(readSellOutsForEmbeddedHarness),
-    readBakePlan: tool(readBakePlanForEmbeddedHarness),
     proposeBake: tool(proposeBakeForEmbeddedHarness),
     proposeBakeStockLevel: proposeBakeStockLevelForEmbeddedHarness.bind(
       null,
@@ -176,7 +169,6 @@ export function kitchenToolServices(
       turn,
       stageConfigurationDraft,
     ),
-    readShopDay: tool(readShopDayForEmbeddedHarness),
     proposeShopDayClose: proposeShopDayCloseForEmbeddedHarness.bind(
       null,
       turn,

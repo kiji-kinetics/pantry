@@ -1,5 +1,7 @@
+import type { AiCurrency } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { AiWork } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { PlatformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
+import { convertMicro } from "../prices/charge";
 
 /**
  * The use of Kiji AI in the SQLite of the Organisation Actor: one row for each
@@ -61,6 +63,26 @@ export function readAiUseOfRun(
       )
       .toArray()[0] ?? null
   );
+}
+
+/** The charges so far, after the first payment changed the currency of the wallet. */
+export function convertAiUseCharges(
+  sql: SqlStorage,
+  from: AiCurrency,
+  to: AiCurrency,
+): void {
+  // Only the trial paid until then, so the rows are few.
+  const rows = sql
+    .exec<{ runId: string; charge: number }>(
+      "SELECT run_id AS runId, charge_micro AS charge FROM ai_use WHERE charge_micro > 0",
+    )
+    .toArray();
+  for (const { runId, charge } of rows)
+    sql.exec(
+      "UPDATE ai_use SET charge_micro = ? WHERE run_id = ?",
+      convertMicro(charge, from, to),
+      runId,
+    );
 }
 
 /** Stores the whole use of a run so far. The first count sets its time. */

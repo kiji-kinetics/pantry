@@ -88,6 +88,9 @@ export async function orderFlour(shop: PlanJourney) {
   return {
     name: item.name,
     expectedAt,
+    /** What the shop has before a part comes, and the point to order at. */
+    before: amount,
+    orderAt: amount + 5,
     /** One of the two parts arrives, and staff book it in. */
     receive: async (key: string): Promise<void> => {
       const now = await context();

@@ -1,5 +1,5 @@
 import { Type, type Static } from "typebox";
-import { ISO_TIME } from "./read";
+import { ISO_TIME, isoTime } from "./read";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -8,6 +8,10 @@ const instant = (description: string) =>
     description,
     pattern: String.raw`^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$`,
   });
+
+/** A calendar day in the input of a read. */
+export const dayInput = (description: string) =>
+  Type.String({ description, pattern: String.raw`^\d{4}-\d\d-\d\d$` });
 
 /** The time window of a read, as a person's day or week. */
 export const READ_WINDOW = {
@@ -37,7 +41,13 @@ export function readWindow(
   { start, end }: ReadWindow,
   maxDays: number,
 ):
-  | Readonly<{ kind: "window"; start: number; end: number }>
+  | Readonly<{
+      kind: "window";
+      start: number;
+      end: number;
+      /** The window as the answer states it. */
+      covered: Static<typeof COVERED_WINDOW>;
+    }>
   | Readonly<{ kind: "invalid"; detail: string }> {
   const window = { start: Date.parse(start), end: Date.parse(end) };
   if (!(window.start < window.end))
@@ -47,5 +57,20 @@ export function readWindow(
       kind: "invalid",
       detail: `The window must be at most ${maxDays} days`,
     };
-  return { kind: "window", ...window };
+  return {
+    kind: "window",
+    ...window,
+    covered: { start: isoTime(window.start), end: isoTime(window.end) },
+  };
+}
+
+/** Calendar days around now, for a read that asks for days (UTC). */
+export function daysAround(
+  now: number,
+  before: number,
+  after: number,
+): Readonly<{ start: string; end: string }> {
+  const day = (days: number) =>
+    new Date(now + days * DAY_MS).toISOString().slice(0, 10);
+  return { start: day(-before), end: day(after) };
 }

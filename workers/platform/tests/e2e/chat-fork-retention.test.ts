@@ -227,7 +227,7 @@ it("retains prepared and restored fork files, blocks missing content, and collec
           {
             kind: "tool_call",
             callId: "call_unsettled",
-            tool: "inventory_read",
+            tool: "fixture_stock_read",
             arguments: {},
             continuation: { kind: "none" },
           },

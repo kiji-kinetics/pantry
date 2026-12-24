@@ -73,13 +73,6 @@ const BASELINE_ROLE_GRANTS = [
     "admin",
     CAPABILITY_KEYS.messageLinkRead,
   ],
-  ["grant_baseline_owner_shop_day_read", "owner", CAPABILITY_KEYS.shopDayRead],
-  ["grant_baseline_admin_shop_day_read", "admin", CAPABILITY_KEYS.shopDayRead],
-  [
-    "grant_baseline_operator_shop_day_read",
-    "operator",
-    CAPABILITY_KEYS.shopDayRead,
-  ],
   [
     "grant_baseline_owner_shop_day_close",
     "owner",
@@ -128,7 +121,6 @@ const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.messageLinkRead,
   CAPABILITY_KEYS.whatsappSupportReplySend,
   CAPABILITY_KEYS.voiceTranscription,
-  CAPABILITY_KEYS.shopDayRead,
   CAPABILITY_KEYS.shopDayClose,
   CAPABILITY_KEYS.portalPagesRead,
 ]);

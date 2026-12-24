@@ -6,6 +6,7 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { errorMessage } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { tellAiBalance } from "../wallet/balance-notice";
+import { readShopWallet } from "../wallet/shop-wallet";
 import type { AiWallet } from "../wallet/wallet-store";
 
 /**
@@ -16,10 +17,7 @@ import type { AiWallet } from "../wallet/wallet-store";
  */
 export const billedModelUse: ReturnType<typeof platformModelUse.use> = {
   admit: async ({ env, scope }) => {
-    const organisation = await organisationOf(env, scope);
-    const wallet = await organisation.readAiWallet({
-      organisationId: scope.organisationId,
-    });
+    const wallet = await readShopWallet(env, scope, Date.now());
     if (!wallet.ok) throw new Error(wallet.error.code);
     if (wallet.value?.state !== "used_up") return true;
     await tell(env, scope, wallet.value);

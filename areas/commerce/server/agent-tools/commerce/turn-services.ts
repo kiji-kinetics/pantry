@@ -41,9 +41,7 @@ import {
   readEntityContextForEmbeddedHarness,
   readMerchantReportForEmbeddedHarness,
   readOrderQueueForEmbeddedHarness,
-  readBankPayoutsForEmbeddedHarness,
   readPaymentsForEmbeddedHarness,
-  readSalesForEmbeddedHarness,
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
 import {
@@ -67,9 +65,6 @@ import {
   changeShopLocationForEmbeddedHarness,
   readShopLocationForEmbeddedHarness,
 } from "./shop-location-handlers";
-import {
-  readDiscountsForEmbeddedHarness,
-} from "./shop-discounts-handlers";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
@@ -104,14 +99,11 @@ export function commerceToolServices(
     readEntityContext: tool(readEntityContextForEmbeddedHarness),
     readMerchantReport: tool(readMerchantReportForEmbeddedHarness),
     readPayments: tool(readPaymentsForEmbeddedHarness),
-    readSales: tool(readSalesForEmbeddedHarness),
-    readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
     readDeliverySchedule: tool(readDeliveryScheduleForEmbeddedHarness),
     setDeliverySchedule: tool(setDeliveryScheduleForEmbeddedHarness),
     readShopLocation: tool(readShopLocationForEmbeddedHarness),
     changeShopLocation: tool(changeShopLocationForEmbeddedHarness),
-    readDiscounts: tool(readDiscountsForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),

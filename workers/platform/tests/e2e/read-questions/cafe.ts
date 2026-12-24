@@ -60,4 +60,40 @@ export const CAFE_QUESTIONS = {
       "レジのレシートプリンターはつながっていますか？",
     ],
   },
+  "sales.read": {
+    en: [
+      "How much did we take today?",
+      "Was this Saturday better than last Saturday?",
+      "At which hour do most customers come?",
+    ],
+    ja: [
+      "今日はいくら売れましたか？",
+      "先週の土曜日と比べて売上はどうですか？",
+      "一日の中でいちばん混むのは何時ごろですか？",
+    ],
+  },
+  "shop_hours.read": {
+    en: [
+      "Until when are we open tonight?",
+      "Are we closed on New Year's Day?",
+      "What time do we open on Sundays?",
+    ],
+    ja: [
+      "今日は何時に閉まりますか？",
+      "元日はお休みですか？",
+      "日曜日は何時に開きますか？",
+    ],
+  },
+  "roster.read": {
+    en: [
+      "Who is in tomorrow morning?",
+      "How many hours does Yuki work this week?",
+      "Is there a time on Friday when nobody is in the shop?",
+    ],
+    ja: [
+      "明日の朝は誰が入っていますか？",
+      "ゆきさんは今週何時間働きますか？",
+      "金曜日に誰もいない時間はありますか？",
+    ],
+  },
 } as const;

@@ -211,7 +211,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/billing/server/wallet/`
   - `areas/billing/ui/features/billing/`
 - Packages: `areas/billing`
-- Tables (2): `kiji_ai_trial`, `organisation_billing_account`
+- Tables (3): `kiji_ai_trial`, `organisation_billing_account`, `organisation_plan_subscription`
 
 ## areas/billing/contract
 
@@ -265,14 +265,12 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 20
+- Folders: 18
   - `apps/portal/src/menu-board-screenshot/`
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
   - `areas/cafe/server/agent-tools/drafts/`
-  - `areas/cafe/server/agent-tools/hours/`
-  - `areas/cafe/server/agent-tools/roster/`
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`

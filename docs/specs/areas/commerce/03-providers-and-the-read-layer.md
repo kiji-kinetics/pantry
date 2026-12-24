@@ -186,7 +186,9 @@ it holds the capability.
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
 `payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`
-and the description draft).
+and the description draft). `inventory_read` gives the products and the stock levels as
+the Products and Stock pages show them (`areas/commerce/server/reads/inventory.ts`,
+FND-12). It is the read `inventory.read`, for each member.
 
 ## Contracts
 

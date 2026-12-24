@@ -4,6 +4,8 @@
 import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import { platformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
 import { billedModelUse } from "@kiji-kinetics/area-billing/server/meter/platform-model-use";
+import { planStop } from "@kiji-kinetics/area-billing-contract/server/plan-stop";
+import { stopPlan } from "@kiji-kinetics/area-billing/server/payments/plan-payment";
 import { jevBilling } from "@kiji-kinetics/area-billing/server/jev-billing-port";
 import {
   readJevUseOfMonth,
@@ -864,6 +866,8 @@ placementMoveConditions.register({
 typeSafePaidUse.register(admitJevPaidUse);
 // Each run on the key of Kiji stores its use in the Organisation Actor (BIL-01).
 platformModelUse.register(billedModelUse);
+// The archive of a shop first ends its plan at Stripe (BIL-01).
+planStop.register({ stopPlan });
 // Billing gives Jev the payment state and shows its use (ORG-02).
 jevBilling.register({
   syncPayment: syncJevPayment,

@@ -117,7 +117,6 @@ describe("organisation capability policy", function capabilityPolicySuite() {
       policies.value.filter(isEnabledPolicy).map(readCapabilityId),
     ).toEqual([
       CAPABILITY_KEYS.shopDayClose,
-      CAPABILITY_KEYS.shopDayRead,
       CAPABILITY_KEYS.contextCaseRead,
       CAPABILITY_KEYS.integrationDiscoveryRead,
       CAPABILITY_KEYS.messageAttachmentInspect,

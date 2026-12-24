@@ -2,11 +2,23 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 const PLAN_NAMES = defineMessages({
   en: {
-    plans: { beta: "Beta", plus: "Plus" } as Readonly<Record<string, string>>,
+    plans: {
+      beta: "Beta",
+      plus: "Plus",
+      starter: "Starter",
+      growth: "Growth",
+      pro: "Pro",
+    } as Readonly<Record<string, string>>,
     organisationPlan: "Organisation plan",
   },
   ja: {
-    plans: { beta: "ベータ", plus: "プラス" },
+    plans: {
+      beta: "ベータ",
+      plus: "プラス",
+      starter: "スターター",
+      growth: "グロース",
+      pro: "プロ",
+    },
     organisationPlan: "組織プラン",
   },
 });

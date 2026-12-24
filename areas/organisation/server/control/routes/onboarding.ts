@@ -1,3 +1,4 @@
+import { planStop } from "@kiji-kinetics/area-billing-contract/server/plan-stop";
 import { organisationBooksHoldPurge } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import {
   organisationPath,
@@ -1281,6 +1282,14 @@ async function handleArchive(
   if (admitted instanceof Response) return admitted;
   const { boundary, scope, user: identity } = admitted;
   const now = Date.now();
+  if (
+    !(await planStop.use().stopPlan({
+      env,
+      scope: authorized.executionScope,
+      now,
+    }))
+  )
+    return controlError("billing_provider_unavailable", 503);
   const archived = await archiveOrganisation({
     identityDatabase: env.DB,
     execution: authorized.executionScope,

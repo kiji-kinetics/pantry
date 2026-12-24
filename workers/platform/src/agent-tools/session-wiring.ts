@@ -21,8 +21,6 @@ import { createMenuBoardDraftPreview } from "@kiji-kinetics/area-cafe/server/age
 import { menuToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/turn-services";
 import { integrationToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/turn-services";
 import { jevToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/turn-services";
-import { hoursToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/turn-services";
-import { rosterToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/turn-services";
 import { booksToolServices } from "@kiji-kinetics/area-books/server/agent-tools/books/turn-services";
 import {
   kitchenToolServices,
@@ -111,8 +109,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       ),
       devices: deviceToolServices(turn, stage),
       jev: jevToolServices(turn, stage),
-      hours: hoursToolServices(turn),
-      roster: rosterToolServices(turn),
       books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),
       billing: billingToolServices(turn),

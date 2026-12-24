@@ -33,6 +33,22 @@ export function trialMicro(currency: AiCurrency): number {
   return TRIAL[currency] * MICRO;
 }
 
+/** An amount of one currency in another one, at the fixed rate. */
+export function convertMicro(
+  micro: number,
+  from: AiCurrency,
+  to: AiCurrency,
+): number {
+  return Math.round(
+    (micro * UNITS_FOR_ONE_DOLLAR[to]) / UNITS_FOR_ONE_DOLLAR[from],
+  );
+}
+
+/** The millionths of an amount in whole yen or cents. */
+export function microOfMinor(minor: number, currency: AiCurrency): number {
+  return minor * (currency === "JPY" ? MICRO : MICRO / 100);
+}
+
 /** Whole yen, or cents. An amount above zero is at least one, so it shows. */
 export function minorOf(micro: number, currency: AiCurrency): number {
   const minor = Math.round(micro / (currency === "JPY" ? MICRO : MICRO / 100));

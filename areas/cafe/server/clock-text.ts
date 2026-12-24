@@ -1,12 +1,9 @@
 import { shopMinuteText, type ShopDay } from "@kiji-kinetics/control-api";
 
 /**
- * The dates and times of the shop as the agent reads and writes them, for
- * the shop hours tools and the roster tools (Plan 102): `YYYY-MM-DD`, and
- * `HH:MM` on the shop's clock.
+ * The weekdays and the hours of the shop as the reads and the operations of
+ * the Hours & roster page write them (Plan 102): `HH:MM` on the shop's clock.
  */
-
-export const DATE_PATTERN = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
 
 /** Index 0 is Monday, as in the shop week. */
 export const WEEKDAYS = [

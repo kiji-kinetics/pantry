@@ -847,7 +847,11 @@ async function bakePlanJourney(): Promise<void> {
       "inventoryItemId" in candidate &&
       candidate.inventoryItemId === products.deadline.inventoryItemId,
   ) as Omit<BakePlanRow, "pastDays"> | undefined;
-  expect(agentDeadline?.suggestion).toEqual(deadlineRow.suggestion);
+  // The agent gets the reasons in words. The facts behind them stay on the page.
+  const { reasons: _reasons, ...suggested } = deadlineRow.suggestion ?? {
+    reasons: [],
+  };
+  expect(agentDeadline?.suggestion).toEqual(suggested);
   const suggestion = agentDeadline?.suggestion;
   if (suggestion?.kind !== "level")
     throw new Error("No level step for the agent");
@@ -958,7 +962,7 @@ function scripts(journey: BakePlanJourney): Readonly<Record<string, Script>> {
     READPLAN: {
       tool: "bake_plan_read",
       args: () => ({ timeZone: TIME_ZONE }),
-      ask: ["kitchen.bake.read"],
+      ask: [],
     },
     PROPOSELEVEL: {
       tool: "bake_stock_level_propose",

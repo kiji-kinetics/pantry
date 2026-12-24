@@ -2,7 +2,10 @@ import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import type { AuthorizedHarnessToolResult } from "@kiji-kinetics/contracts";
-import type { HarnessCodeModeAdmittedExecution, HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
+import type {
+  HarnessCodeModeAdmittedExecution,
+  HarnessCodeModeExecutionLease,
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import { network } from "./network";
 import {
   RecordingBoundary,
@@ -20,14 +23,14 @@ import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 
 const INVENTORY_TOOL = {
   type: "function",
-  name: "inventory_read",
+  name: "fixture_stock_read",
   description: "Read the accepted bakery inventory revision.",
   strict: true,
   parameters: { type: "object", properties: {}, additionalProperties: false },
 } as const;
 
 const STORE_SCRIPT =
-  "const read = JSON.parse(await tools.inventory_read({})); store('batch', { count: read.items.length, revision: read.revision }); text('stored');";
+  "const read = JSON.parse(await tools.fixture_stock_read({})); store('batch', { count: read.items.length, revision: read.revision }); text('stored');";
 it("gives a thread fork a fresh store and its own script, while a script of its parent is running", async ({
   task,
 }) => {
@@ -153,7 +156,7 @@ async function respondToFork(
       : openRouterToolCall(
           "codemode",
           {
-            code: "const read = JSON.parse(await tools.inventory_read({})); text({ batch: load('batch') === undefined, later: load('later') === undefined, items: read.items.length });",
+            code: "const read = JSON.parse(await tools.fixture_stock_read({})); text({ batch: load('batch') === undefined, later: load('later') === undefined, items: read.items.length });",
           },
           "fork_script",
         );
@@ -163,7 +166,7 @@ async function respondToFork(
       : openRouterToolCall(
           "codemode",
           {
-            code: "await tools.inventory_read({}); store('later', 1); text('later');",
+            code: "await tools.fixture_stock_read({}); store('later', 1); text('later');",
           },
           "parent_second_script",
         );

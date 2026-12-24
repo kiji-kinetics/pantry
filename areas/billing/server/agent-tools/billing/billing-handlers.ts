@@ -27,6 +27,7 @@ export function readBillingAccountForEmbeddedHarness(
       const view = await readBillingView({
         env: context.env,
         scope,
+        reader: null,
         now: Date.now(),
       });
       if (!view.ok) throw new Error(`Billing read failed: ${view.error.code}`);

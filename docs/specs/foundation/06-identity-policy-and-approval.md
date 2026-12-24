@@ -104,21 +104,22 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 
 ### Capabilities, policy and grants
 
-- **Catalogue.** `CAPABILITY_CATALOGUE` has 83 capabilities, each at version 1. A
+- **Catalogue.** `CAPABILITY_CATALOGUE` has 81 capabilities, each at version 1. A
   capability has a label, a description, a category, a risk (`read`, `propose` or
   `external_effect`), a target kind, a provider dependency and its policy modes.
 - **Policy mode.** Each Organisation has one `organisation_capability_policy` row for
   each capability: `enabled`, `approval_required` or `disabled`. The catalogue gives the
-  modes that a capability accepts (`capability_policy_mode_unsupported`). 64
+  modes that a capability accepts (`capability_policy_mode_unsupported`). 62
   capabilities accept `enabled` or `disabled`, 7 accept `approval_required` or
   `disabled`, and 12 accept each mode. The capability of an operation accepts each mode:
   `approval_required` raises its operations to level 3 (FND-12).
 - **Access defaults.** `…/defaults/apply` adds the missing rows of the baseline
   `read_and_propose` version 1: one policy row for each capability (9 `enabled`, the
-  others `disabled`) and twelve grants. The owner role and the admin role hold
+  others `disabled`) and thirteen grants. The owner role and the admin role hold
   `context.case.read`, `integration.discovery.read` and `message.link.read`. The owner,
-  admin and operator roles hold `cafe.shop_day.read` and `cafe.shop_day.close`, because
-  these people close the day on the Close the day sheet. It changes no policy row and
+  admin and operator roles hold `cafe.shop_day.close`, because these people close the day
+  on the Close the day sheet. Each role holds `portal.pages.read`, because each read keeps
+  the lowest role of its page (FND-12). It changes no policy row and
   no grant that exists.
 - **Policy snapshot.** `policy-snapshot.ts` compiles one versioned snapshot: the egress
   rules, the rules `allowedTools`, `deniedTools`, `approvalRequired` and `maxBudget`,
@@ -161,7 +162,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   version. A role change and a removal signal the open chat pages (`signalChat`), and
   each page reads again.
 - **Permission request.** With the tool `request_permission`, an agent asks an owner or
-  an admin for access. It can name the 49 capabilities of `PERMISSION_REQUESTABLE` and
+  an admin for access. It can name the 47 capabilities of `PERMISSION_REQUESTABLE` and
   the 11 record reads of `REQUESTABLE_ENTITY_TYPE_READS`. The list has no supplier payout
   capability and no order cancellation capability. Six
   of the reads are refused in a shared channel. Allow succeeds only when the access is
@@ -431,11 +432,9 @@ The boundaries:
 
 ## Open work
 
-- **Billing (Plan 95 step 6).** The plan catalogue, `organisation_billing_account`,
-  Stripe Checkout, the billing webhook, the capabilities `billing.account.read` and
-  `billing.account.manage` and the agent read tool `billing_account_read` are built
-  (ORG-02). Paid use of Jev stays closed on every deployment until the Kiji Stripe
-  account exists. The plan is always `beta`.
+- **Billing (Plan 95 step 6).** Plans, credits, paid Jev use and the capabilities
+  `billing.account.read` and `billing.account.manage` are built (BIL-01). Billing stays
+  closed on every deployment until the Kiji Stripe account exists.
 - **Other ceremonies.** `webauthn_step_up` parses, but no route makes it. Refactor 19
   removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.

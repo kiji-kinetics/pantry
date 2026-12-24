@@ -1,6 +1,7 @@
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBillingView,
+  type BillingPurchase,
   type BillingView,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
@@ -38,19 +39,21 @@ export async function readBilling(
 }
 
 /**
- * The Stripe address of "Set up payment" (Checkout) or "Manage payment" (the
- * Customer Portal). Stripe returns the owner to `returnPath`. Only the owner
- * may open one.
+ * A page of Stripe: the payment setup of Jev, the Customer Portal with the
+ * card and the plan, or the payment of a purchase.
  */
+export type StripePage = "checkout" | "portal" | BillingPurchase;
+
+/** The address of a Stripe page. Stripe returns the person to `returnPath`. */
 export async function openBillingPayment(
   organisationId: string,
-  page: "checkout" | "portal",
+  page: StripePage,
   returnPath: string,
 ): Promise<string> {
   const raw = await controlMutation(
-    `${billingPath(organisationId)}/${page}`,
+    `${billingPath(organisationId)}/${typeof page === "string" ? page : "purchase"}`,
     "POST",
-    { returnPath },
+    typeof page === "string" ? { returnPath } : { returnPath, purchase: page },
     undefined,
     // Each click opens a new Stripe page.
     { kind: "prepared", idempotencyKey: `portal-${crypto.randomUUID()}` },

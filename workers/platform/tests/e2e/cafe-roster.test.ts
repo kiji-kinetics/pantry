@@ -62,7 +62,7 @@ const SCRIPTS: ScriptedTools = {
   READROSTER: {
     tool: "roster_read",
     args: { week: friday },
-    ask: ["cafe.roster.read"],
+    ask: [],
   },
   SETSHIFT: {
     tool: "roster_shifts_set",

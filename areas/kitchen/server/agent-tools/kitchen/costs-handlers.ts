@@ -1,18 +1,9 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import {
-  META_SAVED_AT_CELL_KEY,
-  type CostsSheetCell,
-} from "@kiji-kinetics/costs-sheet-crdt";
-import type { CaseAssignment, HarnessTurnLease } from "@kiji-kinetics/contracts";
-import {
-  calculateBakery12WeekForecast,
-  calculateBakeryCostsAndMargins,
-  calculateBakeryPlanVsActuals,
-  calculateProductPriceTest,
-  defaultCostAssumptions,
-  priceSensitivityOrDefault,
-  type CostForecastPlan,
-} from "@kiji-kinetics/kitchen-control-api";
+import { META_SAVED_AT_CELL_KEY } from "@kiji-kinetics/costs-sheet-crdt";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
 import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceAdminClient,
@@ -30,13 +21,9 @@ import type {
   CostsGoogleSheetPushTool,
   CostsPlanSaveRequest,
   CostsPlanSaveTool,
-  CostsReadRequest,
-  CostsReadTool,
   CostsSheetEditRequest,
   CostsSheetEditResult,
   CostsSheetEditTool,
-  CostsToolPriceTest,
-  CostsToolRead,
   LotCostSaveRequest,
   LotCostSaveTool,
   MarketIndicatorsSearchTool,
@@ -57,7 +44,6 @@ import {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import {
-  readCostsOverview,
   saveSupplyCostTerms,
   type SupplyCostSaveResult,
 } from "../../cost-commands";
@@ -79,7 +65,6 @@ import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
-import { costReadOptions } from "../../cost-options";
 import type { CostsSheetChangeOrigin } from "../../actors/costs-sheet-draft";
 import {
   runCostsGoogleSheetAction,
@@ -119,29 +104,28 @@ type SessionCostsStaffWork = Readonly<{
  */
 export type CostsCommerce = CommerceToolReads &
   Readonly<{
-  /** Prepares one commerce read of this turn for the grant that is selected. */
-  prepareRead(
-    selectGrant: (
-      input: Parameters<CommerceToolReads["selectMerchantReportSourceGrant"]>[3],
-    ) => ReturnType<CommerceToolReads["selectMerchantReportSourceGrant"]>,
-    label: string,
-  ): Promise<PreparedCommerceRead>;
-  /**
-   * The Commerce clients of one person of the Organisation, behind this
-   * turn's admission. Null when Commerce is not configured.
-   */
-  adminClient(actor: string): CommerceAdminClient | null;
-  entityPlaneClient(actor: string): CommerceEntityPlaneClient | null;
-}>;
+    /** Prepares one commerce read of this turn for the grant that is selected. */
+    prepareRead(
+      selectGrant: (
+        input: Parameters<
+          CommerceToolReads["selectMerchantReportSourceGrant"]
+        >[3],
+      ) => ReturnType<CommerceToolReads["selectMerchantReportSourceGrant"]>,
+      label: string,
+    ): Promise<PreparedCommerceRead>;
+    /**
+     * The Commerce clients of one person of the Organisation, behind this
+     * turn's admission. Null when Commerce is not configured.
+     */
+    adminClient(actor: string): CommerceAdminClient | null;
+    entityPlaneClient(actor: string): CommerceEntityPlaneClient | null;
+  }>;
 
 type SessionCostsHost = Readonly<{
   database: OrganisationDatabase;
   marketIndicatorEnv: MarketIndicatorStoreEnv;
   organisationId: string;
   commerce: CostsCommerce;
-  requireExecution: () => Promise<void>;
-  /** The cells of the shared draft, or `null` when the draft did not answer. */
-  readSheetDraftCells: () => Promise<readonly CostsSheetCell[] | null>;
   /**
    * An agent change of the shared sheet: the content check of a draft that
    * every member reads, then `change` with the agent as its origin.
@@ -171,16 +155,13 @@ type SessionCostsHost = Readonly<{
     userId: UserId,
     overview: CostsOverviewSource,
   ) => ReturnType<typeof runCostsGoogleSheetAction>;
-  settleSavedCells: (cellKeys: readonly string[], nowMs: number) => Promise<void>;
-  prepareCostsReads: (includeActuals?: boolean) => Promise<
-    Readonly<{
-      merchantId: string;
-      personId: string;
-      admitObservations: (
-        value: CostsToolRead,
-        merchantRevision: number,
-      ) => Promise<void>;
-    }>
+  settleSavedCells: (
+    cellKeys: readonly string[],
+    nowMs: number,
+  ) => Promise<void>;
+  /** Checks that the turn may read each record of the sheet. */
+  prepareCostsReads: () => Promise<
+    Readonly<{ merchantId: string; personId: string }>
   >;
   runStaffEffect: (
     effect: Readonly<{
@@ -208,7 +189,6 @@ export function embeddedHarnessCostsTools(
   assignment: CaseAssignment,
   commerce: CostsCommerce,
 ): Readonly<{
-  readCosts: CostsReadTool;
   searchMarketIndicators: MarketIndicatorsSearchTool;
   saveSupplyCost: SupplyCostSaveTool;
   saveLotCost: LotCostSaveTool;
@@ -234,27 +214,6 @@ export function embeddedHarnessCostsTools(
     marketIndicatorEnv: env,
     organisationId: String(organisationId),
     commerce,
-    requireExecution: requireSessionExecution.bind(null, execution, lease),
-    readSheetDraftCells: async () => {
-      try {
-        const organisation = await requireActiveOrganisationActorAtPlacement<KitchenOrganisationActor>({
-          env,
-          organisationId,
-          placement: execution.scope.placement,
-          now: Date.now(),
-        });
-        const draft = await organisation.readCostsSheetDraft({ organisationId });
-        // A draft that does not answer is not an empty draft.
-        if (!draft.ok) {
-          return null;
-        }
-        return draft.value.cells.filter(
-          (cell) => cell.cellKey !== META_SAVED_AT_CELL_KEY,
-        );
-      } catch {
-        return null;
-      }
-    },
     changeSheetDraft: async (operationId, boundary, change) => {
       const deadlineAt = collaborationEditDeadline(
         storage,
@@ -372,7 +331,7 @@ export function embeddedHarnessCostsTools(
         // Best-effort live room settlement after committed save.
       }
     },
-    prepareCostsReads: async (includeActuals = false) => {
+    prepareCostsReads: async () => {
       await requireSessionExecution(execution, lease);
       const member = await liveDeviceMember(
         execution.scope.database,
@@ -384,18 +343,11 @@ export function embeddedHarnessCostsTools(
           "Only a member of this workspace can read its costs and margins. Nothing was read. Tell the person.",
         );
       }
-      const requiredReads = includeActuals
-        ? ([
-            "recipe_revision",
-            "offer",
-            "inventory_position",
-            "order",
-          ] as const)
-        : ([
-            "recipe_revision",
-            "offer",
-            "inventory_position",
-          ] as const);
+      const requiredReads = [
+        "recipe_revision",
+        "offer",
+        "inventory_position",
+      ] as const;
       const preparedReads: PreparedCommerceRead[] = [];
       const missingReads: (typeof requiredReads)[number][] = [];
       let firstDenied: CommerceReadRequestError | null = null;
@@ -434,18 +386,6 @@ export function embeddedHarnessCostsTools(
       return {
         merchantId: primary.merchantId,
         personId: String(member.personId),
-        admitObservations: async (value, merchantRevision) => {
-          for (const prepared of preparedReads) {
-            await commerce.admitCommerceReadObservation(
-              storage,
-              lease,
-              prepared,
-              value,
-              merchantRevision,
-              "costs",
-            );
-          }
-        },
       };
     },
     runStaffEffect: async (effect) => {
@@ -503,10 +443,7 @@ export function embeddedHarnessCostsTools(
   });
 }
 
-function createEmbeddedHarnessCostsTools(
-  host: SessionCostsHost,
-): Readonly<{
-  readCosts: CostsReadTool;
+function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
   searchMarketIndicators: MarketIndicatorsSearchTool;
   saveSupplyCost: SupplyCostSaveTool;
   saveLotCost: LotCostSaveTool;
@@ -516,7 +453,6 @@ function createEmbeddedHarnessCostsTools(
   pullCostsGoogleSheet: CostsGoogleSheetPullTool;
 }> {
   return {
-    readCosts: (request) => readCostsForSession(host, request),
     searchMarketIndicators: (request) =>
       queryJapanMarketIndicators(host.marketIndicatorEnv, {
         query: request.query,
@@ -541,444 +477,6 @@ function createEmbeddedHarnessCostsTools(
     pullCostsGoogleSheet: (operationId, boundary) =>
       pullGoogleSheetForSession(host, operationId, boundary),
   };
-}
-
-async function readCostsForSession(
-  host: SessionCostsHost,
-  request: CostsReadRequest,
-): Promise<CostsToolRead> {
-  const actualsWindowDays =
-    request.actualsWindowDays === 7 || request.actualsWindowDays === 30
-      ? request.actualsWindowDays
-      : null;
-  const prepared = await host.prepareCostsReads(actualsWindowDays !== null);
-  const adminClient = host.commerce.adminClient(prepared.personId);
-  const entityPlaneClient = host.commerce.entityPlaneClient(prepared.personId);
-  if (adminClient === null || entityPlaneClient === null) {
-    throw new Error("costs Commerce unavailable");
-  }
-
-  const [overview, draftCells] = await Promise.all([
-    readCostsOverview({
-      adminClient,
-      entityPlaneClient,
-      organisationId: host.organisationId,
-      merchantId: prepared.merchantId,
-      nowMs: Date.now(),
-      db: host.database,
-      marketIndicatorEnv: host.marketIndicatorEnv,
-    }),
-    host.readSheetDraftCells(),
-  ]);
-  await host.requireExecution();
-  if (!overview.ok) {
-    throw new Error("costs overview unavailable");
-  }
-
-  const defaults = defaultCostAssumptions(overview.value);
-  const dailyTargets: Record<string, number> = {};
-  if (request.dailyTargets !== null) {
-    for (const target of request.dailyTargets) {
-      dailyTargets[target.targetId] = target.unitsPerDay;
-    }
-  }
-  const hasExplicitDailyTargets = request.dailyTargets !== null;
-  const engineInput = {
-    overview: overview.value,
-    ...(hasExplicitDailyTargets ? { dailyTargets } : {}),
-    assumptions: {
-      bakeShelfWastePct:
-        request.bakeShelfWastePct ?? defaults.bakeShelfWastePct,
-      prepRejectPct: request.prepRejectPct ?? defaults.prepRejectPct,
-      channelFeeBps: request.channelFeeBps ?? defaults.channelFeeBps,
-      includedTaxBps: request.includedTaxBps ?? defaults.includedTaxBps,
-      applyBulkTiers: request.applyBulkTiers ?? defaults.applyBulkTiers,
-      lotCostBasis: request.lotCostBasis ?? defaults.lotCostBasis,
-      useMarketIndicators:
-        request.useMarketIndicators ?? defaults.useMarketIndicators,
-    },
-  };
-  const calculation = calculateBakeryCostsAndMargins(engineInput);
-  const savedSensitivity = new Map(
-    overview.value.costPlan.products.map((entry) => [
-      entry.productId,
-      priceSensitivityOrDefault(entry.priceSensitivity),
-    ]),
-  );
-  const priceTestOf = (productId: string): CostsToolPriceTest | undefined => {
-    if (request.priceTest !== true) return undefined;
-    const test = calculateProductPriceTest({
-      engine: engineInput,
-      base: calculation,
-      productId,
-      sensitivity: savedSensitivity.get(productId) ?? "normal",
-      detail: "best",
-    });
-    return test === null
-      ? undefined
-      : {
-          sensitivity: test.sensitivity,
-          bestPriceMinor: test.best.priceMinor,
-          bestUnits: test.best.dailyUnits,
-          bestDailyProfitMinor: Math.round(test.best.profitMinor),
-          currentDailyProfitMinor: Math.round(test.current.profitMinor),
-          profitChangeMinor: Math.round(test.profitChangeMinor),
-          goodLowMinor: test.goodLowMinor,
-          goodHighMinor: test.goodHighMinor,
-        };
-  };
-
-  const round2 = (n: number): number => Math.round(n * 100) / 100;
-  const usageByItemId = new Map(
-    calculation.supplies.map((usage) => [usage.inventoryItemId, usage]),
-  );
-  const reorderSupplyCount = calculation.supplies.filter(
-    (usage) => usage.reorderSuggested,
-  ).length;
-  const includeTargetedBom =
-    request.dailyTargets !== null &&
-    request.dailyTargets.length > 0 &&
-    request.dailyTargets.length <= 8;
-  const isTargetedProduct = (
-    product: (typeof calculation.products)[number],
-  ): boolean =>
-    Object.hasOwn(dailyTargets, product.productId) ||
-    (product.recipeId !== null && Object.hasOwn(dailyTargets, product.recipeId));
-  const summary: CostsToolRead["summary"] = {
-    ...calculation.summary,
-    ...(reorderSupplyCount > 0 ? { reorderSupplyCount } : {}),
-    dailyIngredientSpendMinor: round2(
-      calculation.summary.dailyIngredientSpendMinor,
-    ),
-    dailyPackagingSpendMinor: round2(
-      calculation.summary.dailyPackagingSpendMinor,
-    ),
-    dailyWasteSpendMinor: round2(calculation.summary.dailyWasteSpendMinor),
-    dailyChannelFeeMinor: round2(calculation.summary.dailyChannelFeeMinor),
-    dailyTierSavingsMinor: round2(calculation.summary.dailyTierSavingsMinor),
-    dailyNetContributionMinor: round2(
-      calculation.summary.dailyNetContributionMinor,
-    ),
-    netMarginPct: round2(calculation.summary.netMarginPct),
-    netMarginExTaxPct: round2(calculation.summary.netMarginExTaxPct),
-    dailyOperatingProfitMinor: round2(
-      calculation.summary.dailyOperatingProfitMinor,
-    ),
-    operatingMarginPct: round2(calculation.summary.operatingMarginPct),
-    monthlyGrossRevenueMinor: round2(
-      calculation.summary.monthlyGrossRevenueMinor,
-    ),
-    monthlyNetContributionMinor: round2(
-      calculation.summary.monthlyNetContributionMinor,
-    ),
-    monthlyOperatingProfitMinor: round2(
-      calculation.summary.monthlyOperatingProfitMinor,
-    ),
-  };
-
-  const linkedRecipeIds = new Set(
-    calculation.products
-      .map((product) => product.recipeId)
-      .filter((id): id is string => id !== null),
-  );
-
-  const allLots = overview.value.lots ?? [];
-  const itemsWithPricedLots = new Set(
-    allLots
-      .filter((lot) => lot.invoiceCost !== null)
-      .map((lot) => lot.inventoryItemId),
-  );
-  const lots = allLots
-    .filter(
-      (lot) =>
-        lot.invoiceCost !== null || itemsWithPricedLots.has(lot.inventoryItemId),
-    )
-    .map((lot) => ({
-      id: lot.id,
-      inventoryItemId: lot.inventoryItemId,
-      lotCode: lot.lotCode,
-      receivedAt: lot.receivedAt,
-      remainingQuantity: round2(lot.remainingQuantity),
-      baseUnit: lot.baseUnit,
-      lifecycle: lot.lifecycle,
-      invoiceCost:
-        lot.invoiceCost === null
-          ? null
-          : {
-              revision: lot.invoiceCost.revision,
-              currency: lot.invoiceCost.currency,
-              invoicedQuantity: lot.invoiceCost.invoicedQuantity,
-              invoicedUnit: lot.invoiceCost.invoicedUnit,
-              invoiceTotalMinor: lot.invoiceCost.invoiceTotalMinor,
-              invoiceReference: lot.invoiceCost.invoiceReference,
-              supplierId: lot.invoiceCost.supplierId,
-            },
-    }));
-  const actualsResult =
-    actualsWindowDays !== null
-      ? calculateBakeryPlanVsActuals({
-          overview: overview.value,
-          windowDays: actualsWindowDays,
-          assumptions: calculation.assumptions,
-        })
-      : null;
-  const actualsProducts =
-    actualsResult !== null
-      ? [...actualsResult.products]
-          .filter(
-            (row) =>
-              row.actualUnitsSold > 0 ||
-              row.stockedUnitsWasted > 0 ||
-              row.batchCount > 0 ||
-              Math.abs(row.profitDeltaMinor) >= 1,
-          )
-          .sort(
-            (left, right) =>
-              Math.abs(right.profitDeltaMinor) -
-                Math.abs(left.profitDeltaMinor) ||
-              left.productId.localeCompare(right.productId),
-          )
-          .slice(0, 16)
-      : [];
-  const selectedActualsProducts =
-    actualsResult !== null
-      ? (actualsProducts.length > 0
-          ? actualsProducts
-          : actualsResult.products.slice(0, 12)
-        ).map((row) => ({
-          productId: row.productId,
-          title: row.productTitle,
-          plannedUnits: row.plannedUnits,
-          actualUnitsSold: row.actualUnitsSold,
-          volumeDeltaUnits: row.volumeDeltaUnits,
-          theoreticalUnitCogsMinor: row.theoreticalUnitCogsMinor,
-          actualUnitCogsMinor: row.actualUnitCogsMinor,
-          plannedWastePct: row.plannedWastePct,
-          actualWastePct: row.actualWastePct,
-          plannedMarginPct: row.plannedMarginPct,
-          actualMarginPct: row.actualMarginPct,
-          profitDeltaMinor: row.profitDeltaMinor,
-          statusTone: row.statusTone,
-          primaryNote: row.primaryNote,
-        }))
-      : [];
-
-  const forecastScenario = request.forecast ?? null;
-  let forecastOverrides: Partial<CostForecastPlan> | undefined;
-  if (forecastScenario !== null) {
-    forecastOverrides = {
-      ...(forecastScenario.openingCashMinor != null
-        ? { openingCashMinor: forecastScenario.openingCashMinor }
-        : {}),
-      ...(forecastScenario.demandCurve != null
-        ? { demandCurve: forecastScenario.demandCurve }
-        : {}),
-      ...(forecastScenario.supplierTerms != null
-        ? { supplierTerms: forecastScenario.supplierTerms }
-        : {}),
-      ...(forecastScenario.extraShiftThresholdPct != null
-        ? { extraShiftThresholdPct: forecastScenario.extraShiftThresholdPct }
-        : {}),
-      ...(forecastScenario.extraShiftWeeklyMinor != null
-        ? { extraShiftWeeklyMinor: forecastScenario.extraShiftWeeklyMinor }
-        : {}),
-      ...(forecastScenario.capexMinor != null
-        ? { capexMinor: forecastScenario.capexMinor }
-        : {}),
-    };
-  }
-  const forecastResult =
-    forecastScenario !== null
-      ? calculateBakery12WeekForecast({
-          overview: {
-            ...overview.value,
-            ...(actualsWindowDays === null ? { actuals: undefined } : {}),
-          },
-          ...(forecastOverrides !== undefined
-            ? { forecastPlan: forecastOverrides }
-            : {}),
-          assumptions: calculation.assumptions,
-        })
-      : null;
-
-  const value: CostsToolRead = {
-    currency: overview.value.currency,
-    merchantRevision: overview.value.merchantRevision,
-    defaultIncludedTaxBps: overview.value.defaultIncludedTaxBps,
-    includedTaxSource: overview.value.includedTaxSource,
-    measuredWaste: overview.value.measuredWaste,
-    costPlan: overview.value.costPlan,
-    assumptions: calculation.assumptions,
-    summary,
-    supplies: overview.value.items
-      .filter((item) => item.category !== "finished_good")
-      .map((item) => {
-        const usage = usageByItemId.get(item.id);
-        return {
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          baseUnit: item.baseUnit,
-          expectedEntryRevision: item.costTerms?.entryRevision ?? null,
-          ...(item.costTerms !== null
-            ? {
-                packQty: item.costTerms.packQuantity,
-                packUnit: item.costTerms.packUnit,
-                packPriceMinor: item.costTerms.packPriceMinor,
-              }
-            : {}),
-          ...(item.costTerms?.bulkTier !== null &&
-          item.costTerms?.bulkTier !== undefined
-            ? { bulkTier: item.costTerms.bulkTier }
-            : {}),
-          dailyQty: round2(usage?.dailyBaseUsage ?? 0),
-          sevenDayQty: round2(usage?.sevenDayBaseUsage ?? 0),
-          dailyCostMinor: Math.round(usage?.dailySpendMinor ?? 0),
-          ...(includeTargetedBom && usage?.daysOfSupply != null
-            ? { daysOfSupply: Math.round(usage.daysOfSupply * 10) / 10 }
-            : {}),
-          ...(includeTargetedBom && usage?.reorderSuggested === true
-            ? { reorderSuggested: true as const }
-            : {}),
-          ...(includeTargetedBom &&
-          (usage?.usedInProductCount ?? 0) > 0 &&
-          usage !== undefined
-            ? { usedInProductCount: usage.usedInProductCount }
-            : {}),
-          ...(usage?.bulkUnlocked === true ? { bulkUnlocked: true as const } : {}),
-          ...(usage !== undefined &&
-          (usage.costSource === "market_indicator" ||
-            usage.marketIndicator != null)
-            ? {
-                costSource: usage.costSource,
-                marketIndicator: usage.marketIndicator ?? null,
-              }
-            : {}),
-          ...(usage !== undefined && usage.pricedLotCount > 0
-            ? {
-                costSource: usage.costSource,
-                activeLotCount: usage.activeLotCount,
-                pricedLotCount: usage.pricedLotCount,
-                fifoEquivalentPackPriceMinor:
-                  usage.fifoEquivalentPackPriceMinor === null
-                    ? null
-                    : round2(usage.fifoEquivalentPackPriceMinor),
-                weightedEquivalentPackPriceMinor:
-                  usage.weightedEquivalentPackPriceMinor === null
-                    ? null
-                    : round2(usage.weightedEquivalentPackPriceMinor),
-                lotCostVariancePct:
-                  usage.lotCostVariancePct === null
-                    ? null
-                    : round2(usage.lotCostVariancePct),
-                ...(usage.weeklyLotVarianceImpactMinor !== null &&
-                Math.round(usage.weeklyLotVarianceImpactMinor) !== 0
-                  ? {
-                      weeklyLotVarianceImpactMinor: Math.round(
-                        usage.weeklyLotVarianceImpactMinor,
-                      ),
-                    }
-                  : {}),
-              }
-            : {}),
-        };
-      }),
-    ...(lots.length > 0 ? { lots } : {}),
-    products: ((actualsResult !== null || forecastResult !== null) &&
-    !hasExplicitDailyTargets
-      ? []
-      : includeTargetedBom
-        ? calculation.products.filter(isTargetedProduct)
-        : calculation.products
-    ).map((product) => ({
-      productId: product.productId,
-      title: product.productTitle,
-      kind: product.fulfillmentKind,
-      ...(product.fulfillmentKind === "stocked"
-        ? {
-            batchYield: round2(product.batchYield),
-            spoilPct: round2(product.effectiveSpoilagePct),
-          }
-        : {}),
-      weekUnits: product.weekUnits,
-      targetUnits: product.dailyTargetUnits,
-      ...(product.fulfillmentKind === "stocked"
-        ? { batchesPerDay: product.batchesPerDay }
-        : {}),
-      producedUnits: round2(product.producedUnits),
-      priceMinor: product.grossPriceMinor,
-      ...(includeTargetedBom
-        ? { bomUnitCostMinor: round2(product.bomUnitCostMinor) }
-        : {}),
-      unitCostMinor: round2(product.allInUnitCostMinor),
-      marginPct: round2(product.netMarginPct),
-      dailyMarginMinor: Math.round(product.dailyNetContributionMinor),
-      ...(includeTargetedBom && product.bomLines.length > 0
-        ? {
-            bomLines: product.bomLines.map((line) => ({
-              itemId: line.inventoryItemId,
-              qtyPerUnit: round2(line.quantityPerUnit),
-              unit: line.unit,
-              unitCostMinor: round2(line.costPerUnitMinor),
-            })),
-          }
-        : {}),
-      ...(product.missingCostItemIds.length > 0
-        ? { missingCosts: product.missingCostItemIds }
-        : {}),
-      ...costReadOptions(overview.value.options, product.productId, calculation),
-      ...withPriceTest(priceTestOf(product.productId)),
-    })),
-    unlinkedRecipes: calculation.recipes
-      .filter((recipe) => !linkedRecipeIds.has(recipe.recipeId))
-      .map((recipe) => ({
-        recipeId: recipe.recipeId,
-        name: recipe.name,
-        outputKind: recipe.outputKind,
-        batchYield: round2(recipe.batchYield),
-        totalBatchCostMinor: round2(recipe.totalBatchCostMinor),
-        rawUnitCostMinor: round2(recipe.rawUnitCostMinor),
-      })),
-    ...(actualsResult !== null
-      ? {
-          actuals: {
-            windowDays: actualsResult.windowDays,
-            summary: actualsResult.summary,
-            drivers: actualsResult.drivers,
-            products: selectedActualsProducts,
-          },
-        }
-      : {}),
-    ...(forecastResult !== null
-      ? {
-          forecast: {
-            summary: forecastResult.summary,
-            weeks: forecastResult.weeks.map((w) => ({
-              weekCode: w.weekCode,
-              demandIndexPct: w.demandIndexPct,
-              grossSalesMinor: w.grossSalesMinor,
-              cogsMinor: w.cogsMinor,
-              laborMinor: w.laborMinor,
-              ...(w.extraShiftActive ? { extraShiftActive: true as const } : {}),
-              ...(w.extraBulkTiersUnlocked > 0
-                ? { extraBulkTiersUnlocked: w.extraBulkTiersUnlocked }
-                : {}),
-              operatingProfitMinor: w.operatingProfitMinor,
-              lumpOutflowMinor: w.lumpOutflowMinor,
-              endingCashMinor: w.endingCashMinor,
-            })),
-          },
-        }
-      : {}),
-    ...(draftCells === null
-      ? { draftCells: "unavailable" as const }
-      : draftCells.length > 0
-        ? { draftCells }
-        : {}),
-  };
-
-  await prepared.admitObservations(value, overview.value.merchantRevision);
-  return value;
 }
 
 async function saveSupplyCostForSession(
@@ -1075,7 +573,9 @@ async function saveCostsPlanForSession(
         dailyLaborMinor: request.dailyLaborMinor,
         dailyRentMinor: request.dailyRentMinor,
         products: request.products ?? [],
-        ...(request.forecast !== undefined ? { forecast: request.forecast } : {}),
+        ...(request.forecast !== undefined
+          ? { forecast: request.forecast }
+          : {}),
         replaceAllProducts: false,
         knownProductIds,
       });
@@ -1297,10 +797,4 @@ function lotCostSaveRefusal(
     default:
       return assertNever(saved);
   }
-}
-
-function withPriceTest(
-  priceTest: CostsToolPriceTest | undefined,
-): Readonly<{ priceTest?: CostsToolPriceTest }> {
-  return priceTest === undefined ? {} : { priceTest };
 }

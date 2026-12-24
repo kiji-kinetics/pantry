@@ -1,5 +1,8 @@
 import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
-import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
+import {
+  stripeBillingConfig,
+  type StripeBillingCall,
+} from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
   verifyStripeWebhookSignature,
   type StripeSignatureError,
@@ -17,13 +20,21 @@ import {
 } from "../account/billing-account";
 import { jevBilling } from "../jev-billing-port";
 import {
+  applyPurchaseEvent,
+  parsePurchaseEvent,
+  type PurchaseEvent,
+} from "./purchase-event";
+import { readChargeCustomer } from "./stripe-client";
+import { subscriptionPaymentState } from "./subscription-state";
+import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 /**
- * One event of the billing webhook of Pantry's own Stripe account (Plan 95
- * step 6). Pantry compares the event with the billing account and writes
+ * One event of the billing webhook of Pantry's own Stripe account (BIL-01).
+ * An event of a plan or of credits goes to `purchase-event.ts`. The rest is
+ * about the subscription of paid Jev use. For Jev, Pantry compares the event with the billing account and writes
  * only on a change, so a repeated event writes nothing. `past_due` and
  * `canceled` stop new paid use; free use continues.
  *
@@ -50,10 +61,11 @@ export type BillingEventOutcome =
   | Readonly<{
       kind: "changed";
       organisationId: OrganisationId;
-      paymentState: BillingPaymentState;
+      /** What changed: the payment state of Jev, a plan, or credits. */
+      change: BillingPaymentState | PurchaseEvent["kind"];
     }>;
 
-/** What one event says, before the compare with the account. */
+/** What one event says about Jev, before the compare with the account. */
 type BillingEvent = Readonly<{ created: number; customerId: string }> &
   (
     | Readonly<{ kind: "checkout_completed"; subscriptionId: string }>
@@ -62,7 +74,11 @@ type BillingEvent = Readonly<{ created: number; customerId: string }> &
         subscriptionId: string;
         paymentState: BillingPaymentState;
       }>
-    | Readonly<{ kind: "invoice_paid" | "invoice_payment_failed" }>
+    | Readonly<{
+        kind: "invoice_paid" | "invoice_payment_failed";
+        /** Null: the invoice names no subscription. */
+        subscriptionId: string | null;
+      }>
   );
 
 export async function applyStripeBillingEvent(
@@ -82,7 +98,17 @@ export async function applyStripeBillingEvent(
     nowMs: input.now,
   });
   if (!verified.ok) return verified;
-  const event = parseBillingEvent(input.rawBody);
+  const parsed = parseStripeEvent(input.rawBody);
+  if (parsed === null) return failure("billing_event_invalid");
+  const purchase = parsePurchaseEvent(
+    parsed.type,
+    parsed.created,
+    parsed.object,
+  );
+  if (purchase === "other") return ignored("event_unsupported");
+  if (purchase !== null)
+    return applyPurchase({ ...input, call: { config }, event: purchase });
+  const event = parseJevEvent(parsed);
   if (event === "invalid") return failure("billing_event_invalid");
   if (event === "unsupported") return ignored("event_unsupported");
 
@@ -137,9 +163,49 @@ export async function applyStripeBillingEvent(
     value: {
       kind: "changed",
       organisationId: account.organisationId,
-      paymentState: next.paymentState,
+      change: next.paymentState,
     },
   };
+}
+
+/** Gives the shop the plan or the credits that it paid. */
+async function applyPurchase(
+  input: Readonly<{
+    env: Env;
+    call: StripeBillingCall;
+    event: PurchaseEvent;
+    now: number;
+  }>,
+): Promise<Result<BillingEventOutcome, BillingEventError>> {
+  const { event } = input;
+  let customerId: string | null;
+  if ("customerId" in event) customerId = event.customerId;
+  else {
+    const read = await readChargeCustomer(input.call, event.chargeId);
+    if (!read.ok) return failure("billing_unavailable");
+    customerId = read.value;
+  }
+  if (customerId === null) return ignored("account_unknown");
+  const located = await locateBillingAccount(input.env, customerId);
+  if (located === "unavailable") return failure("billing_unavailable");
+  if (located === null) return ignored("account_unknown");
+  const { scope } = located;
+  try {
+    const applied = await applyPurchaseEvent({ ...input, scope });
+    return {
+      ok: true,
+      value:
+        applied === "unchanged"
+          ? { kind: "unchanged" }
+          : {
+              kind: "changed",
+              organisationId: scope.organisationId,
+              change: event.kind,
+            },
+    };
+  } catch {
+    return failure("billing_unavailable");
+  }
 }
 
 /**
@@ -203,26 +269,42 @@ function accountAfterEvent(
             stripeSubscriptionId: event.subscriptionId,
           };
     case "invoice_payment_failed":
-      return account.paymentState === "active"
+      return account.paymentState === "active" && ofAccount(account, event)
         ? { ...unchanged, paymentState: "past_due" }
         : unchanged;
     case "invoice_paid":
       // A paid invoice repairs a failed payment. It does not start a
       // subscription and does not bring back a canceled one.
-      return account.paymentState === "past_due"
+      return account.paymentState === "past_due" && ofAccount(account, event)
         ? { ...unchanged, paymentState: "active" }
         : unchanged;
   }
 }
 
-function parseBillingEvent(
-  rawBody: string,
-): BillingEvent | "invalid" | "unsupported" {
+/** An invoice of another subscription says nothing about this one. */
+function ofAccount(
+  account: BillingAccount,
+  event: Readonly<{ subscriptionId: string | null }>,
+): boolean {
+  return (
+    event.subscriptionId === null ||
+    event.subscriptionId === account.stripeSubscriptionId
+  );
+}
+
+type StripeEvent = Readonly<{
+  type: string;
+  /** In seconds, as Stripe gives it. */
+  created: number;
+  object: Readonly<Record<string, unknown>>;
+}>;
+
+function parseStripeEvent(rawBody: string): StripeEvent | null {
   let raw: unknown;
   try {
     raw = JSON.parse(rawBody);
   } catch {
-    return "invalid";
+    return null;
   }
   if (
     !isRecord(raw) ||
@@ -233,11 +315,18 @@ function parseBillingEvent(
     !isRecord(raw.data) ||
     !isRecord(raw.data.object)
   )
-    return "invalid";
-  const object = raw.data.object;
+    return null;
+  return { type: raw.type, created: raw.created, object: raw.data.object };
+}
+
+function parseJevEvent({
+  type,
+  created,
+  object,
+}: StripeEvent): BillingEvent | "invalid" | "unsupported" {
   const customerId = object.customer;
-  const base = { created: raw.created };
-  switch (raw.type) {
+  const base = { created };
+  switch (type) {
     case "checkout.session.completed":
       // Another Checkout of the account (a one-time payment) is not billing.
       if (object.mode !== "subscription") return "unsupported";
@@ -253,7 +342,7 @@ function parseBillingEvent(
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const paymentState =
-        raw.type === "customer.subscription.deleted"
+        type === "customer.subscription.deleted"
           ? "canceled"
           : subscriptionPaymentState(object.status);
       return stripeId(customerId, "cus_") &&
@@ -274,10 +363,11 @@ function parseBillingEvent(
         ? {
             ...base,
             kind:
-              raw.type === "invoice.paid"
+              type === "invoice.paid"
                 ? "invoice_paid"
                 : "invoice_payment_failed",
             customerId,
+            subscriptionId: invoiceSubscription(object),
           }
         : "invalid";
     default:
@@ -285,23 +375,15 @@ function parseBillingEvent(
   }
 }
 
-/** Stripe's subscription status as the payment state of the account. */
-function subscriptionPaymentState(status: unknown): BillingPaymentState | null {
-  switch (status) {
-    case "active":
-    case "trialing":
-      return "active";
-    case "past_due":
-    case "unpaid":
-    case "incomplete":
-    case "paused":
-      return "past_due";
-    case "canceled":
-    case "incomplete_expired":
-      return "canceled";
-    default:
-      return null;
-  }
+function invoiceSubscription(
+  invoice: Readonly<Record<string, unknown>>,
+): string | null {
+  const details = isRecord(invoice.parent)
+    ? invoice.parent.subscription_details
+    : null;
+  return isRecord(details) && typeof details.subscription === "string"
+    ? details.subscription
+    : null;
 }
 
 function stripeId(value: unknown, prefix: "cus_" | "sub_"): value is string {

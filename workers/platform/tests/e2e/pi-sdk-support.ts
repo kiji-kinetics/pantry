@@ -115,7 +115,7 @@ export class RecordingBoundary
     name: string,
     input: string,
   ): Promise<AuthorizedHarnessToolResult> {
-    expect(name).toBe("inventory_read");
+    expect(name).toBe("fixture_stock_read");
     expect(input).toBe("{}");
     this.capabilityCalls += 1;
     const text = JSON.stringify({

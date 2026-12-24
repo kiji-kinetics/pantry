@@ -597,8 +597,8 @@ it(
       },
     });
     await scriptedChat(fixture, owner, "READDAY");
-    const agentDay = parseShopDayView(
-      toolValue(lastScriptedOutput(read, "READDAY")),
+    const agentDay = toolValue<Awaited<ReturnType<typeof openDay>>>(
+      lastScriptedOutput(read, "READDAY"),
     );
     const seen = await openDay(shop);
     // The same day as the sheet; the window ends at each read.
@@ -613,7 +613,6 @@ it(
         cash: seen.summary.cash,
       },
     });
-    if (agentDay.state !== "open") throw new Error("The day is not open");
     expect(agentDay.firstClose).toBe(true);
 
     // The agent proposes the close with the owner's count: a float of

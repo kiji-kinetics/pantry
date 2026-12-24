@@ -8,11 +8,7 @@ import type {
   PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import {
-  createAccessGrant,
-  type CreateAccessGrantInput,
-} from "@kiji-kinetics/authority/data/access-grants";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import type { ConversationId } from "@kiji-kinetics/control-api/ids";
 import { approvalFollowUpOutcome } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
@@ -221,96 +217,39 @@ export async function openDemoShop(
 type GrantedRole = "owner" | "admin" | "operator";
 
 /** These roles hold the capabilities from now on, as the Access page grants. */
-export function grantToRoles(
+export async function grantToRoles(
   owner: Pick<Member, "organisationId" | "session">,
   capabilities: readonly string[],
   roles: readonly GrantedRole[] = ["owner", "admin"],
-): Promise<void> {
-  return grantTargets(
-    owner,
-    capabilities.map((capabilityId) => ({
-      name: capabilityId,
-      target: {
-        kind: "platform_capability",
-        capabilityId,
-        capabilityVersion: 1,
-      },
-    })),
-    roles,
-  );
-}
-
-/**
- * The agents of these roles read the shop's records of these types from now
- * on, as after a person allowed the card of the chat.
- */
-export function allowRecordReads(
-  owner: Pick<Member, "organisationId" | "session">,
-  types: readonly ("order" | "product" | "recipe_revision")[],
-  roles: readonly GrantedRole[],
-): Promise<void> {
-  return grantTargets(
-    owner,
-    [
-      {
-        name: CAPABILITY_KEYS.commerceEntityPlaneContext,
-        target: {
-          kind: "platform_capability",
-          capabilityId: CAPABILITY_KEYS.commerceEntityPlaneContext,
-          capabilityVersion: 1,
-        },
-      },
-      ...types.map((typeId) => ({
-        name: `read_${typeId}`,
-        target: {
-          kind: "commerce_read" as const,
-          capabilityId: CAPABILITY_KEYS.commerceEntityRead,
-          capabilityVersion: 1,
-          scope: {
-            kind: "entity_type" as const,
-            entityTypeId: { origin: "system" as const, typeId },
-          },
-        },
-      })),
-    ],
-    roles,
-  );
-}
-
-async function grantTargets(
-  owner: Pick<Member, "organisationId" | "session">,
-  grants: readonly Readonly<{
-    name: string;
-    target: CreateAccessGrantInput["target"];
-  }>[],
-  roles: readonly GrantedRole[],
 ): Promise<void> {
   const scope = await requireOrganisationExecutionScope(
     env,
     owner.organisationId,
   );
-  for (const capabilityId of new Set(
-    grants.map(({ target }) => target.capabilityId),
-  ))
+  for (const capabilityId of new Set(capabilities)) {
     await enableCapability(owner.organisationId, owner.session, capabilityId);
-  for (const { name, target } of grants)
     for (const role of roles) {
       const granted = await createAccessGrant({
         db: scope.database,
         organisationId: owner.organisationId,
-        grantId: `grant_operation_${role}_${name}`,
+        grantId: `grant_operation_${role}_${capabilityId}`,
         subject: { kind: "organisation_role", role },
-        target,
+        target: {
+          kind: "platform_capability",
+          capabilityId,
+          capabilityVersion: 1,
+        },
         provenance: {
           kind: "baseline",
           profile: "read_and_propose",
           profileVersion: 1,
-          materializationReceiptId: `receipt_operation_${role}_${name}`,
+          materializationReceiptId: `receipt_operation_${role}_${capabilityId}`,
         },
         now: Date.now(),
       });
       if (!granted.ok) throw new Error(granted.error.code);
     }
+  }
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: owner.organisationId,

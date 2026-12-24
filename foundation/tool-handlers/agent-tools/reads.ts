@@ -111,12 +111,12 @@ async function memberGate(
     runRead(read, input, {
       context: memberReadContext(context, member),
       flow: {
-        admit: ({ readers, lowestRole, subject }, how) =>
+        admit: ({ readers, subject }, how) =>
           enterMemberRecord(
             context,
             readers === "asker"
               ? { kind: "asker_private" }
-              : { kind: "page_record", lowestRole },
+              : { kind: "page_record", lowestRole: readers },
             subject.id === null
               ? subject.type
               : `${subject.type}:${subject.id}`,

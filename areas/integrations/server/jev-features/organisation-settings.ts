@@ -38,7 +38,7 @@ import {
   writeJevPaymentAccount,
   type JevPaymentAccount,
 } from "./paid-use";
-import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
+import { jevStripeConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
   readJevScreenRelevance,
   writeJevScreenRelevance,
@@ -159,7 +159,7 @@ export async function readJevFeaturesForOrganisation(
           jevSpendingLimitReached(spentMinor, paidUse.spendingLimitMinor),
         highestSpendingLimitMinor: readJevPlan(sql).highestSpendingLimitMinor,
         // Paid use is open when this deployment bills through Stripe.
-        priced: stripeBillingConfig(host.env) !== null,
+        priced: jevStripeConfig(host.env) !== null,
       },
     },
   };
@@ -184,7 +184,7 @@ export async function manageJevPaidUseForOrganisation(
   // owner must have set up payment. To turn it off or to change the limit,
   // neither is necessary.
   if (command.enabled && !readJevPaidUse(sql, scope.organisationId).enabled) {
-    if (stripeBillingConfig(host.env) === null)
+    if (jevStripeConfig(host.env) === null)
       return { ok: false, error: { code: "jev_paid_use_closed" } };
     if (
       readJevPaymentAccount(sql, scope.organisationId).paymentState !== "active"

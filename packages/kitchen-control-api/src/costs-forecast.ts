@@ -67,9 +67,7 @@ const PRESET_FORECAST_DEMAND_CURVES: Readonly<
   Record<Exclude<ForecastDemandCurve, "custom">, ForecastWeekDemandPct>
 > = {
   steady: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
-  seasonal_holiday: [
-    100, 103, 105, 118, 135, 142, 86, 98, 100, 102, 108, 120,
-  ],
+  seasonal_holiday: [100, 103, 105, 118, 135, 142, 86, 98, 100, 102, 108, 120],
   growth_ramp: [100, 103, 106, 109, 112, 115, 118, 121, 124, 127, 130, 134],
   winter_dip: [100, 96, 92, 88, 85, 85, 88, 92, 95, 98, 100, 102],
 };
@@ -255,7 +253,7 @@ export type ForecastWeekColumn = Readonly<{
   endingCashMinor: number;
 }>;
 
-export type ForecastSummary = Readonly<{
+type ForecastSummary = Readonly<{
   currency: string;
   horizonWeeks: number;
   openingCashMinor: number;
@@ -580,7 +578,10 @@ export function calculateBakery12WeekForecast(
   // Find peak week for milestone tagging.
   let peakIdx = 0;
   for (let w = 1; w < rawWeeks.length; w += 1) {
-    if ((rawWeeks[w]?.demandIndexPct ?? 0) > (rawWeeks[peakIdx]?.demandIndexPct ?? 0)) {
+    if (
+      (rawWeeks[w]?.demandIndexPct ?? 0) >
+      (rawWeeks[peakIdx]?.demandIndexPct ?? 0)
+    ) {
       peakIdx = w;
     }
   }
@@ -821,14 +822,17 @@ export function calculateBakery12WeekForecast(
 
 function resolveForecastStartMondayMs(isoOrNull: string | null): number {
   const parsed = isoOrNull !== null ? Date.parse(isoOrNull) : Number.NaN;
-  const base = Number.isFinite(parsed) ? new Date(parsed) : new Date(Date.UTC(2026, 10, 9));
+  const base = Number.isFinite(parsed)
+    ? new Date(parsed)
+    : new Date(Date.UTC(2026, 10, 9));
   const utcMidnight = Date.UTC(
     base.getUTCFullYear(),
     base.getUTCMonth(),
     base.getUTCDate(),
   );
   const dayOfWeek = new Date(utcMidnight).getUTCDay(); // 0=Sun, 1=Mon...
-  const daysUntilNextMonday = dayOfWeek === 1 ? 0 : dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
+  const daysUntilNextMonday =
+    dayOfWeek === 1 ? 0 : dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
   return utcMidnight + daysUntilNextMonday * 86_400_000;
 }
 

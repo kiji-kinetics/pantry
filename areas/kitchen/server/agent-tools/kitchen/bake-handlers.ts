@@ -14,14 +14,10 @@ import {
   BakeRequestError,
   type BakeProposeRequest,
   type BakeRunRequest,
-  type BakePlanReadRequest,
   type SellOutReadRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { BakeRunPauseCount } from "../../bakes/run";
 import { readSellOutBoard } from "../../bakes/sell-outs";
-import { readBakePlan } from "../../bakes/plan-commands";
-import { mayDecideBakes } from "../../bakes/rules";
-import { readShopDayView } from "../../bakes/shop-day";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The read admits the
@@ -92,79 +88,6 @@ export function readSellOutsForEmbeddedHarness(
         );
       const { ok: _ok, ...value } = board.value;
       return value;
-    },
-  });
-}
-
-/**
- * Plan 110 phase 2: the shop's day, as the Close the day sheet shows it,
- * through the same member boundary as the board. An operator, an admin or the
- * owner reads it, as on the sheet; the engine records the person who asked.
- */
-export function readShopDayForEmbeddedHarness(
-  context: SessionToolContext,
-): Promise<unknown> {
-  const { scope } = context.execution;
-  return readMemberRecord(context, {
-    source: "bake_board",
-    recordId: "shop-day",
-    mayRead: (member) => mayDecideBakes(member.role),
-    refusal: () =>
-      new BakeRequestError(
-        "Only an operator, an admin or the owner reads the shop's day, and the person who asked cannot. Nothing was read. Tell the person.",
-      ),
-    read: async (member) => {
-      const view = await readShopDayView({
-        env: context.env,
-        scope,
-        actor: member.userId,
-      });
-      if (!view.ok)
-        throw new BakeRequestError(`${view.error.message} Nothing was read.`);
-      return view.value;
-    },
-  });
-}
-
-/**
- * Plan 106 phase 2: the bake plan of tomorrow, as the Bakes page shows it,
- * through the same member boundary as the sell-outs. The agent gets the
- * suggestions with their English reasons, the deadlines and the results of
- * the accepted steps; the chart data stays on the page.
- */
-export function readBakePlanForEmbeddedHarness(
-  context: SessionToolContext,
-  request: BakePlanReadRequest,
-): Promise<unknown> {
-  const { scope } = context.execution;
-  return readMemberRecord(context, {
-    source: "bake_board",
-    recordId: "bake-plan",
-    refusal: () =>
-      new BakeRequestError(
-        "Only a member of this workspace can read its bake plan. Nothing was read. Tell the person.",
-      ),
-    read: async (member) => {
-      const plan = await readBakePlan({
-        env: context.env,
-        scope,
-        actor: String(member.personId),
-        timeZone: request.timeZone,
-        now: Date.now(),
-      });
-      if (!plan.ok)
-        throw new BakeRequestError(
-          plan.error === "cafe_menu_missing"
-            ? "The café has no published menu yet, so it has no bake plan. Tell the person."
-            : plan.error === "commerce_not_connected"
-              ? "The shop has no commerce connection, so it has no bake plan. Tell the person."
-              : "The bake plan is unavailable now. Try again.",
-        );
-      const { rows, ok: _ok, ...value } = plan.value;
-      return {
-        ...value,
-        rows: rows.map(({ pastDays: _pastDays, ...row }) => row),
-      };
     },
   });
 }

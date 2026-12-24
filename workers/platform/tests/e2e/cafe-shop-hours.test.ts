@@ -72,7 +72,7 @@ const SCRIPTS: ScriptedTools = {
   READHOURS: {
     tool: "shop_hours_read",
     args: { from: null, days: 7 },
-    ask: ["organisation.shop_hours.read"],
+    ask: [],
   },
   EVEAGAIN: closedDay(eve, "New Year's Eve"),
   CLOSEEVE: closedDay(eve, "New Year's Eve"),

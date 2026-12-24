@@ -237,7 +237,9 @@ never look alike.
 | `archived` → `configuring`                  | `POST …/restore`, before `purge_after`                |
 | `archived` → `purging` → `purged`           | The scheduled run, after `purge_after`                |
 
-- **Archive** sets `archived_at`, `purge_after` (30 days later) and `organisation.status`
+- **Archive** first ends a paid plan at Stripe, through the port `planStop` (BIL-01). When
+  Stripe does not answer, the route answers `billing_provider_unavailable` (503) and nothing
+  changes. The automatic archive then tries again in its next run. The archive sets `archived_at`, `purge_after` (30 days later) and `organisation.status`
   `deleted`. In the same batch, it disables each account, connection and webhook. It
   clears `is_default_for_provider` on each account that it disables, and it writes
   `organisation_archive_cleanup` (`pending_provider_cleanup`) and
@@ -488,10 +490,8 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
 - **No failed cleanup.** No code writes `organisation_archive_cleanup.status = 'failed'`.
 - **Labels that differ.** The tombstone names the first active owner, also when an admin
   archives. `OrganisationOnboardingLifecycle` has no `purging` or `purged`.
-- **Billing** (Plan 95 step 6) is built for paid Jev use (ORG-02) and closed on every
-  deployment until the Kiji Stripe account exists. The plan is always `beta`; the plan
-  catalog is `foundation/tenancy/plans.ts`. An archive or a purge does not cancel the
-  Stripe subscription of an Organisation.
+- **Billing** (BIL-01) is closed on every deployment until the Kiji Stripe account exists.
+  An archive does not cancel the Stripe subscription of paid Jev use.
 
 ## Sources
 

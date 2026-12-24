@@ -23,7 +23,6 @@ import type {
   BakeStockLevelInput,
   HandBakeDraft,
   KitchenSimulationJobTarget,
-  RecipeItem,
   SellOutWindowDays,
   SetKitchenProductWorkflowInput,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -33,7 +32,6 @@ import type {
   SavedBakeryRunQuery,
   SavedBakeryRunResult,
 } from "../../saved-bakery-runs";
-import type { RecipeDraft } from "../../recipe-draft";
 import type {
   WorkflowCanvasMoveTool,
   WorkflowCanvasReadTool,
@@ -45,7 +43,6 @@ import type {
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
   CostsPlanSaveTool,
-  CostsReadTool,
   CostsSheetEditTool,
   LotCostSaveTool,
   MarketIndicatorsSearchTool,
@@ -181,23 +178,6 @@ type HarnessBakerySurfaceExecute = (
   request: HarnessBakerySurfaceToolRequest,
   callId: string,
 ) => Promise<HarnessBakerySurfaceToolResult>;
-
-type RecipeReadTool = () => Promise<RecipeToolRead>;
-
-export type RecipeToolRead = Readonly<{
-  recipes: readonly Readonly<{
-    recipeId: string;
-    revision: number;
-    name: string;
-    inputs: RecipeDraft["inputs"];
-    output: RecipeDraft["output"];
-    method: NonNullable<RecipeDraft["method"]>;
-    /** The set that the recipe is a flavour of; null for a recipe alone. */
-    flavour: NonNullable<RecipeDraft["flavour"]> | null;
-    state: string;
-  }>[];
-  items: readonly RecipeItem[];
-}>;
 
 export type SupplierToolRead = Readonly<{
   suppliers: readonly Readonly<{
@@ -350,9 +330,6 @@ export type SellOutReadRequest = Readonly<{
   timeZone: string;
 }>;
 type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
-/** Plan 106 phase 2: the bake plan of tomorrow in the shop's time zone. */
-export type BakePlanReadRequest = Readonly<{ timeZone: string }>;
-type BakePlanReadTool = (request: BakePlanReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 type BakeStockLevelProposeTool = (
   request: BakeStockLevelInput,
@@ -375,7 +352,6 @@ export type ShopDayCloseProposeRequest = Readonly<{
   nextFloatMinor: number;
   openingFloatMinor: number | null;
 }>;
-type ShopDayReadTool = () => Promise<unknown>;
 type ShopDayCloseProposeTool = (
   request: ShopDayCloseProposeRequest,
 ) => Promise<unknown>;
@@ -517,8 +493,6 @@ export type KitchenToolServices = {
   readonly executeBakerySurface: HarnessBakerySurfaceExecute;
   /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
-  readonly readRecipes: RecipeReadTool;
-  readonly readCosts: CostsReadTool;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
   readonly saveSupplyCost: SupplyCostSaveTool;
   readonly saveLotCost?: LotCostSaveTool;
@@ -537,11 +511,9 @@ export type KitchenToolServices = {
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;
   readonly readSellOuts: SellOutReadTool;
-  readonly readBakePlan: BakePlanReadTool;
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;
-  readonly readShopDay: ShopDayReadTool;
   readonly proposeShopDayClose: ShopDayCloseProposeTool;
   readonly readBakeRun: BakeRunReadTool;
   readonly pauseBakeRun: BakeRunPauseTool;
