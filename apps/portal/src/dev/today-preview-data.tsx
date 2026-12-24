@@ -600,9 +600,9 @@ async function previewFetch(
       ok: true,
       view: {
         balance: {
-          state: "low",
+          state: busy() ? "low" : "ready",
           currency: "JPY",
-          leftMinor: 80,
+          leftMinor: busy() ? 80 : 420,
           totalMinor: 500,
         },
       },
