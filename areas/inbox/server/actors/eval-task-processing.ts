@@ -86,6 +86,7 @@ import {
   emailReplyRequest,
 } from "./email-case-processing";
 import { MODEL_AUTHORITY_EXHAUSTED } from "@kiji-kinetics/agent/actors/transient-turn";
+import { PLATFORM_MODEL_BALANCE_USED_UP } from "@kiji-kinetics/agent/models/platform-model-use";
 
 /**
  * One task of an eval run: one scenario, under one configuration, on one
@@ -866,6 +867,7 @@ function turnFailureOutcome(code: string, cause: string): EvalTaskOutcome {
       return { kind: "unavailable", reason: "authority_unavailable" };
     case "transient_email_token_budget_exhausted":
     case "goal_budget_exhausted":
+    case PLATFORM_MODEL_BALANCE_USED_UP:
       return { kind: "unavailable", reason: "budget_exhausted" };
     case "transient_eval_fixture_invalid":
     case "transient_eval_fixture_not_admitted":

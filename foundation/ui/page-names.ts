@@ -194,7 +194,8 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
   billing: {
     navigationLabel: "請求",
     title: "請求",
-    description: "今月の Jev の使用量、有料の使用量、月の上限額を確認します。",
+    description:
+      "Kiji AI の残高と利用、プラン、支払い、Jev の利用を確認します。",
   },
   brain: {
     navigationLabel: "Brain",

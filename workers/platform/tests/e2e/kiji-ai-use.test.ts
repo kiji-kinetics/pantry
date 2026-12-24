@@ -89,17 +89,27 @@ it(
     await instruct(admin, adminChat, "request_short_too", SHORT_QUESTION);
 
     // 3. The long answer cost 18,300 millionths of a dollar and a short one
-    //    3,750, so 71%, 15% and 15%. The admin's project has no name here.
+    //    3,750, so 71%, 15% and 15%. Kiji AI is free for this shop, and the page
+    //    shows the price: two times the cost, at 160 yen for a dollar. The
+    //    admin's project has no name here.
     const shop = await use(owner);
     expect(shop).toMatchObject({
       of: "organisation",
+      currency: "JPY",
+      amounts: "price",
       answers: 3,
+      amountMinor: 8,
       work: { list: [{ work: "chat", answers: 3, sharePercent: 100 }] },
       members: {
         list: [
-          { kind: "member", personId: owner.personId, sharePercent: 71 },
-          { kind: "member", sharePercent: 15 },
-          { kind: "member", sharePercent: 15 },
+          {
+            kind: "member",
+            personId: owner.personId,
+            amountMinor: 6,
+            sharePercent: 71,
+          },
+          { kind: "member", amountMinor: 1, sharePercent: 15 },
+          { kind: "member", amountMinor: 1, sharePercent: 15 },
         ],
       },
       projects: {
@@ -191,7 +201,7 @@ it(
     expect(await use(owner)).toEqual(moved);
 
     // 7. The admin asks the agent. It gives the numbers of the page, with the
-    //    name of the admin's own project, and no price.
+    //    name of the admin's own project.
     const agent = new ReadAgent();
     agent.listen();
     const asked = await agent.ask(fixture, admin, {
@@ -205,7 +215,6 @@ it(
       members: { list: [{ personId: owner.personId }, {}, {}] },
     });
     expect(asked.text).toContain(ADMIN_PROJECT);
-    expect(asked.text).not.toMatch(/usd|cost/iu);
 
     const written = await env.JOURNEY_ARTIFACTS.fetch(
       "http://artifacts/billing/kiji-ai-use.json",

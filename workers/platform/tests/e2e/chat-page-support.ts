@@ -12,6 +12,7 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { controlRequest } from "./organisation-fixture";
 import {
   attachmentCollectionRecordKey,
   runOrganisationDailyPass,
@@ -105,11 +106,7 @@ export async function grantSupportAdmin(member: Member): Promise<void> {
 
 /** Sets or removes the rule of a plan through the operator route. */
 export function putRetention(user: Member, body: unknown): Promise<Response> {
-  return exports.default.fetch(`https://localhost${RETENTION_PATH}`, {
-    method: "PUT",
-    headers: commerceHeaders(user.session),
-    body: JSON.stringify(body),
-  });
+  return controlRequest(user, RETENTION_PATH, body, "PUT");
 }
 
 /** Moves the last message of each chat `age` milliseconds into the past. */

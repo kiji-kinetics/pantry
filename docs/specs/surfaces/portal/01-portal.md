@@ -274,7 +274,8 @@ kinds come in this order.
    Payments page (`…/commerce/failed-payments`), because a declined Kiji Checkout
    payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
    no payment row. When a count could not be read, one row with no action says so: a
-   failed read does not look like a day with no problem.
+   failed read does not look like a day with no problem. The last row is for the owner and
+   an admin: the Kiji AI balance is low or used up (BIL-01). It opens Billing.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size

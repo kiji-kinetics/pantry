@@ -92,7 +92,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/control/worker/admission/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
-- Tables (1): `control_oidc_state`
+- Tables (2): `control_oidc_state`, `control_support_role`
 
 ## foundation/operations
 
@@ -198,7 +198,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/billing
 
-- Folders: 10
+- Folders: 11
   - `areas/billing/server/`
   - `areas/billing/server/account/`
   - `areas/billing/server/agent-tools/billing/`
@@ -208,9 +208,10 @@ import each of its files. A module with no line for one of these has none.
   - `areas/billing/server/prices/`
   - `areas/billing/server/reads/`
   - `areas/billing/server/views/`
+  - `areas/billing/server/wallet/`
   - `areas/billing/ui/features/billing/`
 - Packages: `areas/billing`
-- Tables (1): `organisation_billing_account`
+- Tables (2): `kiji_ai_trial`, `organisation_billing_account`
 
 ## areas/billing/contract
 
@@ -509,7 +510,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/organisation/ui/features/agent-schedules/`
   - `areas/organisation/ui/pages/`
 - Packages: `areas/organisation`
-- Tables (20): `control_support_role`, `onboarding_reconciliation_run`, `onboarding_support_access_audit`, `onboarding_support_reference`, `operator_configuration_draft`, `organisation_activation_attempt`, `organisation_activation_receipt`, `organisation_activation_step`, `organisation_communication_destination`, `organisation_first_operational_task`, `organisation_harness_erasure`, `organisation_harness_erasure_object`, `organisation_harness_erasure_session`, `organisation_onboarding_selection`, `organisation_readiness_assessment`, `organisation_setup_snapshot`, `organisation_slack_channel`, `provider_account_tombstone`, `provider_manifest`, `user_preferences`
+- Tables (19): `onboarding_reconciliation_run`, `onboarding_support_access_audit`, `onboarding_support_reference`, `operator_configuration_draft`, `organisation_activation_attempt`, `organisation_activation_receipt`, `organisation_activation_step`, `organisation_communication_destination`, `organisation_first_operational_task`, `organisation_harness_erasure`, `organisation_harness_erasure_object`, `organisation_harness_erasure_session`, `organisation_onboarding_selection`, `organisation_readiness_assessment`, `organisation_setup_snapshot`, `organisation_slack_channel`, `provider_account_tombstone`, `provider_manifest`, `user_preferences`
 - Public files: `areas/organisation/server/contract/`, `areas/organisation/ui/pages/account-invitation-link.ts`
 
 ## areas/organisation/contract

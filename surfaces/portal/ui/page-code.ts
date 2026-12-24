@@ -62,6 +62,7 @@ export const TodayBusyHours = React.lazy(async () => ({
   default: (await loadTodaySales()).TodayBusyHours,
 }));
 export const TodayMoney = React.lazy(loadTodayMoney);
+export const TodayAiBalance = React.lazy(loadTodayAiBalance);
 export const TodayProductMix = React.lazy(loadTodayProductMix);
 export const CommerceEntityPlaneRoute = React.lazy(
   loadCommerceEntityPlaneRoute,
@@ -124,6 +125,7 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
       loadTodayKitchen().catch(ignoreFailedPageCode);
       loadTodaySales().catch(ignoreFailedPageCode);
       loadTodayMoney().catch(ignoreFailedPageCode);
+      loadTodayAiBalance().catch(ignoreFailedPageCode);
       loadTodayProductMix().catch(ignoreFailedPageCode);
       loadIntegrationsRoute().catch(ignoreFailedPageCode);
       return;
@@ -356,6 +358,12 @@ async function loadJevFeaturesRoute() {
   const module =
     await import("@kiji-kinetics/area-integrations/ui/features/jev-features/route");
   return { default: module.JevFeaturesRoute };
+}
+
+async function loadTodayAiBalance() {
+  const { TodayAiBalance } =
+    await import("@kiji-kinetics/area-billing/ui/features/billing/ai-balance");
+  return { default: TodayAiBalance };
 }
 
 async function loadBillingRoute() {

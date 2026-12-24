@@ -12,4 +12,16 @@ export const BILLING_QUESTIONS = {
       "どのプロジェクトがAIをたくさん使っていますか？",
     ],
   },
+  "ai_balance.read": {
+    en: [
+      "How much Kiji AI do we have left?",
+      "Is our AI money used up?",
+      "Why did Sous Chef stop answering us?",
+    ],
+    ja: [
+      "Kiji AIの残高はいくらですか？",
+      "AIはあとどれくらい使えますか？",
+      "Kiji AIが止まったのはなぜですか？",
+    ],
+  },
 } as const;

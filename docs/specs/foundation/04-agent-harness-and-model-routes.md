@@ -415,9 +415,11 @@ This subsystem has no event kind, no capability and no agent tool.
 - **Credentials.** A key or a token reaches Pi only for one model request, under the
   admission of the turn. It does not enter Actor state, a prompt, the history, a
   checkpoint, generated code or a tool argument. D1 holds Vault handles only.
-- **The key of Kiji AI.** Its lease carries a meter (`models/platform-model-use.ts`). Pi
-  gives the meter the tokens of each model call, and Billing stores them (BIL-01). A new
-  host of Kiji AI gives its key through the same lease.
+- **The key of Kiji AI.** Before the lease gives it, Billing admits the run
+  (`models/platform-model-use.ts`, BIL-01). An Organisation with nothing left gets
+  `platform_model_balance_used_up`. The lease carries a meter: Pi gives it the tokens of
+  each model call, and Billing stores them. A new host of Kiji AI gives its key through the
+  same lease.
 - **Provider calls.** Use `modelProviderFetch(env)` for a new provider call. Do not
   patch `globalThis.fetch`. Do not give an exit Worker Smart Placement, a public
   route, a Secrets Store binding or a second binding: the two checks refuse the

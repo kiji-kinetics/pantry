@@ -1,3 +1,4 @@
+import type { AiBalanceView } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
@@ -90,6 +91,16 @@ function billing(): BillingView {
   };
 }
 
+/** The included amount of the month, with a part used. */
+const AI_BALANCE: AiBalanceView = {
+  balance: {
+    state: "ready",
+    currency: "JPY",
+    leftMinor: 820,
+    totalMinor: 2_000,
+  },
+};
+
 /** A usual month: most answers in the chat, and the mail of the shop. */
 function aiUse(month: unknown): AiUseView {
   const now = new Date();
@@ -102,13 +113,16 @@ function aiUse(month: unknown): AiUseView {
     start: first(offset),
     end: first(offset + 1),
     of: "organisation",
+    currency: "JPY",
+    amounts: "charged",
     answers: 214,
+    amountMinor: 1_180,
     work: {
       list: [
-        { work: "chat", answers: 79, sharePercent: 42 },
-        { work: "slack", answers: 49, sharePercent: 25 },
-        { work: "email", answers: 61, sharePercent: 24 },
-        { work: "receipt", answers: 25, sharePercent: 9 },
+        { work: "chat", answers: 79, amountMinor: 496, sharePercent: 42 },
+        { work: "slack", answers: 49, amountMinor: 295, sharePercent: 25 },
+        { work: "email", answers: 61, amountMinor: 283, sharePercent: 24 },
+        { work: "receipt", answers: 25, amountMinor: 106, sharePercent: 9 },
       ],
       more: false,
     },
@@ -119,6 +133,7 @@ function aiUse(month: unknown): AiUseView {
           personId: "person_demo_owner",
           name: DEMO_PERSON.displayName,
           answers: 104,
+          amountMinor: 602,
           sharePercent: 51,
         },
         {
@@ -126,6 +141,7 @@ function aiUse(month: unknown): AiUseView {
           personId: "person_demo_baker",
           name: DEMO_BAKER.displayName,
           answers: 49,
+          amountMinor: 295,
           sharePercent: 25,
         },
         {
@@ -133,6 +149,7 @@ function aiUse(month: unknown): AiUseView {
           personId: null,
           name: null,
           answers: 61,
+          amountMinor: 283,
           sharePercent: 24,
         },
       ],
@@ -145,6 +162,7 @@ function aiUse(month: unknown): AiUseView {
           projectId: "project_demo_default",
           name: ORGANISATION_NAME,
           answers: 153,
+          amountMinor: 897,
           sharePercent: 76,
         },
         {
@@ -152,6 +170,7 @@ function aiUse(month: unknown): AiUseView {
           projectId: null,
           name: null,
           answers: 61,
+          amountMinor: 283,
           sharePercent: 24,
         },
       ],
@@ -228,6 +247,8 @@ function terminalOperations(): object {
 }
 
 export const settingsArea: DemoArea = (request) => {
+  if (request.path === "/reads/ai_balance.read")
+    return ok({ view: AI_BALANCE });
   if (request.path === "/reads/ai_use.read" && isRecord(request.body))
     return ok({ view: aiUse(request.body.month) });
   if (!isRead(request)) return null;

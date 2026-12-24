@@ -6,6 +6,8 @@ import { newRequestId, type SessionId } from "@kiji-kinetics/kernel/ids";
 import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   createPlatformUseMeter,
+  PLATFORM_MODEL_BALANCE_USED_UP,
+  platformModelUse,
   type ModelUseSource,
 } from "../../models/platform-model-use";
 import { MODEL_EXIT_COLO_HEADER } from "../../model-exit/protocol";
@@ -44,19 +46,29 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
 }): Promise<
   Result<
     EmbeddedHarnessModelRouteLease,
-    { readonly code: "embedded_harness_model_authority_unavailable" }
+    {
+      readonly code:
+        | "embedded_harness_model_authority_unavailable"
+        | typeof PLATFORM_MODEL_BALANCE_USED_UP;
+    }
   >
 > {
-  if (!(await input.scope.isActive())) {
+  const platformKey =
+    input.modelRoute.keySource === "platform" &&
+    input.modelRoute.provider === "openai-compatible";
+  const [active, admission] = await Promise.all([
+    input.scope.isActive(),
+    platformKey ? admitPlatformUse(input.env, input.scope) : null,
+  ]);
+  if (!active || admission === "unavailable") {
     return {
       ok: false,
       error: { code: "embedded_harness_model_authority_unavailable" },
     };
   }
-  if (
-    input.modelRoute.keySource === "platform" &&
-    input.modelRoute.provider === "openai-compatible"
-  ) {
+  if (admission === "used_up")
+    return { ok: false, error: { code: PLATFORM_MODEL_BALANCE_USED_UP } };
+  if (platformKey) {
     return {
       ok: true,
       value: {
@@ -239,6 +251,28 @@ const API_KEY_LEASE_KIND = {
     EmbeddedHarnessModelRouteLease["kind"]
   >
 >;
+
+/**
+ * Asks billing if the Organisation may use the key of Kiji. Without an answer
+ * the run does not start, as with any other authority that does not answer.
+ */
+async function admitPlatformUse(
+  env: Env,
+  scope: OrganisationExecutionScope,
+): Promise<"admitted" | "used_up" | "unavailable"> {
+  try {
+    return (await platformModelUse.use().admit({ env, scope }))
+      ? "admitted"
+      : "used_up";
+  } catch (error) {
+    traceWarn("session.platform_model_use_not_admitted", {
+      requestId: newRequestId(),
+      organisation_id: scope.organisationId,
+      reason: errorMessage(error),
+    });
+    return "unavailable";
+  }
+}
 
 async function resolveEmbeddedSessionModelApiKey(
   env: Env,

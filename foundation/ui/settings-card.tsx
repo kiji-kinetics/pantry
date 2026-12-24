@@ -82,16 +82,24 @@ export function SettingsFacts(
 /** From this share of its limit, an amount is near the limit. */
 export const NEAR_LIMIT_SHARE = 0.8;
 
-/** An amount against its limit: the words, and a bar below them. */
+/**
+ * An amount against its limit: the words, and a bar below them. The bar shows
+ * the used part, or the part that is left when the words name that one.
+ */
 export function SettingsAmount(
-  props: Readonly<{ used: number; limit: number; children: React.ReactNode }>,
+  props: Readonly<{
+    used: number;
+    limit: number;
+    bar?: "used" | "left";
+    children: React.ReactNode;
+  }>,
 ): React.ReactElement {
   const share = props.limit > 0 ? props.used / props.limit : 0;
   return (
     <span className="pantry-settings-amount">
       <span>{props.children}</span>
       <LevelBar
-        share={share}
+        share={props.bar === "left" ? 1 - share : share}
         mark={null}
         tone={share >= 1 ? "bad" : share >= NEAR_LIMIT_SHARE ? "accent" : "ok"}
       />

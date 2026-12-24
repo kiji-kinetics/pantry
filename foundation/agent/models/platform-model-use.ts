@@ -50,9 +50,21 @@ export type PlatformUseMeter = Readonly<{
   settled(): Promise<void>;
 }>;
 
-/** Billing stores the use. The Worker registers it. */
+/** The run may not start: the Organisation has nothing left for Kiji AI. */
+export const PLATFORM_MODEL_BALANCE_USED_UP = "platform_model_balance_used_up";
+
+/** True for the failure of a turn or of its stream that the balance stopped. */
+export function stoppedByPlatformBalance(failureCode: string): boolean {
+  return failureCode.endsWith(`:${PLATFORM_MODEL_BALANCE_USED_UP}`);
+}
+
+/** Billing admits a run and stores its use. The Worker registers it. */
 export const platformModelUse = definePort<
   Readonly<{
+    /** False when nothing is left. A run that started is never stopped. */
+    admit(
+      input: Readonly<{ env: Env; scope: OrganisationExecutionScope }>,
+    ): Promise<boolean>;
     /**
      * Stores the use of a run so far. A repeat of the same count, or an older
      * count, changes nothing.

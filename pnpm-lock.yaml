@@ -3186,6 +3186,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:../../areas/billing/contract
       '@kiji-kinetics/area-books-contract':
         specifier: workspace:*
         version: link:../../areas/books/contract

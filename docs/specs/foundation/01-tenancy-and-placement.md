@@ -38,7 +38,7 @@ domain state.
 ### The two D1 databases
 
 - The Worker binds the global database as `DB`. Its baseline is
-  `workers/platform/migrations-global/0001_current_schema.sql`, with 28 tables.
+  `workers/platform/migrations-global/0001_current_schema.sql`, with 33 tables.
 - The Worker binds one regional database for each cell: `ORGANISATION_DB_WNAM`,
   `ORGANISATION_DB_APAC` or `ORGANISATION_DB_EU`. A profile can also bind a cell to
   `DB` itself. The baseline is `migrations-regional/0001_current_schema.sql`, with 193

@@ -1,4 +1,5 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
+import { AI_BALANCE_USED_UP } from "../portal/ai-balance.ts";
 
 /**
  * The fixed sentences that the server writes into a Portal chat: the notes of
@@ -84,6 +85,8 @@ export const CHAT_TEXTS = defineServerTexts({
     "AI を実行するには、ワークスペースを有効にする必要があります。",
   "The selected AI could not finish this response. Check its connection and budget, then retry.":
     "選択した AI はこの回答を完了できませんでした。接続と予算を確認してから、もう一度お試しください。",
+  [AI_BALANCE_USED_UP]:
+    "お店の Kiji AI の残高がなくなったため、Kiji AI は回答できません。Pantry のほかの機能は使えます。新しいメールとメッセージは受信トレイに残ります。もう一度回答を受け取るには、オーナーか管理者が「連携」ページの「AIアカウント」で自社の ChatGPT、Claude、Gemini のアカウントを接続してください。",
   "The AI response is missing its data-flow receipt. Retry the response.":
     "AI の回答にデータの流れの記録がありません。回答をやり直してください。",
   "The response’s source access could not be verified. Keep this chat private.":

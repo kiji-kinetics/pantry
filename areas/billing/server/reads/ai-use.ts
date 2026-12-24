@@ -5,6 +5,10 @@ import {
   AI_WORK,
 } from "@kiji-kinetics/control-api/portal/ai-use";
 import {
+  AI_CURRENCIES,
+  type AiCurrency,
+} from "@kiji-kinetics/control-api/portal/ai-balance";
+import {
   readCaseProjectNames,
   type CaseProjectName,
 } from "@kiji-kinetics/conversation/projects/case-project";
@@ -27,10 +31,16 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { Type } from "typebox";
 import type { AiUseSum } from "../meter/ai-use-store";
+import {
+  chargeMicro,
+  CURRENCY_WITH_NO_WALLET,
+  minorOf,
+} from "../prices/charge";
 
 const PARTS = 100;
 const PART = {
   answers: Type.Integer({ minimum: 0 }),
+  amountMinor: Type.Integer({ minimum: 0 }),
   sharePercent: Type.Integer({ minimum: 0, maximum: 100 }),
 };
 
@@ -43,7 +53,7 @@ export const aiUseRead = defineRead({
   id: "ai_use.read",
   title: { en: "Use of Kiji AI", ja: "Kiji AI の利用状況" },
   description:
-    "Read how much the shop used Kiji AI in a month: the number of answers, and the share of each kind of work, each member and each project. month is this or last. of says whose use it is: an owner or an admin sees the whole shop, another member sees only their own. sharePercent is the part of the cost, not of the answers. Work with no person, such as a schedule or a mail from a customer, is automatic. A project with kind closed is one that the person may not open: say only that it exists. Kiji AI has no charge yet, so give no price. Models of the shop's own OpenAI, Anthropic or Google account are not in it. For the plan and the payment call billing_account_read.",
+    "Read how much the shop used Kiji AI in a month: the answers and the money of each kind of work, each member and each project. month is this or last. of says whose use it is: an owner or an admin sees the whole shop, another member sees only their own. amountMinor is whole yen for JPY and cents for USD. amounts charged is what the shop paid. amounts price means that Kiji AI is free for this shop now, and the amounts are what the use would cost: say so. Work with no person, such as a schedule or a mail from a customer, is automatic. A project with kind closed is one that the person may not open: say only that it exists. Models of the shop's own OpenAI, Anthropic or Google account are not in it. For what is left call ai_balance_read. For the plan and the payment call billing_account_read.",
   words: {
     en: "how much AI did we use, Kiji AI use this month, who uses the AI most, AI use by member, AI use by project, which work uses the most AI, how many answers did Sous Chef give, my own AI use, AI usage last month, model use",
     ja: "AIをどれくらい使いましたか、Kiji AIの利用状況、今月のAI利用、先月のAI利用、AIを一番使っている人、メンバー別のAI利用、プロジェクト別のAI利用、どの仕事がAIを使っていますか、自分のAI利用、回答の数",
@@ -59,7 +69,10 @@ export const aiUseRead = defineRead({
     start: ISO_TIME,
     end: ISO_TIME,
     of: oneOf(["organisation", "you"]),
+    currency: oneOf(AI_CURRENCIES),
+    amounts: oneOf(["charged", "price"]),
     answers: PART.answers,
+    amountMinor: PART.amountMinor,
     work: Type.Object(
       boundedList(
         "list",
@@ -110,7 +123,7 @@ export const aiUseRead = defineRead({
       window: { start, end, personId: seesAll ? null : member.personId },
     });
     if (!use.ok) return { kind: "unavailable" };
-    const sums = use.value;
+    const { sums, wallet } = use.value;
     const [members, projects] = await Promise.all([
       listOrganisationMembers({
         db: scope.database,
@@ -125,16 +138,20 @@ export const aiUseRead = defineRead({
     const names = new Map<string, string>(
       members.map(({ personId, displayName }) => [personId, displayName]),
     );
+    const shares = partsOf(sums, wallet?.currency ?? null);
     return {
       kind: "found",
       view: {
         start: isoTime(start),
         end: isoTime(end),
         of: seesAll ? ("organisation" as const) : ("you" as const),
+        currency: shares.currency,
+        amounts: wallet === null ? ("price" as const) : ("charged" as const),
         answers: sums.reduce((all, { answers }) => all + answers, 0),
-        work: shares(sums, ({ work }) => ({ work })),
-        members: shares(sums, ({ personId }) => userOf(names, personId)),
-        projects: shares(sums, ({ caseId }) => projectOf(projects.get(caseId))),
+        amountMinor: shares.amountMinor,
+        work: shares.by(({ work }) => ({ work })),
+        members: shares.by(({ personId }) => userOf(names, personId)),
+        projects: shares.by(({ caseId }) => projectOf(projects.get(caseId))),
       },
     };
   },
@@ -159,33 +176,45 @@ function projectOf(project: CaseProjectName | undefined) {
     : { kind: "project" as const, ...project };
 }
 
-/** The sums that name the same part, added up. The largest cost comes first. */
-function shares<Name extends object>(
-  sums: readonly AiUseSum[],
-  nameOf: (sum: AiUseSum) => Name,
-) {
-  const whole = sums.reduce((all, { costMicrousd }) => all + costMicrousd, 0);
-  const parts = new Map<
-    string,
-    { name: Name; answers: number; costMicrousd: number }
-  >();
-  for (const sum of sums) {
-    const name = nameOf(sum);
-    const key = JSON.stringify(name);
-    const part = parts.get(key) ?? { name, answers: 0, costMicrousd: 0 };
-    part.answers += sum.answers;
-    part.costMicrousd += sum.costMicrousd;
-    parts.set(key, part);
-  }
+/**
+ * The money of the sums: what the wallet paid, or the price while the shop has
+ * no wallet. `by` adds up the sums that name the same part. The largest amount
+ * comes first.
+ */
+function partsOf(sums: readonly AiUseSum[], walletCurrency: AiCurrency | null) {
+  const currency = walletCurrency ?? CURRENCY_WITH_NO_WALLET;
+  const amountOf = (sum: AiUseSum) =>
+    walletCurrency === null
+      ? chargeMicro(sum.costMicrousd, currency)
+      : sum.chargeMicro;
+  const whole = sums.reduce((all, sum) => all + amountOf(sum), 0);
   return {
-    list: [...parts.values()]
-      .sort((one, other) => other.costMicrousd - one.costMicrousd)
-      .map(({ name, answers, costMicrousd }) => ({
-        ...name,
-        answers,
-        sharePercent:
-          whole === 0 ? 0 : Math.round((costMicrousd / whole) * 100),
-      })),
-    more: false,
+    currency,
+    amountMinor: minorOf(whole, currency),
+    by<Name extends object>(nameOf: (sum: AiUseSum) => Name) {
+      const parts = new Map<
+        string,
+        { name: Name; answers: number; micro: number }
+      >();
+      for (const sum of sums) {
+        const name = nameOf(sum);
+        const key = JSON.stringify(name);
+        const part = parts.get(key) ?? { name, answers: 0, micro: 0 };
+        part.answers += sum.answers;
+        part.micro += amountOf(sum);
+        parts.set(key, part);
+      }
+      return {
+        list: [...parts.values()]
+          .sort((one, other) => other.micro - one.micro)
+          .map(({ name, answers, micro }) => ({
+            ...name,
+            answers,
+            amountMinor: minorOf(micro, currency),
+            sharePercent: whole === 0 ? 0 : Math.round((micro / whole) * 100),
+          })),
+        more: false,
+      };
+    },
   };
 }

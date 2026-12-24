@@ -3,7 +3,7 @@
 // call, so each part names its function when it runs.
 import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import { platformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
-import { storePlatformModelUse } from "@kiji-kinetics/area-billing/server/meter/organisation-part";
+import { billedModelUse } from "@kiji-kinetics/area-billing/server/meter/platform-model-use";
 import { jevBilling } from "@kiji-kinetics/area-billing/server/jev-billing-port";
 import {
   readJevUseOfMonth,
@@ -863,7 +863,7 @@ placementMoveConditions.register({
 // foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);
 // Each run on the key of Kiji stores its use in the Organisation Actor (BIL-01).
-platformModelUse.register({ store: storePlatformModelUse });
+platformModelUse.register(billedModelUse);
 // Billing gives Jev the payment state and shows its use (ORG-02).
 jevBilling.register({
   syncPayment: syncJevPayment,

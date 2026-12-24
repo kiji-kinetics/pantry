@@ -4,6 +4,10 @@ import {
   type BillingView,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
+  parseAiBalanceView,
+  type AiBalanceView,
+} from "@kiji-kinetics/control-api/portal/ai-balance";
+import {
   parseAiUseView,
   type AiUseView,
 } from "@kiji-kinetics/control-api/portal/ai-use";
@@ -66,6 +70,19 @@ export function readAiUse(
     organisationId,
     { id: "ai_use.read", input: { month } },
     parseAiUseView,
+    signal,
+  );
+}
+
+/** What the shop has left for Kiji AI. Only the owner and an admin may read it. */
+export function readAiBalance(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<AiBalanceView> {
+  return readOnPage(
+    organisationId,
+    { id: "ai_balance.read", input: {} },
+    parseAiBalanceView,
     signal,
   );
 }

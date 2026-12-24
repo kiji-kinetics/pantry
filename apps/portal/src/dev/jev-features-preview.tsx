@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
+import type { AiBalance } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
@@ -20,6 +21,8 @@ import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/j
 // - `unpriced`: paid use is not open yet (`priced: false`).
 // - `past-due`: paid use on and a failed payment, the owner.
 // - `admin`: an admin who is not the owner.
+// On the Billing page Kiji AI is free, but `paid` has a balance, `near` has
+// little left and `used` has nothing left.
 // `?page=billing` opens Settings › Billing; `?theme=dark` sets the dark
 // appearance.
 const root = document.getElementById("root");
@@ -123,10 +126,22 @@ function billingView(): BillingView {
   };
 }
 
+/** Without an entry here, Kiji AI is free for the shop. */
+const AI_BALANCES: Readonly<Record<string, AiBalance>> = {
+  paid: balanceOf("ready", 320),
+  near: balanceOf("low", 80),
+  used: balanceOf("used_up", 0),
+};
+
+function balanceOf(state: AiBalance["state"], leftMinor: number): AiBalance {
+  return { state, currency: "JPY", leftMinor, totalMinor: 500 };
+}
+
 /** `?case=used` has no answer in the month. Another member sees their own. */
 function aiUseView(): AiUseView {
   const answers = used ? 0 : admin ? 4 : 1;
-  const whole = { answers, sharePercent: 100 };
+  const amountMinor = answers * 45;
+  const whole = { answers, amountMinor, sharePercent: 100 };
   const list = <Part,>(parts: readonly Part[]) => ({
     list: used ? [] : parts,
     more: false,
@@ -135,12 +150,25 @@ function aiUseView(): AiUseView {
     start: "2026-12-01T00:00:00.000Z",
     end: "2027-01-01T00:00:00.000Z",
     of: admin ? "organisation" : "you",
+    currency: "JPY",
+    amounts: AI_BALANCES[previewCase] === undefined ? "price" : "charged",
     answers,
+    amountMinor,
     work: list(
       admin
         ? [
-            { work: "chat" as const, answers: 3, sharePercent: 100 },
-            { work: "whatsapp" as const, answers: 1, sharePercent: 0 },
+            {
+              work: "chat" as const,
+              answers: 3,
+              amountMinor: 179,
+              sharePercent: 100,
+            },
+            {
+              work: "whatsapp" as const,
+              answers: 1,
+              amountMinor: 1,
+              sharePercent: 0,
+            },
           ]
         : [{ work: "chat" as const, ...whole }],
     ),
@@ -148,7 +176,22 @@ function aiUseView(): AiUseView {
       { kind: "former_member" as const, personId: null, name: null, ...whole },
     ]),
     projects: list([
-      { kind: "closed" as const, projectId: null, name: null, ...whole },
+      {
+        kind: "project" as const,
+        projectId: "project_counter",
+        name: "Counter",
+        answers: 3,
+        amountMinor: 135,
+        sharePercent: 75,
+      },
+      {
+        kind: "closed" as const,
+        projectId: null,
+        name: null,
+        answers: 1,
+        amountMinor: 45,
+        sharePercent: 25,
+      },
     ]),
   };
 }
@@ -156,6 +199,11 @@ function aiUseView(): AiUseView {
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const path = String(input);
+  if (path.endsWith("/reads/ai_balance.read"))
+    return Response.json({
+      ok: true,
+      view: { balance: AI_BALANCES[previewCase] ?? null },
+    });
   if (path.endsWith("/reads/ai_use.read"))
     return Response.json({ ok: true, view: aiUseView() });
   if (/\/billing(\/(checkout|portal))?$/u.test(path)) {
@@ -281,6 +329,7 @@ createRoot(root).render(
                 isOwner={owner}
                 canRead={admin}
                 jevHref="/jev"
+                aiAccountHref="/integrations"
               />
             </Page>
           }

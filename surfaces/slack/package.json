@@ -16,6 +16,7 @@
     "@kiji-kinetics/agent-tools": "workspace:*",
     "@kiji-kinetics/area-commerce": "workspace:*",
     "@kiji-kinetics/area-devices": "workspace:*",
+    "@kiji-kinetics/area-billing-contract": "workspace:*",
     "@kiji-kinetics/area-inbox": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/connections": "workspace:*",

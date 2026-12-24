@@ -12,6 +12,7 @@
       "types": "./ui/*.ts",
       "default": "./ui/*.ts"
     },
+    "./ui/features/billing/ai-balance": "./ui/features/billing/ai-balance.tsx",
     "./ui/features/billing/route": "./ui/features/billing/route.tsx"
   },
   "dependencies": {

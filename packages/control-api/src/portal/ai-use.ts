@@ -1,9 +1,10 @@
 import { isRecord } from "@kiji-kinetics/std";
+import { isAiCurrency, type AiCurrency } from "./ai-balance.ts";
 
 /**
  * The use of Kiji AI in one month (BIL-01): the read `ai_use.read`, as the
- * Billing page and the agent get it. It gives shares and no money, because
- * Kiji AI has no charge yet.
+ * Billing page and the agent get it. Each amount is in the minor unit of the
+ * currency: whole yen, or cents.
  */
 
 /** The kinds of work that an agent run can do. */
@@ -29,7 +30,8 @@ type AiProjectKind = (typeof AI_PROJECT_KINDS)[number];
 
 type Part = Readonly<{
   answers: number;
-  /** The part of the whole cost of the month, from 0 to 100. */
+  amountMinor: number;
+  /** The part of the amount of the month, from 0 to 100. */
   sharePercent: number;
 }>;
 
@@ -39,7 +41,14 @@ export type AiUseView = Readonly<{
   end: string;
   /** Another member than the owner or an admin sees only their own use. */
   of: "organisation" | "you";
+  currency: AiCurrency;
+  /**
+   * `charged`: what the shop paid. `price`: Kiji AI is free for this shop now,
+   * and the amounts are what the use would cost.
+   */
+  amounts: "charged" | "price";
   answers: number;
+  amountMinor: number;
   work: Readonly<{
     list: readonly (Part & Readonly<{ work: AiWork }>)[];
     more: boolean;
@@ -72,14 +81,20 @@ export function parseAiUseView(raw: unknown): AiUseView {
     typeof raw.start !== "string" ||
     typeof raw.end !== "string" ||
     (raw.of !== "organisation" && raw.of !== "you") ||
-    typeof raw.answers !== "number"
+    !isAiCurrency(raw.currency) ||
+    (raw.amounts !== "charged" && raw.amounts !== "price") ||
+    typeof raw.answers !== "number" ||
+    typeof raw.amountMinor !== "number"
   )
     throw new Error(UNAVAILABLE);
   return {
     start: raw.start,
     end: raw.end,
     of: raw.of,
+    currency: raw.currency,
+    amounts: raw.amounts,
     answers: raw.answers,
+    amountMinor: raw.amountMinor,
     work: parts(raw.work, (row) => ({ work: known(AI_WORK, row.work) })),
     members: parts(raw.members, (row) => ({
       kind: known(AI_USER_KINDS, row.kind),
@@ -109,12 +124,14 @@ function parts<Own>(
       if (
         !isRecord(row) ||
         typeof row.answers !== "number" ||
+        typeof row.amountMinor !== "number" ||
         typeof row.sharePercent !== "number"
       )
         throw new Error(UNAVAILABLE);
       return {
         ...own(row),
         answers: row.answers,
+        amountMinor: row.amountMinor,
         sharePercent: row.sharePercent,
       };
     }),

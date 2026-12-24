@@ -19,6 +19,7 @@ import {
 } from "@kiji-kinetics/ui/settings-card";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { AiBalanceCard } from "./ai-balance";
 import { AiUse } from "./ai-use";
 import {
   BillingUnavailableError,
@@ -129,8 +130,8 @@ const MESSAGES = defineMessages({
 type BillingMessages = (typeof MESSAGES)["en"];
 
 /**
- * Settings › Billing (Plan 95 step 6): the plan with its chat history (Plan
- * 112), the payment state, the use of Kiji AI, the free and paid Jev use of
+ * Settings › Billing (BIL-01): the balance of Kiji AI, the plan with its chat
+ * history, the payment state, the use of Kiji AI, the free and paid Jev use of
  * the month and the spending limit. The owner opens Stripe Checkout with "Set
  * up payment" and the Stripe Customer Portal with "Manage payment". Pantry
  * shows no card form and keeps no card data. The owner and an admin read the
@@ -148,6 +149,8 @@ export function BillingRoute(props: {
   readonly canRead: boolean;
   /** Settings › Jev, where the owner turns paid use on. */
   readonly jevHref: string;
+  /** The AI account of the shop, where an admin connects their own provider. */
+  readonly aiAccountHref: string;
 }): React.ReactNode {
   const { organisationId, canRead } = props;
   const language = useLanguage();
@@ -196,6 +199,10 @@ export function BillingRoute(props: {
   const { view } = load;
   return (
     <div className="pantry-settings-page">
+      <AiBalanceCard
+        organisationId={organisationId}
+        aiAccountHref={props.aiAccountHref}
+      />
       <PlanAndPayment
         organisationId={organisationId}
         view={view}

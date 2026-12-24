@@ -301,7 +301,12 @@
     },
     "billing": {
       "paths": ["areas/billing/"],
-      "journeys": ["kiji-ai-use", "plan-95-stripe-billing", "plan-88-jev-*"]
+      "journeys": [
+        "kiji-ai-use",
+        "kiji-ai-wallet",
+        "plan-95-stripe-billing",
+        "plan-88-jev-*"
+      ]
     },
     "organisation": {
       "paths": ["areas/organisation/"],
