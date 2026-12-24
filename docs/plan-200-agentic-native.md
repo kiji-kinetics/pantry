@@ -1,9 +1,8 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
-Status: proposed, 23 December 2026. The owner approved the direction and the pilot (wave 1)
-on that day, and wave 2 beside it. The pilot is on `dev` since that day (`3dec758d6`,
-[FND-12](specs/foundation/12-operations.md)), and it is not released. Wave 2 is in work on the
-branch `wave-2-reads`. Waves 3 to 7 are not approved. The facts are from `dev` `8494ec49e`, and
+Status: waves 1 and 2 are built and live since 24 December 2026. The owner approved the
+direction, the pilot (wave 1) and wave 2 on 23 December 2026. The pilot is
+[FND-12](specs/foundation/12-operations.md). Waves 3 to 7 are proposed and not approved. The facts are from `dev` `8494ec49e`, and
 the sizes in section 6 are from the pilot, 24 December 2026. Codex reviewed the plan on
 23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
 
