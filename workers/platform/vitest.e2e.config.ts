@@ -176,7 +176,7 @@ export default defineConfig({
         : ["default", "./tests/e2e-start-reporter.ts"],
     fileParallelism: false,
     retry: 0,
-    onUnhandledError: isNotLateModuleLoad,
+    onUnhandledError: isNotLateCall,
     testTimeout: 30_000,
     hookTimeout: 30_000,
     deps: {
@@ -193,17 +193,23 @@ export default defineConfig({
   },
 });
 
+/** The calls to the runner that a file can still have open when it ends. */
+const LATE_CALLS = ["resolve", "onUserConsoleLog"];
+
 /**
- * False for the one error that Vitest reports when a call that arrives after
- * the last test of a file loads a module while the environment closes. The
- * file's assertions are over by then, and Edge shard 3 ended red on it in
- * about half of its runs with every test passed (run 46692035601). Every other
+ * False for the error that Vitest reports when work goes on after the last
+ * test of a file, and the environment closes during its call: a module that
+ * loads late, or the log lines of a turn that closes after its answer showed.
+ * The file's assertions are over by then. Edge shard 3 ended red on each of
+ * them with every test passed (runs 46692035601 and 51553362835). Every other
  * unhandled error still fails the run.
  */
-function isNotLateModuleLoad(error: { name?: string; message?: string }) {
+function isNotLateCall(error: { name?: string; message?: string }) {
   return !(
     error.name === "EnvironmentTeardownError" &&
-    error.message?.endsWith('Closing rpc while "resolve" was pending') === true
+    LATE_CALLS.some((call) =>
+      error.message?.endsWith(`Closing rpc while "${call}" was pending`),
+    )
   );
 }
 
