@@ -24,12 +24,15 @@ export function StylePicture(props: Readonly<{
   className?: string;
 }>): React.ReactNode {
   const { layout, start, title, menu } = props;
+  // A template gives its elements new IDs. So a letter of the title changes
+  // only the heading, and the picture keeps its other elements.
+  const template = React.useMemo(() => templateElements(title, layout, menu, start), [layout, start, menu]);
   const content = React.useMemo(() => draftBoardContent({
     title,
     layout,
     style: startStyle(start),
-    elements: templateElements(title, layout, menu, start),
-  }, menu), [layout, start, title, menu]);
+    elements: template.map((element) => element.kind === "heading" ? { ...element, title } : element),
+  }, menu), [template, title]);
   return <span
     className={props.className ?? "menu-board-start-picture"}
     data-shape={MENU_BOARD_LAYOUTS[layout].shape}

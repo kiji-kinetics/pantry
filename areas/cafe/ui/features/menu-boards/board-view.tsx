@@ -11,17 +11,19 @@ import {
   type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Plan 103: the TV shows a release in its screen's languages. */
 export { localizeBoardContent } from "./board-languages";
 import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
+  MENU_BOARD_ITEM_ROWS,
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_STYLE_PRESETS,
   frameElements,
-  menuBoardBandCells,
-  menuBoardBandItemsWidth,
+  isMenuBoardPhotoRow,
+  menuBoardBandGrid,
   menuBoardCanvasRects,
   type MenuBoardElement,
   type MenuBoardFrameId,
@@ -33,6 +35,7 @@ import {
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { fitLists } from "./board-fit";
 import type { BoardContent } from "./board-languages";
 import "./board-view.css";
 
@@ -135,7 +138,7 @@ export function ScaledBoard(props: Readonly<{
       className="menu-board-scaler"
       style={{ width: size.width, height: size.height, transform: `scale(${scale})` }}
     >
-      <BoardSurface {...props} size={size} design={design} />
+      <BoardSurface {...props} size={size} design={design} shown={scale > 0} />
       {props.overlay?.(scale, size) ?? null}
     </div>
   </div>;
@@ -186,8 +189,16 @@ function BoardSurface(props: Readonly<{
   onSelectElement?: (elementId: string) => void;
   size: BoardSize;
   design: BoardSize;
+  /** False while the frame has no size, for example in a hidden view. */
+  shown: boolean;
 }>): React.ReactNode {
   const { content } = props;
+  const surface = React.useRef<HTMLDivElement>(null);
+  const room = listRoom(content, props.facts.facts);
+  React.useLayoutEffect(
+    fitSurface.bind(null, surface, props.shown),
+    [room, props.size.width, props.size.height, props.shown],
+  );
   const shape = MENU_BOARD_LAYOUTS[content.layout];
   const entries = new Map<string, MenuScreenEntry>();
   for (const entry of props.facts.facts?.entries ?? []) entries.set(entry.menuEntryId, entry);
@@ -203,15 +214,12 @@ function BoardSurface(props: Readonly<{
     pickup: props.facts.pickup ?? null,
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
-    photoColumns: photoColumns(content, props.facts.facts === null ? null : entries),
   };
-  const variables = {
-    ...styleVariables(content.style),
-    "--board-columns": String(context.photoColumns),
-  } as React.CSSProperties;
+  const variables = styleVariables(content.style);
   // The board's own item row lets a design style its heading too.
   const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
+    ref={surface}
     lang={content.language}
     className={`menu-board menu-board-canvas menu-board-${shape.orientation}`}
     data-verified={props.facts.verified ? "true" : "false"}
@@ -219,13 +227,14 @@ function BoardSurface(props: Readonly<{
     style={{ ...variables, width: props.size.width, height: props.size.height }}
   >
     {notServing ? <p className="menu-board-not-serving" role="status">{boardWords(content).notServing}</p> : null}
-    {canvasElements(content.elements, props.design, props.size).map(renderCanvasElement.bind(null, context))}
+    {renderCanvas(context, canvasElements(content.elements, props.design, props.size))}
     {props.facts.verified ? null : <p className="menu-board-unverified" role="status">
       {unverifiedText(props.facts.facts)}
     </p>}
   </div>;
   const columns = shape.frames.filter(isColumnFrame);
   return <div
+    ref={surface}
     lang={content.language}
     className={`menu-board menu-board-${shape.orientation} menu-board-${content.layout}`}
     data-verified={props.facts.verified ? "true" : "false"}
@@ -260,9 +269,26 @@ type RenderContext = Readonly<{
   pickup: MenuScreenPickup | null;
   selectedElementId: string | null;
   onSelectElement: ((elementId: string) => void) | undefined;
-  /** The most items in one band of photos on the board. */
-  photoColumns: number;
 }>;
+
+/**
+ * What sets the text size of the lists, as one value. A place on the canvas
+ * and a heading there take no room from a list. So a drag of an element and
+ * each letter of a new title do not measure the lists again.
+ */
+function listRoom(content: BoardContent, facts: MenuScreenFacts | null): string {
+  const elements = content.elements.flatMap(({ placement, ...element }): unknown[] => {
+    if (placement.frameId !== "canvas") return [[element, placement]];
+    if (element.kind !== "section" && element.kind !== "stack") return [];
+    return [[element, placement.rect.width, placement.rect.height]];
+  });
+  const { layout, style, sections, items, language, second } = content;
+  return JSON.stringify([layout, style, sections, items, language, second, elements, facts?.entries]);
+}
+
+function fitSurface(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): void {
+  if (shown && surface.current !== null) fitLists(surface.current);
+}
 
 function isColumnFrame(frame: MenuBoardFrameId): boolean {
   return frame.startsWith("column_");
@@ -316,43 +342,79 @@ function canvasElements(
       first.element.id.localeCompare(second.element.id));
 }
 
+type PlacedElement = Readonly<{ element: MenuBoardElement; rect: MenuBoardRect; layer: number }>;
+
+function renderCanvas(context: RenderContext, placed: readonly PlacedElement[]): React.ReactNode {
+  return placed.map(renderCanvasElement.bind(null, context, photoBands(context, placed)));
+}
+
 function renderCanvasElement(
   context: RenderContext,
-  placed: Readonly<{ element: MenuBoardElement; rect: MenuBoardRect; layer: number }>,
+  bands: ReadonlyMap<string, PhotoBand>,
+  placed: PlacedElement,
 ): React.ReactNode {
   const { element, rect } = placed;
   const select = context.onSelectElement;
+  const band = bands.get(element.id);
   return <div
     key={element.id}
     className={`menu-board-element menu-board-canvas-element menu-board-element-${element.kind}`}
     data-element-id={element.id}
     data-selected={context.selectedElementId === element.id ? "true" : undefined}
+    data-names={band?.namesAtLeft === true ? "left" : undefined}
     style={{
       left: rect.x,
       top: rect.y,
       width: rect.width,
       height: rect.height,
       zIndex: Math.floor(placed.layer) + 1,
-      ...bandCells(context, element, rect),
     }}
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
-    {renderElementBody(context, element)}
+    {renderElementBody(context, element, band)}
   </div>;
 }
 
+/** The cells of one band of photos, and where its name stands. */
+type PhotoBand = Readonly<{ columns: number; rows: number; namesAtLeft: boolean }>;
+
 /**
- * The cells of a band of photos on the free canvas: every band of the
- * board has the same columns and rows (`menuBoardBandCells`), so that its
- * photos have one size and line up although the bands hold different
- * numbers of items. A fixed layout leaves them to the CSS.
+ * The bands of photos on the free canvas. The bands with one item row share
+ * a grid (`menuBoardBandGrid`), so that their photos have one size and line
+ * up. A fixed layout leaves the cells to the CSS.
  */
-function bandCells(context: RenderContext, element: MenuBoardElement, rect: MenuBoardRect): React.CSSProperties {
-  if (element.kind !== "section") return {};
-  const row = element.row ?? context.content.style?.itemRow ?? "line";
-  if (!PHOTO_ROWS.has(row)) return {};
-  const cells = menuBoardBandCells(row, menuBoardBandItemsWidth(row, rect.width), context.photoColumns);
-  return { "--band-cells": String(cells.columns), "--band-rows": String(cells.rows) } as React.CSSProperties;
+function photoBands(context: RenderContext, placed: readonly PlacedElement[]): ReadonlyMap<string, PhotoBand> {
+  const rows = new Map<MenuBoardItemRow, { id: string; width: number; height: number; items: number }[]>();
+  for (const { element, rect } of placed) {
+    if (element.kind !== "section") continue;
+    const row = itemRowOf(context, element);
+    const section = sectionOf(context, element.sectionId);
+    if (!isMenuBoardPhotoRow(row) || section === undefined) continue;
+    const band = {
+      id: element.id,
+      width: rect.width,
+      height: rect.height,
+      items: shownItems(context.content, context.entries, section).length,
+    };
+    rows.set(row, [...(rows.get(row) ?? []), band]);
+  }
+  const bands = new Map<string, PhotoBand>();
+  for (const [row, own] of rows) {
+    const { cells, namesAtLeft } = menuBoardBandGrid(row, own);
+    own.forEach((band, index) => {
+      const cell = cells[index];
+      if (cell !== undefined) bands.set(band.id, { ...cell, namesAtLeft });
+    });
+  }
+  return bands;
+}
+
+function itemRowOf(context: RenderContext, element: Variant<MenuBoardElement, "section">): MenuBoardItemRow {
+  return element.row ?? context.content.style?.itemRow ?? "line";
+}
+
+function sectionOf(context: RenderContext, sectionId: string): MenuBoardReleaseSection | undefined {
+  return context.content.sections.find((section) => section.sectionId === sectionId);
 }
 
 function selectElement(select: (elementId: string) => void, elementId: string, event: React.MouseEvent): void {
@@ -360,7 +422,7 @@ function selectElement(select: (elementId: string) => void, elementId: string, e
   select(elementId);
 }
 
-function renderElementBody(context: RenderContext, element: MenuBoardElement): React.ReactNode {
+function renderElementBody(context: RenderContext, element: MenuBoardElement, band?: PhotoBand): React.ReactNode {
   switch (element.kind) {
     case "heading":
       return <>
@@ -371,7 +433,7 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
         {element.detail.length > 0 ? <span className="menu-board-detail">{element.detail}</span> : null}
       </>;
     case "section":
-      return renderSection(context, element.sectionId, element.note, element.row ?? context.content.style?.itemRow ?? "line");
+      return renderSection(context, element, band);
     case "featured":
       return element.look === undefined || element.look === "card"
         ? renderFeatured(context, element.itemId, element.label, element.note)
@@ -450,20 +512,30 @@ function renderPickupCode(code: string, index: number): React.ReactNode {
   return <li key={`${code}:${index}`}>{code}</li>;
 }
 
-function renderSection(context: RenderContext, sectionId: string, note: string, row: MenuBoardItemRow): React.ReactNode {
-  const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
+function renderSection(
+  context: RenderContext,
+  element: Variant<MenuBoardElement, "section">,
+  band: PhotoBand | undefined,
+): React.ReactNode {
+  const section = sectionOf(context, element.sectionId);
   if (section === undefined) return <p className="menu-board-missing">{boardWords(context.content).sectionMissing}</p>;
+  const row = itemRowOf(context, element);
   const items = shownItems(context.content, context.entries, section);
-  // A band of photos takes as many cells as the board's longest band, so
-  // that every band has the same grid: the cells past its items are empty.
-  const fillers = PHOTO_ROWS.has(row) ? Math.max(0, context.photoColumns - items.length) : 0;
+  // The cells past the items of a band are empty, and they keep their room.
+  const fillers = band === undefined ? 0 : Math.max(0, band.columns * band.rows - items.length);
   return <>
     <h2 className="menu-board-section-title">
       {section.title}
       {secondLine(context.content, context.content.second?.sections[section.sectionId])}
     </h2>
-    {note.length > 0 ? <span className="menu-board-note">{note}</span> : null}
-    <ul className="menu-board-items" data-row={row}>
+    {element.note.length > 0 ? <span className="menu-board-note">{element.note}</span> : null}
+    <ul
+      className="menu-board-items"
+      data-row={row}
+      style={band === undefined
+        ? undefined
+        : { "--band-cells": String(band.columns), "--band-rows": String(band.rows) } as React.CSSProperties}
+    >
       {items.map(renderItem.bind(null, context, row))}
       {Array.from({ length: fillers }, renderFiller.bind(null, row))}
     </ul>
@@ -484,27 +556,10 @@ function shownItems(
   });
 }
 
-/**
- * The number of columns of every band of photos on the board: the most
- * items in one band. Every band takes this many equal columns, so that the
- * photos of all bands have one size and line up, and a band with fewer
- * items leaves its last columns empty.
- */
-function photoColumns(content: BoardContent, entries: ReadonlyMap<string, MenuScreenEntry> | null): number {
-  let most = 1;
-  for (const element of content.elements) {
-    if (element.kind !== "section" || !PHOTO_ROWS.has(element.row ?? content.style?.itemRow ?? "line")) continue;
-    const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);
-    if (section !== undefined) most = Math.max(most, shownItems(content, entries, section).length);
-  }
-  return most;
-}
-
-/** The item rows that put each item's photo first, over its label. */
-const PHOTO_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["poster", "catalogue", "gallery", "round"]);
-
 /** The item rows that show the product's photo when it has one. */
-const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([...PHOTO_ROWS, "tiles", "thumbnail"]);
+const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
+  ...MENU_BOARD_ITEM_ROWS.filter(isMenuBoardPhotoRow), "tiles", "thumbnail",
+]);
 
 /** The item rows that show an item's description under its name. */
 const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
@@ -537,7 +592,7 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
   const description = DESCRIBED_ROWS.has(row) && item.description.length > 0
     ? <span className="menu-board-item-description">{item.description}</span>
     : null;
-  const photoRow = PHOTO_ROWS.has(row);
+  const photoRow = isMenuBoardPhotoRow(row);
   const image = PHOTO_SHOWN_ROWS.has(row) && entry?.image != null ? renderPhoto(entry.image, item.name) : null;
   const photo = image ?? (photoRow ? <span className="menu-board-photo menu-board-photo-empty" aria-hidden="true" /> : null);
   return <li
@@ -567,7 +622,10 @@ function renderFiller(row: MenuBoardItemRow, _value: unknown, index: number): Re
   const photo = <span className="menu-board-photo menu-board-photo-empty" />;
   return <li key={`filler:${index}`} className="menu-board-item" data-row={row} data-filler="true" aria-hidden="true">
     {row === "round" ? <span className="menu-board-photo-frame">{photo}</span> : photo}
-    <span className="menu-board-item-label"><span className="menu-board-item-copy" /></span>
+    <span className="menu-board-item-label">
+      <span className="menu-board-item-copy"><span className="menu-board-item-name">{" "}</span></span>
+      <span className="menu-board-price">{" "}</span>
+    </span>
   </li>;
 }
 
