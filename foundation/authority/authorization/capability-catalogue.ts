@@ -74,7 +74,6 @@ export const CAPABILITY_KEYS = {
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
   kitchenScheduleRun: "kitchen.schedule.run",
-  shopHoursRead: "organisation.shop_hours.read",
   shopHoursPropose: "organisation.shop_hours.propose",
   booksLedgerRead: "books.ledger.read",
   booksEntryReverse: "books.entry.reverse",
@@ -84,9 +83,7 @@ export const CAPABILITY_KEYS = {
   booksBillsPay: "books.bills.pay",
   booksMonthClose: "books.month.close",
   booksYearClose: "books.year.close",
-  rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
-  shopDayRead: "cafe.shop_day.read",
   shopDayClose: "cafe.shop_day.close",
   kitchenScenarioRead: "kitchen.scenario.read",
   kitchenProductWorkflowEdit: "kitchen.product_workflow.edit",
@@ -574,17 +571,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_disabled",
   },
-  [CAPABILITY_KEYS.shopHoursRead]: {
-    label: capabilityText("Read the shop hours"),
-    description: capabilityText(
-      "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.",
-    ),
-    category: "agent_operations",
-    risk: "read",
-    target: "platform",
-    providerDependency: NONE,
-    policyModes: "enabled_disabled",
-  },
   [CAPABILITY_KEYS.shopHoursPropose]: {
     label: capabilityText("Propose a change of the shop hours"),
     description: capabilityText(
@@ -684,17 +670,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_disabled",
   },
-  [CAPABILITY_KEYS.rosterRead]: {
-    label: capabilityText("Read the staff roster"),
-    description: capabilityText(
-      "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.",
-    ),
-    category: "agent_operations",
-    risk: "read",
-    target: "platform",
-    providerDependency: NONE,
-    policyModes: "enabled_disabled",
-  },
   [CAPABILITY_KEYS.rosterSave]: {
     label: capabilityText("Change a shift"),
     description: capabilityText(
@@ -705,17 +680,6 @@ const CAPABILITY_SEEDS = {
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_approval_required_disabled",
-  },
-  [CAPABILITY_KEYS.shopDayRead]: {
-    label: capabilityText("Read the shop's day"),
-    description: capabilityText(
-      "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.",
-    ),
-    category: "agent_operations",
-    risk: "read",
-    target: "platform",
-    providerDependency: NONE,
-    policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.shopDayClose]: {
     label: capabilityText("Propose the close of the day"),

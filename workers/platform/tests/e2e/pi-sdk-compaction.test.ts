@@ -35,7 +35,7 @@ it("compacts a large accepted turn and restores store and tool loadout without r
     [
       {
         type: "function",
-        name: "inventory_read",
+        name: "fixture_stock_read",
         description: "Read the accepted bakery inventory revision.",
         strict: true,
         parameters: {
@@ -136,18 +136,22 @@ class CompactionProvider {
         // This catalog is small, so the first request offers it whole. The
         // search that follows finds a tool that is enabled and changes nothing.
         expect(toolNames(body)).toEqual(
-          expect.arrayContaining(["codemode", "inventory_read", "tool_search"]),
+          expect.arrayContaining([
+            "codemode",
+            "fixture_stock_read",
+            "tool_search",
+          ]),
         );
         return openRouterToolCall(
           "tool_search",
-          { query: "inventory_read", limit: 1 },
+          { query: "fixture_stock_read", limit: 1 },
           "compact_discover",
         );
       case 2:
         return openRouterToolCall(
           "codemode",
           {
-            code: "const rows = (await Promise.all([tools.inventory_read({}), tools.inventory_read({})])).map((row) => JSON.parse(row)); store('batch', { count: rows.length, revision: rows[0].revision }); text(load('batch'));",
+            code: "const rows = (await Promise.all([tools.fixture_stock_read({}), tools.fixture_stock_read({})])).map((row) => JSON.parse(row)); store('batch', { count: rows.length, revision: rows[0].revision }); text(load('batch'));",
           },
           "compact_batch",
         );
@@ -155,7 +159,7 @@ class CompactionProvider {
         expect(toolText(body)).toContain('"revision":7');
         return textWithUsage(LARGE_ACCEPTED_RESPONSE, 245_000);
       case 4:
-        expect(toolNames(body)).toContain("inventory_read");
+        expect(toolNames(body)).toContain("fixture_stock_read");
         expect(JSON.stringify(body)).toContain("Accepted inventory batch");
         expect(JSON.stringify(body)).not.toContain("compact_batch");
         return openRouterToolCall(
@@ -168,7 +172,7 @@ class CompactionProvider {
         expect(toolText(body)).toContain('"revision":7');
         return openRouterText("SDK_COMPACTION_RESTORED", "compact_restored");
       case 6:
-        expect(toolNames(body)).toContain("inventory_read");
+        expect(toolNames(body)).toContain("fixture_stock_read");
         return openRouterToolCall(
           "codemode",
           { code: "text(load('batch'));" },

@@ -15,6 +15,7 @@ import {
   COSTS_SHEET_UPDATE_LIMIT,
 } from "./limits.ts";
 export {
+  COSTS_SHEET_CELL_LIMIT,
   COSTS_SHEET_STATE_VECTOR_LIMIT,
   COSTS_SHEET_UPDATE_LIMIT,
 } from "./limits.ts";
@@ -72,8 +73,7 @@ export type CostsSheetSupplyField =
   | "bulkPackPriceMajor";
 
 export type CostsSheetLotInvoiceField =
-  | "invoiceReference"
-  | "invoiceTotalMajor";
+  "invoiceReference" | "invoiceTotalMajor";
 
 export type CostsSheetCell = Readonly<{
   cellKey: string;
@@ -109,10 +109,7 @@ const FAILURES = [
 ] as const;
 export type CostsSheetCrdtError = SharedDocError<(typeof FAILURES)[number]>;
 
-type CostsSheetCrdtResult<T> = SharedDocResult<
-  T,
-  CostsSheetCrdtError["code"]
->;
+type CostsSheetCrdtResult<T> = SharedDocResult<T, CostsSheetCrdtError["code"]>;
 
 const ENCODING_LIMITS = {
   state: COSTS_SHEET_STATE_LIMIT,
@@ -262,9 +259,7 @@ export class CostsSheetDoc extends costsSheetDocument.Doc {
     return success(new CostsSheetDoc(doc));
   }
 
-  static restore(
-    state: CostsSheetState,
-  ): CostsSheetCrdtResult<CostsSheetDoc> {
+  static restore(state: CostsSheetState): CostsSheetCrdtResult<CostsSheetDoc> {
     const doc = costsSheetDocument.restore(state);
     return doc.ok ? success(new CostsSheetDoc(doc.value)) : doc;
   }

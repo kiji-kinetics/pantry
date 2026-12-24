@@ -476,10 +476,14 @@ it(
     expect(payoutsOutput).toContain(
       `"payouts":${JSON.stringify(payoutsWindow.payouts)}`,
     );
-    expect(payoutsOutput).toContain('"summary":{"onItsWay":[],"arrived":[]}');
+    expect(payoutsOutput).toContain(
+      '"summary":{"onItsWay":[],"arrived":[],"more":false}',
+    );
     evidence.bankPayoutsRead = { sources: payoutsWindow.sources.length };
     await chatDirect(fixture, author, "BADPAYOUTDAYS");
-    expect(lastOutput("BADPAYOUTDAYS")).toContain("YYYY-MM-DD");
+    expect(lastOutput("BADPAYOUTDAYS")).toContain(
+      "calendar days, with the start first",
+    );
 
     // 11. A Portal chat is for an owner or an admin. A viewer's message does
     //     not reach the agent, and the page refuses the queue.

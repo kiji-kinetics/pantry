@@ -9,6 +9,7 @@
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
+import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import {
   parseCostsOverview,
   parseCostsSheetWriteResult,
@@ -77,14 +78,6 @@ function makeSheetMeta(title = "Kiji Pantry — Financial Projections") {
   };
 }
 
-const COSTS_READ_ARGS = {
-  dailyTargets: null,
-  bakeShelfWastePct: null,
-  prepRejectPct: null,
-  channelFeeBps: null,
-  includedTaxBps: null,
-  applyBulkTiers: null,
-};
 const STOPPED = "Kiji Pantry stopped this step";
 
 type AgentJourney = {
@@ -96,8 +89,8 @@ function agentScripts(): Readonly<Record<string, Script>> {
   return {
     READCOSTS: {
       tool: "costs_read",
-      args: () => COSTS_READ_ARGS,
-      ask: ["commerce.entity_plane.context"],
+      args: () => SAVED_COSTS,
+      ask: [],
     },
     PULLSHEET: {
       tool: "costs_google_sheet_pull",
@@ -464,12 +457,13 @@ it(
         replyToModel.bind(null, journey, agentScripts),
       ),
     );
-    // The first read asks for the Commerce context, then for its reads.
-    await chatThrough(fixture, fixture.author, "READCOSTS", 2);
+    // The read needs no prompt: the role of the owner opens the page.
+    await chatDirect(fixture, fixture.author, "READCOSTS");
     const agentRows = structuredClone(writtenTabs.Assumptions!);
     agentRows[6]![1] = 21_000; // B7 = Daily Rent
     writtenTabs.Assumptions = agentRows;
-    await chatThrough(fixture, fixture.author, "PULLSHEET");
+    // The change asks for the Commerce context, then for its own right.
+    await chatThrough(fixture, fixture.author, "PULLSHEET", 2);
     if (!lastOutput(journey, "PULLSHEET").includes(STOPPED)) {
       throw new Error(`Pull did not wait: ${lastOutput(journey, "PULLSHEET")}`);
     }

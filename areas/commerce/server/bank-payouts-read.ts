@@ -1,4 +1,4 @@
-import type { BankPayout, BankPayoutsWindow } from "@kiji-kinetics/control-api";
+import type { BankPayout } from "@kiji-kinetics/control-api";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The longest local month, in calendar days and with one day to spare. */
@@ -30,45 +30,20 @@ export function bankPayoutWindow(
     : { start, end };
 }
 
-type Money = Readonly<{ currency: string; amountMinor: number }>;
-
-export type BankPayoutsToolRead = BankPayoutsWindow &
-  Readonly<{
-    summary: Readonly<{
-      /** The money that the providers sent and that has not arrived. */
-      onItsWay: readonly Money[];
-      /** The money that arrived at the bank. */
-      arrived: readonly Money[];
-    }>;
-  }>;
-
-function totals(
+/** What the payouts of one status add up to, one total for each currency. */
+export function bankPayoutTotals(
   payouts: readonly BankPayout[],
   status: BankPayout["status"],
-): readonly Money[] {
+) {
   const byCurrency = new Map<string, number>();
-  for (const payout of payouts) {
-    if (payout.status !== status) continue;
-    byCurrency.set(
-      payout.amount.currency,
-      (byCurrency.get(payout.amount.currency) ?? 0) + payout.amount.amountMinor,
-    );
-  }
+  for (const { status: its, amount } of payouts)
+    if (its === status)
+      byCurrency.set(
+        amount.currency,
+        (byCurrency.get(amount.currency) ?? 0) + amount.amountMinor,
+      );
   return [...byCurrency].map(([currency, amountMinor]) => ({
     currency,
     amountMinor,
   }));
-}
-
-/** The payouts of a window as the Payouts page shows them, with the totals. */
-export function presentBankPayouts(
-  window: BankPayoutsWindow,
-): BankPayoutsToolRead {
-  return {
-    ...window,
-    summary: {
-      onItsWay: totals(window.payouts, "on_its_way"),
-      arrived: totals(window.payouts, "arrived"),
-    },
-  };
 }

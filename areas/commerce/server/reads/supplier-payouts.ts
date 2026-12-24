@@ -137,7 +137,7 @@ export const supplierPayoutRead = defineRead({
   description:
     "Read one payout to a supplier: its state, the masked bank account that gets the money, each time that Pantry sent it to the bank service, and what the bank service reported. Give the payoutId of supplier_payouts_read, and after 0 for the first reports. If next is not null, call again with it as after.",
   words: {
-    en: "what happened to the transfer, payout history, audit of a payout, when was the supplier paid, was the transfer returned, why did the payment fail",
+    en: "what happened to the transfer, payout history, audit of a payout, when was the supplier paid, was the transfer returned, why did the payment fail, did the bank send our money to the supplier, did the mill get the money in the end",
     ja: "振込の状況、振込は届きましたか、業者への振込、支払いの履歴、いつ支払いましたか、振込が戻った、組戻し、支払いが失敗した理由、送金の記録",
   },
   role: "viewer",

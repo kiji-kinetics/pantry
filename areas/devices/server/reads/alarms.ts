@@ -87,7 +87,7 @@ export const deviceAlarmsRead = defineRead({
     return {
       kind: "found",
       view: {
-        window: { start: isoTime(window.start), end: isoTime(window.end) },
+        window: window.covered,
         alarms: alarms.map(({ subjectId, kind, text, openedAt, closed }) => ({
           deviceId: subjectId,
           kind,

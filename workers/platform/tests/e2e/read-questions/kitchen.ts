@@ -84,4 +84,52 @@ export const KITCHEN_QUESTIONS = {
       "記録されたテストにはどのロボットの作業台がありますか？",
     ],
   },
+  "recipe.read": {
+    en: [
+      "How much sugar goes into the financiers?",
+      "Which of our recipes contain almonds?",
+      "What are the ingredients of the pistachio croissant?",
+    ],
+    ja: [
+      "フィナンシェには砂糖を何グラム入れますか？",
+      "アーモンドを使うレシピはどれですか？",
+      "ピスタチオクロワッサンの材料は何ですか？",
+    ],
+  },
+  "costs.read": {
+    en: [
+      "How much do we earn on one croissant?",
+      "Is the lemon tart too cheap?",
+      "How many pieces must we sell each day to cover the rent?",
+    ],
+    ja: [
+      "クロワッサン一個でいくらもうかりますか？",
+      "レモンタルトの値段は安すぎますか？",
+      "家賃を払うには一日に何個売ればいいですか？",
+    ],
+  },
+  "bake_plan.read": {
+    en: [
+      "How many croissants should we make tomorrow?",
+      "Should we bake fewer baguettes on Mondays?",
+      "Does everything for tomorrow fit in the oven?",
+    ],
+    ja: [
+      "明日はクロワッサンを何個作ればいいですか？",
+      "月曜日のバゲットは減らしたほうがいいですか？",
+      "明日の分は全部オーブンに入りますか？",
+    ],
+  },
+  "shop_day.read": {
+    en: [
+      "How much cash should be in the drawer now?",
+      "Did anybody close the shop's day yet?",
+      "Were there any refunds today?",
+    ],
+    ja: [
+      "今、レジに現金はいくらあるはずですか？",
+      "今日のレジ締めはもう終わりましたか？",
+      "今日、返金はありましたか？",
+    ],
+  },
 } as const;

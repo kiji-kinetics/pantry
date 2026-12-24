@@ -19,7 +19,7 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { Type, type Static } from "typebox";
-import { hoursText } from "../agent-tools/hours/clock-text";
+import { hoursText } from "../clock-text";
 import { readShopHoursAt } from "../data/shop-hours";
 import {
   saveShopHoursChange,

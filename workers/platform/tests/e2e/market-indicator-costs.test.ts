@@ -8,6 +8,7 @@
 import { env, exports } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
+import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import {
   calculateBakeryCostsAndMargins,
   defaultCostAssumptions,
@@ -123,13 +124,21 @@ it(
     expect(unauth.status).toBe(401);
 
     const wrongToken = await pushScraperBatch(
-      { batchId: "batch-wrong", scrapedAt: now.toISOString(), observations: [] },
+      {
+        batchId: "batch-wrong",
+        scrapedAt: now.toISOString(),
+        observations: [],
+      },
       "wrong-token-000000000000000000000000000",
     );
     expect(wrongToken.status).toBe(401);
 
     const invalidPayload = await pushScraperBatch(
-      { batchId: "batch-empty", scrapedAt: now.toISOString(), observations: [] },
+      {
+        batchId: "batch-empty",
+        scrapedAt: now.toISOString(),
+        observations: [],
+      },
       SCRAPER_TOKEN,
     );
     expect(invalidPayload.status).toBe(422);
@@ -263,7 +272,10 @@ it(
         item.costTerms === null &&
         /butter|バター/iu.test(item.name),
     );
-    expect(butterSupply, "Expected an unpriced butter ingredient").toBeDefined();
+    expect(
+      butterSupply,
+      "Expected an unpriced butter ingredient",
+    ).toBeDefined();
     const butterItemId = butterSupply!.id;
 
     const beforeCalc = calculateBakeryCostsAndMargins({
@@ -297,9 +309,9 @@ it(
       },
     );
     expect(wrongUnitLink.status).toBe(422);
-    expect(((await wrongUnitLink.json()) as Record<string, unknown>).error).toBe(
-      "market_indicator_unit_mismatch",
-    );
+    expect(
+      ((await wrongUnitLink.json()) as Record<string, unknown>).error,
+    ).toBe("market_indicator_unit_mismatch");
 
     const missingIndicatorLink = await exports.default.fetch(
       `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
@@ -445,22 +457,11 @@ it(
               expect(offeredToolNames(payload)).toContain("costs_read");
               return openRouterToolCall(
                 "costs_read",
-                {
-                  dailyTargets: null,
-                  bakeShelfWastePct: null,
-                  prepRejectPct: null,
-                  channelFeeBps: null,
-                  includedTaxBps: null,
-                  applyBulkTiers: null,
-                },
+                SAVED_COSTS,
                 `call_${id}`,
               );
             }
-            const output = requireLastToolOutput(payload);
-            if (output.includes("Allow prompt")) {
-              return reply("I asked for permission.");
-            }
-            toolOutputs.READJPCOSTS = output;
+            toolOutputs.READJPCOSTS = requireLastToolOutput(payload);
             return reply("Read costs with Japan market indicator.");
           }
           throw new Error(`Unexpected prompt word: ${word}`);
@@ -505,20 +506,7 @@ it(
       ),
     ).toBe(true);
 
-    const costsConv = await startChat(fixture, author, "READJPCOSTS");
-    const costsPause = await pausedRequest(
-      author,
-      fixture.paths.chat,
-      costsConv,
-    );
-    const costsAllowed = await allowAsPortal(
-      author.organisationId,
-      author.session,
-      costsPause.id,
-    );
-    expect(costsAllowed.status, await costsAllowed.clone().text()).toBe(200);
-    await resumeChat(author, fixture.paths.chat, costsConv, costsPause.id);
-    await finished(author, costsConv);
+    await chatDirect(fixture, author, "READJPCOSTS");
     expect(toolOutputs.READJPCOSTS).toBeDefined();
     const parsedCosts = unwrapToolOutput(toolOutputs.READJPCOSTS!);
     const chatSummary = parsedCosts.summary as Record<string, unknown>;

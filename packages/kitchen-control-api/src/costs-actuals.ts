@@ -12,16 +12,10 @@ import {
   type SupplyLotCost,
 } from "./costs.ts";
 
-type PlanVsActualComparisonMode =
-  | "orders_and_costs"
-  | "costs_and_waste_only";
+type PlanVsActualComparisonMode = "orders_and_costs" | "costs_and_waste_only";
 
-export type PlanVsActualStatusTone =
-  | "leak"
-  | "watch"
-  | "surplus"
-  | "on_plan"
-  | "no_activity";
+type PlanVsActualStatusTone =
+  "leak" | "watch" | "surplus" | "on_plan" | "no_activity";
 
 export type PlanVsActualVarianceDriver = Readonly<{
   id: string;
@@ -77,7 +71,7 @@ export type ProductPlanVsActualRow = Readonly<{
   bomLines: readonly CalculatedProductBomLine[];
 }>;
 
-export type PlanVsActualSummary = Readonly<{
+type PlanVsActualSummary = Readonly<{
   currency: string;
   windowDays: ActualsWindowDays;
   windowStartAt: string | null;
@@ -204,9 +198,7 @@ export function calculateBakeryPlanVsActuals(
   });
 
   const realizedLotBasis =
-    baseAssumptions.lotCostBasis === "fifo_lot"
-      ? "fifo_lot"
-      : "weighted_lot";
+    baseAssumptions.lotCostBasis === "fifo_lot" ? "fifo_lot" : "weighted_lot";
   const realizedCalc = calculateBakeryCostsAndMargins({
     ...sharedInput,
     assumptions: {
@@ -656,7 +648,9 @@ export function calculateBakeryPlanVsActuals(
     0,
     actualGrossSalesMinor - actualRefundsMinor,
   );
-  const salesDeltaMinor = round2(actualNetSalesMinor - sumPlannedGrossSalesMinor);
+  const salesDeltaMinor = round2(
+    actualNetSalesMinor - sumPlannedGrossSalesMinor,
+  );
   const salesDeltaPct =
     orderCount > 0 && sumPlannedGrossSalesMinor > 0
       ? round2((salesDeltaMinor / sumPlannedGrossSalesMinor) * 100)
@@ -762,18 +756,20 @@ export function calculateBakeryPlanVsActuals(
   };
 }
 
-function classifyRowStatus(opts: Readonly<{
-  comparisonMode: PlanVsActualComparisonMode;
-  plannedUnits: number;
-  actualUnitsSold: number;
-  volumeDeltaUnits: number;
-  unitCogsDeltaMinor: number;
-  plannedWastePct: number;
-  actualWastePct: number | null;
-  totalWastedUnits: number;
-  allocatedSupplyLossMinor: number;
-  profitDeltaMinor: number;
-}>): Readonly<{ statusTone: PlanVsActualStatusTone; primaryNote: string }> {
+function classifyRowStatus(
+  opts: Readonly<{
+    comparisonMode: PlanVsActualComparisonMode;
+    plannedUnits: number;
+    actualUnitsSold: number;
+    volumeDeltaUnits: number;
+    unitCogsDeltaMinor: number;
+    plannedWastePct: number;
+    actualWastePct: number | null;
+    totalWastedUnits: number;
+    allocatedSupplyLossMinor: number;
+    profitDeltaMinor: number;
+  }>,
+): Readonly<{ statusTone: PlanVsActualStatusTone; primaryNote: string }> {
   const {
     comparisonMode,
     plannedUnits,

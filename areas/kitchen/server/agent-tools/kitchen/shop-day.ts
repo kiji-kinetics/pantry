@@ -9,30 +9,10 @@ import {
 
 /**
  * Plan 110 phase 2: the Close the day sheet for the Portal chat agent and
- * Slack. The agent reads the shop's day and proposes its close with the cash
- * that the person counted; the person who asked confirms the card. The agent
- * closes nothing itself.
+ * Slack. The agent reads the shop's day with the read `shop_day.read`, and
+ * proposes its close here with the cash that the person counted; the person
+ * who asked confirms the card. The agent closes nothing itself.
  */
-
-export const shopDayRead = defineKitchenTool({
-  name: "shop_day_read",
-  description:
-    "Read the shop's day, as the Close the day sheet shows it. state open: the day that is open now. summary has businessDate, the window, sales by channel and tax rate (amount and tax with tax included; export true is a sale shipped out of Japan, free of consumption tax), charges (shipping, duty, the foreign tax of an export, …), refunds, tenders (each way of payment), cash (openingFloat, sales and refunds in cash), exceptions (the orders that wait for a payment or a refund), disputes (chargebacks that opened, were won or were lost) and unplacedCaptures (payments with no order that opened, were refunded or became an order by hand). expectedBeforePaidOutMinor is the cash that the drawer should hold before the cash paid from it. firstClose true means the shop never closed a day: the person gives the float that the drawer started with. state closed: the shop closed today already; close has the counted cash, the expected cash and the difference (below zero: short). state shop_hours_not_set: the shop needs its hours on the Hours & roster page first. state not_connected: the shop has no commerce connection. " +
-    "Each amount is in the minor unit of the currency. To close the day, use shop_day_close_propose.",
-  input: jsonSchema({
-    type: "object",
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  }),
-  decode: () => null,
-  effect: "read",
-  rerun: { kind: "any_caller", reason: "A read changes nothing." },
-  selection: { kind: "capability", capability: CAPABILITY_KEYS.shopDayRead },
-  unavailable: "shop day read is unavailable",
-  handler: ({ readShopDay }) =>
-    readShopDay === undefined ? undefined : () => readShopDay(),
-});
 
 const MINOR = { type: "integer", minimum: 0, maximum: 1_000_000_000_000 };
 

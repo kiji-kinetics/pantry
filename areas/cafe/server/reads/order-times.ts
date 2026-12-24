@@ -1,6 +1,4 @@
-import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { readerOf } from "@kiji-kinetics/operations/read-member";
 import {
   boundedList,
   defineRead,
@@ -15,9 +13,9 @@ import {
 import {
   COVERED_WINDOW,
   READ_WINDOW,
-  readWindow,
 } from "@kiji-kinetics/operations/read-window";
 import { Type } from "typebox";
+import { openShopWindow } from "./shop-window";
 
 const MINUTE_MS = 60_000;
 /** The most orders of one answer: the slowest ones come first. */
@@ -30,8 +28,8 @@ export const orderTimesRead = defineRead({
   description:
     "Read how long the orders of a time window took: from the order to the time that it was ready, and if it was later than promised. summary counts all orders of the window; orders lists the slowest first. It names no customer.",
   words: {
-    en: "how long do orders take, waiting time, slow orders, late orders, preparation time, average minutes, were we late today",
-    ja: "注文にかかった時間、待ち時間、提供時間、遅れた注文、遅い注文、平均何分、今日は遅れましたか",
+    en: "how long do orders take, waiting time, slow orders, late orders, preparation time, average minutes, were we late today, which drink takes the longest to make",
+    ja: "注文にかかった時間、待ち時間、提供時間、遅れた注文、遅い注文、平均何分、今日は遅れましたか、作るのに一番時間がかかる",
   },
   role: "operator",
   readers: "page_roles",
@@ -72,14 +70,11 @@ export const orderTimesRead = defineRead({
     ),
   }),
   run: async (context: ReadContext<Env>, input) => {
-    const window = readWindow(input, 32);
-    if (window.kind === "invalid") return window;
-    const merchant = await openMemberMerchant(context.env, readerOf(context));
-    if (!merchant.ok) return { kind: "unavailable" };
-    const covered = { start: isoTime(window.start), end: isoTime(window.end) };
-    const times = await merchant.value.client.readOrderTimes(
-      merchant.value.merchantId,
-      covered,
+    const shop = await openShopWindow(context, input);
+    if (shop.kind !== "open") return shop;
+    const times = await shop.client.readOrderTimes(
+      shop.merchantId,
+      shop.window,
     );
     if (!times.ok) return { kind: "unavailable" };
     const orders = times.value.orders
@@ -116,7 +111,7 @@ export const orderTimesRead = defineRead({
     return {
       kind: "found",
       view: {
-        window: covered,
+        window: shop.window,
         summary: {
           orders: orders.length,
           completed: completed.length,

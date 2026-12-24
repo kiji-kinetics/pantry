@@ -605,14 +605,10 @@ script and a schedule make them through one gate. The shifts run at once for the
 because their undo gives the days back exactly. The hours and the board wait for the
 person who asked: a buyer reads the hours, and the guests see the board.
 
-`shop_hours_read` (the family `hours`, `areas/cafe/server/agent-tools/hours/`) reads the
-shop hours. Its capability is `organisation.shop_hours.read` (FND-09).
-
-`roster_read` (the family `roster`, `areas/cafe/server/agent-tools/roster/`) reads the
-roster of a week. It answers what the page shows, with each gap as `HH:MM`, under the
-source label `staff_roster`, whose readers are the operator, admin and owner roles. The
-agent does not add, rename, remove or restore a person. The capabilities are
-`cafe.roster.read` and `cafe.roster.save`.
+Three reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
+`shop_hours.read` gives the shop hours to each member. `roster.read` gives the roster of
+a week to an operator or higher, with each gap as `HH:MM`. `sales.read` gives the sales
+of a window (COM-04). The agent does not add, rename, remove or restore a person.
 
 | Tool                                | Capability                        | Effect    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------------------- | --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -634,7 +630,8 @@ agent does not add, rename, remove or restore a person. The capabilities are
 | `sold_out_mark`                     | `commerce.sold_out.mark`          | Receipt   | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                                                                              |
 | `order_ahead_read`                  | `commerce.entity_plane.context`   | Read      | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                                                                             |
 | `order_ahead_set`                   | `commerce.order_ahead.manage`     | Receipt   | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                                                                       |
-| `roster_read`                       | `cafe.roster.read`                | Read      | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                                                                        |
+| `shop_hours_read`                   | `portal.pages.read`               | Read      | The time zone, the hours of each weekday and of each date of at most 62 days, and if the shop is open now                                                                                                                                                                                                                                                                                                                                 |
+| `roster_read`                       | `portal.pages.read`               | Read      | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                                                                        |
 | `roster_shifts_set`                 | `cafe.roster.save`                | Operation | Sets the shifts of people on dates (none, one, or a split shift). Level 1, with an exact undo                                                                                                                                                                                                                                                                                                                                             |
 | `shop_hours_change`                 | `organisation.shop_hours.propose` | Operation | Changes one date or one weekday, or ends a special day. Level 2                                                                                                                                                                                                                                                                                                                                                                           |
 | `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens. Level 2                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -776,8 +773,8 @@ Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 The capabilities are in `foundation/authority/authorization/capability-catalogue.ts`:
 `commerce.menu_draft.read`, `commerce.menu_draft.edit`, `commerce.order_queue.advance`,
 `commerce.sold_out.mark`, `commerce.order_ahead.manage`, `commerce.action.propose`,
-`commerce.entity_plane.context`, `organisation.shop_hours.read`,
-`organisation.shop_hours.propose`, `cafe.roster.read` and `cafe.roster.save`.
+`commerce.entity_plane.context`, `organisation.shop_hours.propose` and
+`cafe.roster.save`. The reads of FND-12 use `portal.pages.read`.
 
 ## Rules and limits
 

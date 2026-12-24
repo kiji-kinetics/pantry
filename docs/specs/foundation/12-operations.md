@@ -20,8 +20,10 @@ route and its own tool.
 - **The role** is the role of the page that shows the content. The role of the person
   counts at each call, from the membership in D1.
 - **The readers** state who may see the content (FND-07). `page_roles`: each member whose
-  role opens the page. `asker`: only the person who asked, for a record about a customer
-  or a record of that person.
+  role opens the page. `every_member`: the role still decides who may ask, but each member
+  may see the answer, so an operator can ask for the sales in an open channel of the shop.
+  `asker`: only the person who asked, for a record about a customer or a record of that
+  person.
 - **The view** is a TypeBox schema: ids, states, numbers, times and marked texts. Each
   text states who wrote it (`writtenText`: `member`, `outside` or `pantry`) and has a
   limit. Each list has a limit and the field `more` (`boundedList`). A text or a list over

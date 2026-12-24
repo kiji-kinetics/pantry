@@ -110,9 +110,6 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.kitchenScheduleRun]: {
     when: "When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page",
   },
-  [CAPABILITY_KEYS.shopHoursRead]: {
-    when: "When the work reads when the shop is open",
-  },
   [CAPABILITY_KEYS.shopHoursPropose]: {
     when: "When the work changes the shop hours of a date or a weekday",
   },
@@ -140,14 +137,8 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.booksYearClose]: {
     when: "When the work closes a business year of the books",
   },
-  [CAPABILITY_KEYS.rosterRead]: {
-    when: "When the work reads who works in a week, or when nobody works",
-  },
   [CAPABILITY_KEYS.rosterSave]: {
     when: "When the work adds, changes or removes a shift",
-  },
-  [CAPABILITY_KEYS.shopDayRead]: {
-    when: "When the work reads the shop's day: its sales, its cash or its close",
   },
   [CAPABILITY_KEYS.shopDayClose]: {
     when: "When the work closes the shop's day",
@@ -303,7 +294,6 @@ const IMPLIED_ENTITY_TYPE_READS: Readonly<
 > = {
   [CAPABILITY_KEYS.commerceProductDescriptionDraftEdit]: "product",
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: "production_requests",
-  [CAPABILITY_KEYS.commerceRecipeSave]: "recipe_revision",
   [CAPABILITY_KEYS.commerceSupplyCostSave]: "recipe_revision",
   [CAPABILITY_KEYS.commerceSupplierCreate]: "supplier_directory",
 };

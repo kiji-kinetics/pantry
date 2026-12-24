@@ -72,4 +72,40 @@ export const COMMERCE_QUESTIONS = {
       "のしにはどの名前を入れますか？",
     ],
   },
+  "bank_payouts.read": {
+    en: [
+      "When does the money of the weekend reach our bank?",
+      "Did Square send us anything this week?",
+      "How much money is still on its way to our account?",
+    ],
+    ja: [
+      "週末の売上はいつ銀行に入りますか？",
+      "今週、スクエアから入金はありましたか？",
+      "まだ口座に届いていないお金はいくらですか？",
+    ],
+  },
+  "discounts.read": {
+    en: [
+      "Does the code SPRING10 still work?",
+      "How many people used our Christmas coupon?",
+      "Which promotions run at the moment?",
+    ],
+    ja: [
+      "SPRING10のコードはまだ使えますか？",
+      "クリスマスのクーポンは何人が使いましたか？",
+      "今やっているキャンペーンは何ですか？",
+    ],
+  },
+  "inventory.read": {
+    en: [
+      "Do we have enough butter for the weekend?",
+      "What do we need to reorder?",
+      "How many canelés are left?",
+    ],
+    ja: [
+      "週末の分のバターは足りますか？",
+      "そろそろ発注が必要なものは何ですか？",
+      "カヌレはあと何個残っていますか？",
+    ],
+  },
 } as const;

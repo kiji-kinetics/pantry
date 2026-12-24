@@ -6,6 +6,7 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
+import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import {
   FORECAST_CAPEX_MINOR_CELL_KEY,
   FORECAST_OPENING_CASH_CELL_KEY,
@@ -70,6 +71,7 @@ import {
 import {
   createConversation,
   installMemoryFixture,
+  joinMember,
   post,
   workKind,
   type Member,
@@ -164,6 +166,16 @@ type Journey = {
   demoteBeforeTool?: () => Promise<void>;
 };
 
+const FIFO = { applyBulkTiers: false, lotCostBasis: "fifo_lot" };
+
+/** One read of the costs: the saved plan, with the "what if" of the script. */
+function costsRead(whatIf: () => Readonly<Record<string, unknown>>): Script {
+  return {
+    tool: "costs_read",
+    args: () => ({ ...SAVED_COSTS, ...whatIf() }),
+  };
+}
+
 function scripts(journey: Journey): Readonly<Record<string, Script>> {
   const requireArgs = <T>(read: () => T | null): (() => T) => {
     return () => {
@@ -173,90 +185,31 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     };
   };
   return {
-    READCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: null,
-        bakeShelfWastePct: null,
-        prepRejectPct: null,
-        channelFeeBps: null,
-        includedTaxBps: null,
-        applyBulkTiers: null,
-        lotCostBasis: null,
-      }),
-    },
-    WEEKENDCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: [
-          { targetId: journey.weekendTargetProductId, unitsPerDay: 25 },
-        ],
-        bakeShelfWastePct: 12,
-        prepRejectPct: 4,
-        channelFeeBps: 325,
-        includedTaxBps: 800,
-        applyBulkTiers: true,
-        lotCostBasis: null,
-      }),
-    },
-    RUSHCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: null,
-        bakeShelfWastePct: null,
-        prepRejectPct: 60,
-        channelFeeBps: 4_000,
-        includedTaxBps: null,
-        applyBulkTiers: null,
-        lotCostBasis: null,
-      }),
-    },
-    FIFOCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: null,
-        bakeShelfWastePct: null,
-        prepRejectPct: null,
-        channelFeeBps: null,
-        includedTaxBps: null,
-        applyBulkTiers: false,
-        lotCostBasis: "fifo_lot",
-      }),
-    },
-    ACTUALSCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: null,
-        bakeShelfWastePct: null,
-        prepRejectPct: null,
-        channelFeeBps: null,
-        includedTaxBps: null,
-        applyBulkTiers: false,
-        lotCostBasis: "fifo_lot",
-        actualsWindowDays: 7,
-      }),
-    },
-    FORECASTCOSTS: {
-      tool: "costs_read",
-      args: () => ({
-        dailyTargets: null,
-        bakeShelfWastePct: null,
-        prepRejectPct: null,
-        channelFeeBps: null,
-        includedTaxBps: null,
-        applyBulkTiers: true,
-        lotCostBasis: null,
-        actualsWindowDays: null,
-        forecast: {
-          openingCashMinor: 6_400_000,
-          demandCurve: "seasonal_holiday",
-          supplierTerms: "net_30",
-          extraShiftThresholdPct: 125,
-          extraShiftWeeklyMinor: 116_000,
-          capexMinor: 800_000,
-        },
-      }),
-    },
+    READCOSTS: costsRead(() => ({})),
+    WEEKENDCOSTS: costsRead(() => ({
+      dailyTargets: [
+        { targetId: journey.weekendTargetProductId, unitsPerDay: 25 },
+      ],
+      bakeShelfWastePct: 12,
+      prepRejectPct: 4,
+      channelFeeBps: 325,
+      includedTaxBps: 800,
+      applyBulkTiers: true,
+    })),
+    RUSHCOSTS: costsRead(() => ({ prepRejectPct: 60, channelFeeBps: 4_000 })),
+    FIFOCOSTS: costsRead(() => FIFO),
+    ACTUALSCOSTS: costsRead(() => ({ ...FIFO, actualsWindowDays: 7 })),
+    FORECASTCOSTS: costsRead(() => ({
+      applyBulkTiers: true,
+      forecast: {
+        openingCashMinor: 6_400_000,
+        demandCurve: "seasonal_holiday",
+        supplierTerms: "net_30",
+        extraShiftThresholdPct: 125,
+        extraShiftWeeklyMinor: 116_000,
+        capexMinor: 800_000,
+      },
+    })),
     SAVEFORECASTPLAN: {
       tool: "costs_plan_save",
       args: requireArgs(() => journey.savePlanArgs),
@@ -1014,10 +967,8 @@ it(
 
     await chatThrough(fixture, author, "GETREADY", {});
 
-    // 4a. First costs_read asks in one combined prompt for stock levels, prices and recipes.
-    const readPrompt = await chatThrough(fixture, author, "READCOSTS", {
-      action: "Read stock levels, read prices and read recipes",
-    });
+    // 4a. costs_read gives the page of the person who asks, with no prompt.
+    await chatDirect(fixture, author, "READCOSTS");
     const agentBaselineText = lastOutput("READCOSTS");
     expect(agentBaselineText).not.toContain("Output truncated");
     expect(agentBaselineText).toContain(sesameProductId);
@@ -1093,7 +1044,7 @@ it(
     // 4c. supply_cost_save asks once for capability, holds at private-chat exit,
     //     and once allowed saves and writes one agent receipt.
     const savePrompt = await chatThrough(fixture, author, "SAVESUPPLYCOST", {
-      action: "Save supplier pack prices and cost plan",
+      action: "Read recipes and save supplier pack prices and cost plan",
     });
     expect(lastOutput("SAVESUPPLYCOST")).toContain(STOPPED);
     expect(
@@ -1232,15 +1183,25 @@ it(
       packPriceMinor: 3_100,
       notes: "Should never apply after viewer demotion",
     };
+    // The last owner of an Organisation keeps the role, so a second one joins.
+    const secondOwner = await joinMember(
+      fixture.organisationId,
+      "costs-second-owner",
+      "admin",
+    );
+    const setRole = async (person: Member, role: "owner" | "viewer") => {
+      await scopeForDemote.database
+        .prepare(
+          "UPDATE service_role_grant SET role = ? WHERE organisation_id = ? AND user_id = ?",
+        )
+        .bind(role, fixture.organisationId, person.userId)
+        .run();
+    };
+    await setRole(secondOwner, "owner");
     let demotedBeforeTool = false;
     journey.demoteBeforeTool = async () => {
       demotedBeforeTool = true;
-      await scopeForDemote.database
-        .prepare(
-          "UPDATE service_role_grant SET role = 'viewer' WHERE organisation_id = ? AND user_id = ?",
-        )
-        .bind(fixture.organisationId, author.userId)
-        .run();
+      await setRole(author, "viewer");
     };
     try {
       const demotedConvId = await startChat(fixture, author, "VIEWERSUPPLYCOST");
@@ -1249,12 +1210,7 @@ it(
         .toBe("failed");
       expect(demotedBeforeTool).toBe(true);
     } finally {
-      await scopeForDemote.database
-        .prepare(
-          "UPDATE service_role_grant SET role = 'owner' WHERE organisation_id = ? AND user_id = ?",
-        )
-        .bind(fixture.organisationId, author.userId)
-        .run();
+      await setRole(author, "owner");
     }
     const almondAfterViewerAttempt = (
       await readPortalCosts(author, paths.organisation)
@@ -2114,16 +2070,9 @@ it(
       ),
     ).toBe(true);
 
-    //    Chat agent costs_read({ actualsWindowDays: 7 }) gates on "Read customer orders",
-    //    admits order report observations, and returns compact margin bridge + rows.
-    const actualsReadPrompt = await chatThrough(
-      fixture,
-      author,
-      "ACTUALSCOSTS",
-      {
-        action: "Read customer orders",
-      },
-    );
+    //    Chat agent costs_read({ actualsWindowDays: 7 }) gives the margin bridge
+    //    and its rows.
+    await chatDirect(fixture, author, "ACTUALSCOSTS");
     const actualsAgentText = lastOutput("ACTUALSCOSTS");
     expect(actualsAgentText).not.toContain("Output truncated");
     expect(actualsAgentText).toContain("orders_and_costs");
@@ -2453,9 +2402,7 @@ it(
         dailySupplySpendWithoutBulkMinor: supplySpendWithoutBulk,
       },
       prompts: {
-        readCostsAction: readPrompt.action,
         saveSupplyCostAction: savePrompt.action,
-        readActualsAction: actualsReadPrompt.action,
       },
       planVsActuals7d: {
         orderIds: [placedOrderId1, placedOrderId2],

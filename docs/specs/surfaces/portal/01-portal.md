@@ -337,8 +337,8 @@ or an agent order apart from the counter, and its key shows the marketplace and 
 only when an order of the period came from one.
 
 The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
-(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and
-`bank_payouts_read` (COM-04). The pieces of each product are in the orders that
+(`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read`,
+`bank_payouts_read` (COM-04), `shop_day_read`, `bake_plan_read` and `roster_read`. The pieces of each product are in the orders that
 `commerce_entity_context` reads.
 
 | Lifecycle     | What Today shows                                                          |

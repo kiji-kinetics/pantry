@@ -27,9 +27,15 @@ import {
 import { menuPublicationRead } from "@kiji-kinetics/area-cafe/server/reads/menu-publication";
 import { menuScreensRead } from "@kiji-kinetics/area-cafe/server/reads/menu-screens";
 import { orderTimesRead } from "@kiji-kinetics/area-cafe/server/reads/order-times";
+import { rosterRead } from "@kiji-kinetics/area-cafe/server/reads/roster";
+import { salesRead } from "@kiji-kinetics/area-cafe/server/reads/sales";
+import { shopHoursRead } from "@kiji-kinetics/area-cafe/server/reads/shop-hours";
 import { terminalsRead } from "@kiji-kinetics/area-cafe/server/reads/terminals";
+import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/reads/bank-payouts";
 import { commerceActionRead } from "@kiji-kinetics/area-commerce/server/reads/commerce-action";
 import { commerceSystemRead } from "@kiji-kinetics/area-commerce/server/reads/commerce-system";
+import { discountsRead } from "@kiji-kinetics/area-commerce/server/reads/discounts";
+import { inventoryRead } from "@kiji-kinetics/area-commerce/server/reads/inventory";
 import { packingSlipRead } from "@kiji-kinetics/area-commerce/server/reads/packing-slip";
 import { stockDeliveriesRead } from "@kiji-kinetics/area-commerce/server/reads/stock-deliveries";
 import {
@@ -55,16 +61,21 @@ import {
   vaultEventsRead,
   vaultItemsRead,
 } from "@kiji-kinetics/area-integrations/server/reads/vault";
+import { bakePlanRead } from "@kiji-kinetics/area-kitchen/server/reads/bake-plan";
+import { costsRead } from "@kiji-kinetics/area-kitchen/server/reads/costs";
+import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import { physicsJobsRead } from "@kiji-kinetics/area-kitchen/server/reads/physics";
 import {
   recipeProposalRead,
   recipeStepsRead,
 } from "@kiji-kinetics/area-kitchen/server/reads/recipe-steps";
+import { recipeRead } from "@kiji-kinetics/area-kitchen/server/reads/recipes";
 import {
   kitchenScenarioCostsRead,
   kitchenScenarioRead,
   kitchenScenariosRead,
 } from "@kiji-kinetics/area-kitchen/server/reads/scenarios";
+import { shopDayRead } from "@kiji-kinetics/area-kitchen/server/reads/shop-day";
 import {
   accessRead,
   accessReasonRead,
@@ -89,7 +100,7 @@ import {
   type PageContents,
   type PagePlace,
 } from "@kiji-kinetics/operations/page-content";
-import { lastDays } from "@kiji-kinetics/operations/read-window";
+import { daysAround, lastDays } from "@kiji-kinetics/operations/read-window";
 import {
   chatRead,
   chatsRead,
@@ -103,6 +114,14 @@ import { needsMeRead } from "./reads";
 
 /** A read that needs nothing. */
 const whole = () => ({});
+
+/** The bake plan in the time zone of the shop hours. */
+const tomorrow = () => ({ timeZone: null });
+
+const thisWeek = () => ({ week: null });
+
+/** The money that arrived in the last two weeks, and that is on its way. */
+const payoutDays = (_place: PagePlace, now: number) => daysAround(now, 14, 7);
 
 /** A read of the open record: it runs only when a record is open. */
 function ofRecord<Input>(
@@ -143,14 +162,15 @@ const records = (shows: string) =>
  */
 export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   overview: {
-    reads: [shownBy(needsMeRead, whole)],
-    tools: [
-      { tool: "sales_read", shows: "Sales today and the busy hours" },
-      { tool: "bank_payouts_read", shows: "The Money card" },
-      { tool: "shop_day_read", shows: "The shop's day and its close" },
-      { tool: "bake_plan_read", shows: "The bake plan of tomorrow" },
-      { tool: "roster_read", shows: "Who works" },
+    reads: [
+      shownBy(needsMeRead, whole),
+      shownBy(salesRead, (_place, now) => lastDays(now, 1)),
+      shownBy(bankPayoutsRead, payoutDays),
+      shownBy(shopDayRead, whole),
+      shownBy(bakePlanRead, tomorrow),
+      shownBy(rosterRead, thisWeek),
     ],
+    tools: [],
   },
   chat: {
     reads: [
@@ -199,9 +219,15 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   products: {
-    reads: [shownBy(commerceActionRead, () => null)],
+    reads: [
+      shownBy(inventoryRead, ({ filter }) => ({
+        show: "products",
+        search: filter,
+      })),
+      shownBy(commerceActionRead, () => null),
+    ],
     tools: [
-      records("The products, their variants, prices and stock"),
+      records("One product with its variants, prices and stock"),
       {
         tool: "product_description_draft_read",
         shows: "The description of a product and its draft",
@@ -210,8 +236,8 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   discounts: {
-    reads: [],
-    tools: [{ tool: "discounts_read", shows: "The discounts and their codes" }],
+    reads: [shownBy(discountsRead, whole)],
+    tools: [],
   },
   menus: {
     reads: [
@@ -249,22 +275,19 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
         saleReceiptRead,
         ofRecord((checkoutId) => ({ checkoutId })),
       ),
+      shownBy(shopDayRead, whole),
     ],
     tools: [
       { tool: "counter_sale_read", shows: "One counter sale" },
       { tool: "menu_draft_read", shows: "The items that the Register sells" },
-      { tool: "shop_day_read", shows: "The cash and the close of the day" },
     ],
   },
   "shop-hours": {
-    reads: [],
-    tools: [
-      {
-        tool: "shop_hours_read",
-        shows: "The opening hours and the closed days",
-      },
-      { tool: "roster_read", shows: "The shifts of a week" },
+    reads: [
+      shownBy(shopHoursRead, () => ({ from: null, days: 14 })),
+      shownBy(rosterRead, thisWeek),
     ],
+    tools: [],
   },
   terminals: {
     reads: [
@@ -280,12 +303,12 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   },
   recipes: {
     reads: [
+      shownBy(recipeRead, whole),
       // The record is a recipe. These two take the id of its workflow.
       shownBy(recipeStepsRead, () => null),
       shownBy(recipeProposalRead, () => null),
     ],
     tools: [
-      { tool: "recipe_read", shows: "The recipes, ingredients and methods" },
       { tool: "recipe_workflow_read", shows: "The workflow of a recipe" },
       {
         tool: "kitchen_product_workflows_read",
@@ -294,9 +317,8 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   costs: {
-    reads: [],
+    reads: [shownBy(costsRead, () => SAVED_COSTS)],
     tools: [
-      { tool: "costs_read", shows: "The costs and margins of each sheet" },
       {
         tool: "market_indicators_search",
         shows: "The market prices of ingredients",
@@ -304,14 +326,15 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   inventory: {
-    reads: [shownBy(stockDeliveriesRead, () => ({ of: "open" }))],
-    tools: [records("The stock level of each product at each location")],
+    reads: [
+      shownBy(inventoryRead, ({ filter }) => ({ show: "all", search: filter })),
+      shownBy(stockDeliveriesRead, () => ({ of: "open" })),
+    ],
+    tools: [],
   },
   payouts: {
-    reads: [],
-    tools: [
-      { tool: "bank_payouts_read", shows: "The money that Square sends" },
-    ],
+    reads: [shownBy(bankPayoutsRead, payoutDays)],
+    tools: [],
   },
   payments: {
     reads: [],
@@ -426,10 +449,9 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   bakes: {
-    reads: [],
+    reads: [shownBy(bakePlanRead, tomorrow)],
     tools: [
       { tool: "bake_read", shows: "The stock levels, the loads and the bakes" },
-      { tool: "bake_plan_read", shows: "The bake plan of tomorrow" },
       { tool: "sell_out_report_read", shows: "What sold out, and when" },
       { tool: "bake_run_read", shows: "The run of an approved bake" },
     ],

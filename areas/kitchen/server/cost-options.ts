@@ -10,7 +10,7 @@ import {
   type BakeryCostCalculation,
   type CostProductOptions,
 } from "@kiji-kinetics/kitchen-control-api";
-import type { CostsToolOption } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
+import type { CostsOption } from "./reads/costs-view";
 
 type Group = CostProductOptions["groups"][number];
 
@@ -100,7 +100,7 @@ export function costReadOptions(
   options: readonly CostProductOptions[] | undefined,
   productId: string,
   calculation: Pick<BakeryCostCalculation, "assumptions" | "supplies">,
-): Readonly<{ options?: readonly CostsToolOption[] }> {
+): Readonly<{ options?: CostsOption[] }> {
   const calculated = calculateProductOptions(options, productId, calculation);
   if (calculated.length === 0) return {};
   const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -123,7 +123,7 @@ export function costReadOptions(
         costMinor: line.costMinor === null ? null : round2(line.costMinor),
       })),
       ...(option.missingCostItemIds.length > 0
-        ? { missingCosts: option.missingCostItemIds }
+        ? { missingCosts: [...option.missingCostItemIds] }
         : {}),
     })),
   };

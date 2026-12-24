@@ -11,7 +11,6 @@ import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { parseRecipeCollection } from "@kiji-kinetics/kitchen-control-api";
 
@@ -26,12 +25,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import {
-  allowRecordReads,
-  grantToRoles,
-  SHOP_TIME_ZONE,
-  saveShopHours,
-} from "./operation-support";
+import { SHOP_TIME_ZONE, saveShopHours } from "./operation-support";
 import {
   askInSlack,
   DM_CHANNEL_ID,
@@ -97,17 +91,6 @@ async function openShop(
     specialDaysFrom: day(0),
   });
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-  // The owner allowed the agent to read the hours and the records before.
-  await grantToRoles(
-    owner,
-    [CAPABILITY_KEYS.shopHoursRead],
-    ["owner", "admin", "operator"],
-  );
-  await allowRecordReads(
-    owner,
-    ["order", "product", "recipe_revision"],
-    ["owner", "admin", "operator"],
-  );
 }
 
 /** The three questions: none of them is about the page on the screen. */

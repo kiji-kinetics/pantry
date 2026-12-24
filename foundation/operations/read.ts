@@ -10,7 +10,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { textLimit } from "@kiji-kinetics/contract-schema";
-import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 
 /**
@@ -47,15 +47,18 @@ type ReadSubject = Readonly<{ type: string; id: string | null }>;
  * - `page_roles`: each member whose role opens the page, so the lowest role of
  *   the read. A read for each role is internal to the Organisation. A read
  *   that leaves a role out is private to its roles.
+ * - `every_member`: each member may hear the content, also when the page needs
+ *   a higher role. The role still says who may ask, so an operator can ask for
+ *   the sales in a channel of the shop.
  * - `asker`: only the person who asked, such as the chats of that person or
  *   the orders of customers. A shared conversation does not show it.
  */
-type ReadReaders = "page_roles" | "asker";
+type ReadReaders = "page_roles" | "every_member" | "asker";
 
 /** The source of the content, as the information flow check needs it. */
 type ReadSource = Readonly<{
-  readers: ReadReaders;
-  lowestRole: ControlRole;
+  /** The lowest role that may see the content, or only the person who asked. */
+  readers: ControlRole | "asker";
   subject: ReadSubject;
 }>;
 
@@ -188,8 +191,7 @@ export function defineRead<
       return readThrough(call, {
         id: spec.id,
         source: {
-          readers: spec.readers,
-          lowestRole: spec.role,
+          readers: sourceReaders(spec),
           subject: spec.subject(input),
         },
         view: spec.view,
@@ -242,7 +244,7 @@ export function defineComposedRead<
       // one time. The records follow each other: each one moves the label of
       // the turn.
       for (const group of await Promise.all(
-        [...Map.groupBy(open, readersKey).values()].map(async (parts) => {
+        [...Map.groupBy(open, sourceReaders).values()].map(async (parts) => {
           const entry = await enter(
             flow,
             partsSource(spec.id, parts),
@@ -369,12 +371,24 @@ async function settledRun(
   return { kind: "found", ...settled };
 }
 
-/** Parts with one key have the same readers. */
-function readersKey({
+/** Parts with the same answer are one source. */
+function sourceReaders({
   readers,
   role,
-}: Readonly<{ readers: ReadReaders; role: ControlRole }>): string {
-  return readers === "asker" ? readers : role;
+}: Readonly<{
+  readers: ReadReaders;
+  role: ControlRole;
+}>): ReadSource["readers"] {
+  switch (readers) {
+    case "asker":
+      return "asker";
+    case "every_member":
+      return "viewer";
+    case "page_roles":
+      return role;
+    default:
+      return assertNever(readers);
+  }
 }
 
 function partsSource(
@@ -383,11 +397,8 @@ function partsSource(
 ): ReadSource {
   const [first] = parts;
   if (first === undefined) throw new Error(`${id} has a group with no part`);
-  return {
-    readers: first.readers,
-    lowestRole: first.role,
-    subject: { type: `${id}/${readersKey(first)}`, id: null },
-  };
+  const readers = sourceReaders(first);
+  return { readers, subject: { type: `${id}/${readers}`, id: null } };
 }
 
 /**

@@ -114,21 +114,6 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The shop hours of the Hours & roster page, which every member may read. */
-      kind: "shop_hours";
-      db: OrganisationDatabase;
-      authority: RequestAuthority;
-    }>
-  | Readonly<{
-      /**
-       * The staff roster of the Hours & roster page: names and shifts of
-       * employees, which an operator, an admin and the owner may read (D5).
-       */
-      kind: "staff_roster";
-      db: OrganisationDatabase;
-      authority: RequestAuthority;
-    }>
-  | Readonly<{
       /** The books of the Books page (Plan 110), which the owner and an admin may read. */
       kind: "books_ledger";
       db: OrganisationDatabase;
@@ -215,13 +200,10 @@ export async function createCurrentSourceFlowLabel(
     case "kitchen_scenario":
     case "kitchen_floor_layout":
     case "jev_settings":
-    case "shop_hours":
       return createSavedBakeryRunLabel(input);
     case "billing_account":
     case "books_ledger":
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
-    case "staff_roster":
-      return createOrganisationRecordLabel(input, organisationOperatorPolicy);
     case "page_record":
       return createOrganisationRecordLabel(
         input,
@@ -968,8 +950,6 @@ type OrganisationRecordInput = Variant<
   | "kitchen_scenario"
   | "kitchen_floor_layout"
   | "jev_settings"
-  | "shop_hours"
-  | "staff_roster"
   | "billing_account"
   | "books_ledger"
   | "page_record"
@@ -1028,12 +1008,6 @@ function organisationRolePolicy(
 }
 /** A record of each member, such as a workspace record. */
 const organisationWorkspacePolicy = organisationRolePolicy(EVERY_READER_ROLE);
-/** A record of the staff and the admins, such as the staff roster. */
-const organisationOperatorPolicy = organisationRolePolicy([
-  "owner",
-  "admin",
-  "operator",
-]);
 /** A record of the owner and the admins, such as the billing state. */
 const organisationAdminPolicy = organisationRolePolicy(["owner", "admin"]);
 

@@ -387,18 +387,19 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
 ### Agents
 
 The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
-`areas/kitchen/server/agent-tools/costs/view.ts`.
+`areas/kitchen/server/agent-tools/costs/view.ts`. `costs_read` is the read `costs.read`
+(`areas/kitchen/server/reads/costs.ts`, FND-12); `costs-read.ts` calculates its answer.
 
-| Tool                                                                             | Capability or selection         | Effect  | What it does                                                                                 |
-| -------------------------------------------------------------------------------- | ------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `costs_read`                                                                     | `commerce.entity_plane.context` | Read    | The model, as the page shows it, with optional what-if values. It changes nothing            |
-| `supply_cost_save`                                                               | `commerce.supply_cost.save`     | Receipt | Saves the pack price, unit and bulk tier of one stock item                                   |
-| `lot_cost_save`                                                                  | `commerce.supply_cost.save`     | Receipt | Saves the invoice cost of one lot                                                            |
-| `costs_plan_save`                                                                | `commerce.supply_cost.save`     | Receipt | Saves labor, rent, the weekday units, the spoilage and the forecast plan                     |
-| `costs_sheet_edit`                                                               | `commerce.supply_cost.save`     | Draft   | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
-| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save`     | Receipt | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
-| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save`     | Draft   | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
-| `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface        | Surface | Open a tab, filter by category or select a product on the person's screen. They save nothing |
+| Tool                                                                             | Capability or selection     | Effect  | What it does                                                                                 |
+| -------------------------------------------------------------------------------- | --------------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `costs_read`                                                                     | `portal.pages.read`         | Read    | The model, as the page shows it, with optional what-if values. It changes nothing            |
+| `supply_cost_save`                                                               | `commerce.supply_cost.save` | Receipt | Saves the pack price, unit and bulk tier of one stock item                                   |
+| `lot_cost_save`                                                                  | `commerce.supply_cost.save` | Receipt | Saves the invoice cost of one lot                                                            |
+| `costs_plan_save`                                                                | `commerce.supply_cost.save` | Receipt | Saves labor, rent, the weekday units, the spoilage and the forecast plan                     |
+| `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Draft   | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
+| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Receipt | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
+| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Draft   | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
+| `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface | Open a tab, filter by category or select a product on the person's screen. They save nothing |
 
 - `costs_read` gives `actuals` when the call passes `actualsWindowDays` (7 or 30). It
   gives `forecast` when the call passes `forecast`. One to 8 `dailyTargets` focus the
@@ -603,8 +604,8 @@ saved rows.
   Drive access token, so the Vault stores the new token: one write for each action.
 - **Retention.** The draft cells stay until a save or a reset. The Organisation purge
   erases the three D1 tables (`areas/kitchen/server/data/purge-entries.ts`).
-- **Information flow.** `costs_read` admits each Commerce read as a read observation of
-  the turn. The save tools are staff page effects with a `tool_effect` sink, and
+- **Information flow.** `costs_read` passes the gate of a read (FND-12): the turn records
+  one observation, for each member of the Organisation. The save tools are staff page effects with a `tool_effect` sink, and
   `costs_sheet_edit` is a shared draft for every member. If the label of the turn does
   not let that audience read the result, or the turn read content from outside the
   Organisation, the exit holds the call and asks the person. Any other refusal stops the

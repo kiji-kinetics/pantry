@@ -11,13 +11,8 @@ import type {
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
-import type {
-  OrdersNeedingReview,
-  ShopDiscount,
-} from "@kiji-kinetics/control-api";
+import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
-import type { SalesToolRead } from "../../sales-read";
-import type { BankPayoutsToolRead } from "../../bank-payouts-read";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { CheckoutDesignChangeRequest } from "../../checkout-design-action";
 import type {
@@ -46,21 +41,12 @@ type CommerceActionProposal = (
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
-/** The window of a payments or sales read: two UTC instants, the start first. */
+/** The window of a payments read: two UTC instants, the start first. */
 export type PaymentsReadRequest = Readonly<{ start: string; end: string }>;
 
 type PaymentsReadTool = (
   request: PaymentsReadRequest,
 ) => Promise<PaymentsToolRead>;
-
-type SalesReadTool = (request: PaymentsReadRequest) => Promise<SalesToolRead>;
-
-/** The window of a bank payouts read: two calendar days, the start first. */
-export type BankPayoutsReadRequest = Readonly<{ start: string; end: string }>;
-
-type BankPayoutsReadTool = (
-  request: BankPayoutsReadRequest,
-) => Promise<BankPayoutsToolRead>;
 
 type CafeMenuPublicationProposal = (
   request: Readonly<{ documentRevision: number }>,
@@ -142,12 +128,7 @@ export type CommerceToolServices = {
   readonly readEntityContext: EntityContextRead;
   readonly readMerchantReport: MerchantReportRead;
   readonly readPayments: PaymentsReadTool;
-  readonly readSales: SalesReadTool;
-  readonly readBankPayouts: BankPayoutsReadTool;
   readonly readPaymentRoutes: PaymentRoutesRead;
-  readonly readDiscounts: () => Promise<
-    Readonly<{ discounts: readonly ShopDiscount[] }>
-  >;
   readonly readDeliverySchedule: () => Promise<
     Readonly<{ schedule: ShopDeliverySchedule | null }>
   >;

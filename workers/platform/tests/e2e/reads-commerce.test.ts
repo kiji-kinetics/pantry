@@ -2,9 +2,10 @@
 // pâtisserie:
 //
 // 1. Goods and parcels. The administrator turns purchasing on and orders
-//    flour. A part of it arrives, and then the rest. A buyer orders cookies as
-//    a year-end gift. The administrator asks what is on order, what came, and
-//    what goes into the box, and gets the figures of the pages.
+//    flour, because it runs low. A part of it arrives, and then the rest. A
+//    buyer orders cookies as a year-end gift. The administrator asks what is
+//    low, what is on order, what came, and what goes into the box, and gets
+//    the figures of the pages.
 // 2. Money and approvals. A price change waits for the owner, and the owner
 //    approves it. A second one runs out of time, and the read of it changes
 //    nothing. The bank reports a transfer that Pantry cannot match. The payouts
@@ -115,6 +116,17 @@ it(
 
     // 3. The flour is on order for Thursday, and one part of it came.
     const flour = await orderFlour(shop);
+    await drainCommerceFeed(organisationId);
+    const low = await agent.ask(fixture, admin, {
+      question: "Which ingredients are running low?",
+      tool: "inventory_read",
+      input: { show: "low", search: null },
+    });
+    expect(low.found.slice(0, 3)).toContain("inventory_read");
+    const short = flourOf(low.answer, flour.name);
+    expect(short).toMatchObject({ category: "ingredient", status: "low" });
+    expect(amountOf(short?.onHand)).toBe(flour.before);
+    expect(amountOf(short?.reorderPoint)).toBe(flour.orderAt);
     await flour.receive("flour-part");
     const open = await agent.ask(fixture, admin, {
       question: "小麦粉はいつ届きますか？",
@@ -156,7 +168,29 @@ it(
       { deliveryId: page[0]?.id, item: flour.name, status: "received" },
     ]);
 
-    // 5. A buyer orders two cookies as a gift. The box gets the lines, the
+    // 5. The whole order is on the shelf, so the flour is not low any more. A
+    //    viewer sees the same stock, because each member opens the page.
+    const stocked = await agent.ask(fixture, admin, {
+      question: "小麦粉の在庫はあとどれくらいありますか？",
+      tool: "inventory_read",
+      input: { show: "all", search: flour.name },
+    });
+    expect(stocked.found.slice(0, 3)).toContain("inventory_read");
+    const full = flourOf(stocked.answer, flour.name);
+    expect(full).toMatchObject({ status: "healthy" });
+    expect(amountOf(full?.onHand)).toBe(
+      flour.before + Number(page[0]?.required),
+    );
+    const lowNow = await readOnPage(viewer, "inventory.read", {
+      show: "low",
+      search: null,
+    });
+    expect(lowNow.status).toBe(200);
+    expect(
+      isRecord(lowNow.body) ? flourOf(lowNow.body.view, flour.name) : null,
+    ).toBeUndefined();
+
+    // 6. A buyer orders two cookies as a gift. The box gets the lines, the
     //    card and the noshi, and no price, as the slip that staff print.
     await offerGift(shop.merchantId, CAFE_STOREFRONT_ID, "message_and_noshi");
     const gift = await placePickupOrder(
@@ -197,7 +231,7 @@ it(
     });
     expect(slip.text).not.toContain("hana-private");
 
-    // 6. The slip has the words of a buyer: a viewer does not read it, and an
+    // 7. The slip has the words of a buyer: a viewer does not read it, and an
     //    order that the shop does not have is missing.
     const closed = await readOnPage(viewer, "packing_slip.read", {
       orderId: gift.orderId,
@@ -211,6 +245,8 @@ it(
 
     await keep("reads-commerce", {
       system: system.answer,
+      low: low.answer,
+      stocked: stocked.answer,
       open: open.answer,
       received: received.answer,
       slip: slip.answer,
@@ -373,6 +409,7 @@ it(
       tool: "supplier_payout_read",
       input,
     });
+    expect(told.found.slice(0, 3)).toContain("supplier_payout_read");
     expect(told.answer).toEqual(viewOf(history.body));
     // The reference of the bank service stays in the record.
     expect(JSON.stringify(history.body)).not.toContain("transfer_flour_1");
@@ -576,6 +613,18 @@ function ledgerRow(
       )
       .one();
   });
+}
+
+/** The flour among the stock of an answer. */
+function flourOf(view: unknown, name: string) {
+  return rowsOf(view, "stock")
+    .filter(isRecord)
+    .find((row) => row.name === name);
+}
+
+/** The number of a quantity in words, such as "8,000 g". */
+function amountOf(quantity: unknown): number {
+  return Number.parseFloat(String(quantity).replaceAll(",", ""));
 }
 
 /** Keeps what the journey read, as the artifact of the run. */
