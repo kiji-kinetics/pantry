@@ -1,5 +1,6 @@
 /* A product, an order or a supplier on its own page: one column, its name as
-   the page heading, and each section as plain label/value rows under a rule. */
+   the page heading, and each section as a framed group, with space and no rule
+   between the sections. */
 .commerce-record {
   display: grid;
   gap: 0;
@@ -59,12 +60,6 @@
 .commerce-record-actions > .commerce-dossier-actions {
   margin: 0;
 }
-.commerce-record > .commerce-dossier-section {
-  min-width: 0;
-  margin: 0;
-  padding: 16px 0;
-  border-top: 1px solid var(--hairline);
-}
 .commerce-record .commerce-dossier-section h3 {
   margin: 0 0 10px;
   color: var(--ink-2);
@@ -82,45 +77,68 @@
   font-size: 13px;
   line-height: 1.6;
 }
-/* A label and its value share a baseline, also when the value is a chip. */
-.commerce-record .commerce-facts {
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: baseline;
-  gap: 8px 32px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-/* On a screen wider than a phone, the sections of a record have one label
-   column, so that their values start at one edge. A longer label widens the
-   column of its own section only. */
-@media (min-width: 761px) {
-  .commerce-record .commerce-facts {
-    grid-template-columns: minmax(160px, max-content) minmax(0, 1fr);
-  }
-}
-.commerce-record .commerce-facts > div {
-  display: contents;
-}
-.commerce-record .commerce-facts dd {
-  margin: 0;
-}
-.commerce-record .commerce-fact-prose dd {
-  max-width: 70ch;
-}
-/* The card message of a gift keeps the line breaks that the buyer made. */
-.commerce-order-gift .commerce-fact-prose dd {
-  white-space: pre-line;
-}
-/* A supplier's page: the facts in framed groups and each list framed, with
-   space and no rule between the sections. */
-.supplier-record {
+.commerce-record-sections {
   display: grid;
   gap: 28px;
   min-width: 0;
   padding-top: 4px;
 }
-.supplier-record > .commerce-dossier-section {
+.commerce-record-sections > .commerce-dossier-section {
   min-width: 0;
+  margin: 0;
+}
+/* The card message of a gift keeps the line breaks that the buyer made. */
+.commerce-order-gift dd {
+  white-space: pre-line;
+}
+/* The products of an order: one framed table, a row for each product. */
+.commerce-order-lines {
+  inline-size: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-collapse: separate;
+  border-radius: 12px;
+  border-spacing: 0;
+  background: var(--paper);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.commerce-order-lines :is(th, td) {
+  padding: 11px 14px;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: baseline;
+}
+.commerce-order-lines thead th {
+  padding-block: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.commerce-order-lines tbody :is(th, td) {
+  border-top: 1px solid var(--border);
+}
+.commerce-order-lines tbody th {
+  inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.commerce-order-lines [data-numeric] {
+  text-align: end;
+  white-space: nowrap;
+}
+.commerce-order-lines small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.commerce-order-lines-failed {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  color: var(--danger-text);
+  font-size: 13px;
+}
+.commerce-order-lines-failed p {
   margin: 0;
 }
 /* A group of facts: one framed list, a label and a value in each row. */
@@ -159,8 +177,12 @@
 }
 /* On a phone each label sits above its value, so a long value keeps a line. */
 @media (max-width: 760px) {
-  .supplier-record {
+  .commerce-record-sections {
     gap: 24px;
+  }
+  /* The amount of a line says enough: the unit price needs a wider screen. */
+  .commerce-order-lines [data-unit] {
+    display: none;
   }
   .commerce-fact-rows > div {
     grid-template-columns: minmax(0, 1fr);
@@ -241,14 +263,8 @@
   outline-offset: -1px;
 }
 .product-photos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: 12px;
-}
-.product-photo-list,
-.product-sale-details .product-photos-notice {
-  flex: 1 0 100%;
 }
 .product-photos > p {
   margin: 0;

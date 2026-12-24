@@ -136,13 +136,15 @@ type check refuses a page without one. Page code loads on demand.
   held outputs to the permission requests that this person may decide. It counts the
   held outputs also for a person who may not decide requests. A count of zero shows no
   number. The list reads again every 60 s while the tab is visible.
-- **Top bar.** It is 48 px high and holds **Ask** alone. In drawer mode it also holds the
+- **Top bar.** It is 48 px high and holds **Ask** alone, and the voice button before it
+  while voice control is on and the chat is closed. The button has its own place in a
+  row, so it covers no control of a page. In drawer mode the bar also holds the
   sidebar toggle, which carries the mark for waiting permission requests while the
   drawer is closed. In rail mode the toggle is in the sidebar head.
-- **Docked and canvas pages.** Above 1160 px, a page can draw **Ask** in its own top row
-  (the Inbox does). The top bar then goes. A canvas page, such as the board editor, also
-  hides the rail and draws all the console tools (search, appearance, **Ask** and the
-  account), but full-screen chat keeps the rail. At 1160 px and below, the shell keeps
+- **Docked and canvas pages.** Above 1160 px, a page can draw the voice button and
+  **Ask** in its own top row (the Inbox does). The top bar then goes. A canvas page, such
+  as the board editor, also hides the rail and draws all the console tools (search,
+  appearance, the voice button, **Ask** and the account), but full-screen chat keeps the rail. At 1160 px and below, the shell keeps
   its top bar and its drawer.
 - **Account menu.** It opens upward from the sidebar foot, with the width of the foot.
   Its title is the name, the usage line and a bar for the same percent; the usage reads
@@ -155,9 +157,7 @@ type check refuses a page without one. Page code loads on demand.
   at the bottom right. A preference failure toast appears at the top center.
 - **Bench timers.** The shell shows each timer that a baker started on a recipe card
   (KIT-03) in one strip, on each workspace page (`BenchTimerStrip`). The strip floats at
-  the foot of the page column, at its start; with the voice button on the page, it
-  stands above that button, and the page keeps a taller band free at its foot. A
-  running timer shows its recipe and step, the time that is left and a cancel button.
+  the foot of the page column, at its start. A running timer shows its recipe and step, the time that is left and a cancel button.
   A timer at its end says "Time is up" and stays until a person presses Stop. The name
   of a timer is a link to the card that started it. A live region says each end to a
   screen reader. With no timer the strip has no box. The phone drawer hides it.
@@ -422,11 +422,19 @@ A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) shows i
 places. The list has one **Gift** column: the words of the noshi and the name ("御歳暮 ·
 田中"), "Card message" or "Wrapping only"; the parts of a gift have no column of their own
 (`entity-plane/entity-attribute-columns.tsx`). The order page has a **Gift** section
-(`orders/order-gift-section.tsx`): the words of the noshi, with what they mean in the
+(`orders/order-contents.tsx`): the words of the noshi, with what they mean in the
 English Portal, the name, where the noshi goes, and the card message with its line
 breaks. Details leaves the gift out. The record gives the gift at once; the line for the
 place of the noshi comes from the packing slip read, so only staff who work the orders
 get it. The Order queue ticket has the gift line (CAFE-01).
+
+For staff who work the orders, the page of a Kiji Checkout order starts with
+**Products**: each line with its choices and its quantity, and for an order that is no
+gift the unit price and the amount (`OrderContents`). Details, Gift, Payment and Activity
+come after it. The lines come from the packing slip read, and the page and the slip draw
+them with one table (`orders/order-lines.tsx`). If the read fails, the section says so
+and has Try again; the other sections stay. An address with no record shows "Nothing to
+show here" and the way back to the list.
 
 **Packing slip** on the page of a Kiji Checkout order opens `W/orders/:id/packing-slip`
 (`orders/packing-slip.tsx`, `GET …/commerce/orders/:orderId/packing-slip`, operator):
@@ -654,7 +662,7 @@ describes each one.
 | Import a prebuilt component from `foundation/ui`. Build a new one there, with its own CSS file                                                                                                                              | `ui/index.ts`                                                                | None                        |
 | Each dropdown is the one `Select`, and `Select.Root` has `items`. No native `<select>`, no `<option>` outside a `<datalist>`, no direct `@base-ui/react/select` import, no page CSS for a `select` element or for the caret | `ui/select.tsx`, `ui/select.css`                                             | `pnpm lint:portal-select`   |
 | A new button with a label is `Button`, with `primary`, `secondary`, `danger` or `link`                                                                                                                                      | `ui/button.tsx`                                                              | None                        |
-| A new drawer is `SideDrawer`. Do not add Vaul or another drawer library                                                                                                                                                     | `ui/side-drawer.tsx`                                                         | None                        |
+| A new drawer is `SideDrawer`, and a new modal is `CenterDialog`. The style guide says which one a task gets. Do not add Vaul or another drawer library                                                                      | `ui/side-drawer.tsx`                                                         | None                        |
 | A feature reads with `controlRead` and changes with `controlMutation`. No new raw `fetch`                                                                                                                                   | `control-client.ts`                                                          | `pnpm lint:portal-fetch`    |
 | A component reads with `useLatestRead` and changes with `useMutation`. The request is a function in the request module of its feature                                                                                       | `ui/use-latest-read.ts`, `ui/use-mutation.ts`, `features/<area>/requests.ts` | `pnpm lint:portal-requests` |
 | A source file or style sheet over 3,000 lines may not grow                                                                                                                                                                  | `scripts/check-file-size-ratchet.mjs`                                        | `pnpm lint:file-size`       |

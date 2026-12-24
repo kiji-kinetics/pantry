@@ -108,8 +108,8 @@ function storeWidth(width: number | null): void {
 }
 
 /**
- * The least width: the handle, the ellipsis and Ask. Ask never moves, so
- * the dock never becomes narrower than this.
+ * The least width: the handle, the ellipsis, the voice button and Ask. Those
+ * two never move, so the dock never becomes narrower than this.
  */
 function minWidth(dock: HTMLElement | null): number {
   const tools = dock?.querySelector<HTMLElement>(".mail-console-tools");
@@ -119,7 +119,7 @@ function minWidth(dock: HTMLElement | null): number {
   const gap = Number.parseFloat(getComputedStyle(tools).columnGap) || 0;
   let pinned = 0;
   for (const item of tools.querySelectorAll<HTMLElement>(
-    ":scope > .overflow-toolbar-item[data-key='ask']",
+    ":scope > .overflow-toolbar-item:is([data-key='voice'], [data-key='ask'])",
   )) {
     pinned += item.getBoundingClientRect().width + gap;
   }

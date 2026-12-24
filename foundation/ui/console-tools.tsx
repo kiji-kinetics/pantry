@@ -8,11 +8,11 @@ import type { ToolbarItem } from "./overflow-toolbar";
  */
 type ConsoleTools = Readonly<{
   /**
-   * The tools of the top bar, for a docked page: Ask. The rail beside the
-   * page keeps the search, the appearance and the account.
+   * The tools of the top bar, for a docked page: the voice button and Ask. The
+   * rail beside the page keeps the search, the appearance and the account.
    */
   dockItems: readonly ToolbarItem[];
-  /** All the tools, for a canvas page: search, appearance, Ask, account. */
+  /** All the tools of the console, for a canvas page. */
   canvasItems: readonly ToolbarItem[];
   /** Docks the tools in the page. The result undocks them. */
   dock: () => () => void;

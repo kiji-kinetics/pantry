@@ -32,6 +32,9 @@ import {
 const VoicePageMark = React.lazy(
   () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-mark"),
 );
+const VoicePageButton = React.lazy(
+  () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-button"),
+);
 const VoicePageDialog = React.lazy(
   () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-dialog"),
 );
@@ -97,6 +100,7 @@ type PortalFrameProps =
       readonly workspace?: never;
       readonly sidebar?: never;
       readonly chat?: never;
+      readonly voice?: never;
       readonly children: React.ReactNode;
     }
   | {
@@ -104,6 +108,8 @@ type PortalFrameProps =
       readonly organisation: OrganisationShellContext;
       readonly workspace: WorkspaceShellContext;
       readonly chat?: WorkspaceChat;
+      /** The voice button beside Ask, or null while the chat has the voice. */
+      readonly voice?: React.ReactNode;
       readonly sidebar: {
         readonly activePage: WorkspaceDetailPage | null;
         readonly chatOpen: boolean;
@@ -238,6 +244,7 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
         <span>{messages.ask}</span>
       </Link>
     );
+  const voiceControl = props.voice ?? null;
   const identityControl = (
     <AccountMenu identity={props.identity} placement="topbar" />
   );
@@ -268,11 +275,15 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
     dockItems:
       askControl === null
         ? []
-        : [{ key: "ask", node: askControl, pinned: true }],
+        : [
+            ...voiceItem(voiceControl),
+            { key: "ask", node: askControl, pinned: true },
+          ],
     canvasItems: consoleToolItems(
       props.workspace === undefined ? null : (
         <WorkspaceSearchButton variant="toolbar" onClick={search.openSearch} />
       ),
+      voiceControl,
       askControl,
       identityControl,
       messages,
@@ -329,7 +340,12 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
                     brand: (
                       <PortalBrand className="portal-logo portal-logo-topbar" />
                     ),
-                    actions: askControl,
+                    actions: (
+                      <>
+                        {voiceControl}
+                        {askControl}
+                      </>
+                    ),
                     sidebarControl: sidebarController.control,
                     attention: waitingRequests ?? undefined,
                   }
@@ -442,8 +458,14 @@ function takeOne(count: number): number {
  * The console tools of a canvas page, which has no rail, in the order that
  * they collapse: search first, the account never.
  */
+/** The voice button as a tool of a row. It never moves behind an ellipsis. */
+function voiceItem(voice: React.ReactNode): readonly ToolbarItem[] {
+  return voice === null ? [] : [{ key: "voice", node: voice, pinned: true }];
+}
+
 function consoleToolItems(
   search: React.ReactNode | null,
+  voice: React.ReactNode,
   ask: React.ReactNode | null,
   identity: React.ReactNode,
   messages: (typeof SHELL_MESSAGES)["en"],
@@ -457,6 +479,7 @@ function consoleToolItems(
       node: <AccountAppearanceControl />,
       label: messages.appearance,
     },
+    ...voiceItem(voice),
     ...(ask === null ? [] : [{ key: "ask", node: ask }]),
     { key: "account", node: identity, pinned: true },
   ];
@@ -550,6 +573,16 @@ export function WorkspaceLayout(props: {
   return (
     <PortalFrame
       chat={props.chat}
+      voice={
+        !props.chatOpen && voiceControlIsOn(props.organisationId) ? (
+          <React.Suspense fallback={null}>
+            <VoicePageButton
+              organisationId={props.organisationId}
+              openDialog={setVoiceDialog.bind(null, "open")}
+            />
+          </React.Suspense>
+        ) : null
+      }
       identity={{
         kind: "ready",
         displayName: props.displayName,

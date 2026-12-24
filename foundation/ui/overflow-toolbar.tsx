@@ -54,7 +54,11 @@ export function OverflowToolbar(props: Props): React.ReactNode {
   React.useLayoutEffect(
     measureRow.bind(null, row, widths, props.items, setLayout),
   );
-  React.useEffect(observeRow.bind(null, row, setLayout), []);
+  const itemKeys = props.items.map(itemKey).join(" ");
+  React.useEffect(observeRow.bind(null, row, setLayout), [
+    itemKeys,
+    layout.hidden,
+  ]);
   React.useEffect(closeOverflowWhenEmpty.bind(null, layout, setOpen), [layout]);
   const hidden = new Set(
     collapsible(props.items).slice(0, layout.hidden).map(itemKey),
@@ -228,7 +232,10 @@ function sum(total: number, width: number): number {
   return total + width;
 }
 
-/** A new container width asks the row to choose again. */
+/**
+ * A new container width asks the row to choose again, and so does a control
+ * that changes its own width, such as one that loads after the row.
+ */
 function observeRow(
   row: React.RefObject<HTMLDivElement | null>,
   setLayout: React.Dispatch<React.SetStateAction<RowLayout>>,
@@ -237,6 +244,10 @@ function observeRow(
   if (element === null || typeof ResizeObserver === "undefined") return;
   const observer = new ResizeObserver(remeasure.bind(null, setLayout));
   observer.observe(element);
+  for (const item of element.querySelectorAll(
+    ":scope > .overflow-toolbar-item",
+  ))
+    observer.observe(item);
   return observer.disconnect.bind(observer);
 }
 

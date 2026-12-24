@@ -318,7 +318,7 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
       inventory_count_shortage:
         "The count is below reserved stock. Resolve the affected reservations before applying this count.",
       inventory_receipt_duplicate:
-        "This receipt line is already recorded. Close the dialog and review the updated stock.",
+        "This delivery is already recorded. Close the form and check the stock.",
       inventory_receipt_invalid:
         "Review the receipt quantity, lot and expiry before recording the delivery.",
       bakery_run_not_found: "This saved run could not be found.",
@@ -442,7 +442,7 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
       inventory_count_shortage:
         "数えた数量が、取り置き中の在庫を下回っています。この棚卸しを適用する前に、該当する取り置きを解決してください。",
       inventory_receipt_duplicate:
-        "この受領明細の行はすでに記録されています。ダイアログを閉じて、更新された在庫を確認してください。",
+        "この入荷はすでに記録されています。フォームを閉じて、在庫を確認してください。",
       inventory_receipt_invalid:
         "入荷を記録する前に、受領の数量、ロット、期限を確認してください。",
       bakery_run_not_found: "この保存済みの実行が見つかりませんでした。",

@@ -36,7 +36,7 @@ import {
 } from "./board-list";
 import {
   boardRowSummary,
-  commerceBoardFact,
+  commerceBoardFacts,
   commerceBoardFactText,
   commerceBoardLaneChip,
   commerceBoardLaneOptions,
@@ -160,9 +160,7 @@ function commerceBoardListRow(
       resourceHref,
       interaction,
       laneOptions,
-      cardAttributeIds.map(
-        commerceBoardFact.bind(null, model, interaction.names, row),
-      ),
+      commerceBoardFacts(model, interaction.names, row, cardAttributeIds),
       purchasing,
       lane.id,
       row,
@@ -205,7 +203,9 @@ function renderCommerceBoardEntryDrawer(
         >
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup>{laneOptions.map(renderCommerceBoardLaneOption)}</Select.Popup>
+        <Select.Popup>
+          {laneOptions.map(renderCommerceBoardLaneOption)}
+        </Select.Popup>
       </Select.Root>
     ) : null;
   return purchasing ? (

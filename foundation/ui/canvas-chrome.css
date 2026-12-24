@@ -104,6 +104,9 @@
 .canvas-console-tools {
   gap: 2px;
 }
+.canvas-console.portal-workspace-header {
+  --console-tool-size: 30px;
+}
 
 /* In the container the tools are plain buttons, as in the zoom bar, not
    the top bar's chips. */

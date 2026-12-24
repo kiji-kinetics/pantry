@@ -171,8 +171,9 @@ function renderOrderGiftCell(entity: CommerceEntity): React.ReactNode {
 /** Narrow columns for short values, so a five-column table fits 920 pixels. */
 function columnWidth(value: AttributeValue | undefined): number {
   switch (value?.kind) {
+    // "Dec 23, 2026, 12:10 PM" on one line.
     case "timestamp":
-      return 160;
+      return 200;
     case "money":
       return 120;
     default:

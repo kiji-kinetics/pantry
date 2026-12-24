@@ -290,7 +290,7 @@
 .pantry-select-footer {
   margin: 4px -4px -4px;
   padding: 10px 12px 8px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
   color: var(--ink-3);
   font-size: 12.5px;
   line-height: 1.45;

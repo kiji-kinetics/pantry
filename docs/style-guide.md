@@ -117,8 +117,8 @@ both appearances.
 
 ### Slate-coral reference colors
 
-| Reference                  | Palette anchor      | OKLCH                      |
-| -------------------------- | ------------------- | -------------------------- |
+| Reference                  | Palette anchor       | OKLCH                      |
+| -------------------------- | -------------------- | -------------------------- |
 | Blush `#F6E8E3`            | `--pantry-coral-100` | `oklch(0.941 0.017 40.8)`  |
 | Peach `#F0B1A1`            | `--pantry-coral-300` | `oklch(0.815 0.078 34.7)`  |
 | Coral `#C96357`            | `--pantry-coral-500` | `oklch(0.619 0.132 28.4)`  |
@@ -143,28 +143,28 @@ Three-decimal OKLCH rounding can change a source RGB channel by one level.
 
 ### Semantic roles
 
-| Global token                                              | Role                                                           |
-| --------------------------------------------------------- | -------------------------------------------------------------- |
+| Global token                                               | Role                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
 | `--pantry-ground`                                          | Page canvas                                                    |
 | `--pantry-paper`                                           | Cards, menus, input and secondary-button surfaces              |
 | `--pantry-surface`                                         | Recessed groups, tracks, neutral chips                         |
 | `--pantry-border`                                          | Decorative dividers; never the sole control boundary           |
 | `--pantry-hairline`                                        | Visible input and control boundary                             |
-| `--pantry-ink` / `--pantry-ink-strong`                      | Body text / emphasized supporting text                         |
-| `--pantry-ink-muted` / `--pantry-ink-subtle`                | Supporting copy / captions and placeholders                    |
-| `--pantry-primary` / `--pantry-on-primary`                  | Primary action / contrasting label                             |
-| `--pantry-primary-hover` / `--pantry-primary-border`        | Action hover / visible action boundary                         |
+| `--pantry-ink` / `--pantry-ink-strong`                     | Body text / emphasized supporting text                         |
+| `--pantry-ink-muted` / `--pantry-ink-subtle`               | Supporting copy / captions and placeholders                    |
+| `--pantry-primary` / `--pantry-on-primary`                 | Primary action / contrasting label                             |
+| `--pantry-primary-hover` / `--pantry-primary-border`       | Action hover / visible action boundary                         |
 | `--pantry-hover`                                           | Quiet navigation hover surface                                 |
-| `--pantry-selected` / `--pantry-on-selected`                | Selected navigation and text selection                         |
+| `--pantry-selected` / `--pantry-on-selected`               | Selected navigation and text selection                         |
 | `--pantry-link`                                            | Inline links and form-control accents; underline links         |
 | `--pantry-focus`                                           | Opaque keyboard focus outline, with a 2px offset               |
-| `--pantry-disabled-surface` / `--pantry-disabled-text`      | Unavailable controls; preserve disabled semantics              |
+| `--pantry-disabled-surface` / `--pantry-disabled-text`     | Unavailable controls; preserve disabled semantics              |
 | `--pantry-{success,info,warning,danger}-surface` / `-text` | Paired status surfaces and labels                              |
 | `--pantry-category-{accent,neutral}-surface` / `-text`     | Paired category fills and labels, including workflow timelines |
-| `--pantry-sidebar` / `--pantry-chat-surface`                | Workspace navigation / chat canvas                             |
-| `--pantry-sidebar-hover` / `--pantry-sidebar-selected`      | Rail item hover / selected rail item                           |
+| `--pantry-sidebar` / `--pantry-chat-surface`               | Workspace navigation / chat canvas                             |
+| `--pantry-sidebar-hover` / `--pantry-sidebar-selected`     | Rail item hover / selected rail item                           |
 | `--pantry-sidebar-selected-ring`                           | Inset outline on the selected rail item, or `none`             |
-| `--pantry-shadow-color` / `--pantry-shadow-card`            | Tint for shadows and scrims / raised card elevation            |
+| `--pantry-shadow-color` / `--pantry-shadow-card`           | Tint for shadows and scrims / raised card elevation            |
 
 Mix `--pantry-shadow-color` with `transparent` for shadows and modal scrims, for
 example `color-mix(in oklch, var(--pantry-shadow-color) 24%, transparent)`.
@@ -371,6 +371,30 @@ inside the card (`.empty-state`).
 Every route starts with an eyebrow, one h1, a one-sentence purpose, and compact
 lifecycle or freshness context when it changes how the page should be trusted.
 Route changes move focus to the h1. Do not repeat the page title inside a card.
+
+### Drawers and modals
+
+A panel over a page is one of two parts, and what the person does in it decides which.
+
+| What the person does                                                          | Part                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------- |
+| Opens a record from a list, to read it or to change it                        | A drawer (`SideDrawer`)                            |
+| Adds a record, or fills a form that scrolls                                   | A drawer (`SideDrawer`)                            |
+| Does one short task with a clear end: at most three or four fields, or a code | A modal (`CenterDialog`)                           |
+| Answers a question before an action with no way back                          | A modal (`ConfirmDialog`)                          |
+| Confirms an action that a person can undo                                     | The place itself, with no panel (`ConfirmInPlace`) |
+
+- A form about the record in a drawer opens in that drawer, in place of the record. It
+  has its own title, and Cancel, Escape and the cross go back to the record. Do not open
+  a modal for it on top of the drawer.
+- A modal can open on top of a drawer that holds a list, for a short task that adds to
+  that list.
+- When a step of a drawer becomes a short task of its own, such as a pairing code, the
+  modal takes the place of the drawer.
+- The same task has the same part on each page: a device is paired in a modal, also when
+  the device is a TV.
+- The main action is the last one in the footer, after Cancel.
+- A panel that loses typed text asks first, or it keeps the text for the next time.
 
 ### Workspace navigation (`ConsoleSidebar`)
 
@@ -600,6 +624,7 @@ two-step `.confirming` button with a 5-second auto-revert.
 - Make chips look like buttons or buttons look like chips.
 - Toast errors, banner transient successes, or surface raw `snake_case` codes.
 - Add a second navigation system at any single breakpoint.
+- Open a modal on top of a drawer for a form about the record in that drawer.
 
 ---
 

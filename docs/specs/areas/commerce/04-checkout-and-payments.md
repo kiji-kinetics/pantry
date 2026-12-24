@@ -421,8 +421,8 @@ of the provider, and no script of a provider runs on the page.
   drawer. Its one choice is the target: a Square Terminal or the Square app on an iPad
   in `production`, a Square Sandbox test device in `development`. It starts on the
   first counter that takes no payments, asks for the Square location only when there
-  are several, and fills in the counter name as the name of a new Terminal. A pairing
-  code stays open while the drawer is closed. When Kiji Checkout, a counter policy, a
+  are several, and fills in the counter name as the name of a new Terminal. The pairing
+  code is a modal in place of the drawer, and it stays valid while the modal is closed. When Kiji Checkout, a counter policy, a
   Square location or a Sandbox test device is missing, the page says so in place of the
   button. The Point of Sale callback URL belongs to Kiji's Square application, so the
   page does not show it to the shop.

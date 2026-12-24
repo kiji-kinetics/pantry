@@ -11,6 +11,10 @@
   flex: none;
   align-items: center;
 }
+/* A tool that shows nothing now takes no room and no gap. */
+.overflow-toolbar-item:empty {
+  display: none;
+}
 .overflow-toolbar-more {
   position: relative;
   display: flex;

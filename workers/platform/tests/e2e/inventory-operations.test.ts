@@ -172,6 +172,8 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     );
   const purchase = purchasing.purchases.entries[0];
   if (purchase === undefined) throw new Error("Purchase request missing");
+  // The purchase holds the supplier's id. The read gives its directory name.
+  expect(purchase.supplier).toBe("Acceptance mill");
   await verifyPurchasePagination(journey, flour.inventoryItemId);
   purchasing = await journey.context(flour.inventoryItemId);
   const first = journey.receipt(purchasing, flour.quantity, "flour-partial", {

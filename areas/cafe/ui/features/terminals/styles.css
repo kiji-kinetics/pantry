@@ -100,6 +100,7 @@
 }
 
 .terminal-choice input {
+  min-height: 0;
   margin: 3px 0 0;
   accent-color: var(--ink);
 }
@@ -338,8 +339,7 @@
 
 /* The code that the owner types on a signed-out Square Terminal. */
 .terminal-pairing-code {
-  margin: 8px 0 12px;
-  font-family: var(--font-mono, ui-monospace, monospace);
+  margin: 0;
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0.12em;

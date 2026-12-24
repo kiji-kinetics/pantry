@@ -114,6 +114,12 @@ export const ORDERS_MESSAGES = defineMessages({
       refundId: "KOMOJU refund ID",
       defaultReason: "Refunded in KOMOJU",
     },
+    /** The products of an order on its page. */
+    products: {
+      title: "Products",
+      reading: "Reading the products…",
+      notRead: "The products of this order could not be read.",
+    },
     slip: {
       title: "Packing slip",
       backToOrder: "Back to the order",
@@ -306,6 +312,11 @@ export const ORDERS_MESSAGES = defineMessages({
       amount: (most) => `返金額（上限 ${most}）`,
       refundId: "KOMOJUの返金ID",
       defaultReason: "KOMOJUで返金済み",
+    },
+    products: {
+      title: "商品",
+      reading: "商品を読み込み中…",
+      notRead: "この注文の商品を読み込めませんでした。",
     },
     slip: {
       title: "納品書",

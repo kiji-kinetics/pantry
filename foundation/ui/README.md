@@ -468,13 +468,19 @@ const chrome = useCanvasChrome();
 
 ### Side drawer
 
+The style guide says which panel a task gets (`docs/style-guide.md`, "Drawers and
+modals"): a drawer for a record or a long form, a modal for one short task or a
+question. A form about the record in a drawer opens in that drawer.
+
 `SideDrawer` (`side-drawer.tsx` + `side-drawer.css`) is the one Portal drawer.
 It is a modal `<dialog>` that opens from the inline end and fills the screen on
 a phone. Escape and a click on the backdrop call `close`, and focus goes back
 to the control that opened it. The children render only while the drawer is
 open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
-needs a swipe or drag gesture, add it to `SideDrawer`.
+needs a swipe or drag gesture, add it to `SideDrawer`. Render the panel that takes the
+place of another one after it: then the focus goes back to the control that opened the
+first one.
 
 `CenterDialog` (the same file and props) is the same panel in the middle of the
 window, for a short task with a clear end: a form of a few fields. It fades and
@@ -750,9 +756,8 @@ foot of the page and takes no pointer. Its `state` sets the motion: while
 light under the band shimmers; while `working`, the light travels faster
 (1.1 s a pass); `off` fades it out and stops its frames. The owner chose this quiet
 geometry on 7 December 2026, after a brighter one was "too obvious, and
-distracting". The voice button at the foot of a page
-(`surfaces/voice/ui/features/voice/page-button.tsx`) shows it while voice
-control is on.
+distracting". `VoicePageMark` shows it on each page while voice control is on
+and the chat is closed.
 
 The chat composer does not use this engine. Its glow,
 `surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS. The

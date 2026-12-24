@@ -1,3 +1,4 @@
+import { Button } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
@@ -8,27 +9,35 @@ import {
   parseMutationResult,
   type CommerceInventoryLotInputV1,
 } from "@kiji-kinetics/commerce-client";
-import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { controlRefusal } from "@kiji-kinetics/control/portal/control-client";
+import { isRecord } from "@kiji-kinetics/std";
+import { stockQuantity } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 import { readReceiptContext, receiptPath } from "./requests";
-import {
-  cancelDialog,
-  closeDialogThen,
-  DialogHeading,
-  syncDialog,
-} from "@kiji-kinetics/ui/dialog";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
-  StockDialogCancel,
-  StockDialogContext,
-  StockDialogDone,
-  StockDialogRetry,
-} from "./stock-dialog";
+  StockFormCancel,
+  StockFormContext,
+  StockFormDone,
+  StockFormNotice,
+  StockFormRetry,
+  stockSelectItem,
+} from "./stock-form";
+import { stockFailure, stockRefusal } from "./stock-change";
+import {
+  deliveryIdentity,
+  forgetDelivery,
+  keepDelivery,
+  newDeliveryNumber,
+  unansweredDelivery,
+} from "./delivery-identity";
+import { expiryTimestamp } from "./needed-by";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
 import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 type Props = Readonly<{
+  userId: string;
   organisationId: string;
   positionId: string;
   mutate: CommerceMutationTransport;
@@ -38,11 +47,10 @@ type Props = Readonly<{
 
 type Draft = Readonly<{
   quantity: string;
-  receiptId: string;
-  receiptLineId: string;
   purchase: string;
-  lotCode: string;
   expiry: string;
+  lotCode: string;
+  slipNumber: string;
 }>;
 
 type State =
@@ -56,11 +64,12 @@ type State =
     }>
   | Readonly<{ kind: "received" }>;
 
-export class InventoryReceiptDialog extends React.Component<Props, State> {
+export class InventoryReceiptForm extends React.Component<Props, State> {
   state: State = { kind: "loading" };
-  private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly receivedAt = new Date().toISOString();
   private readonly lotId = `inventory_lot_${crypto.randomUUID()}`;
+  /** Names the delivery and its lot when the person types no number. */
+  private readonly deliveryNumber = newDeliveryNumber(new Date());
   private active = true;
   private dirty = false;
   private discard = false;
@@ -82,19 +91,13 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
       });
       return;
     }
-    this.leave();
-  }
-  /** Plays the exit, then the caller removes the dialog. */
-  leave() {
-    closeDialogThen(this.dialog, this.props.close)();
+    this.props.close();
   }
   componentDidMount() {
-    syncDialog(this.dialog, true);
     void this.load();
   }
   componentWillUnmount() {
     this.active = false;
-    syncDialog(this.dialog, false);
   }
   edit(event: React.ChangeEvent<HTMLInputElement>) {
     if (this.state.kind !== "editing") {
@@ -111,10 +114,16 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
     if (this.state.kind !== "editing" || purchase === null) {
       return;
     }
+    const { context, draft } = this.state;
+    // An amount that the person typed stays; an amount that Pantry gave changes.
+    const quantity =
+      draft.quantity === amountToCome(context, draft.purchase)
+        ? amountToCome(context, purchase)
+        : draft.quantity;
     this.markDirty();
     this.setState({
       ...this.state,
-      draft: { ...this.state.draft, purchase },
+      draft: { ...draft, purchase, quantity },
       message: null,
     });
   }
@@ -135,14 +144,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         this.setState({
           kind: "editing",
           context,
-          draft: preserved?.draft ?? {
-            quantity: "",
-            receiptId: "",
-            receiptLineId: "1",
-            purchase: "",
-            lotCode: "",
-            expiry: "",
-          },
+          draft: preserved?.draft ?? firstDraft(context),
           message: null,
         });
       }
@@ -152,12 +154,12 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
           preserved === null
             ? {
                 kind: "unavailable",
-                message: errorMessage(error, stockText().receipt.notRecorded),
+                message: stockFailure(error, stockText().receipt.notRecorded),
               }
             : {
                 ...preserved,
                 kind: "editing",
-                message: errorMessage(error, stockText().receipt.notRecorded),
+                message: stockFailure(error, stockText().receipt.notRecorded),
               },
         );
       }
@@ -169,9 +171,21 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
       return;
     }
     const { context, draft } = this.state;
-    const form = new FormData(event.currentTarget);
+    const scope = {
+      userId: this.props.userId,
+      organisationId: this.props.organisationId,
+      positionId: this.props.positionId,
+    };
     let body;
     try {
+      const lotCode = draft.lotCode.trim();
+      const delivery =
+        unansweredDelivery(scope) ??
+        deliveryIdentity(
+          context.inventoryPositionId,
+          draft.slipNumber.trim() || this.deliveryNumber,
+          lotCode,
+        );
       body = {
         merchantRevision: context.merchantRevision,
         inventoryItemId: context.inventoryItemId,
@@ -180,21 +194,26 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         inventoryPositionRevision: context.inventoryPositionRevision,
         locationId: context.locationId,
         receivedQuantity: parseInventoryQuantityText(
-          formText(form, "quantity"),
+          draft.quantity.trim(),
           context.unit,
         ),
-        lot: receiptLot(context, form, this.lotId),
-        receiptId: formText(form, "receiptId"),
-        receiptLineId: formText(form, "receiptLineId"),
+        lot: receiptLot(
+          context,
+          draft.expiry,
+          this.lotId,
+          lotCode || this.deliveryNumber,
+        ),
+        ...delivery,
         receivedAt: this.receivedAt,
-        purchase: receiptPurchase(context, form),
+        purchase: receiptPurchase(context, draft.purchase),
       };
+      keepDelivery(scope, delivery);
     } catch (error) {
       this.setState({
         kind: "editing",
         context,
         draft,
-        message: errorMessage(error, stockText().receipt.notRecorded),
+        message: stockFailure(error, stockText().receipt.notRecorded),
       });
       return;
     }
@@ -205,24 +224,27 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         body,
         `inventory.receive:${body.receiptId}:${body.receiptLineId}`,
       );
-      if (!isRecord(response) || response.ok !== true) {
-        throw new Error(stockText().receipt.resultUnavailable);
+      if (
+        !isRecord(response) ||
+        response.ok !== true ||
+        parseMutationResult(response.result).outcome === "rejected"
+      ) {
+        throw new Error(stockText().receipt.unknownOutcome);
       }
-      const result = parseMutationResult(response.result);
-      if (result.outcome === "rejected") {
-        throw new Error(stockText().receipt.rejected);
-      }
+      forgetDelivery(scope);
       this.props.received();
       if (this.active) {
         this.setState({ kind: "received" });
       }
     } catch (error) {
+      const refusal = stockRefusal(error);
+      if (refusal !== null) forgetDelivery(scope);
       if (this.active) {
         this.setState({
           kind: "editing",
           context,
           draft,
-          message: errorMessage(error, stockText().receipt.notRecorded),
+          message: receiptProblem(error, refusal),
         });
       }
     }
@@ -234,44 +256,36 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
     const words = text.receipt;
     const commerce = COMMERCE_MESSAGES[language];
     return (
-      <dialog
-        ref={this.dialog}
-        className="stock-dialog"
-        aria-labelledby="stock-receipt-heading"
-        onCancel={cancelDialog.bind(null, this.close.bind(this))}
-      >
-        <DialogHeading
-          id="stock-receipt-heading"
-          title={text.receiveSupplies}
-          close={this.close.bind(this)}
-        />
+      <>
         {state.kind === "loading" && (
-          <div className="stock-dialog-body" role="status">
+          <div className="side-drawer-body" role="status">
             {text.dialog.loadingStock}
           </div>
         )}
         {state.kind === "unavailable" && (
-          <StockDialogRetry
+          <StockFormRetry
             message={state.message}
             close={this.close.bind(this)}
             retry={this.load.bind(this)}
           />
         )}
         {state.kind === "received" && (
-          <StockDialogDone close={this.close.bind(this)}>
-            <p role="status">{words.recorded}</p>
-          </StockDialogDone>
+          <StockFormDone close={this.close.bind(this)}>
+            <p className="stock-form-message" role="status">
+              {words.recorded}
+            </p>
+          </StockFormDone>
         )}
         {(state.kind === "editing" ||
           state.kind === "refreshing" ||
           state.kind === "saving") && (
           <form
-            className="stock-dialog-form"
+            className="stock-form"
             onSubmit={this.submit.bind(this)}
             aria-busy={state.kind !== "editing"}
           >
-            <div className="stock-dialog-body">
-              <StockDialogContext
+            <div className="side-drawer-body">
+              <StockFormContext
                 label={text.dialog.currentStock}
                 name={state.context.itemName}
                 detail={state.context.locationName}
@@ -290,12 +304,19 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                     <dd>{commerce.stockQuantity(state.context.available)}</dd>
                   </div>
                 </dl>
-              </StockDialogContext>
+              </StockFormContext>
               <fieldset
-                className="stock-dialog-fields"
+                className="stock-form-fields"
                 disabled={state.kind !== "editing"}
               >
-                <label className="stock-dialog-full-width">
+                {purchaseField(
+                  words,
+                  commerce,
+                  state.context,
+                  state.draft,
+                  this.editPurchase.bind(this),
+                )}
+                <label className="shop-form-field">
                   {commerce.withUnit(
                     words.quantityReceived,
                     commerce.unitName(state.context.unit),
@@ -304,6 +325,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                     name="quantity"
                     value={state.draft.quantity}
                     onChange={this.edit.bind(this)}
+                    onFocus={selectAmount}
                     type="number"
                     inputMode="decimal"
                     min={state.context.unit === "each" ? 1 : 0.000001}
@@ -312,61 +334,48 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                     autoFocus
                   />
                 </label>
-                <label>
-                  {words.receiptReference}
-                  <input
-                    name="receiptId"
-                    value={state.draft.receiptId}
-                    onChange={this.edit.bind(this)}
-                    required
-                    maxLength={128}
-                    spellCheck={false}
-                  />
-                </label>
-                <label>
-                  {words.receiptLine}
-                  <input
-                    name="receiptLineId"
-                    value={state.draft.receiptLineId}
-                    onChange={this.edit.bind(this)}
-                    required
-                    maxLength={128}
-                    spellCheck={false}
-                  />
-                </label>
-                {purchaseFields(
-                  words,
-                  commerce.stockQuantity,
-                  state.context,
-                  state.draft,
-                  this.editPurchase.bind(this),
-                )}
                 {lotFields(
                   words,
                   state.context,
                   state.draft,
+                  this.deliveryNumber,
                   this.edit.bind(this),
                 )}
+                <label className="shop-form-field">
+                  {words.slipNumber}
+                  <input
+                    name="slipNumber"
+                    value={state.draft.slipNumber}
+                    onChange={this.edit.bind(this)}
+                    maxLength={128}
+                    spellCheck={false}
+                  />
+                </label>
               </fieldset>
               {state.kind === "editing" && state.message !== null && (
-                <div className="stock-dialog-notice">
-                  <p role="alert">{state.message}</p>
-                  <button type="button" onClick={this.load.bind(this)}>
-                    {text.dialog.refreshStock}
-                  </button>
-                </div>
+                <StockFormNotice
+                  message={state.message}
+                  refresh={
+                    this.discard
+                      ? null
+                      : {
+                          label: text.dialog.refreshStock,
+                          read: this.load.bind(this),
+                        }
+                  }
+                />
               )}
               <p className="stock-footnote">{words.footnote}</p>
             </div>
-            <footer className="stock-dialog-actions">
-              <StockDialogCancel
+            <footer className="side-drawer-footer">
+              <StockFormCancel
                 discard={this.discard}
-                discardChanges={this.leave.bind(this)}
+                discardChanges={this.props.close}
                 close={this.close.bind(this)}
               />
-              <button
+              <Button
+                variant="primary"
                 type="submit"
-                className="connection-primary-action"
                 disabled={state.kind !== "editing"}
               >
                 {state.kind === "refreshing"
@@ -374,11 +383,11 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                   : state.kind === "saving"
                     ? `${words.recordDelivery}…`
                     : words.recordDelivery}
-              </button>
+              </Button>
             </footer>
           </form>
         )}
-      </dialog>
+      </>
     );
   }
 }
@@ -389,10 +398,73 @@ function stockText(): StockText {
   return STOCK_MESSAGES[portalLanguage()];
 }
 
+/** The only open purchase request is the delivery that most likely arrived. */
+function firstDraft(context: InventoryReceiptContext): Draft {
+  const { purchases } = context;
+  const purchase =
+    purchases.kind === "ready" && purchases.entries.length === 1
+      ? (purchases.entries[0]?.id ?? "")
+      : "";
+  return {
+    quantity: amountToCome(context, purchase),
+    purchase,
+    expiry: "",
+    lotCode: "",
+    slipNumber: "",
+  };
+}
+
+function purchaseEntry(
+  context: InventoryReceiptContext,
+  id: string,
+): PurchaseEntry | undefined {
+  return context.purchases.kind === "ready"
+    ? context.purchases.entries.find((entry) => entry.id === id)
+    : undefined;
+}
+
+/** What a purchase request still waits for, as the amount field takes it. */
+function amountToCome(context: InventoryReceiptContext, id: string): string {
+  const entry = purchaseEntry(context, id);
+  if (entry === undefined) return "";
+  const rest = amountLeft(entry);
+  return rest > 0 ? String(rest) : "";
+}
+
+function amountLeft(entry: PurchaseEntry): number {
+  const rest =
+    stockQuantity(entry.required).value - stockQuantity(entry.received).value;
+  // The engine writes at most six decimals.
+  return Number(rest.toFixed(6));
+}
+
+/** A typed amount replaces the amount that Pantry gave. */
+function selectAmount(event: React.FocusEvent<HTMLInputElement>): void {
+  event.currentTarget.select();
+}
+
+/** Why a delivery was not recorded, or that nobody knows if it was. */
+function receiptProblem(
+  error: unknown,
+  refusal: ReturnType<typeof stockRefusal>,
+): string {
+  const words = stockText().receipt;
+  if (
+    refusal?.code === "resource_relationship_invalid" &&
+    refusal.field === "lot.lotCode"
+  )
+    return words.lotCodeUsed;
+  const status = controlRefusal(error)?.status ?? null;
+  return refusal !== null || (status !== null && status < 500)
+    ? stockFailure(error, words.notRecorded)
+    : words.unknownOutcome;
+}
+
 function lotFields(
   words: ReceiptText,
   context: InventoryReceiptContext,
   draft: Draft,
+  deliveryNumber: string,
   edit: (event: React.ChangeEvent<HTMLInputElement>) => void,
 ): React.ReactNode {
   if (context.tracking.kind === "aggregate") {
@@ -401,25 +473,25 @@ function lotFields(
   const required = context.tracking.expiry === "required";
   return (
     <>
-      <label>
-        {words.lotCode}
-        <input
-          name="lotCode"
-          value={draft.lotCode}
-          onChange={edit}
-          required
-          maxLength={128}
-          spellCheck={false}
-        />
-      </label>
-      <label>
+      <label className="shop-form-field">
         {words.expiry(required)}
         <input
           name="expiry"
           value={draft.expiry}
           onChange={edit}
-          type="datetime-local"
+          type="date"
           required={required}
+        />
+      </label>
+      <label className="shop-form-field">
+        {words.lotCode}
+        <input
+          name="lotCode"
+          value={draft.lotCode}
+          onChange={edit}
+          placeholder={deliveryNumber}
+          maxLength={128}
+          spellCheck={false}
         />
       </label>
     </>
@@ -428,41 +500,33 @@ function lotFields(
 
 function receiptLot(
   context: InventoryReceiptContext,
-  form: FormData,
+  expiry: string,
   lotId: string,
+  lotCode: string,
 ): CommerceInventoryLotInputV1 {
   if (context.tracking.kind === "aggregate") {
     return { kind: "not_tracked" };
   }
-  const expiry = form.get("expiry");
-  if (
-    context.tracking.expiry === "required" &&
-    (typeof expiry !== "string" || expiry.length === 0)
-  ) {
+  if (context.tracking.expiry === "required" && expiry === "") {
     throw new Error(stockText().receipt.enterExpiry);
   }
   return {
     kind: "tracked",
     lotId,
-    lotCode: formText(form, "lotCode"),
+    lotCode,
     expiry:
-      typeof expiry === "string" && expiry.length > 0
-        ? { kind: "expires", expiresAt: new Date(expiry).toISOString() }
-        : { kind: "not_tracked" },
+      expiry === ""
+        ? { kind: "not_tracked" }
+        : { kind: "expires", expiresAt: expiryTimestamp(expiry) },
   };
 }
 
-function formText(form: FormData, name: string): string {
-  const value = form.get(name);
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(stockText().receipt.completeFields);
-  }
-  return value.trim();
-}
+type CommerceText = (typeof COMMERCE_MESSAGES)["en"];
 
-function purchaseFields(
+/** The open purchase requests of the item. Without one there is no choice. */
+function purchaseField(
   words: ReceiptText,
-  stockQuantity: (text: string) => string,
+  commerce: CommerceText,
   context: InventoryReceiptContext,
   draft: Draft,
   choose: (purchase: string | null) => void,
@@ -470,29 +534,37 @@ function purchaseFields(
   if (context.purchases.kind === "unavailable") {
     return <p className="stock-footnote">{words.purchasesUnavailable}</p>;
   }
+  if (context.purchases.entries.length === 0) {
+    return null;
+  }
+  const items = [
+    ...context.purchases.entries.map((entry) => ({
+      value: entry.id,
+      label: words.purchase(
+        entry.supplier,
+        commerce.amountName(
+          amountLeft(entry).toLocaleString("en-US", {
+            maximumFractionDigits: 6,
+          }),
+          context.unit,
+        ),
+      ),
+    })),
+    { value: "", label: words.unlinked },
+  ];
   return (
-    <label className="stock-dialog-full-width">
+    <label className="shop-form-field">
       {words.purchaseRequest}
       <Select.Root
         name="purchase"
-        items={[
-          { value: "", label: words.unlinked },
-          ...context.purchases.entries.map(
-            purchaseItem.bind(null, words, stockQuantity),
-          ),
-        ]}
+        items={items}
         value={draft.purchase}
         onValueChange={choose}
       >
         <Select.Trigger>
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup>
-          <Select.Item value="">{words.unlinked}</Select.Item>
-          {context.purchases.entries.map(
-            purchaseOption.bind(null, words, stockQuantity),
-          )}
-        </Select.Popup>
+        <Select.Popup>{items.map(stockSelectItem)}</Select.Popup>
       </Select.Root>
     </label>
   );
@@ -503,59 +575,20 @@ type PurchaseEntry = Variant<
   "ready"
 >["entries"][number];
 
-function purchaseLabel(
-  words: ReceiptText,
-  stockQuantity: (text: string) => string,
-  entry: PurchaseEntry,
-): string {
-  return words.purchase(
-    entry.supplier,
-    stockQuantity(entry.received),
-    stockQuantity(entry.required),
-  );
-}
-
-function purchaseItem(
-  words: ReceiptText,
-  stockQuantity: (text: string) => string,
-  entry: PurchaseEntry,
-) {
-  return {
-    value: entry.id,
-    label: purchaseLabel(words, stockQuantity, entry),
-  };
-}
-
-function purchaseOption(
-  words: ReceiptText,
-  stockQuantity: (text: string) => string,
-  entry: PurchaseEntry,
-) {
-  return (
-    <Select.Item key={entry.id} value={entry.id}>
-      {purchaseLabel(words, stockQuantity, entry)}
-    </Select.Item>
-  );
-}
-
 function receiptPurchase(
   context: InventoryReceiptContext,
-  form: FormData,
+  id: string,
 ): import("@kiji-kinetics/commerce-client").CommerceInventoryReceiptPurchase {
-  const id = form.get("purchase");
-  if (id === "" || id === null) {
+  if (id === "") {
     return { kind: "unlinked" };
   }
-  if (context.purchases.kind === "ready") {
-    for (const entry of context.purchases.entries) {
-      if (entry.id === id) {
-        return {
-          kind: "replenishment",
-          entryId: entry.id,
-          entryRevision: entry.revision,
-        };
-      }
-    }
+  const entry = purchaseEntry(context, id);
+  if (entry === undefined) {
+    throw new Error(stockText().receipt.refreshPurchases);
   }
-  throw new Error(stockText().receipt.refreshPurchases);
+  return {
+    kind: "replenishment",
+    entryId: entry.id,
+    entryRevision: entry.revision,
+  };
 }

@@ -309,7 +309,8 @@ open socket. It reads the list every 15 s. While a screen's socket is open, the 
 the socket's last ping, and the screen's feed reads write nothing. The Actor stores the
 time when the socket ends or a sweep closes it as silent. A sweep also stores it when the
 stored time is more than an hour behind the socket (`SEEN_STORED_WITHIN_MS`). Staff show
-another board on a screen or end the pairing. The Devices page (DEV-01) only reads this list.
+another board on a screen or end the pairing. **Add a screen** is a modal with the code
+of the screen, its name and its menu. The Devices page (DEV-01) only reads this list.
 
 ### Live facts
 

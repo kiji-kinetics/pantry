@@ -2,11 +2,15 @@ import React from "react";
 import { toast } from "sonner";
 
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import {
+  formatAbsoluteTime,
+  formatMoneyMinor,
+  humanizeIdentifier,
+} from "@kiji-kinetics/ui/formatting";
 import { RecoverableError } from "@kiji-kinetics/ui/page-components";
 import { ViewSwitch } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   needsOperator,
   payoutGuidance,
@@ -265,15 +269,15 @@ function renderPayoutException(
     >
       <div className="payout-row-identity">
         <span className="payout-row-supplier">
-          {event.observationKind.replaceAll("_", " ")}
+          {observationText(text, event.observationKind)}
         </span>
         <span className="payout-row-amount">
           {formatMoneyMinor(event.amountMinor, event.currency)}
         </span>
       </div>
       <span className="payout-row-detail">
-        {event.targetKind} {event.targetId} · {railLabel(event.rail)} ·{" "}
-        {formatEventTime(event.occurredAt)}
+        {railLabel(event.rail)} · {event.targetId} ·{" "}
+        {formatAbsoluteTime(event.occurredAt)}
       </span>
       <span className="payout-row-detail">
         {text.providerEvent(event.providerEventId)}
@@ -282,11 +286,10 @@ function renderPayoutException(
   );
 }
 
-function formatEventTime(value: number): string {
-  return new Intl.DateTimeFormat(portalLocale(), {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+/** What the bank reports, in the words of the payout states. */
+function observationText(text: PayoutText["supplier"], kind: string): string {
+  const states: Readonly<Record<string, string>> = text.states;
+  return states[kind] ?? humanizeIdentifier(kind);
 }
 
 function toneFor(

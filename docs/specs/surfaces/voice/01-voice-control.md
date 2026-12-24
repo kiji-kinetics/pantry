@@ -45,8 +45,10 @@ short token that lets one member's device call one Mac.
   commands, the **Transcription** field shows **Cloud**, takes no choice, and its note
   says why. "Japanese commands" gives the rules.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
-  A page mark shows that voice listens, needs a tap or stopped. Leaving the workspace
-  closes the microphone, and the setting stays.
+  The voice button beside **Ask** in the top row shows that voice listens, needs a tap or
+  stopped, and it opens the voice dialog (`features/voice/page-button.tsx`). A quiet beam
+  on the bottom edge of the window shows the same states. Leaving the workspace closes
+  the microphone, and the setting stays.
 - In the chat, the composer sits in a clear frame, and a beam of one colour, the theme
   accent, glows under it while voice is on (`features/chat/composer-glow.tsx`). The
   beam breathes while voice listens for the wake phrase, grows and brightens with the

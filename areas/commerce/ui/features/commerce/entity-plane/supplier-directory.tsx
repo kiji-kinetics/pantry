@@ -427,7 +427,7 @@ export function SupplierRecordDetails(
   );
   const entry = record.kind === "ready" ? record.entry : null;
   return (
-    <div className="supplier-record">
+    <div className="commerce-record-sections">
       {entry === null ? null : (
         <SupplierFactGroup
           id="supplier-ordering-title"

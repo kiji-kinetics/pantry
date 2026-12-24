@@ -155,7 +155,7 @@
   grid-template-columns: minmax(160px, 0.7fr) minmax(0, 1.5fr);
   gap: 24px;
   padding: 24px 0;
-  border-block-start: 1px solid var(--hairline);
+  border-block-start: 1px solid var(--border);
 }
 .commerce-allowance-product h3 {
   margin: 0 0 4px;
@@ -304,8 +304,18 @@
 .access35-dialog :is(form, label) {
   min-width: 0;
 }
-.access35-page :is(button:not(:where(.pantry-select-trigger)), input, button:where(.pantry-select-trigger)),
-.access35-dialog :is(button:not(:where(.pantry-select-trigger)), input, button:where(.pantry-select-trigger)) {
+.access35-page
+  :is(
+    button:not(:where(.pantry-select-trigger)),
+    input,
+    button:where(.pantry-select-trigger)
+  ),
+.access35-dialog
+  :is(
+    button:not(:where(.pantry-select-trigger)),
+    input,
+    button:where(.pantry-select-trigger)
+  ) {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -372,7 +382,9 @@
   .permission-request-queue-list > li {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .permission-request-queue-list > li > button:not(:where(.pantry-select-trigger)) {
+  .permission-request-queue-list
+    > li
+    > button:not(:where(.pantry-select-trigger)) {
     grid-column: 1 / -1;
     justify-self: start;
   }
@@ -592,7 +604,10 @@
   box-shadow: none;
   font-size: 13.5px;
 }
-.access35-page button:not(:where(.pantry-select-trigger)).access35-text-button:hover:not(:disabled) {
+.access35-page
+  button:not(:where(.pantry-select-trigger)).access35-text-button:hover:not(
+    :disabled
+  ) {
   color: var(--ink);
   background: transparent;
 }

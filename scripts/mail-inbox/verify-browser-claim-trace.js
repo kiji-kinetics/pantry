@@ -9,6 +9,8 @@
 // pane stacks the trace. Screenshots go to output/playwright/
 // mail-claim-trace-*.png; the result is the run's record.
 async function verifyClaimTrace(page) {
+  const NO_RECORD =
+    "Your records do not confirm the detail in this reply. Check it before you send.";
   const needs = page.getByRole("list", {
     name: "Waiting for you",
     exact: true,
@@ -21,11 +23,11 @@ async function verifyClaimTrace(page) {
   const summary = draft.locator(".mail-claim-summary");
   const trace = draft.locator(".mail-trace");
   const claims = trace.getByRole("list", {
-    name: "Claims in the draft",
+    name: "Details in the draft",
     exact: true,
   });
   const records = trace.getByRole("list", {
-    name: "Records behind the claims",
+    name: "Records behind the details",
     exact: true,
   });
   const bar = conversation.locator(".mail-draft-bar");
@@ -85,7 +87,7 @@ async function verifyClaimTrace(page) {
   const peitaSummary = await summary.locator("p").innerText();
   if (
     peitaSummary !==
-    "3 of 4 claims have a source. Check the one without a source."
+    "Your records confirm 3 of 4 details in this reply. Check the other one before you send."
   )
     throw new Error(`Peita's summary reads: ${peitaSummary}`);
   const closed = await bodyMarks();
@@ -137,7 +139,7 @@ async function verifyClaimTrace(page) {
     .allInnerTexts();
   if (
     JSON.stringify(recordTitles) !==
-    JSON.stringify(["Order #1042", "Fact", "No record supports this claim"])
+    JSON.stringify(["Order #1042", "Fact", "No record confirms this"])
   )
     throw new Error(`The trace shows other records: ${recordTitles}`);
   // Each line runs from the right edge of its claim to the left edge of its
@@ -291,7 +293,7 @@ async function verifyClaimTrace(page) {
   await needs.getByRole("button", { name: /Ken/ }).click();
   await draft.getByText(/120 croissants/).waitFor();
   const kenSummary = await summary.locator("p").innerText();
-  if (kenSummary !== "The claim has no source. Check it before you approve.")
+  if (kenSummary !== NO_RECORD)
     throw new Error(`Ken's summary reads: ${kenSummary}`);
 
   // Mika: a request states no claim, so no summary shows.
@@ -315,7 +317,7 @@ async function verifyClaimTrace(page) {
   await editor.pressSequentially(promise);
   await summary.waitFor();
   const edited = await summary.locator("p").innerText();
-  if (edited !== "The claim has no source. Check it before you approve.")
+  if (edited !== NO_RECORD)
     throw new Error(`The edited draft's summary reads: ${edited}`);
   await summary.getByRole("button", { name: "Show sources" }).click();
   await records.getByRole("button", { name: "Select it" }).click();

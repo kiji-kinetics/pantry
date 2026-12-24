@@ -619,49 +619,56 @@
 .voice-approval-line strong {
   color: var(--ink);
 }
-/* Voice control on every page while the chat is closed (page-button.tsx).
-   The dock holds the place; the halo is a ring of light around the button. */
-.voice-page-dock {
+/* Voice control on every page while the chat is closed (page-button.tsx). The
+   button is one of the tools of the top row, so the row sets its size with
+   `--console-tool-size`. The halo is a ring of light around the button. */
+.voice-page-tool {
   --voice-halo-apricot: #f0a877;
   --voice-halo-lavender: var(--pantry-agent-violet-line);
-  position: fixed;
-  z-index: 40;
-  bottom: 16px;
-  left: 50%;
-  border-radius: var(--pantry-radius-pill);
-  translate: -50% 0;
-}
-/* The phone drawer covers the page, and its foot holds the account menu
-   where the dock stands: the dock waits until the drawer closes. */
-:root:has(.console-sidebar[data-mode="drawer"][data-state="open"])
-  .voice-page-dock {
-  display: none;
-}
-button:not(:where(.pantry-select-trigger)).voice-page-mark {
   position: relative;
-  display: inline-flex;
+  flex: none;
+  inline-size: fit-content;
+  border-radius: var(--pantry-radius-pill);
+}
+.voice-page-tool button:not(:where(.pantry-select-trigger)).voice-page-mark {
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
+  gap: 6px;
+  min-width: var(--console-tool-size, 34px);
+  height: var(--console-tool-size, 34px);
+  min-height: 0;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--pantry-radius-pill);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 14px;
-}
-button:not(:where(.pantry-select-trigger)).voice-page-mark:hover {
+  background: var(--surface);
   color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
 }
-button:not(:where(.pantry-select-trigger)).voice-page-mark:focus-visible {
+.voice-page-tool
+  button:not(
+    :where(.pantry-select-trigger)
+  ).voice-page-mark[data-state="needs_tap"] {
+  padding-inline: 10px 12px;
+}
+.voice-page-mark > span {
+  color: inherit;
+}
+.voice-page-tool
+  button:not(:where(.pantry-select-trigger)).voice-page-mark:hover {
+  background: var(--pantry-hover);
+}
+.voice-page-tool
+  button:not(:where(.pantry-select-trigger)).voice-page-mark:focus-visible {
   outline: 2px solid var(--pantry-focus);
-  outline-offset: 8px;
+  outline-offset: 6px;
 }
-button:not(
+.voice-page-tool
+  button:not(
     :where(.pantry-select-trigger)
   ).voice-page-mark[data-state="capturing"] {
   color: var(--pantry-accent-text);
@@ -669,17 +676,22 @@ button:not(
 /* The halo: a 2px ring 3px outside the button, and a blurred copy of it as
    the glow. Both carry the brand's apricot and lavender around the circle,
    and the halo turns, so the colours travel round. It shows only while voice
-   control is on, and the button is then a circle. */
-.voice-page-halo {
+   control is on, and the button is then a circle. The top row hides the
+   labels of its tools on a phone; the halo is no label, so it stays. */
+.voice-page-tool .voice-page-halo {
   position: absolute;
+  display: block;
   inset: -5px;
   border-radius: var(--pantry-radius-pill);
+  overflow: visible;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-smooth);
 }
-.voice-page-halo > span {
+.voice-page-tool .voice-page-halo > span {
   position: absolute;
+  display: block;
+  max-width: none;
   inset: 0;
   border-radius: inherit;
   background: conic-gradient(
@@ -697,10 +709,10 @@ button:not(
     linear-gradient(#000 0 0);
 }
 .voice-page-halo-glow {
-  filter: blur(8px);
+  filter: blur(6px);
   opacity: 0.45;
 }
-.voice-page-dock:is(
+.voice-page-tool:is(
     [data-state="listening"],
     [data-state="capturing"],
     [data-state="transcribing"]
@@ -709,10 +721,10 @@ button:not(
   opacity: 1;
 }
 /* Waiting for the wake phrase: the ring is softer and the glow breathes. */
-.voice-page-dock[data-state="listening"] .voice-page-halo-ring {
+.voice-page-tool[data-state="listening"] .voice-page-halo-ring {
   opacity: 0.7;
 }
-.voice-page-dock[data-state="listening"] .voice-page-halo-glow {
+.voice-page-tool[data-state="listening"] .voice-page-halo-glow {
   opacity: 0.3;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -720,10 +732,10 @@ button:not(
   .voice-page-halo {
     animation: voice-halo-turn 4s linear infinite;
   }
-  .voice-page-dock[data-state="listening"] .voice-page-halo-glow {
+  .voice-page-tool[data-state="listening"] .voice-page-halo-glow {
     animation: voice-halo-breathe 3.2s ease-in-out infinite;
   }
-  .voice-page-dock[data-state="transcribing"] .voice-page-halo-glow {
+  .voice-page-tool[data-state="transcribing"] .voice-page-halo-glow {
     animation: voice-halo-pulse 0.9s ease-in-out infinite;
   }
 }

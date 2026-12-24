@@ -131,21 +131,42 @@ builds the rows. The read has no page and no cursor.
   The page shows "Reserved" for allocated finished goods.
 - The available quantity comes from the usable stock of the engine. It leaves out
   expired and quarantined lots and subtracts the reservations.
+- The table has the amounts before the location, so a phone shows them first.
 - The drawer shows the lots, the 10 newest movements and the reservations (`held` or
-  `allocated_to_order`). The Products page also shows price and unit margin from Costs
+  `allocated_to_order`), each list in one frame. A lot row has its amount, "Lot" with its
+  code, and its expiry date. A movement row has its amount, its reason in the person's
+  language and its time. The Products page also shows price and unit margin from Costs
   & margins (KIT-04). Its filter "Shortages" counts the low and out products.
 
-The stock operations:
+The stock operations. Each one is a form in the drawer of the item, in place of the
+item. Cancel, Escape and the cross go back to the item, and typed changes get a question
+first. After **Link a recipe**, the button of the drawer says **Request production**.
 
 1. **Receive supplies** sends `commerce.receive-inventory.v3`. The receipt can name a
    replenishment entry of Purchasing at its revision. The engine checks the unit, the
    lot and expiry that the tracking needs, and a unique lot code. The position must be
-   `accounted`.
+   `accounted`. The form needs only the amount, and the expiry when the tracking needs
+   it:
+   - With one open purchase request, the form names it and fills the amount that has
+     not arrived. With more than one, the person chooses. The read gives each request
+     the name of its supplier from the Supplier Directory.
+   - The expiry is a date. The record stores the end of that day in the person's zone.
+   - The lot code and the delivery slip number are optional. Pantry makes one delivery
+     number for each form, its day and six signs, and it takes the place of each empty
+     field.
+   - The receipt line is the position, with the lot code when the person typed one. So
+     one slip can bring many items, and the engine refuses the same item of the same
+     slip a second time.
+   - The tab keeps the receipt and its line until the engine answers. After a lost
+     answer, each new attempt sends the same pair, also from a form that opens again.
 2. **Count stock** and **Adjust stock** send `commerce.reconcile-inventory.v1`. A
    count gives the observed quantity. An adjustment is an increase (`correction`) or a
    decrease (`correction`, `waste`, `damage`) with an explanation of at most 1,000
-   characters. The engine refuses each count and each adjustment on a position that
-   is not `accounted`, for example an `available_only` position.
+   characters. The note of a count is optional: without one, the record says "Stock
+   count". An adjustment needs the person's own words. The engine refuses each count
+   and each adjustment on a position that is not `accounted`, for example an
+   `available_only` position. The forms write each unit by its short name ("Amount
+   you counted (g)").
 3. A count or a decrease that puts the on-hand quantity below the reserved quantity is
    refused with `inventory_count_shortage`. The engine writes no movement and keeps
    the reservations. The Portal shows the shortage.

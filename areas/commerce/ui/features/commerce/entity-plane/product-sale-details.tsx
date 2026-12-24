@@ -2,7 +2,10 @@ import {
   parseInventory,
   type InventoryData,
 } from "@kiji-kinetics/commerce-contracts";
-import { MEDIA_CONTENT_TYPES, MEDIA_MAX_BYTES } from "@kiji-kinetics/commerce-client";
+import {
+  MEDIA_CONTENT_TYPES,
+  MEDIA_MAX_BYTES,
+} from "@kiji-kinetics/commerce-client";
 import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from "lucide-react";
 import React from "react";
 import { toast } from "sonner";
@@ -309,15 +312,18 @@ export function ProductSaleDetails(
           ) : null}
         </div>
       )}
-      <dl className="commerce-facts">
+      <dl className="commerce-fact-rows">
         <div>
           <dt>{text.price}</dt>
-          <dd className="commerce-numeric">
-            {formatMoneyMinor(details.price.amountMinor, details.price.currency)}
+          <dd data-numeric="true">
+            {formatMoneyMinor(
+              details.price.amountMinor,
+              details.price.currency,
+            )}
           </dd>
         </div>
         {details.description.length === 0 ? null : (
-          <div className="commerce-fact-prose">
+          <div>
             <dt>{text.description}</dt>
             <dd>{details.description}</dd>
           </div>

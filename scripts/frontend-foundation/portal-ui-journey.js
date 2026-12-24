@@ -77,7 +77,7 @@ async function verifyPortalInterface(page) {
     "document.querySelector('.crm-scroll').scrollLeft > 0",
   );
   await page
-    .getByRole("button", { name: /Lifecycle/ })
+    .getByRole("button", { name: /Status/ })
     .first()
     .waitFor();
   await page.screenshot({ path: `${evidence}/orders-narrow-after.png` });

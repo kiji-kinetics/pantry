@@ -95,8 +95,9 @@
 .workflow-simulator:has(> .workflow-canvas-menu)
   :is(.workflow-topbar, .production-topbar) {
   margin-inline-start: 0;
-  /* The end clears the console's tools: search, appearance, Ask, account. */
-  padding-inline: var(--workflow-canvas-start) 264px;
+  /* The end clears the console's tools: search, appearance, voice, Ask,
+     account. */
+  padding-inline: var(--workflow-canvas-start) 288px;
 }
 /* In drawer mode the shell's sidebar button stands over the top left of the
    Simulator, so each top bar starts after it. */
@@ -534,7 +535,8 @@ html[data-view-change="back"]::view-transition-old(simulator-page) {
   .portal-shell-workspace[data-sidebar-mode="drawer"]
     .workflow-simulator
     :is(.workflow-topbar, .production-topbar) {
-    padding-inline: 52px 52px;
+    /* The end clears the voice button and Ask. */
+    padding-inline: 52px 108px;
   }
   :is(.workflow-topbar, .production-topbar) .workflow-title-picker {
     flex: 1 1 auto;

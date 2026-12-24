@@ -10,7 +10,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=$root/output/playwright
 mkdir -p "$out"
-room=$("$root/apps/portal/node_modules/.bin/esbuild" \
+room=$(cd "$root" && pnpm --silent --filter @kiji-kinetics/platform exec esbuild \
   "$root/scripts/frontend-foundation/portal-mail-reply-room.mjs" \
   --bundle --format=iife --global-name=PantryReplyRoom --platform=browser \
   --log-level=warning)

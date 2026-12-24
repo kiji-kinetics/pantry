@@ -18,6 +18,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { formatCommerceDate } from "../commerce/entity-plane/presentation";
+import { OrderLines } from "./order-lines";
 import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 import { readOrderPackingSlip } from "./requests";
 import "./packing-slip.css";
@@ -110,7 +111,11 @@ export function OrderPackingSlipRoute(
             </div>
           ))}
         </dl>
-        <SlipLines slip={slip} text={text} />
+        <OrderLines
+          className="packing-slip-lines"
+          caption={text.lines}
+          slip={slip}
+        />
         {slip.totals === null ? null : (
           <dl className="packing-slip-totals">
             {slipTotals(slip.totals, text).map((row) => (
@@ -244,60 +249,6 @@ function deliveryText(
   return handover.slot === null
     ? date
     : text.deliveryWithSlot(date, handover.slot);
-}
-
-/** The lines of the order; the prices are absent on the slip of a gift. */
-function SlipLines(
-  props: Readonly<{ slip: OrderPackingSlip; text: SlipText }>,
-): React.ReactNode {
-  const { slip, text } = props;
-  const priced = slip.totals !== null;
-  return (
-    <table className="packing-slip-lines">
-      <caption>{text.lines}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{text.item}</th>
-          <th scope="col" data-numeric="">
-            {text.quantity}
-          </th>
-          {priced ? (
-            <>
-              <th scope="col" data-numeric="">
-                {text.unitPrice}
-              </th>
-              <th scope="col" data-numeric="">
-                {text.amount}
-              </th>
-            </>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {slip.lines.map((line, index) => (
-          <tr key={index}>
-            <th scope="row">
-              {line.title}
-              {line.choices.length === 0 ? null : (
-                <small>{line.choices.join(", ")}</small>
-              )}
-            </th>
-            <td data-numeric="">{line.quantity}</td>
-            {priced ? (
-              <>
-                <td data-numeric="">
-                  {line.price === null ? null : money(line.price.unit)}
-                </td>
-                <td data-numeric="">
-                  {line.price === null ? null : money(line.price.total)}
-                </td>
-              </>
-            ) : null}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
 }
 
 type TotalRow = Readonly<{ label: string; value: string; total: boolean }>;

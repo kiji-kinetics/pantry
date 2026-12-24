@@ -92,7 +92,8 @@
   cursor: pointer;
 }
 
-.menu-boards-chips button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+.menu-boards-chips
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1.5px var(--ink);
   color: var(--ink);
   font-weight: 500;
@@ -352,35 +353,15 @@
   }
 }
 
-.menu-screens-dialog {
-  width: min(460px, calc(100vw - 32px));
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.menu-screens-dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.menu-screens-dialog p {
+.menu-screens-dialog p:not([role="alert"]) {
   margin: 0;
   color: var(--ink-2);
 }
 
-.menu-screens-code {
+/* The code has the size that the TV shows it in, above the other fields. */
+.menu-screens-dialog .menu-screens-code {
   font-size: 1.6rem;
   letter-spacing: 0.4em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
-}
-
-.menu-screens-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
