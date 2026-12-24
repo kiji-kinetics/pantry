@@ -604,6 +604,8 @@ async function previewFetch(
           currency: "JPY",
           leftMinor: 80,
           totalMinor: 500,
+          amounts: [{ kind: "trial", leftMinor: 80, endsAt: null }],
+          more: false,
         },
       },
     });

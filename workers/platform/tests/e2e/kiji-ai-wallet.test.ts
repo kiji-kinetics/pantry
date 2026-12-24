@@ -10,22 +10,23 @@
 // in the Inbox and gets its draft later.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import { http, type HttpResponseResolver } from "msw";
+import { http } from "msw";
 import { expect, it } from "vitest";
-import {
-  newConversationId,
-  type ConversationId,
-} from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { AI_BALANCE_USED_UP } from "@kiji-kinetics/control-api/portal/ai-balance";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { currentRequest } from "./chat-permission-support";
 import { grantSupportAdmin } from "./chat-page-support";
 import { commerceWorkspace } from "./commerce-support";
+import {
+  balance,
+  CountingModel,
+  refusedTurn,
+  SHORT_QUESTION,
+} from "./kiji-ai-balance-support";
 import {
   acceptMailboxModel,
   arriveAndEvaluate,
@@ -39,12 +40,10 @@ import {
   runDueMailWork,
 } from "./gmail-mailbox-support";
 import {
-  controlPaths,
   createConversation,
   installMemoryFixture,
   instruct,
   post,
-  storedConversation,
   workKind,
   type Member,
 } from "./memory-support";
@@ -59,22 +58,12 @@ import {
   cardButtons,
   installOperationsChannel,
   installSlackActorFixture,
-  openRouterText,
-  openRouterUsage,
   ORGANISATION_ID,
   postMention,
   ROOT_TS,
   slackSimulator,
   threadAnswers,
 } from "./slack-journey-support";
-
-/** What the model writes for each question, in tokens. 1,000 cost the shop ¥2.40. */
-const WRITTEN: Readonly<Record<string, number>> = {
-  "Plan the week.": 40_000,
-  "Plan the month.": 132_000,
-  "Plan the year.": 80_000,
-};
-const SHORT_QUESTION = "How long does a croissant proof?";
 
 it(
   "takes each answer from the balance, tells the shop before the end, and starts again after an amount is added",
@@ -105,6 +94,8 @@ it(
         currency: "JPY",
         leftMinor: 500,
         totalMinor: 500,
+        amounts: [{ kind: "trial", leftMinor: 500, endsAt: null }],
+        more: false,
       },
     };
     for (let time = 0; time < 2; time += 1)
@@ -184,7 +175,7 @@ it(
     });
     expect(asked.found.slice(0, 3)).toContain("ai_balance_read");
     expect(asked.answer).toMatchObject({
-      balance: { state: "ready", currency: "JPY", totalMinor: 1_500 },
+      balance: { state: "ready", currency: "JPY", totalMinor: 1_000 },
     });
 
     // 8. The owner opens a second shop. It gets a wallet with no trial.
@@ -304,11 +295,6 @@ it(
   },
 );
 
-function writtenFor(request: string): number {
-  const question = Object.keys(WRITTEN).find((one) => request.includes(one));
-  return question === undefined ? 200 : (WRITTEN[question] ?? 200);
-}
-
 it(
   "keeps mail in the Inbox while the balance is empty, and drafts it after an amount is added",
   { timeout: 240_000 },
@@ -373,30 +359,6 @@ it(
   },
 );
 
-/** Kiji AI: it answers each question, and counts its calls. */
-class CountingModel {
-  calls = 0;
-
-  readonly handler = http.post(
-    "https://openrouter.ai/api/v1/chat/completions",
-    this.answer.bind(this),
-  );
-
-  private async answer({
-    request,
-  }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
-    const body: unknown = await request.json();
-    if (!isRecord(body)) throw new Error("Invalid model request");
-    expect(body.model).toBe(PLATFORM_DEFAULT_PI_MODEL);
-    this.calls += 1;
-    return openRouterText(
-      `Answer ${String(this.calls)}.`,
-      `wallet_${String(this.calls)}`,
-      openRouterUsage(0, 0, writtenFor(currentRequest(body))),
-    );
-  }
-}
-
 async function openWallet(
   person: Member,
   organisationId: OrganisationId,
@@ -411,39 +373,9 @@ async function openWallet(
   return { status: response.status, body: await response.json() };
 }
 
-async function balance(person: Member): Promise<unknown> {
-  const { status, body } = await readOnPage(person, "ai_balance.read", {});
-  expect(status, JSON.stringify(body)).toBe(200);
-  return isRecord(body) ? body.view : null;
-}
-
 async function use(person: Member): Promise<unknown> {
   const { body } = await readOnPage(person, "ai_use.read", { month: "this" });
   return isRecord(body) ? body.view : null;
-}
-
-/** Asks in the chat and gives the words that the chat shows for the refusal. */
-async function refusedTurn(
-  person: Member,
-  chat: ConversationId,
-  requestId: string,
-): Promise<string> {
-  const stored = await storedConversation(person, chat);
-  const started = await post(person, controlPaths(person.organisationId).chat, {
-    kind: "message",
-    conversationId: chat,
-    requestId,
-    model: stored?.conversation.modelRoute.model,
-    text: SHORT_QUESTION,
-    browserContext: { kind: "unavailable" },
-  });
-  expect(started.status, await started.clone().text()).toBe(200);
-  const work = async () =>
-    (await storedConversation(person, chat))?.conversation.work;
-  await expect.poll(work, { timeout: 25_000 }).toMatchObject({
-    kind: "failed",
-  });
-  return JSON.stringify(await work());
 }
 
 function organisationOf(organisationId: OrganisationId) {
@@ -454,7 +386,7 @@ function organisationOf(organisationId: OrganisationId) {
   });
 }
 
-/** Credits come later, so the journey puts an amount into the wallet itself. */
+/** Puts an amount into the wallet, as a payment does (`kiji-ai-plans.test.ts`). */
 async function addAmount(
   organisationId: OrganisationId,
   units: number,
@@ -462,7 +394,7 @@ async function addAmount(
   await inWallet(
     organisationId,
     `INSERT INTO ai_wallet_amount (amount_id, amount_micro, added_at)
-     VALUES ('journey', ${String(units * 1_000_000)}, ${String(Date.now())})`,
+     VALUES ('credits_journey', ${String(units * 1_000_000)}, ${String(Date.now())})`,
   );
 }
 

@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { AiBalance } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
-import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
+import type {
+  BillingView,
+  PaidPlanId,
+} from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { BillingRoute } from "@kiji-kinetics/area-billing/ui/features/billing/route";
@@ -21,8 +24,8 @@ import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/j
 // - `unpriced`: paid use is not open yet (`priced: false`).
 // - `past-due`: paid use on and a failed payment, the owner.
 // - `admin`: an admin who is not the owner.
-// On the Billing page Kiji AI is free, but `paid` has a balance, `near` has
-// little left and `used` has nothing left.
+// On the Billing page Kiji AI is free, but `paid` has a balance, `near` and
+// `past-due` have little left and `used` has nothing left.
 // `?page=billing` opens Settings › Billing; `?theme=dark` sets the dark
 // appearance.
 const root = document.getElementById("root");
@@ -96,12 +99,14 @@ let view: JevFeaturesView = {
 function billingView(): BillingView {
   return {
     plan: {
-      id: "beta",
-      name: "Beta",
+      ...(previewCase === "paid" || previewCase === "past-due"
+        ? { id: "growth", name: "Growth" }
+        : { id: "beta", name: "Beta" }),
       freeJevUseMicrousd: 1_000_000,
       highestSpendingLimitMinor: 1_000,
       chatHistory: { listDays: 30, oldDays: 30 },
     },
+    sales: salesView(),
     open: view.paidUse.priced,
     paymentState:
       previewCase === "paid"
@@ -126,15 +131,90 @@ function billingView(): BillingView {
   };
 }
 
+/**
+ * `paid` has a plan in yen, `past-due` a plan that is not paid, `near` and
+ * `used` can choose, and the other cases can buy nothing.
+ */
+function salesView(): BillingView["sales"] {
+  const paid = previewCase === "paid" || previewCase === "past-due";
+  if (
+    !paid &&
+    AI_BALANCES[previewCase] === undefined &&
+    previewCase !== "admin"
+  )
+    return null;
+  return {
+    currency: paid ? "JPY" : null,
+    mayBuy: owner ? "all" : "none",
+    subscription: paid
+      ? {
+          planId: "growth",
+          paymentState: previewCase === "paid" ? "active" : "past_due",
+          periodEnd: Date.UTC(2027, 0, 24),
+          renews: true,
+          cardOfOther: previewCase === "past-due",
+        }
+      : null,
+    plans: [
+      offer("starter", [3_000, 2_500], [500, 300]),
+      offer("growth", [9_800, 7_500], [2_000, 1_300]),
+      offer("pro", [29_800, 20_000], [6_000, 3_800]),
+    ],
+    packs: [
+      { id: "small", priceMinor: { JPY: 1_000, USD: 1_000 } },
+      { id: "medium", priceMinor: { JPY: 3_000, USD: 2_000 } },
+      { id: "large", priceMinor: { JPY: 10_000, USD: 6_000 } },
+    ],
+    creditDays: 180,
+  };
+}
+
+function offer(
+  id: PaidPlanId,
+  [priceJpy, priceUsd]: readonly [number, number],
+  [aiJpy, aiUsd]: readonly [number, number],
+): NonNullable<BillingView["sales"]>["plans"][number] {
+  return {
+    id,
+    priceMinor: { JPY: priceJpy, USD: priceUsd },
+    includedAiMinor: { JPY: aiJpy, USD: aiUsd },
+  };
+}
+
 /** Without an entry here, Kiji AI is free for the shop. */
 const AI_BALANCES: Readonly<Record<string, AiBalance>> = {
   paid: balanceOf("ready", 320),
+  "past-due": balanceOf("low", 80),
   near: balanceOf("low", 80),
   used: balanceOf("used_up", 0),
 };
 
 function balanceOf(state: AiBalance["state"], leftMinor: number): AiBalance {
-  return { state, currency: "JPY", leftMinor, totalMinor: 500 };
+  const paid = previewCase === "paid";
+  return {
+    state,
+    currency: "JPY",
+    leftMinor,
+    totalMinor: 500,
+    more: false,
+    amounts:
+      leftMinor === 0
+        ? []
+        : paid
+          ? [
+              {
+                kind: "plan",
+                leftMinor: 120,
+                endsAt: "2027-01-24T00:00:00.000Z",
+              },
+              {
+                kind: "credits",
+                leftMinor: 200,
+                endsAt: "2027-05-02T00:00:00.000Z",
+              },
+            ]
+          : [{ kind: "trial", leftMinor, endsAt: null }],
+  };
 }
 
 /** `?case=used` has no answer in the month. Another member sees their own. */
@@ -206,7 +286,7 @@ window.fetch = async (input, init) => {
     });
   if (path.endsWith("/reads/ai_use.read"))
     return Response.json({ ok: true, view: aiUseView() });
-  if (/\/billing(\/(checkout|portal))?$/u.test(path)) {
+  if (/\/billing(\/(checkout|portal|purchase))?$/u.test(path)) {
     await new Promise((resolve) => setTimeout(resolve, 400));
     if (init?.method !== "POST")
       return Response.json({ ok: true, value: billingView() });

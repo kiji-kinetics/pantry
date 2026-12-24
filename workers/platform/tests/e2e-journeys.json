@@ -302,6 +302,7 @@
     "billing": {
       "paths": ["areas/billing/"],
       "journeys": [
+        "kiji-ai-plans",
         "kiji-ai-use",
         "kiji-ai-wallet",
         "kiji-ai-hosts",

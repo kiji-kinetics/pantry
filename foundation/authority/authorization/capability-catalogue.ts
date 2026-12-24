@@ -564,9 +564,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.billingAccountManage]: {
-    label: capabilityText("Set up payment and the spending limit"),
+    label: capabilityText("Buy credits for Kiji AI"),
     description: capabilityText(
-      "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.",
+      "Buy credits for Kiji AI on the Settings › Billing page. The owner can always do this. Give it to an admin who must buy credits too. The plan and the card stay with the owner. An agent has no tool for it.",
     ),
     category: "agent_operations",
     risk: "external_effect",

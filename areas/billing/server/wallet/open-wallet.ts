@@ -1,17 +1,14 @@
 import { requireActiveOrganisationActorAtScope } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { isAiCurrency } from "@kiji-kinetics/control-api/portal/ai-balance";
-import type {
-  AiBalanceView,
-  AiCurrency,
-} from "@kiji-kinetics/control-api/portal/ai-balance";
+import type { AiCurrency } from "@kiji-kinetics/control-api/portal/ai-balance";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { isRecord } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { trialMicro } from "../prices/charge";
-import { aiBalanceView } from "../views/ai-balance-view";
 import { claimAiTrial } from "./ai-trial";
+import type { AiWallet } from "./wallet-store";
 
 /** The currency of the request `{ currency }`, or null. */
 export function parseWalletOpening(raw: unknown): AiCurrency | null {
@@ -30,15 +27,16 @@ export function parseWalletOpening(raw: unknown): AiCurrency | null {
  */
 export async function openOrganisationAiWallet(
   input: Readonly<{
-    env: Env;
+    env: Pick<Env, "DB" | "ORGANISATION">;
     scope: OrganisationExecutionScope;
     currency: AiCurrency;
-    openedBy: UserId;
+    /** The staff member, or `new_shop` for a shop that pays from its start. */
+    openedBy: UserId | "new_shop";
     now: number;
   }>,
 ): Promise<
   Result<
-    AiBalanceView,
+    AiWallet,
     Readonly<{
       code:
         | "organisation_owner_missing"
@@ -80,7 +78,7 @@ export async function openOrganisationAiWallet(
     wallet = opened.value;
   }
   return wallet?.currency === currency
-    ? { ok: true, value: aiBalanceView(wallet) }
+    ? { ok: true, value: wallet }
     : { ok: false, error: { code: "ai_wallet_currency_fixed" } };
 }
 

@@ -133,9 +133,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read the billing state": "請求の状態を読む",
   "Read the plan, the payment state, the free and paid Jev use of the month and the spending limit, as on the Settings › Billing page. Only for the owner or an admin. It shows no card.":
     "「設定 › 請求」のページと同じように、プラン、支払いの状態、今月の Jev の無料と有料の利用、上限額を読みます。オーナーまたは管理者だけが使えます。カードの情報は表示しません。",
-  "Set up payment and the spending limit": "支払いと上限額を設定する",
-  "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.":
-    "オーナーが「設定 › 請求」のページで行うように、支払いの設定を始め、支払いのページを開き、毎月の上限額を変更します。この操作はオーナーだけが、そのページで行います。エージェントにはこのためのツールはありません。",
+  "Buy credits for Kiji AI": "Kiji AI のクレジットを購入する",
+  "Buy credits for Kiji AI on the Settings › Billing page. The owner can always do this. Give it to an admin who must buy credits too. The plan and the card stay with the owner. An agent has no tool for it.":
+    "「設定 › 請求」のページで Kiji AI のクレジットを購入します。オーナーはいつでも購入できます。購入が必要な管理者にもこの権限を付与できます。プランとカードの管理はオーナーだけが行います。エージェントにはこのためのツールはありません。",
   "Read the shop hours": "ショップの営業時間を読む",
   "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.":
     "「営業時間とシフト」のページと同じように、ショップが開いている時間を読みます。1週間の時間、祝日などの特別な日、今開いているかが対象です。",

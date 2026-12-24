@@ -1,3 +1,4 @@
+import { planStop } from "@kiji-kinetics/area-billing-contract/server/plan-stop";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
@@ -231,6 +232,10 @@ async function archiveIdleConfiguringOrganisations(
       const identity = await resolveUser({ db: env.DB, userId: userId.value });
       if (identity === null) continue;
       seen.add(row.organisationId);
+      if (
+        !(await planStop.use().stopPlan({ env, scope: execution.value, now }))
+      )
+        continue;
       const idempotencyKey = `auto-archive:${organisationId.value}:${row.configurationVersion}`;
       const archived = await archiveOrganisation({
         identityDatabase: env.DB,

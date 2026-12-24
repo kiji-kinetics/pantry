@@ -1,6 +1,7 @@
 import { isPlatformPiModel } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import type { PlatformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import type { AiCurrency } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
@@ -11,13 +12,19 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { chargeMicro } from "../prices/charge";
 import { modelCostMicrousd } from "../prices/model-prices";
 import {
+  addPaidAmount,
+  changeWalletPlan,
+  endAmount,
   markAiWalletTold,
   openAiWallet,
   readAiWallet,
   takeFromAiWallet,
   type AiWallet,
+  type PaidAmount,
+  type PlanChange,
 } from "../wallet/wallet-store";
 import {
+  convertAiUseCharges,
   readAiUseOfRun,
   readAiUseSums,
   writeAiUse,
@@ -28,6 +35,14 @@ type Answer<Value> = Promise<Result<Value, { code: string }>>;
 type OfOrganisation = Readonly<{ organisationId: OrganisationId }>;
 type AiUseWindow = Parameters<typeof readAiUseSums>[1];
 type AiWalletOpening = Omit<Parameters<typeof openAiWallet>[1], "now">;
+
+/** What a payment at Stripe changes in the wallet. */
+export type AiWalletPayment =
+  | Readonly<{ kind: "amount_paid"; amount: PaidAmount }>
+  /** The money of an amount went back to the shop. */
+  | Readonly<{ kind: "amount_returned"; amountId: string }>
+  /** Null: the plan ended. */
+  | Readonly<{ kind: "plan"; plan: PlanChange | null }>;
 
 /** The use of a window, with the wallet that pays it. */
 type AiUseOfOrganisation = Readonly<{
@@ -54,6 +69,10 @@ export interface OrganisationBillingRpc {
   openAiWallet(
     input: OfOrganisation & Readonly<{ opening: AiWalletOpening }>,
   ): Answer<AiWallet | null>;
+  /** Applies a payment. A repeat changes nothing. */
+  applyAiPayment(
+    input: OfOrganisation & Readonly<{ payment: AiWalletPayment }>,
+  ): Answer<null>;
   /** Keeps that the owner heard the notice `told` (`AiWallet.untold`). */
   markAiWalletTold(
     input: OfOrganisation & Readonly<{ told: string }>,
@@ -128,6 +147,37 @@ export async function openAiWalletForOrganisation(
     openAiWallet(sql, { ...opening, now });
     return readAiWallet(sql, now);
   });
+}
+
+export async function applyAiPaymentForOrganisation(
+  storage: DurableObjectStorage,
+  payment: AiWalletPayment,
+  scope: OrganisationExecutionScope,
+): Answer<null> {
+  return change(storage, scope, (sql, now) => {
+    const movedFrom = applyPayment(sql, payment, now);
+    const wallet = movedFrom === null ? null : readAiWallet(sql, now);
+    if (movedFrom !== null && wallet !== null)
+      convertAiUseCharges(sql, movedFrom, wallet.currency);
+    return null;
+  });
+}
+
+/** Gives the old currency when the first payment changed it. */
+function applyPayment(
+  sql: SqlStorage,
+  payment: AiWalletPayment,
+  now: number,
+): AiCurrency | null {
+  switch (payment.kind) {
+    case "amount_paid":
+      return addPaidAmount(sql, payment.amount, now);
+    case "amount_returned":
+      endAmount(sql, payment.amountId, now);
+      return null;
+    case "plan":
+      return changeWalletPlan(sql, payment.plan, now);
+  }
 }
 
 export async function markAiWalletToldForOrganisation(

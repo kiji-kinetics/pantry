@@ -75,6 +75,7 @@ function billing(): BillingView {
       highestSpendingLimitMinor: 1_000,
       chatHistory: null,
     },
+    sales: null,
     open: true,
     paymentState: "none",
     freeUse: {
@@ -98,6 +99,14 @@ const AI_BALANCE: AiBalanceView = {
     currency: "JPY",
     leftMinor: 820,
     totalMinor: 2_000,
+    amounts: [
+      {
+        kind: "plan",
+        leftMinor: 820,
+        endsAt: new Date(nextMonth()).toISOString(),
+      },
+    ],
+    more: false,
   },
 };
 

@@ -148,12 +148,11 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 ### Paid use
 
 - `jev_paid_use` keeps the paid-use switch and a monthly spending limit in cents. The
-  plan catalog (`foundation/tenancy/plans.ts`; `plus`, the plan that keeps each chat, has the
-  same limits, Plan 112) gives the default limit of the `beta` plan,
+  plan catalog (`foundation/tenancy/plans.ts`; each other plan has the same limits) gives the default limit of the `beta` plan,
   500 ($5.00), and its highest limit, 1,000 ($10.00). A higher limit fails with
   `jev_paid_use_invalid`.
 - Paid use is open when the Worker has the two Stripe billing secrets and the price id
-  (`stripeBillingConfig`). In production, a test-mode key keeps it closed. The view field
+  (`jevStripeConfig`). In production, a test-mode key keeps it closed. The view field
   `paidUse.priced` says if it is open. When it is closed, a command that turns paid use
   on fails with `jev_paid_use_closed`, and the Portal disables the switch and says: "Paid
   Jev use is not open yet. It opens when Kiji Pantry billing starts."
@@ -301,7 +300,7 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
 | Default spending limit   | 500 cents                              | The `beta` plan in `plans.ts`    |
 | Highest spending limit   | 1,000 cents                            | The `beta` plan in `plans.ts`    |
 | Hold of paid use         | 5 cents                                | `JEV_HOLD_MINOR`                 |
-| Paid use                 | Open with the Stripe billing values    | `stripeBillingConfig`            |
+| Paid use                 | Open with the Stripe billing values    | `jevStripeConfig`                |
 | Own-key probe            | 1 each 30 s                            | In `typesafe/connection.ts`      |
 
 - **Information flow.** Each feature request passes `TypeSafeDisclosure` with its

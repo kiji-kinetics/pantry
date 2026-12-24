@@ -1,4 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
+import { isAiCurrency, type AiCurrency } from "./ai-balance";
 import { parseChatHistoryRule, type ChatHistoryRule } from "./chat";
 
 /**
@@ -8,6 +9,61 @@ import { parseChatHistoryRule, type ChatHistoryRule } from "./chat";
  * has none.
  */
 export type BillingPaymentState = "none" | "active" | "past_due" | "canceled";
+
+/** The plans that a shop can buy. */
+export const PAID_PLAN_IDS = ["starter", "growth", "pro"] as const;
+export type PaidPlanId = (typeof PAID_PLAN_IDS)[number];
+
+export function isPaidPlanId(value: unknown): value is PaidPlanId {
+  return PAID_PLAN_IDS.some((id) => id === value);
+}
+
+/** The amounts of credits that a shop can buy. */
+export const CREDIT_PACK_IDS = ["small", "medium", "large"] as const;
+export type CreditPackId = (typeof CREDIT_PACK_IDS)[number];
+
+export function isCreditPackId(value: unknown): value is CreditPackId {
+  return CREDIT_PACK_IDS.some((id) => id === value);
+}
+
+/** What the owner buys on the Stripe page. */
+export type BillingPurchase = Readonly<{ currency: AiCurrency }> &
+  (
+    | Readonly<{ kind: "plan"; planId: PaidPlanId }>
+    | Readonly<{ kind: "credits"; packId: CreditPackId }>
+  );
+
+const BUYER_RIGHTS = ["all", "credits", "none"] as const;
+
+/** What the shop bought and can buy (BIL-01). Money is in whole yen or cents. */
+export type BillingSales = Readonly<{
+  /** The one currency of the shop, or null before its first payment. */
+  currency: AiCurrency | null;
+  /** What the person who reads may buy: the owner all, an admin with the right only credits. */
+  mayBuy: (typeof BUYER_RIGHTS)[number];
+  /** The plan that the shop pays, or null. */
+  subscription: Readonly<{
+    planId: PaidPlanId;
+    paymentState: Exclude<BillingPaymentState, "none">;
+    /** The end of the month that runs. */
+    periodEnd: number;
+    /** False: the plan ends at `periodEnd`. */
+    renews: boolean;
+    /** Another person paid. A new owner must change the card. */
+    cardOfOther: boolean;
+  }> | null;
+  plans: readonly Readonly<{
+    id: PaidPlanId;
+    priceMinor: Readonly<Record<AiCurrency, number>>;
+    includedAiMinor: Readonly<Record<AiCurrency, number>>;
+  }>[];
+  packs: readonly Readonly<{
+    id: CreditPackId;
+    priceMinor: Readonly<Record<AiCurrency, number>>;
+  }>[];
+  /** Credits end this many days after the payment. */
+  creditDays: number;
+}>;
 
 export type BillingView = Readonly<{
   plan: Readonly<{
@@ -23,7 +79,9 @@ export type BillingView = Readonly<{
      */
     chatHistory: ChatHistoryRule | null;
   }>;
-  /** Whether this deployment bills through Stripe. When false, payment setup is closed. */
+  /** The plans and the credits, or null while the shop can buy none. */
+  sales: BillingSales | null;
+  /** Whether this deployment bills paid Jev use through Stripe. When false, its payment setup is closed. */
   open: boolean;
   paymentState: BillingPaymentState;
   /** Null when the Organisation's own TypeSafe key pays for Jev. */
@@ -80,6 +138,7 @@ export function parseBillingView(raw: unknown): BillingView {
       highestSpendingLimitMinor: raw.plan.highestSpendingLimitMinor,
       chatHistory: parseChatHistoryRule(raw.plan.chatHistory),
     },
+    sales: raw.sales === null ? null : parseSales(raw.sales),
     open: raw.open,
     paymentState: raw.paymentState,
     freeUse:
@@ -108,6 +167,70 @@ export function isBillingPaymentState(
     value === "past_due" ||
     value === "canceled"
   );
+}
+
+function parseSales(raw: unknown): BillingSales {
+  const mayBuy = isRecord(raw)
+    ? BUYER_RIGHTS.find((right) => right === raw.mayBuy)
+    : undefined;
+  if (
+    !isRecord(raw) ||
+    (raw.currency !== null && !isAiCurrency(raw.currency)) ||
+    mayBuy === undefined ||
+    !Array.isArray(raw.plans) ||
+    !Array.isArray(raw.packs) ||
+    !amount(raw.creditDays)
+  )
+    throw new Error(UNAVAILABLE);
+  return {
+    currency: raw.currency,
+    mayBuy,
+    subscription:
+      raw.subscription === null ? null : parseSubscription(raw.subscription),
+    plans: raw.plans.map((plan: unknown) => {
+      if (!isRecord(plan) || !isPaidPlanId(plan.id))
+        throw new Error(UNAVAILABLE);
+      return {
+        id: plan.id,
+        priceMinor: parsePrices(plan.priceMinor),
+        includedAiMinor: parsePrices(plan.includedAiMinor),
+      };
+    }),
+    packs: raw.packs.map((pack: unknown) => {
+      if (!isRecord(pack) || !isCreditPackId(pack.id))
+        throw new Error(UNAVAILABLE);
+      return { id: pack.id, priceMinor: parsePrices(pack.priceMinor) };
+    }),
+    creditDays: raw.creditDays,
+  };
+}
+
+function parseSubscription(
+  raw: unknown,
+): NonNullable<BillingSales["subscription"]> {
+  if (
+    !isRecord(raw) ||
+    !isPaidPlanId(raw.planId) ||
+    !isBillingPaymentState(raw.paymentState) ||
+    raw.paymentState === "none" ||
+    !amount(raw.periodEnd) ||
+    typeof raw.renews !== "boolean" ||
+    typeof raw.cardOfOther !== "boolean"
+  )
+    throw new Error(UNAVAILABLE);
+  return {
+    planId: raw.planId,
+    paymentState: raw.paymentState,
+    periodEnd: raw.periodEnd,
+    renews: raw.renews,
+    cardOfOther: raw.cardOfOther,
+  };
+}
+
+function parsePrices(raw: unknown): Readonly<Record<AiCurrency, number>> {
+  if (!isRecord(raw) || !amount(raw.JPY) || !amount(raw.USD))
+    throw new Error(UNAVAILABLE);
+  return { JPY: raw.JPY, USD: raw.USD };
 }
 
 /** A rule, or null for a plan that keeps each chat. */

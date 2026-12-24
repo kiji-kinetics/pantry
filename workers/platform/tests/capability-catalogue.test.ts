@@ -81,8 +81,8 @@ function coversExecutableDefinitions(): void {
     ...COMMERCE_NATIVE_CAPABILITIES,
     // The voice routes check this one; no agent tool runs it.
     CAPABILITY_KEYS.voiceTranscription,
-    // Payment setup and the spending limit are for the owner, on the page.
-    // No agent tool runs it (Plan 95, "Agent access").
+    // The Billing page checks this one, for an admin who buys credits. No
+    // agent tool runs it (BIL-01).
     CAPABILITY_KEYS.billingAccountManage,
   ]);
   for (const capabilityId of COMMERCE_NATIVE_CAPABILITIES) {

@@ -1,10 +1,14 @@
+import type { PaidPlanId } from "@kiji-kinetics/control-api/portal/billing";
+
 /**
  * The plan catalog (Plan 95, "Plans"). `organisation.plan` names one entry.
  * A new plan needs an entry here, not a table. Kiji staff move an
  * Organisation to another plan (`plan-move.ts`) and set the chat rule of
- * each plan (`chat-retention.ts`, Plan 112).
+ * each plan (`chat-retention.ts`, Plan 112). A shop buys Starter, Growth and
+ * Pro in Settings › Billing; Billing has their prices and moves the plan
+ * (BIL-01).
  */
-export type OrganisationPlanId = "beta" | "plus";
+export type OrganisationPlanId = "beta" | "plus" | PaidPlanId;
 
 export type OrganisationPlan = Readonly<{
   id: OrganisationPlanId;
@@ -18,24 +22,22 @@ export type OrganisationPlan = Readonly<{
   highestSpendingLimitMinor: number;
 }>;
 
+/** The Jev limits of each plan today. */
+const JEV_LIMITS = {
+  freeJevUseMicrousd: 1_000_000,
+  defaultSpendingLimitMinor: 500,
+  highestSpendingLimitMinor: 1_000,
+} as const;
+
 const PLAN_CATALOG: Readonly<Record<OrganisationPlanId, OrganisationPlan>> =
   Object.freeze({
-    beta: Object.freeze({
-      id: "beta",
-      name: "Beta",
-      freeJevUseMicrousd: 1_000_000,
-      defaultSpendingLimitMinor: 500,
-      highestSpendingLimitMinor: 1_000,
-    }),
-    // Plan 112 phase 4: the plan that keeps each chat (D2). It has the Jev
-    // limits of Beta. No Organisation gets it before Pantry billing opens.
-    plus: Object.freeze({
-      id: "plus",
-      name: "Plus",
-      freeJevUseMicrousd: 1_000_000,
-      defaultSpendingLimitMinor: 500,
-      highestSpendingLimitMinor: 1_000,
-    }),
+    beta: Object.freeze({ id: "beta", name: "Beta", ...JEV_LIMITS }),
+    // Plan 112 phase 4: the plan that keeps each chat (D2). Only Kiji staff
+    // give it.
+    plus: Object.freeze({ id: "plus", name: "Plus", ...JEV_LIMITS }),
+    starter: Object.freeze({ id: "starter", name: "Starter", ...JEV_LIMITS }),
+    growth: Object.freeze({ id: "growth", name: "Growth", ...JEV_LIMITS }),
+    pro: Object.freeze({ id: "pro", name: "Pro", ...JEV_LIMITS }),
   });
 
 /** The plan of a new Organisation, and of each Organisation today. */

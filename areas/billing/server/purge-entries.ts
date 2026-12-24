@@ -14,4 +14,10 @@ export const BILLING_PURGE_ENTRIES = [
     action: "erase",
     statement: "DELETE FROM organisation_billing_account",
   },
+  {
+    order: 1276,
+    table: "organisation_plan_subscription",
+    action: "erase",
+    statement: "DELETE FROM organisation_plan_subscription",
+  },
 ] as const satisfies readonly PurgeCatalogueEntry[];

@@ -7,15 +7,16 @@ import { authorizeSupportAdmin } from "@kiji-kinetics/control/worker/support-rol
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { aiBalanceView } from "../../views/ai-balance-view";
 import {
   openOrganisationAiWallet,
   parseWalletOpening,
 } from "../../wallet/open-wallet";
 
 /**
- * Kiji staff open the wallet of one shop: `PUT { currency }`. Before that, the
- * shop uses Kiji AI for free and nothing stops it. A shop cannot buy more yet,
- * so staff open no wallet of a shop that needs Kiji AI after its trial.
+ * Kiji staff open the wallet of a shop from before the sale: `PUT { currency
+ * }`. Before that, the shop uses Kiji AI for free and nothing stops it. A newer
+ * shop gets its wallet by itself (`wallet/shop-wallet.ts`).
  */
 export type OperatorAiWalletRoute = Readonly<{
   kind: "operatorAiWallet";
@@ -63,5 +64,5 @@ export async function handleOperatorAiWalletRoute(
       opened.error.code,
       opened.error.code === "ai_wallet_unavailable" ? 503 : 409,
     );
-  return controlJson({ kind: "success", ...opened.value });
+  return controlJson({ kind: "success", ...aiBalanceView(opened.value) });
 }

@@ -94,14 +94,20 @@ export interface Env {
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
   /**
-   * Pantry's own Stripe account, which bills the Organisations for paid Jev
-   * use (Plan 95 step 6). Without the two secrets and the price id, billing
-   * is closed and paid use stays off.
+   * Pantry's own Stripe account, which bills the Organisations (BIL-01).
+   * Without the two secrets each part of billing is closed. Paid Jev use also
+   * needs its price id, and the plans and credits need their first day.
    */
   PANTRY_STRIPE_BILLING_SECRET_KEY?: string;
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET?: string;
   /** The metered Stripe price of Jev input tokens above the free use (a var). */
   PANTRY_STRIPE_BILLING_PRICE_ID?: string;
+  /**
+   * The first moment of the sale of plans and credits, as an ISO time (a var).
+   * A shop that is made from then on pays for Kiji AI and starts with the
+   * trial. A shop from before keeps Kiji AI for free.
+   */
+  PANTRY_KIJI_AI_SALES_FROM?: string;
   GMAIL_OAUTH_CLIENT_ID?: string;
   GMAIL_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_OAUTH_CLIENT_ID?: string;

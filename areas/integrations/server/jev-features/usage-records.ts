@@ -6,7 +6,7 @@ import {
 } from "@kiji-kinetics/std";
 import {
   sendStripeJevMeterEvent,
-  stripeBillingConfig,
+  jevStripeConfig,
   type StripeBillingBindings,
 } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
@@ -195,7 +195,7 @@ export async function deliverJevUsageHours(
     )
     .toArray();
   if (due.length === 0) return;
-  const config = stripeBillingConfig(input.env);
+  const config = jevStripeConfig(input.env);
   const customerId = readJevPaymentAccount(
     sql,
     organisationId,

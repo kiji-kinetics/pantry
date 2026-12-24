@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@kiji-kinetics/kernel": "workspace:*",
-    "@kiji-kinetics/std": "workspace:*"
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

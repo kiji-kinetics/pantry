@@ -5,26 +5,32 @@ import {
   controlJson,
   readBoundedJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
+import type { BillingSetupError } from "../../payments/billing-error";
 import {
   openBillingPaymentPortal,
   startBillingPaymentSetup,
-  type BillingSetupError,
 } from "../../payments/payment-setup";
+import { memberMayBuy } from "../../payments/buyer";
+import {
+  parseBillingPurchase,
+  startBillingPurchase,
+} from "../../payments/purchase";
 import { readBillingView } from "../../views/billing-view";
 
 /**
- * Settings › Billing (Plan 95 step 6). The owner and an admin read the
- * billing state (`billing.account.read`). Only the owner opens Stripe
- * Checkout or the Stripe Customer Portal (`billing.account.manage`).
+ * Settings › Billing (BIL-01). The owner and an admin read the billing state
+ * (`billing.account.read`). Only the owner buys a plan and opens the Stripe
+ * Customer Portal. An admin buys credits with the right
+ * `billing.account.manage`, which the owner gives on the Access page.
  */
 export type BillingRoute = Readonly<{
   kind: "billing";
   organisationIdRaw: string;
-  operation: "view" | "checkout" | "portal";
+  operation: "view" | "checkout" | "portal" | "purchase";
 }>;
 
 const BILLING_PATH =
-  /^\/v1\/control\/organisations\/([^/]+)\/billing(?:\/(checkout|portal))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/billing(?:\/(checkout|portal|purchase))?$/u;
 
 /** A Portal address, which Stripe returns the owner to. */
 const RETURN_PATH = /^\/portal\/[A-Za-z0-9/_?=&.-]{0,500}$/u;
@@ -37,7 +43,11 @@ export function matchBillingRoute(pathname: string): BillingRoute | null {
       kind: "billing",
       organisationIdRaw: decodeURIComponent(match[1]),
       operation:
-        match[2] === "checkout" || match[2] === "portal" ? match[2] : "view",
+        match[2] === "checkout" ||
+        match[2] === "portal" ||
+        match[2] === "purchase"
+          ? match[2]
+          : "view",
     };
   } catch {
     return null;
@@ -64,6 +74,7 @@ export async function handleBillingRoute(
       const view = await readBillingView({
         env,
         scope: authorized.executionScope,
+        reader: authorized,
         now: Date.now(),
       });
       return view.ok
@@ -74,12 +85,13 @@ export async function handleBillingRoute(
     }
   }
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  // The role check hides the route from a member who is not the owner.
+  // The role check hides the route from a member who may not use it. Credits
+  // are also for an admin with the right, so that check comes with the body.
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
-    "owner",
+    route.operation === "purchase" ? "admin" : "owner",
     true,
   );
   if (!authorized.ok) return authorized.response;
@@ -87,6 +99,14 @@ export async function handleBillingRoute(
   const returnPath = body?.returnPath;
   if (typeof returnPath !== "string" || !RETURN_PATH.test(returnPath))
     return controlError("billing_request_invalid", 422);
+  const purchase =
+    route.operation === "purchase"
+      ? parseBillingPurchase(body?.purchase)
+      : null;
+  if (route.operation === "purchase" && purchase === null)
+    return controlError("billing_request_invalid", 422);
+  if (purchase !== null && !(await memberMayBuy(authorized, purchase)))
+    return controlError("not_found", 404);
   const origin = env.PANTRY_PUBLIC_ORIGIN.replace(/\/$/u, "");
   if (!origin.startsWith("https://"))
     return controlError("public_origin_missing", 503);
@@ -99,9 +119,16 @@ export async function handleBillingRoute(
   };
   try {
     const opened =
-      route.operation === "checkout"
-        ? await startBillingPaymentSetup(input)
-        : await openBillingPaymentPortal(input);
+      purchase !== null
+        ? await startBillingPurchase({
+            ...input,
+            scope: authorized.executionScope,
+            userId: authorized.membership.userId,
+            purchase,
+          })
+        : route.operation === "checkout"
+          ? await startBillingPaymentSetup(input)
+          : await openBillingPaymentPortal(input);
     return opened.ok
       ? controlJson({ ok: true, url: opened.value.url })
       : controlError(opened.error.code, setupErrorStatus(opened.error));
@@ -116,6 +143,8 @@ function setupErrorStatus(error: BillingSetupError): number {
       return 404;
     case "billing_closed":
     case "billing_payment_already_set_up":
+    case "billing_plan_active":
+    case "billing_currency_fixed":
     case "billing_account_missing":
       return 409;
     case "billing_provider_refused":

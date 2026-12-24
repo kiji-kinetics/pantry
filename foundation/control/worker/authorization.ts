@@ -1,3 +1,5 @@
+import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
+import type { ActiveCapabilityId } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
   OrganisationAdmissionAction,
   RequestAuthority,
@@ -72,6 +74,21 @@ export async function memberControlAuthority(
     membershipRevision,
     role: authorized.membership.role,
   }).requestAuthority;
+}
+
+/** True when the Access page gives this member the capability now. */
+export async function memberHasCapability(
+  member: Parameters<typeof memberControlAuthority>[0],
+  capabilityId: ActiveCapabilityId,
+): Promise<boolean> {
+  const requestAuthority = await memberControlAuthority(member);
+  if (requestAuthority === null) return false;
+  const granted = await currentGrantedCapabilityIds({
+    db: member.executionScope.database,
+    organisationId: member.organisationId,
+    requestAuthority,
+  });
+  return granted.ok && granted.value.has(capabilityId);
 }
 
 /**

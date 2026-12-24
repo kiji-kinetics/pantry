@@ -17,6 +17,7 @@ import {
   type SettingsFact,
 } from "@kiji-kinetics/ui/settings-card";
 import { useLatestRead } from "@kiji-kinetics/ui/use-latest-read";
+import { billingDay } from "./day";
 import { ReadState } from "./read-state";
 import { readAiBalance } from "./api";
 
@@ -34,6 +35,21 @@ const MESSAGES = defineMessages({
     usedUp: "Used up. Kiji AI has stopped.",
     usedUpNote:
       "The rest of Pantry continues. New mail and messages wait in the Inbox. To get answers again, connect your own ChatGPT, Claude or Gemini account.",
+    usedUpNoteSales:
+      "The rest of Pantry continues. New mail and messages wait in the Inbox. To get answers again, choose a plan, buy credits, or connect your own ChatGPT, Claude or Gemini account.",
+    amount: {
+      trial: (left: string, day: string | null) =>
+        day === null ? `Trial: ${left}.` : `Trial: ${left} until ${day}.`,
+      plan: (left: string, day: string | null) =>
+        day === null ? `Plan: ${left}.` : `Plan: ${left} until ${day}.`,
+      credits: (left: string, day: string | null) =>
+        day === null ? `Credits: ${left}.` : `Credits: ${left} until ${day}.`,
+    } satisfies Readonly<
+      Record<
+        AiBalance["amounts"][number]["kind"],
+        (left: string, day: string | null) => string
+      >
+    >,
     connect: "Open AI account",
     problem: "Problem",
     todayUsedUp: "Kiji AI has stopped",
@@ -55,6 +71,18 @@ const MESSAGES = defineMessages({
     usedUp: "残高がなくなり、Kiji AI は停止しています。",
     usedUpNote:
       "Pantry のほかの機能は使えます。新しいメールとメッセージは受信トレイに残ります。もう一度回答を受け取るには、自社の ChatGPT、Claude、Gemini のアカウントを接続してください。",
+    usedUpNoteSales:
+      "Pantry のほかの機能は使えます。新しいメールとメッセージは受信トレイに残ります。もう一度回答を受け取るには、プランを選択するか、クレジットを購入するか、自社の ChatGPT、Claude、Gemini のアカウントを接続してください。",
+    amount: {
+      trial: (left, day) =>
+        day === null ? `お試し：${left}。` : `お試し：${left}（${day}まで）。`,
+      plan: (left, day) =>
+        day === null ? `プラン：${left}。` : `プラン：${left}（${day}まで）。`,
+      credits: (left, day) =>
+        day === null
+          ? `クレジット：${left}。`
+          : `クレジット：${left}（${day}まで）。`,
+    },
     connect: "AIアカウントを開く",
     problem: "問題",
     todayUsedUp: "Kiji AI が停止しています",
@@ -78,7 +106,12 @@ function useAiBalance(organisationId: string) {
 
 /** What the shop has left for Kiji AI, and what happens at the end of it (BIL-01). */
 export function AiBalanceCard(
-  props: Readonly<{ organisationId: string; aiAccountHref: string }>,
+  props: Readonly<{
+    organisationId: string;
+    aiAccountHref: string;
+    /** True when the shop can buy a plan and credits. */
+    sells: boolean;
+  }>,
 ): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const { read, retry } = useAiBalance(props.organisationId);
@@ -88,9 +121,7 @@ export function AiBalanceCard(
         {read.kind === "ready" ? (
           <SettingsFacts
             label={messages.title}
-            rows={[
-              balanceFact(messages, read.value.balance, props.aiAccountHref),
-            ]}
+            rows={[balanceFact(messages, read.value.balance, props)]}
           />
         ) : (
           <ReadState
@@ -108,7 +139,7 @@ export function AiBalanceCard(
 function balanceFact(
   messages: BalanceMessages,
   balance: AiBalance | null,
-  aiAccountHref: string,
+  { aiAccountHref, sells }: Readonly<{ aiAccountHref: string; sells: boolean }>,
 ): SettingsFact {
   const label = messages.balance;
   if (balance === null)
@@ -117,7 +148,7 @@ function balanceFact(
     return {
       label,
       value: <span className="pantry-settings-problem">{messages.usedUp}</span>,
-      note: messages.usedUpNote,
+      note: sells ? messages.usedUpNoteSales : messages.usedUpNote,
       action: <ButtonLink to={aiAccountHref}>{messages.connect}</ButtonLink>,
     };
   return {
@@ -131,7 +162,21 @@ function balanceFact(
         {amountLeft(messages, balance)}
       </SettingsAmount>
     ),
-    note: messages.leftNote,
+    note: (
+      <>
+        {balance.amounts.map((amount, at) => (
+          <React.Fragment key={at}>
+            {messages.amount[amount.kind](
+              formatMoneyMinor(amount.leftMinor, balance.currency),
+              amount.endsAt === null
+                ? null
+                : billingDay(Date.parse(amount.endsAt)),
+            )}{" "}
+          </React.Fragment>
+        ))}
+        {messages.leftNote}
+      </>
+    ),
   };
 }
 

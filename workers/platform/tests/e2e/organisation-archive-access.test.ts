@@ -6,6 +6,7 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
+import { lifecycleCommand } from "./organisation-fixture";
 import {
   ORGANISATION_ID,
   ROOT_TS,
@@ -44,7 +45,7 @@ async function archiveJourney(context: TestContext): Promise<void> {
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
   expect(model.requests).toBe(1);
 
-  const archived = await lifecycleCommand(ownerSession, "archive");
+  const archived = await lifecycleCommand(ORGANISATION_ID, ownerSession, "archive");
   expect(archived.status, await archived.clone().text()).toBe(200);
 
   // Denied: a mention during the archive starts no turn.
@@ -57,7 +58,7 @@ async function archiveJourney(context: TestContext): Promise<void> {
   expect(archivedRead.text).toContain('"archived"');
 
   // The owner restores it, and reads it again.
-  const restored = await lifecycleCommand(ownerSession, "restore");
+  const restored = await lifecycleCommand(ORGANISATION_ID, ownerSession, "restore");
   expect(restored.status, await restored.clone().text()).toBe(200);
   const restoredRead = await readOrganisation(ownerSession);
   expect(restoredRead.status).toBe(200);
@@ -108,26 +109,6 @@ async function mention(
         ? body.durableMode
         : null,
   };
-}
-
-async function lifecycleCommand(
-  owner: IssuedControlSession,
-  command: "archive" | "restore",
-): Promise<Response> {
-  const version = await fixtureDatabase()
-    .prepare(
-      "SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(ORGANISATION_ID)
-    .first<number>("configuration_version");
-  if (version === null) throw new Error("Missing configuration version");
-  const headers = commerceHeaders(owner);
-  headers.set("idempotency-key", `archive-access-${command}`);
-  headers.set("x-pantry-configuration-version", String(version));
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/${command}`,
-    { method: "POST", headers, body: "{}" },
-  );
 }
 
 async function readOrganisation(

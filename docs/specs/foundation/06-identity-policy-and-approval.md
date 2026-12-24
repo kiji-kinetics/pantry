@@ -431,11 +431,9 @@ The boundaries:
 
 ## Open work
 
-- **Billing (Plan 95 step 6).** The plan catalogue, `organisation_billing_account`,
-  Stripe Checkout, the billing webhook, the capabilities `billing.account.read` and
-  `billing.account.manage` and the agent read tool `billing_account_read` are built
-  (ORG-02). Paid use of Jev stays closed on every deployment until the Kiji Stripe
-  account exists. The plan is always `beta`.
+- **Billing (Plan 95 step 6).** Plans, credits, paid Jev use and the capabilities
+  `billing.account.read` and `billing.account.manage` are built (BIL-01). Billing stays
+  closed on every deployment until the Kiji Stripe account exists.
 - **Other ceremonies.** `webauthn_step_up` parses, but no route makes it. Refactor 19
   removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.

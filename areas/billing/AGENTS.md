@@ -16,15 +16,18 @@ particular to this area.
 
 Each part has one job. Keep a change inside one part:
 
-- `server/account/` connects an Organisation to its Stripe customer. It knows no price.
+- `server/account/` has the Stripe customer of an Organisation and the plan that it pays. It
+  knows no price.
 - `server/payments/` is the only code that talks to Stripe, with the request in
-  `contract/server/stripe-account.ts`. It knows no product and no use.
+  `contract/server/stripe-account.ts`. `purchase.ts` opens a payment page, and `stripe-event.ts`
+  sends each event to Jev, to `plan-payment.ts` or to the credits (`purchase-event.ts`).
 - `server/prices/` has what each model costs Kiji and what a shop pays for it. A new model of
-  Kiji AI needs a line there first. It knows no Organisation.
+  Kiji AI needs a line there first. `products.ts` has the plans and the credits: change a price
+  there, and then run `scripts/stripe-billing/set-up.mjs`. It knows no Organisation.
 - `server/meter/` stores the use of Kiji AI in the Organisation Actor, and takes each charge
   from the wallet in the same transaction.
-- `server/wallet/` has the balance, the trial and the notices. It knows no model and no plan:
-  a caller adds an amount or takes one.
+- `server/wallet/` has the balance, the trial and the notices. It knows no model and no
+  Stripe: a caller adds an amount or takes one.
 - `server/reads/` gives the use and the balance to the page and the agent.
 - `server/views/` only reads. The page and the agent share one view.
 - A product that billing charges for gives a port, as Jev does in
@@ -40,8 +43,9 @@ What a plan permits is in `foundation/tenancy/plans.ts`. What it costs belongs t
 - Our cost is for us. Give a shop its charge, and never the cost of a model.
 - An open wallet decides if Kiji AI stops, and not the name of the plan. Open no wallet in
   production before a shop can buy credits.
+- Give a shop only what a paid event of Stripe says, and never what a page or a request says.
 - A count can come again. Take a charge only in the transaction that stores its count.
 - A member sees their own use. The owner and an admin see the shop, and no name of a Project
   that they may not open.
-- Only the owner starts a payment. An agent reads the billing state and changes nothing.
+- Only the owner chooses a plan and changes the card. An admin with the right buys credits. An agent reads the billing state and changes nothing.
 - A test uses a stand-in Stripe that only records and answers. No test calls Stripe.

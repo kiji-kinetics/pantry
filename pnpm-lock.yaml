@@ -352,6 +352,9 @@ importers:
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../../packages/std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../../foundation/tenancy
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20260707.1
