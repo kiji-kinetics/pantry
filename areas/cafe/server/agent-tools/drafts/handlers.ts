@@ -63,6 +63,10 @@ export async function readMenuDraftForEmbeddedHarness(
   await requireSessionExecution(execution, lease);
   const result = await organisation.readMenuDraft({ organisationId });
   if (!result.ok) {
+    if (result.error.code === "not_started")
+      throw new MenuDraftRequestError(
+        "There is no menu draft: nobody opened the Menu Designer yet. This is not an outage. menu_publication_read gives the menu that guests see now, with its items and prices.",
+      );
     throw new Error(`Menu draft unavailable: ${result.error.code}`);
   }
   await requireLiveMenuDraftAuthority(execution, storage, lease);
