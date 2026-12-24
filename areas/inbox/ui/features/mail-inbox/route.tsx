@@ -58,7 +58,12 @@ import { InboxAgentSheet } from "./agent-sheet";
 import { WhatsAppConversation } from "./whatsapp-conversation";
 import { PermissionRequiredPrompt } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { Select } from "@kiji-kinetics/ui/select";
-import { Button, ButtonLink, EmptyState } from "@kiji-kinetics/ui/index";
+import {
+  Button,
+  ButtonLink,
+  DotCloud,
+  EmptyState,
+} from "@kiji-kinetics/ui/index";
 import {
   formatWaited,
   handledMailDrafts,
@@ -1600,6 +1605,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
             <MailConsoleDock shared={caseOpen && !jevOpen} />
             {drawerOpen ? null : (
               <div className="mail-column-empty">
+                <DotCloud placement="panel" strength={0.5} />
                 <Mails size={28} aria-hidden="true" />
                 <p>
                   {this.state.whatsapp.kind === "read"

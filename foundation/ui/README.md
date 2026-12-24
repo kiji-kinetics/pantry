@@ -384,6 +384,17 @@ the Integrations area does this for "Remove this Slack workspace…").
 />
 ```
 
+### Dot clouds
+
+`DotCloud` (`dot-cloud.tsx` + `dot-cloud.css`) draws the dot texture of the
+theme (`--pantry-texture`) behind the content of its positioned parent. The
+parent sets `position` and `isolation: isolate`. The dots stay on their grid,
+and a slow wave darkens them in turn. Reduced motion holds the wave still. Only
+Paper has a texture. Use it on a page or a panel that has nothing to show: the
+sign-in page, the full-page error, the not-found page, a new chat and the Inbox
+with no open conversation. Do not put it behind data. `strength` makes it
+fainter.
+
 ### Grain fields
 
 `GrainField` (`grain-field.tsx` + `grain-field.css`) is a moving, grainy
