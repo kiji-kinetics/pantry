@@ -12,18 +12,7 @@ import { parseBooksMonthCloseView } from "@kiji-kinetics/area-books-contract/ui/
 import type { LedgerDocument } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { previousMonth } from "./books-pack-support";
-import {
-  addReceipt,
-  books,
-  booksDate,
-  draftOf,
-  entryId,
-  month,
-  photo,
-} from "./books-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
-import { controlBase, send } from "./device-fleet-support";
+import { books, month } from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -36,10 +25,13 @@ import {
   readOnPage,
   rowsOf,
 } from "./read-journey-support";
-
-const MILL = "takanashi-mill";
-const DAIRY = "corner-dairy";
-const T_NUMBER = "T1234567890123";
+import {
+  booksMonths,
+  DAIRY,
+  MILL,
+  openBooks,
+  T_NUMBER,
+} from "./read-shops/books";
 
 it(
   "answers what the shop owes, why a month does not close and what the tax office gets, to administrators only",
@@ -50,11 +42,7 @@ it(
     const staff = await joinMember(organisationId, "reads-books", "operator");
     await openReadShop(owner);
 
-    // The books of a company, whose business year starts with the month
-    // before last.
-    const today = booksDate();
-    const ended = previousMonth(today.slice(0, 7));
-    const year = previousMonth(ended);
+    const { ended, year } = booksMonths();
     // Before the setup there are no books, and the read says so.
     const agent = new ReadAgent();
     agent.listen();
@@ -64,52 +52,7 @@ it(
       input: { month: ended },
     });
     expect(none.text).toContain("The shop has no books yet.");
-    const setUp = await books(fixture, owner, "POST", "/setup", {
-      form: "company",
-      businessYearStartMonth: Number(year.slice(5)),
-      firstMonth: year,
-      taxMethod: "standard",
-      openingMemo: "Opening balances",
-      openingLines: [
-        { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
-        { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
-      ],
-    });
-    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-
-    // Two suppliers. The mill has a T-number and sells an ingredient that is
-    // in stock with no bill. Of the three bills, the shop pays the first.
-    const ingredient = await openSuppliers(owner, fixture.paths.organisation);
-    const paidBill = await bill(owner, MILL, `${year}-20`, 12_000);
-    await bill(owner, MILL, `${ended}-05`, 43_200);
-    await bill(owner, DAIRY, `${ended}-12`, 8_640);
-    const paid = await books(
-      fixture,
-      owner,
-      "POST",
-      "/bills/pay",
-      {
-        bookDate: `${ended}-10`,
-        subAccountCode: `supplier-${MILL}`,
-        bills: [{ entryId: paidBill, lineNo: 2 }],
-        paidFrom: { kind: "bank" },
-        fee: 0,
-      },
-      crypto.randomUUID(),
-    );
-    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-    // A small photo of a receipt waits in the month that ended.
-    const added = await addReceipt(
-      fixture,
-      admin,
-      photo(900, 700, 7),
-      `${ended}-15`,
-      "drawer",
-    );
-    expect(added.status, JSON.stringify(added.body)).toBe(200);
-    const [documentId] = draftOf(added.body).documentIds;
-    if (documentId === undefined)
-      throw new Error("The receipt has no document");
+    const { ingredient, documentId } = await openBooks(fixture);
     const before = await booksState(fixture, admin, [year, ended]);
 
     // 1. What the shop owes, with the deliveries that wait for a bill.
@@ -375,98 +318,4 @@ async function factRows(organisationId: Member["organisationId"]) {
     .bind(organisationId)
     .first<{ rows: number }>();
   return row?.rows;
-}
-
-/** A bill on account with no file. The answer is the id of its entry. */
-async function bill(
-  owner: Member,
-  supplierId: string,
-  bookDate: string,
-  amount: number,
-): Promise<string> {
-  const posted = await books(
-    owner,
-    owner,
-    "POST",
-    "/bills",
-    {
-      bookDate,
-      supplierId,
-      memo: "Ingredients",
-      lines: [
-        {
-          accountCode: "purchases",
-          taxCategory: "purchase_8_reduced",
-          amount,
-        },
-      ],
-    },
-    crypto.randomUUID(),
-  );
-  expect(posted.status, JSON.stringify(posted.body)).toBe(200);
-  return entryId(posted.body);
-}
-
-/**
- * The mill and the dairy, and the pack terms of an ingredient in stock that
- * name the mill. The answer is the name of the ingredient.
- */
-async function openSuppliers(
-  owner: Member,
-  organisationPath: string,
-): Promise<string> {
-  const commerce = async (path: string, body: object): Promise<void> => {
-    const answer = await send(
-      `${controlBase(owner.organisationId)}/commerce/${path}`,
-      owner.session,
-      "POST",
-      body,
-    );
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-  };
-  const before = await readPortalCosts(owner, organisationPath);
-  const ingredient = before.items.find(
-    ({ id, category }) =>
-      category === "ingredient" &&
-      before.lots?.some(({ inventoryItemId }) => inventoryItemId === id),
-  );
-  if (ingredient === undefined) throw new Error("No ingredient has a lot");
-  await commerce("purchasing/activate", {});
-  for (const [supplierId, displayName] of [
-    [MILL, "Takanashi Mill"],
-    [DAIRY, "Corner Dairy"],
-  ] as const)
-    await commerce("suppliers", {
-      supplierId,
-      displayName,
-      legalName: `${displayName} KK`,
-      countryCode: "JP",
-      contactName: null,
-      email: null,
-      phone: null,
-      leadTimeDays: 2,
-      minimumOrderQuantity: null,
-      minimumOrderUnit: null,
-      purchasingNotes: null,
-      inventoryItemIds: [ingredient.id],
-    });
-  await commerce(`suppliers/${MILL}/invoice-registration-number`, {
-    invoiceRegistrationNumber: T_NUMBER,
-  });
-  const costs = await readPortalCosts(owner, organisationPath);
-  const terms = await fetchCosts(owner, organisationPath, "POST", {
-    merchantRevision: costs.merchantRevision,
-    requestedAt: new Date().toISOString(),
-    inventoryItemId: ingredient.id,
-    expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
-    currency: "JPY",
-    packQuantity: 1_000,
-    packUnit: ingredient.baseUnit,
-    packPriceMinor: 1_200,
-    supplierId: MILL,
-    bulkTier: null,
-    notes: null,
-  });
-  expect(terms.status, await terms.clone().text()).toBe(200);
-  return ingredient.name;
 }

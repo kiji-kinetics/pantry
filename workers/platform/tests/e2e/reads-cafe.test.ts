@@ -17,6 +17,7 @@ import { parseCounterSaleReceipt } from "@kiji-kinetics/control-api";
 import { parseOperationsEnvelope } from "@kiji-kinetics/control-api/portal/terminals";
 import { isRecord } from "@kiji-kinetics/std";
 import { listOrganisationActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { openCounterPrinter } from "./counter-printer-support";
@@ -45,6 +46,7 @@ import {
   pairScreen,
   publishBoard,
 } from "./menu-board-journey-support";
+import { grantToRoles } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import {
   openReadShop,
@@ -287,6 +289,20 @@ it(
           draft: { state: "none", adds: [], removes: [] },
         },
       });
+
+    // The agent that looks for a draft hears that there is none, and which
+    // tool gives the menu that guests see.
+    await grantToRoles(
+      owner,
+      [CAPABILITY_KEYS.commerceMenuDraftRead],
+      ["owner", "admin"],
+    );
+    const noDraft = await agent.ask(fixture, admin, {
+      question: "What is in our menu draft?",
+      tool: "menu_draft_read",
+    });
+    expect(noDraft.text).toContain("There is no menu draft");
+    expect(noDraft.text).toContain("menu_publication_read");
 
     // 2. In the draft, the cookie stays, a ginger tea is new, and the taro tea
     //    is gone. The answer says what a publication changes, and guests

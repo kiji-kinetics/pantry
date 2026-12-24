@@ -683,6 +683,9 @@ page answers: one in English, one in Japanese, and one about a record. The answe
 in 95 of 100 cases. An answer "I do not see that" for something that the page shows is a fault, and the
 target for it is zero.
 
+The journey `e2e/chat-page-questions-live` asks them with the real model and checks both numbers. The facts
+of each answer come from the seed of the shop. A new page does not compile there without its questions.
+
 ## 10. How a feature stays agentic
 
 - **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat

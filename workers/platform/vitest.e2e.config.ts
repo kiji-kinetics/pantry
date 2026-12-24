@@ -239,6 +239,7 @@ async function cloudflareOptions() {
         TEST_MIGRATIONS: migrations,
         TEST_REGIONAL_MIGRATIONS: regionalMigrations,
         TEST_PRODUCTION_CRONS: productionCrons(),
+        TEST_PAGE_QUESTIONS: process.env.PANTRY_PAGE_QUESTIONS ?? "",
         PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({
           kind: "affinity",
           placementCellId: "regional-wnam",

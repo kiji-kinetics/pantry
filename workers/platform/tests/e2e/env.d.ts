@@ -9,6 +9,8 @@ declare global {
       TEST_REGIONAL_MIGRATIONS: D1Migration[];
       /** The cron triggers of the production Worker. */
       TEST_PRODUCTION_CRONS: string[];
+      /** The questions of a smaller run of `chat-page-questions-live`. */
+      TEST_PAGE_QUESTIONS: string;
       VAULT_ROOT_V1: SecretsStoreSecret;
       VAULT_ROOT_V2: SecretsStoreSecret;
       /** `tests/shop-gateway-adapters.ts`: the real gateway's device adapters. */
