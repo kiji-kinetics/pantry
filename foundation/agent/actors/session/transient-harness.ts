@@ -1,3 +1,4 @@
+import type { AiWork } from "@kiji-kinetics/control-api/portal/ai-use";
 import {
   createTransientGoalExecution,
   type GoalUsageContext,
@@ -63,7 +64,7 @@ export async function runTransientHarness(
   context: GoalUsageContext,
   identity: SessionIdentity,
   contract: SessionContract,
-  input: TransientHarnessTurnInput,
+  input: TransientHarnessTurnInput & Readonly<{ work: AiWork }>,
   toolHost: HarnessToolHost,
   toolRules: EmbeddedHarnessConstructionInput["toolRules"],
   reauthorize: () => Promise<Result<null, Readonly<{ code: string }>>>,
@@ -92,6 +93,12 @@ export async function runTransientHarness(
     scope: execution.scope,
     sessionId: parsedSessionId.value,
     modelRoute: contract.modelRoute,
+    source: {
+      turnId: input.turnId,
+      caseId: input.caseId,
+      authority: input.requestAuthority,
+      work: input.work,
+    },
   });
   // No model route lease means no provider request was made.
   if (!lease.ok)
@@ -230,6 +237,7 @@ export async function runTransientRead(
   input: TransientHarnessTurnInput &
     Readonly<{
       modelRouteDigest: string;
+      work: AiWork;
       /** What the turn reads, for the digest of its empty tool catalogue. */
       readKind: string;
     }>,

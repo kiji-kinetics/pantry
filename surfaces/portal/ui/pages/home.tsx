@@ -177,6 +177,7 @@ export type TodayBlocks = Readonly<{
   bake: React.ReactNode;
   order: React.ReactNode;
   pack: React.ReactNode;
+  aiBalance: React.ReactNode;
   sales: React.ReactNode;
   counter: React.ReactNode;
   stock: React.ReactNode;
@@ -574,6 +575,7 @@ function HomeReady(props: {
             rows: problems.filter((row) => !isApproval(row)),
           }}
         />
+        {blocks.aiBalance}
       </WorkList>
       <div className="today-board">
         {blocks.sales}

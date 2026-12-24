@@ -3,6 +3,8 @@ import { assertNever } from "@kiji-kinetics/std";
 import type { DirectCaseCommandError } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import type { RequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { stoppedByPlatformBalance } from "@kiji-kinetics/agent/models/platform-model-use";
+import { AI_BALANCE_USED_UP } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
 // A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
@@ -44,9 +46,7 @@ export function traceConversationFailure(
   });
 }
 
-function conversationGenerationError(
-  error: DirectCaseCommandError,
-): string {
+function conversationGenerationError(error: DirectCaseCommandError): string {
   if (error.kind === "budget_exhausted") {
     const { exhaustion, budget } = error;
     switch (exhaustion.dimension) {
@@ -81,12 +81,19 @@ function conversationGenerationError(
         return assertNever(exhaustion.dimension);
     }
   }
+  if (stoppedByPlatformBalance(error.code)) return chatText(AI_BALANCE_USED_UP);
   switch (error.code) {
     case "session_turn:budget_exhausted":
-      return chatText("This session reached an AI budget limit. The older result does not identify which limit. An owner or admin can review AI budgets in Access before retrying.");
+      return chatText(
+        "This session reached an AI budget limit. The older result does not identify which limit. An owner or admin can review AI budgets in Access before retrying.",
+      );
     case "case_waiting_for_approval":
-      return chatText("This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.");
+      return chatText(
+        "This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.",
+      );
     default:
-      return chatText("The selected AI could not finish this response. Check its connection and budget, then retry.");
+      return chatText(
+        "The selected AI could not finish this response. Check its connection and budget, then retry.",
+      );
   }
 }

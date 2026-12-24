@@ -29,6 +29,7 @@ import {
   pageViewCommandExecutor,
 } from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/turn-services";
 import { stageConfigurationDraft } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/configuration-draft";
+import { billingToolServices } from "@kiji-kinetics/area-billing/server/agent-tools/billing/turn-services";
 import { organisationToolServices } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/turn-services";
 import { TOOL_REGISTRY, toolPermission, type ToolServices } from "./registry";
 import { slackThreadSideCase } from "@kiji-kinetics/surface-slack/server/side-cases";
@@ -114,6 +115,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       roster: rosterToolServices(turn),
       books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),
+      billing: billingToolServices(turn),
       menu: {
         ...menuToolServices(turn),
         proposeMenuPrice: commerce.proposeMenuPrice,

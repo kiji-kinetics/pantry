@@ -318,16 +318,23 @@ function soldOut(): unknown {
   return {
     ok: true,
     items: [
-      { variantId: "variant_latte", title: "Café latte", soldOutUntil: null },
+      {
+        variantId: "variant_latte",
+        title: "Café latte",
+        soldOutUntil: null,
+        outOfStock: false,
+      },
       {
         variantId: "variant_matcha",
         title: "Matcha latte",
         soldOutUntil: null,
+        outOfStock: true,
       },
       {
         variantId: "variant_hojicha",
         title: "Hojicha latte",
         soldOutUntil: new Date(NOW + 6 * 3_600_000).toISOString(),
+        outOfStock: false,
       },
     ],
   };

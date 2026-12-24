@@ -21,10 +21,7 @@ import {
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { PolicyJevPort } from "@kiji-kinetics/agent/actors/organisation/organisation-policy";
-import {
-  JEV_RELATED_CASES_LIMITS,
-  jevAllowanceView,
-} from "./limits";
+import { JEV_RELATED_CASES_LIMITS, jevAllowanceView } from "./limits";
 import {
   disableJevMailClassification,
   enableJevMailClassification,
@@ -41,7 +38,7 @@ import {
   writeJevPaymentAccount,
   type JevPaymentAccount,
 } from "./paid-use";
-import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
   readJevScreenRelevance,
   writeJevScreenRelevance,
@@ -190,8 +187,7 @@ export async function manageJevPaidUseForOrganisation(
     if (stripeBillingConfig(host.env) === null)
       return { ok: false, error: { code: "jev_paid_use_closed" } };
     if (
-      readJevPaymentAccount(sql, scope.organisationId).paymentState !==
-      "active"
+      readJevPaymentAccount(sql, scope.organisationId).paymentState !== "active"
     )
       return { ok: false, error: { code: "jev_payment_setup_required" } };
   }

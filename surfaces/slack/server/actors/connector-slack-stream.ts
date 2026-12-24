@@ -48,6 +48,7 @@ import { heldNoticeOfDecision } from "../held-output-notice";
 import { permissionDecisionRequestId } from "../permission-request-notice";
 import { applyAgentMessageAssemblyEvent } from "@kiji-kinetics/agent/actors/agent-message-assembly";
 import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
+import { PLATFORM_MODEL_BALANCE_USED_UP } from "@kiji-kinetics/agent/models/platform-model-use";
 import {
   parseSessionTurnStreamRecord,
   type SessionTurnStreamRecord,
@@ -59,7 +60,11 @@ import type {
   ConnectorCaseTurnStreamInput,
   ConnectorCaseTurnStreamResult,
 } from "@kiji-kinetics/conversation/actors/case-turn-stream";
-import type { StrictUnion, Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import type {
+  StrictUnion,
+  Variant,
+  VariantBy,
+} from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   isNonBlankString,
@@ -205,7 +210,8 @@ const CLOSE_NOTICES: Readonly<Record<LiveCloseReason, string | null>> = {
   stopped: null,
   ended: null,
   held: "\n\n_Pantry held the rest of this answer._",
-  withheld: "\n\n_Pantry cannot share the rest of this answer in this channel._",
+  withheld:
+    "\n\n_Pantry cannot share the rest of this answer in this channel._",
   // The final delivery decides whether the full answer follows.
   uncertain: "\n\n_Pantry could not finish this answer here._",
 };
@@ -1583,9 +1589,12 @@ async function failActiveStream(
   // A failed turn stops its open answer before the failure text follows it.
   const stopped = await closeLive(run, state.progress, "stopped");
   if (!stopped.ok) return stopped;
-  // A budget stop gets its own notice with the budget link from the Case
-  // processing, not the generic failure text.
-  if (reason === "budget_exhausted") {
+  // A stop at a budget or at the balance of Kiji AI gets its own notice with
+  // its link from the Case processing, not the generic failure text.
+  if (
+    reason === "budget_exhausted" ||
+    reason === PLATFORM_MODEL_BALANCE_USED_UP
+  ) {
     persistStreamState(
       sql,
       input.streamId,

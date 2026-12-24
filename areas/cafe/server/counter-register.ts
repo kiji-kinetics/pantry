@@ -25,7 +25,6 @@ import type {
   CounterRegisterTerminal,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
-import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 // prettier-ignore
@@ -39,6 +38,7 @@ import {
   cafeVariantPhotos,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { presentOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { stockCovers } from "@kiji-kinetics/area-cafe-contract/server/stock-covers";
 import type {
   CounterRegisterDeps,
   CounterRegisterResult,
@@ -962,40 +962,6 @@ function resolveRegisterLocationId(
 }
 
 type ProductPhotoMap = ReturnType<typeof cafeProductPhotos>;
-
-/**
- * A product with counted stock (a direct plan) is on sale while the usable
- * count of each of its items covers one piece, as the engine's menu checks it.
- * Without this the key of a tray that ran out stays on sale, and the sale
- * fails only at checkout. A recipe product counts no stock here.
- */
-function stockCovers(
-  catalog: CommerceMerchantCatalogV1,
-  variantId: string,
-  locationId: string,
-): boolean {
-  const plan = selectInventoryConsumptionPlan(
-    catalog.consumptionPlans,
-    variantId,
-    locationId,
-  );
-  if (plan?.mode.kind !== "direct") return true;
-  return plan.mode.components.every((component) => {
-    const position = catalog.resources.inventoryPositions.find(
-      (candidate) =>
-        candidate.inventoryItemId === component.inventoryItemId &&
-        candidate.locationId === locationId,
-    );
-    if (position?.balance.kind !== "accounted") return false;
-    const usable =
-      catalog.usable.find((entry) => entry.positionId === position.id)
-        ?.quantity ?? position.balance.available;
-    return (
-      usable.amount * 10 ** component.quantity.scale >=
-      component.quantity.amount * 10 ** usable.scale
-    );
-  });
-}
 
 function buildRegisterMenu(
   catalog: RegisterCatalog,

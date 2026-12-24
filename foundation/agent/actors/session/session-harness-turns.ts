@@ -17,7 +17,10 @@ import {
   writeHarnessTurnContinuation,
   finishHarnessTurnContinuation,
 } from "../agent-session-continuation";
-import type { AgentSessionLifecycle, HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type {
+  AgentSessionLifecycle,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   parseSessionId,
@@ -141,6 +144,7 @@ import {
   turnToolSelection,
 } from "./harness-source";
 import { projectWorkingHistory, requirePiHarnessLease } from "./model-context";
+import { workOfAuthority } from "../../models/platform-model-use";
 import { createEmbeddedHarnessModelRouteLease } from "./model-route";
 import {
   acceptCanonicalRunModelUsage,
@@ -714,6 +718,12 @@ export class SessionHarnessTurns {
           scope: input.execution.scope,
           sessionId,
           modelRoute,
+          source: {
+            turnId: input.lease.turn.turnId,
+            caseId: String(assignment.caseId),
+            authority: input.lease.requestAuthority,
+            work: workOfAuthority(input.lease.requestAuthority),
+          },
         }),
       ),
       input.goalExecution === null
@@ -2104,7 +2114,8 @@ function sessionOnRunnableRoute(
 > {
   const contract = lifecycle.state.contract;
   const pinned = selectEmbeddedHarnessAdapterForModelRoute(contract.modelRoute);
-  if (pinned.ok) return { ok: true, value: { lifecycle, adapter: pinned.value } };
+  if (pinned.ok)
+    return { ok: true, value: { lifecycle, adapter: pinned.value } };
   if (
     pinned.error.code !== "embedded_harness_model_unsupported" ||
     currentModelRoute === undefined

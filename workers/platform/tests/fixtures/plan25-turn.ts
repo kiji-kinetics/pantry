@@ -1,3 +1,4 @@
+import type { ModelUseSource } from "@kiji-kinetics/agent/models/platform-model-use";
 import { createHash } from "node:crypto";
 import type {
   AcceptedInputRef,
@@ -76,6 +77,14 @@ export const TEST_HARNESS_LEASE_AUTHORITY: Pick<
 > = {
   requestAuthority: fixtureHarnessRequestAuthority(),
   authorityPartitionDigest: TEST_AUTHORITY_PARTITION_DIGEST,
+};
+
+/** Whose run it is, for a test that needs a model key and no use of it. */
+export const TEST_MODEL_USE_SOURCE: ModelUseSource = {
+  turnId: "turn_fixture",
+  caseId: "case_fixture",
+  authority: TEST_HARNESS_LEASE_AUTHORITY.requestAuthority,
+  work: "slack",
 };
 
 function fixtureHarnessRequestAuthority(): Variant<

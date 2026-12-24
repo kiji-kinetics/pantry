@@ -3,3 +3,4 @@
  * Portal shapes are in `portal/`.
  */
 export * from "./menu-boards.ts";
+export * from "./menu-board-screenshot.ts";

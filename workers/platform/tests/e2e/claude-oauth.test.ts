@@ -1,3 +1,4 @@
+import { TEST_MODEL_USE_SOURCE } from "../fixtures/plan25-turn";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
@@ -151,6 +152,7 @@ async function claudeOAuthJourney({ task }: TestContext): Promise<void> {
     scope,
     sessionId: sessionId.value,
     modelRoute: route.value,
+    source: TEST_MODEL_USE_SOURCE,
   });
   if (!lease.ok) throw new Error(lease.error.code);
   const input = {

@@ -1,4 +1,5 @@
 import type { READS } from "../../../src/reads";
+import { BILLING_QUESTIONS } from "./billing";
 import { BOOKS_QUESTIONS } from "./books";
 import { BRAIN_QUESTIONS } from "./brain";
 import { CAFE_QUESTIONS } from "./cafe";
@@ -64,6 +65,7 @@ export const READ_QUESTIONS: Readonly<
   ...INTEGRATIONS_QUESTIONS,
   ...KITCHEN_QUESTIONS,
   ...ORGANISATION_QUESTIONS,
+  ...BILLING_QUESTIONS,
   ...BOOKS_QUESTIONS,
   ...BRAIN_QUESTIONS,
   ...PORTAL_QUESTIONS,

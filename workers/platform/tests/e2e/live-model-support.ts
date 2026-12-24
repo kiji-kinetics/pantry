@@ -1,5 +1,6 @@
 // The real model in a journey: each request of Pantry goes to OpenRouter, and
 // the journey notes what the model called and what it cost.
+import { env } from "cloudflare:workers";
 import { bypass, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -29,34 +30,43 @@ type LiveAnswer = Readonly<{
   refused: string | null;
 }>;
 
+/** What this run paid. At the budget, the run ends with no more request. */
+let spentUsd = 0;
+
 /** Sends one model request of Pantry to OpenRouter. */
 export async function askLiveModel(
   request: Parameters<HttpResponseResolver>[0]["request"],
 ): Promise<LiveAnswer> {
   const body = await request.text();
+  if (spentUsd >= Number(env.TEST_LIVE_BUDGET_USD))
+    return {
+      body,
+      response: new Response(null, { status: 402 }),
+      call: null,
+      refused: `The run spent its budget: USD ${spentUsd.toFixed(2)}`,
+    };
   const response = await fetch(
     bypass(request.url, { method: "POST", headers: request.headers, body }),
   );
   const said = await response.clone().text();
+  const asked: unknown = JSON.parse(body);
+  const model =
+    isRecord(asked) && typeof asked.model === "string" ? asked.model : "";
   if (!response.ok)
     return {
       body,
       response,
       call: null,
       refused: [401, 402, 403].includes(response.status)
-        ? `OpenRouter ${String(response.status)}: ${said.slice(0, 300)}`
+        ? `OpenRouter ${String(response.status)} for ${model}: ${said.slice(0, 300)}`
         : null,
     };
-  const asked: unknown = JSON.parse(body);
+  const answer = readStream(said);
+  spentUsd += answer.costUsd;
   return {
     body,
     response,
-    call: {
-      model:
-        isRecord(asked) && typeof asked.model === "string" ? asked.model : "",
-      tools: offeredToolNames(asked),
-      ...readStream(said),
-    },
+    call: { model, tools: offeredToolNames(asked), ...answer },
     refused: null,
   };
 }

@@ -161,8 +161,8 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
   with `jev_payment_setup_required`, and the Portal says "Set up payment in Settings ›
   Billing first." The owner can always turn paid use off and change the limit.
 - `jev_payment_account` is the Actor's copy of the payment state and the Stripe customer
-  of the billing account. The billing webhook writes it, only on a change
-  (`syncJevPaymentAccount`).
+  of the billing account (BIL-01). Billing gives it through the port `jevBilling`, and
+  the Actor writes it only on a change (`syncJevPaymentAccount`).
 - Admission (`admitJevPaidUse`, the port `typeSafePaidUse` of the ledger): a call that
   the free use does not cover runs only when paid use is on, the payment state is
   `active`, and the month's charge with the call's reservation plus the 5-cent hold is
@@ -181,44 +181,6 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
   and calls `focus()` on its switch. Another member reads "Ask the owner to turn on paid
   use."
 - An Organisation on its own key has no allowance and no Paid use section.
-
-### Settings › Billing
-
-Settings › Billing (`areas/organisation/ui/features/billing/route.tsx`) reads the billing
-view (`GET …/billing`). Only the owner and an admin read it; another member reads "Only
-the owner or an admin can see billing."
-
-- Two cards (`SettingsCard`). "Plan and payment" has the plan, the chat history of the
-  plan, and the payment state with its button. "Jev use" has the free use of the month
-  against its limit with a bar, the date the free use starts again, paid use, and the
-  charge of the month against the spending limit with a bar. On the Organisation's own
-  key, "Jev use" has one row: TypeSafe bills that key.
-- The chat history is the expiry rule of the plan (Plan 112, FND-03), as `plan.chatHistory`
-  of the view: "A chat with no message for 60 days is deleted. A pinned chat stays.", or
-  "Each chat stays." when the plan has no rule.
-- The payment state is `none`, `active`, `past_due` or `canceled`. `past_due` and
-  `canceled` stop paid use, and free use continues.
-- The owner gets one button. "Set up payment" opens Stripe Checkout in subscription mode
-  with the one metered price. After payment is set up, "Manage payment" opens the Stripe
-  Customer Portal, for the card and the invoices. Stripe returns the owner to the page.
-  Pantry shows no card form and keeps no card data.
-- An admin reads "Only the owner can set up or manage payment." When billing is closed,
-  the page says that payment setup is not open yet.
-- The link "Change paid use in Jev" opens Settings › Jev at `#jev-paid-use`. The page
-  keeps no copy of a balance.
-
-The billing account (`areas/organisation/server/billing/`):
-
-- `organisation_billing_account` (regional D1) keeps the Stripe customer, the
-  subscription, the payment state and the time of the last Stripe event that changed the
-  row. Pantry makes the row and the Stripe customer only when the owner starts payment
-  setup. An Organisation with no paid use has no row and no Stripe object.
-- `POST /webhooks/stripe-billing` takes the events of Pantry's own Stripe account, with
-  its own signing secret: `checkout.session.completed`, `customer.subscription.updated`,
-  `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. It finds
-  the account by the Stripe customer, compares the event with the row and writes only on
-  a change. An event older than the last change is ignored. The Actor copy is written
-  first and the row last, so a retry of Stripe after a fault runs in full.
 
 ### The setup step
 
@@ -249,10 +211,7 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
   counts toward the Jev allowance, also for an Organisation on its own key. The receipt
   scope is `jev.<feature>.on` or `jev.<feature>.off`.
 - The agent has no tool for payment setup, paid use or the spending limit. It reads the
-  billing state with `billing_account_read` (the family `organisation`, the capability
-  `billing.account.read`): the view of Settings › Billing, for the owner or an admin
-  only. The value enters the turn under the source label `billing_account`, which only
-  the owner and the admins read.
+  billing state with `billing_account_read` (BIL-01).
 
 ## Contracts
 
@@ -292,20 +251,16 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
   `readJevFeaturesForOrganisation`, `manageJevFeatureForOrganisation`,
   `manageJevPaidUseForOrganisation` and `syncJevPaymentAccountForOrganisation`, called
   through `OrganisationJevRpc` on the Organisation Actor.
-- The billing functions (`areas/organisation/server/billing/`):
-  `startBillingPaymentSetup`, `openBillingPaymentPortal`, `applyStripeBillingEvent` and
-  `readBillingView`. The Stripe client of Pantry's own account is
-  `areas/organisation/contract/server/billing/stripe-client.ts`.
+- What Jev gives to billing (`jev-features/billing.ts`): `syncJevPayment` and
+  `readJevUseOfMonth`, through the port `jevBilling` of the billing area. The hourly
+  record sends its meter event with `sendStripeJevMeterEvent` of the billing contract.
 - The contract (`packages/control-api/src/portal/jev-features.ts`): `JevFeaturesView`,
   `JevAllowance`, `JevPaidUse`, `JevFeatureCommand` and `JevPaidUseCommand`, with their
-  parsers. `packages/control-api/src/portal/billing.ts` has `BillingView`.
+  parsers.
 - The draft family `jev_feature` (`integrations/contract/jev-draft.ts`) in
   `data/operator-configuration-draft.ts`.
 - The Worker secret `TYPESAFE_API_KEY` is in `env.production.secrets.required` of
   `workers/platform/wrangler.jsonc` and in `foundation/kernel/env.ts`.
-- The Worker secrets `PANTRY_STRIPE_BILLING_SECRET_KEY` and
-  `PANTRY_STRIPE_BILLING_WEBHOOK_SECRET` and the var `PANTRY_STRIPE_BILLING_PRICE_ID` are
-  optional. Without them billing is closed. No deployment has them yet.
 - The new databases loaded the baseline with the `funding` column, so the old
   stack's patch `plan-88-mail-eligibility-funding-d1-patch.sql` is only in git history.
 
@@ -317,9 +272,6 @@ The control routes (`workers/platform/src/control/routes/`):
 | `POST /v1/control/organisations/:id/jev-features`                 | Admin  | One `JevFeatureCommand`                                      |
 | `POST /v1/control/organisations/:id/jev-features/paid-use`        | Owner  | `{ enabled, spendingLimitMinor }`                            |
 | `GET`, `POST /v1/control/organisations/:id/integrations/typesafe` | Admin  | Read, connect, test or disconnect the Organisation's own key |
-| `GET /v1/control/organisations/:id/billing`                       | Admin  | The billing view                                             |
-| `POST /v1/control/organisations/:id/billing/checkout`             | Owner  | `{ returnPath }`; answers the Stripe Checkout address        |
-| `POST /v1/control/organisations/:id/billing/portal`               | Owner  | `{ returnPath }`; answers the Stripe Customer Portal address |
 
 A role below the route's role gets 404. On the jev-features routes, a body over 4,096
 bytes, a body that is not JSON and a body that is not an object give 400
@@ -335,8 +287,6 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
 | Turn a switch on or off                      | No                  | Yes   | Yes                                                | Proposal; the admin who asked approves |
 | Connect or remove the Organisation's own key | No                  | Yes   | Yes                                                | No                                     |
 | Change paid use or the spending limit        | No                  | No    | Yes; paid use turns on only with an active payment | No                                     |
-| Read the billing state                       | No                  | Yes   | Yes                                                | `billing_account_read`                 |
-| Set up or manage payment                     | No                  | No    | Yes                                                | No                                     |
 
 | Limit                    | Value                                  | Constant                         |
 | ------------------------ | -------------------------------------- | -------------------------------- |
@@ -361,13 +311,10 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
   operator's own question to Jev.
 - **Capabilities.** `jev.features.read` and `jev.features.manage` are in
   `authorization/capability-catalogue.ts` and in `requestable-capabilities.ts`, so an agent
-  can ask for each in the permission prompt. `billing.account.read` is there too.
-  `billing.account.manage` is in the catalogue only: no tool uses it, and an agent cannot
-  ask for it. Each needs `node scripts/capability-policy-backfill-sql.mjs`.
+  can ask for each in the permission prompt. Each needs
+  `node scripts/capability-policy-backfill-sql.mjs`.
 - **Idle cost.** A read of the view writes nothing. With no Jev use and no other alarm,
   Jev writes nothing. Another alarm can cause one cursor write for each closed hour.
-  Billing adds no cron and no poll. A webhook event that changes nothing writes nothing,
-  and an Organisation with no paid use has no billing row and gets no event.
 - **Neighbours.**
   - FND-09 owns the screen relevance suggestion, its check and its records. This spec
     owns only its switch and its allowance.
@@ -375,10 +322,9 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
     rows that the switch writes.
   - Case context discovery (Plan 46, in the archive) owns related Cases. This spec writes
     its policy, its route `pantry_typesafe` or `organisation_typesafe`, and its limits.
-  - FND-08 owns the Vault that keeps the Organisation's key. FND-06 owns roles and
-    billing access. COM-05 describes the store `operator_configuration_draft`.
-  - ORG-01 owns the setup dialog. [Plan 95](../../../plan-95-pantry-own-accounts.md) owns
-    Pantry's own billing, which this spec describes.
+  - BIL-01 owns the payment, the Stripe account and Settings › Billing.
+  - FND-08 owns the Vault that keeps the Organisation's key. FND-06 owns roles. COM-05 describes the store `operator_configuration_draft`.
+  - ORG-01 owns the setup dialog.
 - **Out of scope:** a new Jev feature, a model other than `jev-1.13.0`, and the price of
   the Pantry subscription.
 
@@ -389,11 +335,6 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
   journey ran on real Stripe (Plan 95 J7).
 - Pantry computes the month's charge itself for the spending limit, and Stripe prices the
   invoice from the meter. The two can differ by the rounding of one cent.
-- An archive or a purge of an Organisation does not cancel its Stripe subscription.
-- A change of the Stripe customer in Stripe itself (a merge or a delete) has no handler.
-- Two events of one customer that arrive in the same instant can apply in the wrong
-  order, because an event that changes nothing stores no time. The next subscription
-  event of Stripe repairs the state.
 - Pantry has no Portal notification at 80 % or 100 % of the free use. No chat sentence
   tells a person that a Jev feature stopped.
 - No journey covers the ledger's fair share of 5 calls a second.

@@ -34,13 +34,14 @@ export function controlRequest(
   client: Readonly<{ session: IssuedControlSession }>,
   path: string,
   body: unknown | null,
+  method: "POST" | "PUT" = "POST",
 ): Promise<Response> {
   if (body === null)
     return exports.default.fetch(`https://localhost${path}`, {
       headers: commerceHeaders(client.session),
     });
   return exports.default.fetch(`https://localhost${path}`, {
-    method: "POST",
+    method,
     headers: commerceHeaders(client.session),
     body: JSON.stringify(body),
   });

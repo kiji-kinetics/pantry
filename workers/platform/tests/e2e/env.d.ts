@@ -11,6 +11,7 @@ declare global {
       TEST_PRODUCTION_CRONS: string[];
       /** The questions of a smaller run of `chat-page-questions-live`. */
       TEST_PAGE_QUESTIONS: string;
+      TEST_LIVE_BUDGET_USD: string;
       VAULT_ROOT_V1: SecretsStoreSecret;
       VAULT_ROOT_V2: SecretsStoreSecret;
       /** `tests/shop-gateway-adapters.ts`: the real gateway's device adapters. */
@@ -19,6 +20,8 @@ declare global {
       SIMULATION_JOB: DurableObjectNamespace;
       /** `tests/simulation-container-adapters.ts`: the real job server. */
       SIMULATION_CONTAINER_ADAPTERS: Fetcher;
+      /** `tests/browser-run-adapter.ts`: a local Chrome for Browser Run. */
+      BROWSER_RUN_ADAPTER: Fetcher;
       JOURNEY_ARTIFACTS: Fetcher;
       /** `tests/module-pack.ts`: the modules that an earlier file received. */
       MODULE_PACK: Fetcher;

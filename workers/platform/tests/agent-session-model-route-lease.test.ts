@@ -6,8 +6,10 @@ import {
   TEST_INITIAL_ORGANISATION_PLACEMENT,
   TEST_ORGANISATION_PLACEMENT_PROFILE,
 } from "./fixtures/organisation-placement";
+import { TEST_MODEL_USE_SOURCE } from "./fixtures/plan25-turn";
 import { describe, expect, test, vi } from "vitest";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { platformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
 
 const organisationCredentialMock = vi.hoisted(() => ({
   resolveOrganisationModelCredentialForRoute: vi.fn(),
@@ -29,6 +31,12 @@ import { requireSessionId, requireOrganisationId } from "./test-ids";
 
 const organisationId = requireOrganisationId("organisation_route_lease");
 const sessionId = requireSessionId("session_route_lease");
+
+// Billing admits each run here: Kiji AI is free for this Organisation.
+platformModelUse.register({
+  admit: async () => true,
+  store: async () => undefined,
+});
 
 describe("AgentSession model-route leases", agentSessionModelRouteLeaseSuite);
 
@@ -55,6 +63,7 @@ async function resolvesPlatformOpenRouterKey(): Promise<void> {
     scope: await leaseScope(),
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
 
   expect(resolved).toMatchObject({
@@ -71,6 +80,7 @@ async function resolvesPlatformOpenRouterKey(): Promise<void> {
     scope: await leaseScope(),
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
   expect(missing).toMatchObject({
     ok: true,
@@ -107,6 +117,7 @@ async function resolvesOrganisationOpenAiKey(): Promise<void> {
     scope,
     sessionId,
     modelRoute: route,
+    source: TEST_MODEL_USE_SOURCE,
   });
   expect(resolved).toMatchObject({
     ok: true,

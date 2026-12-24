@@ -135,7 +135,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   `provider_resource`, a `file_resource`, a `commerce_read` or a `commerce_command`. A `provider_resource` grant with the scope
   `*` admits each resource of its integration account, in a capability claim and in a
   ledger proposal.
-- **AI budget.** `workspace_ai_budget` limits one run: 64,000 tokens, 180 s of active
+- **AI budget.** `workspace_ai_budget` limits one run: 500,000 tokens, 180 s of active
   time and 20 tool calls. An admin can raise it to 1,000,000 tokens, 600 s and 200
   calls. A change publishes a new policy snapshot.
 - **Prompt in place.** A Portal action outside the grants of a person answers 403

@@ -73,6 +73,7 @@
       "entry": [
         "src/bootstrap.tsx",
         "src/tv/main.tsx",
+        "src/menu-board-screenshot/main.tsx",
         "src/dev/*.{ts,tsx}",
         "src/**/*.typecheck.ts",
         "src/**/*.type-fixtures.ts",

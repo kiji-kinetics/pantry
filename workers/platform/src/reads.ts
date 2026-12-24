@@ -1,3 +1,4 @@
+import { BILLING_READS } from "@kiji-kinetics/area-billing/server/reads/index";
 import { BOOKS_READS } from "@kiji-kinetics/area-books/server/reads/index";
 import { booksNeedsMe } from "@kiji-kinetics/area-books/server/reads/needs-me";
 import { BRAIN_READS } from "@kiji-kinetics/area-brain/server/reads/index";
@@ -49,6 +50,7 @@ export const READS = [
   ...INBOX_READS,
   ...INTEGRATIONS_READS,
   ...ORGANISATION_READS,
+  ...BILLING_READS,
   ...BRAIN_READS,
   ...PORTAL_READS,
 ] as const;

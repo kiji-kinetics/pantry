@@ -128,12 +128,7 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
     await pairTerminal(organisationId, owner.session, square, account);
     // The agent's read of the terminals says that this counter takes cards.
     const terminals = await readOnPage(
-      {
-        ...owner,
-        organisationId,
-        userId: owner.identity.userId,
-        personId: "person_owner",
-      },
+      { organisationId, session: owner.session },
       "terminals.read",
       {},
     );

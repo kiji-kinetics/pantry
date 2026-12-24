@@ -299,6 +299,15 @@
         "event-watch"
       ]
     },
+    "billing": {
+      "paths": ["areas/billing/"],
+      "journeys": [
+        "kiji-ai-use",
+        "kiji-ai-wallet",
+        "plan-95-stripe-billing",
+        "plan-88-jev-*"
+      ]
+    },
     "organisation": {
       "paths": ["areas/organisation/"],
       "journeys": [
@@ -307,7 +316,6 @@
         "regional-onboarding",
         "member-removal-access",
         "plan-88-jev-*",
-        "plan-95-stripe-billing",
         "sign-in-retention",
         "user-preferences",
         "purged-organisation-*",

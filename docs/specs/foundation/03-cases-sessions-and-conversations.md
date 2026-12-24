@@ -222,7 +222,7 @@ of the Portal:
   `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
   same values again write nothing.
 - The rule follows the plan of the Organisation. Settings › Billing and the agent's
-  `billing_account_read` show it as `plan.chatHistory` (ORG-02). Kiji staff move an
+  `billing_account_read` show it as `plan.chatHistory` (BIL-01). Kiji staff move an
   Organisation to another plan with `PUT /v1/control/operator/organisations/{id}/plan`
   (`support_admin`, `tenancy/plan-move.ts`). The regional row of the Organisation is
   the record, and the rule reads the plan from it; the request also copies the plan and

@@ -36,7 +36,7 @@ export const menuBoardPublish = defineOperation({
   id: "menu_board.publish",
   title: { en: "Publish a menu board", ja: "メニューボードを公開" },
   description:
-    "Publish the draft of a menu board, so that each screen that plays the board shows it. Read menu_board_read first: give boardId, the documentRevision of the draft that you read, and expectedReleaseRevision, the release revision that the board has now (null for a board that was never published). " +
+    "Publish the draft of a menu board, so that each screen that plays the board shows it. If you changed the draft, look at it with menu_board_screenshot first and correct what is wrong. Read menu_board_read first: give boardId, the documentRevision of the draft that you read, and expectedReleaseRevision, the release revision that the board has now (null for a board that was never published). " +
     "A draft that changed after your read is refused, so that nobody publishes a change that nobody saw. A board holds no price of its own: a screen shows the prices of the menu.",
   input: Type.Object(
     {

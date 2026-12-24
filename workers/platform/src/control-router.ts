@@ -25,7 +25,11 @@ import {
 import {
   handleBillingRoute,
   matchBillingRoute,
-} from "@kiji-kinetics/area-organisation/server/control/routes/billing";
+} from "@kiji-kinetics/area-billing/server/control/routes/billing";
+import {
+  handleOperatorAiWalletRoute,
+  matchOperatorAiWalletRoute,
+} from "@kiji-kinetics/area-billing/server/control/routes/operator-ai-wallet";
 import {
   handleMailAssistantRoute,
   matchMailAssistantRoute,
@@ -299,7 +303,7 @@ import {
   handleSessionControlRoute,
   matchSessionControlRoute,
 } from "@kiji-kinetics/control/worker/routes/sessions";
-import { resolveControlSupportRole } from "@kiji-kinetics/area-organisation/server/data/onboarding-support";
+import { resolveControlSupportRole } from "@kiji-kinetics/control/worker/support-role";
 import {
   handleWorkspaceControlRoute,
   matchWorkspaceControlRoute,
@@ -360,6 +364,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   ),
   controlRouteFamily(matchJevFeaturesRoute, handleJevFeaturesRoute),
   controlRouteFamily(matchBillingRoute, handleBillingRoute),
+  controlRouteFamily(matchOperatorAiWalletRoute, handleOperatorAiWalletRoute),
   controlRouteFamily(matchCaseContextDiscoveryRoute, (request, env, route) =>
     handleCaseContextDiscoveryRoute(request, env, route, {
       verifySelection: resolveCaseContextCollectionSelectionVerification,

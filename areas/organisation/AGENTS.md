@@ -1,7 +1,7 @@
 # Organisation — area guide
 
-Onboarding and the lifecycle of an Organisation, the access pages, billing, operators and Jev
-from Kiji. Read [the root guide](../../AGENTS.md) first; this file adds only what is
+Onboarding and the lifecycle of an Organisation, the access pages, operators and Jev
+from Kiji. Billing is its own area ([areas/billing](../billing/AGENTS.md)). Read [the root guide](../../AGENTS.md) first; this file adds only what is
 particular to this area.
 
 - **Specs:** [ORG-01](../../docs/specs/areas/organisation/01-onboarding-and-lifecycle.md)
@@ -12,7 +12,7 @@ particular to this area.
   Portal) and
   `@kiji-kinetics/area-organisation-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `organisation`.
-- **Portal features** (`ui/features/`): `access`, `agent-schedules`, `billing`.
+- **Portal features** (`ui/features/`): `access`, `agent-schedules`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas organisation`, or
   [the layers page](../../docs/layers.md).
 

@@ -28,7 +28,6 @@ import {
   lookupOperatorOnboardingCases,
   isSupportReference,
   readMerchantSupportDiagnostics,
-  resolveControlSupportRole,
   type OperatorOnboardingLookup,
 } from "../../data/onboarding-support";
 import {
@@ -77,6 +76,10 @@ import {
   readJsonRecord,
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
+import {
+  authorizeSupportAdmin,
+  resolveControlSupportRole,
+} from "@kiji-kinetics/control/worker/support-role";
 import {
   activationErrorStatus,
   runtimeAdmissionStatus,
@@ -1239,31 +1242,6 @@ function parseOperatorOnboardingLookup(
     selected = { kind: candidate.kind, value: normalized };
   }
   return selected;
-}
-
-async function authorizeSupportAdmin(
-  request: Request,
-  env: Env,
-  mutation: boolean,
-): Promise<
-  | {
-      readonly ok: true;
-      readonly userId: ActiveControlSession["userId"];
-    }
-  | { readonly ok: false; readonly response: Response }
-> {
-  const authenticated = mutation
-    ? await authenticateControlMutation(request, env)
-    : await authenticateControlRead(request, env);
-  if (!authenticated.ok) return authenticated;
-
-  const role = await resolveControlSupportRole({
-    db: env.DB,
-    userId: authenticated.value.session.userId,
-  });
-  return role?.kind === "support_admin"
-    ? { ok: true, userId: role.userId }
-    : { ok: false, response: controlError("support_admin_role_required", 403) };
 }
 
 function vaultRootRotationErrorResponse(

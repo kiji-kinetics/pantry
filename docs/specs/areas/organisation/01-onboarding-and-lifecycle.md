@@ -352,7 +352,7 @@ viewer, as its page is, and changes nothing.
   which roles can change it. Both use the projection and the explanation of the Access
   page (`access-control/read-model.ts`, `decision-explanation.ts`).
 - `ai_budget_read` gives the limits of one run: tokens, time and tool calls. The use of the
-  month is in `billing_account_read`.
+  month is in `ai_use_read` for Kiji AI and in `billing_account_read` for Jev (BIL-01).
 - `agents_read` gives the agents with their places, schedules and skills. `agent_read` gives
   one agent with its instructions, its permissions and its versions.
 - `preferences_read` gives the language and the look of Pantry for the person who asks, and

@@ -11,6 +11,8 @@
 // answers from a script. The artifact is `output/plan-106/sell-outs.json`.
 import { http } from "msw";
 import { expect, it } from "vitest";
+import { parseSoldOutItems } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseSellOutBoard,
   type SellOutBoard,
@@ -55,6 +57,12 @@ type SellOutJourney = Journey & { pieVariantId: string };
 
 function scripts(journey: SellOutJourney): Readonly<Record<string, Script>> {
   return {
+    READSOLDOUT: {
+      tool: "sold_out_read",
+      args: () => ({}),
+      ask: ["commerce.entity_plane.context"],
+      reads: ["product"],
+    },
     PIEASK: {
       tool: "sell_out_ask_record",
       args: () => ({ variantId: journey.pieVariantId }),
@@ -67,6 +75,16 @@ function scripts(journey: SellOutJourney): Readonly<Record<string, Script>> {
       ask: ["kitchen.bake.read"],
     },
   };
+}
+
+/** The titles that no guest can buy now, from the page or from the agent. */
+function soldOutTitles(answer: unknown): readonly string[] {
+  const items = parseSoldOutItems(isRecord(answer) ? answer.items : null);
+  if (items === null) throw new Error(JSON.stringify(answer));
+  return items
+    .filter((item) => item.outOfStock || item.soldOutUntil !== null)
+    .map((item) => item.title)
+    .sort();
 }
 
 it(
@@ -186,6 +204,15 @@ async function sellOutJourney(): Promise<void> {
   );
   expect(marked.status, JSON.stringify(marked.body)).toBe(200);
   await chatThrough(fixture, owner, "GETREADY");
+  // The agent and the page both see the pie with its mark and the hotcake
+  // with no stock as sold out, and the houjicha financier on sale.
+  await chatThrough(fixture, owner, "READSOLDOUT");
+  const shown = await send(`${base}/commerce/sold-out`, staff.session, "GET");
+  for (const answer of [
+    toolValue(lastOutput(journey, "READSOLDOUT")),
+    shown.body,
+  ])
+    expect(soldOutTitles(answer)).toEqual([HOTCAKE, PIE]);
   await chatThrough(fixture, owner, "PIEASK");
   expect(toolValue(lastOutput(journey, "PIEASK")).changed).toEqual({
     askId: expect.stringMatching(/^ask_[0-9a-f]{32}$/u),

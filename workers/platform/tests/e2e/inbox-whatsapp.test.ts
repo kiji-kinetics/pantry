@@ -12,6 +12,7 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { readWhatsAppIngressPolicy } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 import { createGrant, enableCapability } from "./access-route-support";
 import { network } from "./network";
+import { readOnPage } from "./read-journey-support";
 import {
   ORGANISATION_ID,
   openRouterText,
@@ -371,6 +372,23 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   expect(notices).toHaveLength(1);
   expect(conversationOf(await readList(fixture.owner))).toMatchObject({
     state: "agent_handled",
+  });
+
+  // Billing shows both answers. A customer asked, so no member has the use.
+  const use = await readOnPage(
+    { organisationId: ORGANISATION_ID, session: fixture.owner },
+    "ai_use.read",
+    { month: "this" },
+  );
+  expect(use, JSON.stringify(use.body)).toMatchObject({
+    status: 200,
+    body: {
+      view: {
+        answers: 2,
+        work: { list: [{ work: "whatsapp", answers: 2, sharePercent: 100 }] },
+        members: { list: [{ kind: "automatic", personId: null, answers: 2 }] },
+      },
+    },
   });
 
   task.meta.inboxWhatsAppUnanswered = {

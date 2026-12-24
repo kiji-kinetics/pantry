@@ -1,3 +1,4 @@
+import { utcMonth } from "@kiji-kinetics/std";
 // Plan 88 phase 1: Jev from Pantry. Journeys J1, J2 and J6 of
 // docs/history/plan-88-satyr-funded-jev.md. The fake TypeSafe only records the key and
 // the purpose of each request and answers; product code chooses the key, writes
@@ -6,7 +7,6 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { commerceClient } from "./commerce-support";
 import { fixtureDatabase } from "./organisation-database";
@@ -67,7 +67,7 @@ async function allowanceJourney(): Promise<void> {
   expect((await features(organisationId, owner.session)).allowance).toEqual({
     usedMicrousd: 990_000,
     limitMicrousd: 1_000_000,
-    resetsAt: typeSafeMonth(Date.now()).next,
+    resetsAt: utcMonth(Date.now()).next,
     reached: false,
   });
 
@@ -101,7 +101,7 @@ async function allowanceJourney(): Promise<void> {
   const view = await features(organisationId, owner.session);
   expect(view.allowance).toMatchObject({
     limitMicrousd: 1_000_000,
-    resetsAt: typeSafeMonth(Date.now()).next,
+    resetsAt: utcMonth(Date.now()).next,
     reached: true,
   });
   expect(view.allowance?.usedMicrousd).toBeGreaterThan(998_000);
@@ -116,7 +116,7 @@ function seedPantryUse(
   _actor: unknown,
   state: DurableObjectState,
 ): void {
-  const at = Math.max(typeSafeMonth(Date.now()).start, Date.now() - 5_000);
+  const at = Math.max(utcMonth(Date.now()).start, Date.now() - 5_000);
   state.storage.sql.exec(
     `INSERT INTO typesafe_evaluation (
       organisation_id, purpose, evaluation_id, request_digest, policy_revision, funding,

@@ -267,6 +267,8 @@ export function merchantAgentSkill(
           "Put an image of the shop's library on a free canvas with `menu_board_edit` add_image (a mediaId from",
           "`menu_board_read` images, and text that says what it shows), and set_fit to fill or fit inside its rect.",
           "An image goes public on screens only when a person publishes the board.",
+          "After your last change of a board, look at it with `menu_board_screenshot`: the picture shows the",
+          "draft as the screen does. Correct what is wrong and look again before you say that it is ready.",
           "When an owner or admin asks, archive a board with `menu_board_archive` (archived true), or restore it",
           "(archived false). A board that a screen shows cannot be archived: ask the person to show another",
           "board on that screen first. An archive deletes nothing. You do not delete library images: a person",

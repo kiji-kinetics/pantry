@@ -7,6 +7,7 @@ import {
   MENU_BOARD_STYLE_TOKENS,
   MENU_BOARD_TYPE_BASE_LIMITS,
   MENU_BOARD_TYPE_RATIOS,
+  READABLE_CONTRAST,
   contrastRatio,
   type MenuBoardColorToken,
   type MenuBoardFontFamily,
@@ -151,9 +152,6 @@ const SCALE_STEPS: readonly Readonly<{ step: number; name: keyof Messages["steps
   { step: 0, name: "body" },
   { step: -1, name: "small" },
 ];
-
-/** WCAG AA for normal text; a menu read from across a shop needs at least this. */
-const READABLE_CONTRAST = 4.5;
 
 const DEFAULTS = MENU_BOARD_STYLE_PRESETS.espresso.style;
 

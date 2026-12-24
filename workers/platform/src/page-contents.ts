@@ -1,3 +1,4 @@
+import { aiUseRead } from "@kiji-kinetics/area-billing/server/reads/ai-use";
 import {
   billSuppliersRead,
   booksArchiveRead,
@@ -223,6 +224,10 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
         shows: "The items and the prices of the menu",
       },
       { tool: "menu_board_read", shows: "The menu boards and their elements" },
+      {
+        tool: "menu_board_screenshot",
+        shows: "How one menu looks on a screen, as a picture",
+      },
       {
         tool: "google_profile_read",
         shows: "The Google Maps section",
@@ -490,7 +495,10 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     tools: [{ tool: "jev_features_read", shows: "The Jev settings" }],
   },
   billing: {
-    reads: [shownBy(aiBudgetRead, whole)],
+    reads: [
+      shownBy(aiUseRead, () => ({ month: "this" })),
+      shownBy(aiBudgetRead, whole),
+    ],
     tools: [{ tool: "billing_account_read", shows: "The plan and the bill" }],
   },
   knowledge: {

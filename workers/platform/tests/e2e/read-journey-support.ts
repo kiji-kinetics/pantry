@@ -246,7 +246,7 @@ export function pageOnScreen(
 
 /** The answer of the page route of a read, for this person. */
 export function readOnPage(
-  person: Member,
+  person: Pick<Member, "organisationId" | "session">,
   id: string,
   input: object,
 ): ReturnType<typeof postJson> {

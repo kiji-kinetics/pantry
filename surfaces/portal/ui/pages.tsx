@@ -46,6 +46,7 @@ import {
   ShopLocationCard,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
+  TodayAiBalance,
   TodayBakeBoard,
   TodayBakes,
   TodayBusyHours,
@@ -588,6 +589,11 @@ function renderBilling(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "jev",
       )}
+      aiAccountHref={`${workspacePagePath(
+        state.organisation.membership.organisationHandle,
+        state.workspace.workspaceHandle,
+        "integrations",
+      )}?integration=codex`}
     />
   );
 }
@@ -842,7 +848,7 @@ function renderSupplierPayouts(
  * block; the frame holds the reads that two blocks share.
  */
 function todayBlocks(page: PageContext): TodayBlocks {
-  const { state } = page;
+  const { state, canManage } = page;
   const organisationId = state.organisation.organisation.organisationId;
   const organisationHandle = state.organisation.membership.organisationHandle;
   const workspaceHandle = state.workspace.workspaceHandle;
@@ -958,6 +964,15 @@ function todayBlocks(page: PageContext): TodayBlocks {
         />
       </React.Suspense>
     ),
+    // The owner and an admin read the balance, as on the Billing page.
+    aiBalance: canManage ? (
+      <React.Suspense fallback={null}>
+        <TodayAiBalance
+          organisationId={organisationId}
+          billingHref={pageHref("billing")}
+        />
+      </React.Suspense>
+    ) : null,
   };
 }
 

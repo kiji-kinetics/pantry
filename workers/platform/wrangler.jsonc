@@ -145,6 +145,8 @@
         },
       ],
       "ai": { "binding": "AI" },
+      // Browser Run: the screenshot of a menu board (CAFE-01).
+      "browser": { "binding": "BROWSER" },
       "secrets_store_secrets": [
         {
           "binding": "DATA_ENCRYPTION_ROOT",
@@ -398,6 +400,8 @@
         ],
       },
       "ai": { "binding": "AI" },
+      // Browser Run: the screenshot of a menu board (CAFE-01).
+      "browser": { "binding": "BROWSER" },
       "secrets_store_secrets": [
         {
           "binding": "DATA_ENCRYPTION_ROOT",

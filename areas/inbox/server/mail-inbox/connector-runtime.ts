@@ -1,4 +1,4 @@
-import { typeSafeMonth } from "@kiji-kinetics/agent/typesafe/usage-store";
+import { utcMonth } from "@kiji-kinetics/std";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { fetchConnectorMail, type MailConnectorContext } from "./execution";
@@ -256,7 +256,7 @@ export async function runMailOrganization(
           pauseMailWorkUntil(
             input.storage.sql,
             work,
-            typeSafeMonth(Date.now()).next,
+            utcMonth(Date.now()).next,
           );
         else if (
           evaluated.error.code === "rate_limited" ||

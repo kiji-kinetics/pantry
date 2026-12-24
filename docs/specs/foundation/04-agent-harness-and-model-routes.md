@@ -85,7 +85,8 @@ OpenRouter route of Kiji AI goes direct.
   route. The harness selects no other route.
 - With no stored selection, the inference source is `codex_subscription`.
 - `PANTRY_PLATFORM_PI_MODEL` selects another model of `PLATFORM_PI_MODELS` for the
-  Kiji AI route. Tests use it. An earlier default stays in the list while a Session
+  Kiji AI route. A journey with a real key runs on `mistralai/mistral-5-flash`
+  (`vitest.e2e.config.ts`). An earlier default stays in the list while a Session
   can pin it.
 - On OpenRouter, the context window is 256,000 tokens and the output limit is the
   smaller of the allowance and 65,536 tokens. On the Gemini key route, Pantry lowers
@@ -277,6 +278,11 @@ OpenRouter route of Kiji AI goes direct.
 - Each tool has a replay rule for a call that a lost process left in flight:
   `any_caller` (a repeat is safe), `script` (only a Code Mode script may repeat it) or
   `none` (the turn waits).
+- A read can give the model pictures beside its text: its handler returns a
+  `PicturedValue`, and the result is a `PictureToolResult`
+  (`foundation/agent-tools/picture-result.ts`). Pi keeps the pictures in its own
+  transcript. The result digest and the accepted history cover the text only, so a run
+  that starts from the history has no picture.
 - The adapter streams answer text in parts of 256 characters or 250 ms. In one SQLite
   transaction, the Actor sink writes each accepted event to `turn_delivery_segment`
   and to `session_event`, the table of the Session event stream. A transient runtime
@@ -415,6 +421,11 @@ This subsystem has no event kind, no capability and no agent tool.
 - **Credentials.** A key or a token reaches Pi only for one model request, under the
   admission of the turn. It does not enter Actor state, a prompt, the history, a
   checkpoint, generated code or a tool argument. D1 holds Vault handles only.
+- **The key of Kiji AI.** Before the lease gives it, Billing admits the run
+  (`models/platform-model-use.ts`, BIL-01). An Organisation with nothing left gets
+  `platform_model_balance_used_up`. The lease carries a meter: Pi gives it the tokens of
+  each model call, and Billing stores them. A new host of Kiji AI gives its key through the
+  same lease.
 - **Provider calls.** Use `modelProviderFetch(env)` for a new provider call. Do not
   patch `globalThis.fetch`. Do not give an exit Worker Smart Placement, a public
   route, a Secrets Store binding or a second binding: the two checks refuse the

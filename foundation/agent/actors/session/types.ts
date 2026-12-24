@@ -1,4 +1,5 @@
 import type { EmbeddedHarnessAdapterError } from "../embedded-harness-adapter";
+import type { PLATFORM_MODEL_BALANCE_USED_UP } from "../../models/platform-model-use";
 import type { SteeringRequester } from "../harness-steering";
 import type { Outcome } from "@kiji-kinetics/contracts";
 import type { HarnessTurnContinuation } from "../agent-session-continuation";
@@ -386,6 +387,7 @@ export type CanonicalEmbeddedHarnessRunError =
   | { code: "embedded_harness_model_route_digest_mismatch" }
   | { code: "embedded_harness_runtime_source_mismatch" }
   | { code: "embedded_harness_model_authority_unavailable" }
+  | { code: typeof PLATFORM_MODEL_BALANCE_USED_UP }
   | { code: "embedded_harness_information_flow_unavailable" }
   | {
       readonly code: "embedded_harness_attachment_unavailable";

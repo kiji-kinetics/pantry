@@ -54,7 +54,7 @@ import {
   settleQueuedCue,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
 import { handleCueStatus } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-status";
-import { handleStripeBillingWebhook } from "@kiji-kinetics/area-organisation/server/gateway/stripe-billing-webhook";
+import { handleStripeBillingWebhook } from "@kiji-kinetics/area-billing/server/payments/stripe-billing-webhook";
 import { handleMarketIndicatorObservations } from "@kiji-kinetics/area-kitchen/server/control/routes/market-indicators";
 import { handleEventQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/event-queue";
 import {

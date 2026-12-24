@@ -1,3 +1,4 @@
+import { TodayAiBalance } from "@kiji-kinetics/area-billing/ui/features/billing/ai-balance";
 import {
   ProductPhotosIndexProvider,
   type ProductPhotoIndex,
@@ -594,6 +595,18 @@ async function previewFetch(
   const url = String(input instanceof Request ? input.url : input);
   if (url.endsWith("/home")) return json(homeResponse());
   if (url.endsWith("/bakes")) return json(bakesResponse());
+  if (url.endsWith("/reads/ai_balance.read"))
+    return json({
+      ok: true,
+      view: {
+        balance: {
+          state: "low",
+          currency: "JPY",
+          leftMinor: 80,
+          totalMinor: 500,
+        },
+      },
+    });
   const decision = /\/bakes\/proposals\/([^/]+)\/decision$/.exec(url);
   if (decision !== null) {
     // Only an approval starts a bake; each other body changes nothing.
@@ -704,6 +717,7 @@ type TodayPage =
   | "orders"
   | "order-queue"
   | "inventory"
+  | "billing"
   | "costs";
 
 /** The Today page with the blocks of the areas, as `pages.tsx` mounts it. */
@@ -748,6 +762,12 @@ export function TodayPreviewPage(props: {
             stock: <TodayStockTile stockHref={pageHref("inventory")} />,
             sales: <TodaySalesTile salesHref={pageHref("orders")} />,
           },
+          aiBalance: (
+            <TodayAiBalance
+              organisationId={organisationId}
+              billingHref={pageHref("billing")}
+            />
+          ),
           bake: <TodayBakes bakesHref={pageHref("bakes")} />,
           order: (
             <TodayStock

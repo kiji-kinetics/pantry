@@ -1,8 +1,6 @@
 import { workspacePortalUrl } from "./portal-links";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
-import {
-  turnMemoryReaderWithoutSubjects,
-} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import { turnMemoryReaderWithoutSubjects } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import { isSlackGoalMessage } from "@kiji-kinetics/conversation/slack/goal-command";
 import { deliverAndSettleCaseOutput } from "@kiji-kinetics/conversation/actors/case-walking-path";
@@ -44,8 +42,16 @@ import {
   readOrganisationDefaultWorkspacePortalAddress,
 } from "@kiji-kinetics/agent/data/organisation-workspace";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { CaseActorStub, SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
-import type { SessionBudgetDimension } from "@kiji-kinetics/contracts";
+import type {
+  CaseActorStub,
+  SessionActorStub,
+} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import {
+  PLATFORM_MODEL_BALANCE_USED_UP,
+  stoppedByPlatformBalance,
+} from "@kiji-kinetics/agent/models/platform-model-use";
+import { aiBalanceNoticeDeliveryId } from "@kiji-kinetics/area-billing-contract/server/ai-balance-notice";
+import { AI_BALANCE_USED_UP } from "@kiji-kinetics/control-api/portal/ai-balance";
 import { budgetNoticeDeliveryId, budgetStopNoticeText } from "./budget-notice";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { samePlacement } from "@kiji-kinetics/tenancy/data/organisation-placement";
@@ -84,7 +90,11 @@ import {
   roleMayConfigure,
   type ControlRole,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { parseAssignmentId, parseSessionId, type CaseId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseAssignmentId,
+  parseSessionId,
+  type CaseId,
+} from "@kiji-kinetics/kernel/ids";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import type { EmailReviewProjection } from "@kiji-kinetics/area-inbox-contract/server/email-review";
 import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
@@ -793,11 +803,13 @@ async function processAcceptedSlackCaseMessage(
       case "usage_pending":
         return { kind: "rejected", reason: "session_usage_pending" };
       case "budget_exhausted":
-        return deliverBudgetStopNotice({
+        return deliverStopNotice({
           connector,
           connectorIdentity,
           body,
-          dimension: result.error.exhaustion.dimension,
+          deliveryId: budgetNoticeDeliveryId(slackCaseIngressId(body)),
+          text: budgetStopNoticeText(result.error.exhaustion.dimension),
+          reason: `session_budget_exhausted:${result.error.exhaustion.dimension}`,
         });
       case "history_corruption":
         return {
@@ -809,6 +821,17 @@ async function processAcceptedSlackCaseMessage(
         // notice, and the rest may never go there.
         if (result.error.code === WITHHELD_DELIVERY)
           return { kind: "rejected", reason: WITHHELD_DELIVERY };
+        if (stoppedByPlatformBalance(result.error.code))
+          return deliverStopNotice({
+            connector,
+            connectorIdentity,
+            body,
+            deliveryId: aiBalanceNoticeDeliveryId(
+              `thread_${slackCaseIngressId(body)}`,
+            ),
+            text: AI_BALANCE_USED_UP,
+            reason: PLATFORM_MODEL_BALANCE_USED_UP,
+          });
         const goal = await actors.caseActor.readGoal({
           organisationId: body.organisationId,
           caseId: body.target.caseId,
@@ -865,30 +888,25 @@ async function processAcceptedSlackCaseMessage(
 }
 
 /**
- * Tell the thread why the request stopped and where an owner raises the
- * budget. The stream posts no generic failure text for a budget stop.
+ * Tells the thread why the request stopped and where an owner can change
+ * that. The stream posts no generic failure text for such a stop.
  */
-async function deliverBudgetStopNotice(
+async function deliverStopNotice(
   input: Readonly<{
     connector: OngoingCaseWalkingConnector;
     connectorIdentity: ConnectorIdentity;
     body: SlackCaseCommand;
-    dimension: SessionBudgetDimension;
+    deliveryId: string;
+    text: string;
+    reason: string;
   }>,
 ): Promise<SlackCaseProcessingResult> {
-  const rejected: SlackCaseProcessingResult = {
-    kind: "rejected",
-    reason: `session_budget_exhausted:${input.dimension}`,
-  };
+  const { reason, ...notice } = input;
   const delivered = await deliverPlatformText({
-    connector: input.connector,
-    connectorIdentity: input.connectorIdentity,
-    body: input.body,
+    ...notice,
     binding: slackCaseBinding(input.body),
-    deliveryId: budgetNoticeDeliveryId(slackCaseIngressId(input.body)),
-    text: budgetStopNoticeText(input.dimension),
   });
-  return delivered.kind === "retry" ? delivered : rejected;
+  return delivered.kind === "retry" ? delivered : { kind: "rejected", reason };
 }
 
 async function deliverEmailReviewNotice(
