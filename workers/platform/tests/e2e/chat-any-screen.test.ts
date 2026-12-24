@@ -11,10 +11,16 @@ import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createBakerySurfaceReceipt } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { parseRecipeCollection } from "@kiji-kinetics/kitchen-control-api";
 
+import {
+  ARRIVES_ON,
+  CLOSED_ON,
+  day,
+  openAnyScreenShop,
+  SENT,
+} from "./any-screen-support";
 import { pageCommandCount, pendingPageCommand } from "./chat-journey-support";
 import { activateOrganisation } from "./kitchen-slack-support";
 import {
@@ -27,15 +33,8 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import {
-  allowRecordReads,
-  grantToRoles,
-  SHOP_TIME_ZONE,
-  saveShopHours,
-} from "./operation-support";
-import {
   askInSlack,
   DM_CHANNEL_ID,
-  openReadShop,
   pageOnScreen,
   ReadAgent,
   type AskedRead,
@@ -46,70 +45,8 @@ import {
   ORGANISATION_ID,
   slackSimulator,
 } from "./slack-journey-support";
-import {
-  connectSquare,
-  FakeSquare,
-  refreshResources,
-  squareAccount,
-} from "./square-cafe-support";
 
 const BROWSER = "browser-any-screen";
-const DAY_MS = 86_400_000;
-const day = (days: number): string =>
-  new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
-const CLOSED_ON = day(9);
-const ARRIVES_ON = day(2);
-/** Three card sales, less the fee of Square. */
-const SENT = { gross: 41_600, fee: 1_352 };
-
-/** The shop: its recipes, one closed day, and money that is on its way. */
-async function openShop(
-  owner: Pick<Member, "organisationId" | "userId" | "session">,
-): Promise<void> {
-  await openReadShop(owner);
-  const square = new FakeSquare();
-  network.use(
-    http.all("https://connect.squareupsandbox.com/*", ({ request }) =>
-      square.answer(request),
-    ),
-  );
-  await connectSquare(owner.organisationId, owner.session);
-  await refreshResources(
-    owner.organisationId,
-    owner.session,
-    await squareAccount(owner.organisationId),
-  );
-  square.pay({
-    id: "po_this_week",
-    status: "SENT",
-    arrivalDate: ARRIVES_ON,
-    entries: [{ type: "CHARGE", ...SENT }],
-  });
-  const open = { closed: false, opensAtMinute: 480, closesAtMinute: 1_080 };
-  const saved = await saveShopHours(owner, owner, {
-    hours: {
-      timeZone: SHOP_TIME_ZONE,
-      week: [open, open, open, open, open, open, open],
-      specialDays: [
-        { ...open, date: CLOSED_ON, closed: true, reason: "Oven service" },
-      ],
-    },
-    specialDaysFrom: day(0),
-  });
-  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-  // The owner allowed the agent to read the hours and the records before.
-  await grantToRoles(
-    owner,
-    [CAPABILITY_KEYS.shopHoursRead],
-    ["owner", "admin", "operator"],
-  );
-  await allowRecordReads(
-    owner,
-    ["order", "product", "recipe_revision"],
-    ["owner", "admin", "operator"],
-  );
-}
-
 /** The three questions: none of them is about the page on the screen. */
 const PAYOUTS: AskedRead = {
   question: "When does the money of the card sales reach our bank?",
@@ -184,7 +121,7 @@ it(
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
     const { author: owner, paths, route } = fixture;
-    await openShop(owner);
+    await openAnyScreenShop(owner);
     const cookie = await cookieRecipe(owner);
     const agent = new ReadAgent();
     agent.listen();
@@ -287,7 +224,7 @@ it(
       userId: ownerSession.session.userId,
       session: ownerSession,
     } as Member;
-    await openShop(owner);
+    await openAnyScreenShop(owner);
     await activateOrganisation();
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
     const cookie = await cookieRecipe(owner);

@@ -28,6 +28,7 @@ import {
 } from "./menu-board-journey-support";
 import { HttpResponse } from "msw";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import { offeredToolNames } from "./model-request-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 declare module "vitest" {
@@ -239,7 +240,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   if (last.length > 0) script.outputs.push(last);
   script.prompts.push(JSON.stringify(body.messages ?? []));
   // The board tools come through the tool search, as with a real model.
-  if (!JSON.stringify(body.tools ?? []).includes('"menu_board_edit"'))
+  if (!offeredToolNames(body).includes("menu_board_edit"))
     return openRouterToolCall(
       "tool_search",
       { query: "menu_board_edit", limit: 8 },

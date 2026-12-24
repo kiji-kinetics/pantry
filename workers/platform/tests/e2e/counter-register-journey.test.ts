@@ -64,6 +64,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import { offeredToolNames } from "./model-request-support";
 
 it(
   "runs Café › Register as an operator for cash + modifiers + order queue handover, refuses viewer, and keeps Sous Chef free of money movement",
@@ -296,15 +297,7 @@ async function stageFinanciers(
   const body: unknown = await request.json();
   if (!isRecord(body) || !Array.isArray(body.messages))
     throw new Error("Invalid model request");
-  const names = Array.isArray(body.tools)
-    ? body.tools.flatMap((tool: unknown) =>
-        isRecord(tool) &&
-        isRecord(tool.function) &&
-        typeof tool.function.name === "string"
-          ? [tool.function.name]
-          : [],
-      )
-    : [];
+  const names = offeredToolNames(body);
   offered.push(names);
   const last: unknown = body.messages.at(-1);
   if (

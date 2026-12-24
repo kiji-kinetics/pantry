@@ -74,6 +74,7 @@ import {
   resolveEmailProposalRecipient,
 } from "@kiji-kinetics/area-inbox/server/data/email-self-test";
 import { selfTestCount } from "./gmail-mailbox-support";
+import { offeredToolNames } from "./model-request-support";
 
 const TOKEN = "mail-session-origin-fixture-token";
 const PROVIDER_TEXT = "P55 private supplier mail";
@@ -436,11 +437,7 @@ async function pauseComposeCommit(
     await pause(journey);
   return sealed;
 }
-function toolHasName(name: string, tool: unknown): boolean {
-  return (
-    isRecord(tool) && isRecord(tool.function) && tool.function.name === name
-  );
-}
+
 async function respondToModel(
   journey: Journey,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -459,7 +456,7 @@ async function respondToModel(
     : journey.boundary.startsWith("reply")
       ? "email_reply_propose"
       : "email_operational_propose";
-  if (!body.tools.some(toolHasName.bind(null, name))) {
+  if (!offeredToolNames(body).includes(name)) {
     if (++journey.discoveryRequests > 8)
       throw new Error("Mail discovery did not complete");
     return openRouterToolCall(

@@ -63,6 +63,7 @@ import {
   type ChatGptAnswer,
   type FakeChatGpt,
 } from "./chatgpt-subscription-support";
+import { toolNamesCalledIn } from "./model-request-support";
 
 export const CONVERSATION_ID = "conv_719795b9-7490-4476-b8f5-40463dafd29a";
 
@@ -601,13 +602,7 @@ export function lastToolCallName(messages: readonly unknown[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (!isRecord(message) || message.role !== "assistant") continue;
-    const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
-    const call: unknown = calls.at(-1);
-    return isRecord(call) &&
-      isRecord(call.function) &&
-      typeof call.function.name === "string"
-      ? call.function.name
-      : null;
+    return toolNamesCalledIn(message).at(-1) ?? null;
   }
   return null;
 }

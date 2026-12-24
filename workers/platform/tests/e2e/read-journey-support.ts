@@ -37,6 +37,7 @@ import {
   WORKSPACE_ID,
 } from "./slack-journey-support";
 import { toolAnswer } from "./tool-answer-support";
+import { foundTools } from "./model-request-support";
 
 /** The direct message of the Slack person with Pantry. */
 export const DM_CHANNEL_ID = "D0E2EACTOR";
@@ -305,20 +306,4 @@ export async function askInSlack(
     ),
   );
   expect(response.status).toBe(200);
-}
-
-/** The names in an answer of `tool_search`, best first. */
-export function foundTools(raw: string): readonly string[] {
-  const answer = toolAnswer(raw);
-  const list = isRecord(answer)
-    ? Object.values(answer).find(Array.isArray)
-    : answer;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((tool: unknown) =>
-    typeof tool === "string"
-      ? [tool]
-      : isRecord(tool) && typeof tool.name === "string"
-        ? [tool.name]
-        : [],
-  );
 }

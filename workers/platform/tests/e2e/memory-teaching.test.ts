@@ -31,6 +31,7 @@ import {
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
+import { calledToolNames } from "./model-request-support";
 
 const PRIVATE_FACT = "The shop closes at 18:00 on Sundays.";
 const SHARED_FACT = "Wholesale orders need two days of notice.";
@@ -76,17 +77,7 @@ class TeachingModel {
         ? [JSON.stringify(message.content)]
         : [],
     );
-    const calls = body.messages.flatMap((message) =>
-      isRecord(message) && Array.isArray(message.tool_calls)
-        ? message.tool_calls.flatMap((call) =>
-            isRecord(call) &&
-            isRecord(call.function) &&
-            typeof call.function.name === "string"
-              ? [call.function.name]
-              : [],
-          )
-        : [],
-    );
+    const calls = calledToolNames(body);
     this.requests.push({ current, text, offered, toolOutputs });
     const id = `teaching_${String(this.requests.length)}`;
     const taught = [PRIVATE_FACT, SHARED_FACT, VIEWER_FACT].find((fact) =>

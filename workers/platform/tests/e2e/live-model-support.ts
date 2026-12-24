@@ -3,6 +3,8 @@
 import { bypass, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 
+import { calledToolName, offeredToolNames } from "./model-request-support";
+
 export const OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 
 export type LiveModelCall = Readonly<{
@@ -52,29 +54,19 @@ export async function askLiveModel(
     call: {
       model:
         isRecord(asked) && typeof asked.model === "string" ? asked.model : "",
-      tools: offered(asked),
+      tools: offeredToolNames(asked),
       ...readStream(said),
     },
     refused: null,
   };
 }
 
-function offered(asked: unknown): readonly string[] {
-  if (!isRecord(asked) || !Array.isArray(asked.tools)) return [];
-  return asked.tools.flatMap((tool: unknown) =>
-    isRecord(tool) &&
-    isRecord(tool.function) &&
-    typeof tool.function.name === "string"
-      ? [tool.function.name]
-      : [],
-  );
-}
-
 /** What a streamed answer says, calls and costs. */
 function readStream(
   stream: string,
 ): Pick<LiveModelCall, "called" | "text" | "tokens" | "costUsd"> {
-  const called: string[] = [];
+  // A call arrives in parts: its name first, then its arguments.
+  const calls: { function: { name: string; arguments: string } }[] = [];
   let text = "";
   let usage: Record<string, unknown> = {};
   for (const line of stream.split("\n")) {
@@ -86,20 +78,22 @@ function readStream(
       const delta: unknown = isRecord(choice) ? choice.delta : null;
       if (!isRecord(delta)) continue;
       if (typeof delta.content === "string") text += delta.content;
-      for (const call of Array.isArray(delta.tool_calls)
+      for (const part of Array.isArray(delta.tool_calls)
         ? delta.tool_calls
-        : [])
-        if (
-          isRecord(call) &&
-          isRecord(call.function) &&
-          typeof call.function.name === "string"
-        )
-          called.push(call.function.name);
+        : []) {
+        if (!isRecord(part) || !isRecord(part.function)) continue;
+        const { name, arguments: given } = part.function;
+        if (typeof name === "string" && name !== "")
+          calls.push({ function: { name, arguments: "" } });
+        const call = calls.at(-1);
+        if (call !== undefined && typeof given === "string")
+          call.function.arguments += given;
+      }
     }
   }
   const details = usage.prompt_tokens_details;
   return {
-    called,
+    called: calls.flatMap((call) => calledToolName(call) ?? []),
     text,
     tokens: {
       input: number(usage.prompt_tokens),

@@ -49,7 +49,7 @@ declare module "vitest" {
 const MERCHANT_ID = "merchant_chat_order_lifecycle";
 const QUESTION =
   "How many customer orders are on my screen, and are they all fulfilled?";
-const REFUSED_ANSWER = "I asked for permission to read the orders.";
+const ASKED_ANSWER = "I asked for permission to read the orders.";
 
 type OrderState = Readonly<{ id: string; lifecycle: string | null }>;
 
@@ -409,18 +409,17 @@ async function replyAboutOrders(
       `call_${id}`,
     );
   if (called === null) return offered ? read() : search();
-  if (called === "tool_search" || called === "request_permission") {
-    if (offered) return read();
-    return called === "tool_search" ? askForContext() : search();
-  }
+  if (called === "tool_search") return offered ? read() : askForContext();
+  // The chat now waits for a person, so the turn ends here.
+  if (called === "request_permission") return openRouterText(ASKED_ANSWER, id);
   if (called !== "commerce_entity_context")
     throw new Error(`Unexpected tool ${called}`);
   const output = lastToolText(body);
   recorded.reads.push({ person: recorded.person, output });
-  if (recorded.person === "admin") return openRouterText(REFUSED_ANSWER, id);
+  if (recorded.person === "admin") return openRouterText(ASKED_ANSWER, id);
   const parsed: unknown = JSON.parse(output);
   if (!isRecord(parsed) || parsed.ok !== true)
     // A refused read pauses the chat on its permission request.
-    return openRouterText(REFUSED_ANSWER, id);
+    return openRouterText(ASKED_ANSWER, id);
   return openRouterText(orderAnswer(modelOrders(output)), id);
 }

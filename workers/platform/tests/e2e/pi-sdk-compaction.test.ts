@@ -16,6 +16,7 @@ import {
   openRouterStream,
 } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { offeredToolNames } from "./model-request-support";
 
 const LARGE_ACCEPTED_RESPONSE = "Accepted batch evidence. ".repeat(5_000);
 
@@ -135,7 +136,7 @@ class CompactionProvider {
       case 1:
         // This catalog is small, so the first request offers it whole. The
         // search that follows finds a tool that is enabled and changes nothing.
-        expect(toolNames(body)).toEqual(
+        expect(offeredToolNames(body)).toEqual(
           expect.arrayContaining(["codemode", "inventory_read", "tool_search"]),
         );
         return openRouterToolCall(
@@ -155,7 +156,7 @@ class CompactionProvider {
         expect(toolText(body)).toContain('"revision":7');
         return textWithUsage(LARGE_ACCEPTED_RESPONSE, 245_000);
       case 4:
-        expect(toolNames(body)).toContain("inventory_read");
+        expect(offeredToolNames(body)).toContain("inventory_read");
         expect(JSON.stringify(body)).toContain("Accepted inventory batch");
         expect(JSON.stringify(body)).not.toContain("compact_batch");
         return openRouterToolCall(
@@ -168,7 +169,7 @@ class CompactionProvider {
         expect(toolText(body)).toContain('"revision":7');
         return openRouterText("SDK_COMPACTION_RESTORED", "compact_restored");
       case 6:
-        expect(toolNames(body)).toContain("inventory_read");
+        expect(offeredToolNames(body)).toContain("inventory_read");
         return openRouterToolCall(
           "codemode",
           { code: "text(load('batch'));" },
@@ -214,19 +215,6 @@ function textWithUsage(text: string, inputTokens: number): Response {
       },
     },
   ]);
-}
-
-function toolNames(body: Record<string, unknown>): string[] {
-  const names: string[] = [];
-  if (!Array.isArray(body.tools)) return names;
-  for (const tool of body.tools)
-    if (
-      isRecord(tool) &&
-      isRecord(tool.function) &&
-      typeof tool.function.name === "string"
-    )
-      names.push(tool.function.name);
-  return names.sort();
 }
 
 function toolText(body: Record<string, unknown>): string {

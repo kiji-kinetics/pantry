@@ -122,6 +122,7 @@ import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operat
 import { readPortalOutput } from "./full-worker";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
+import { offeredToolNames } from "./model-request-support";
 
 const CONVERSATION_ID = "conv_cc97400f-2eb9-52d3-b35e-56a9ef3e6085";
 const LONG_TEXT = 'Canonical long response: café, 焼き菓子, "quoted". '
@@ -3625,13 +3626,8 @@ async function discoverableToolCall(
   const body: unknown = await request.request.json();
   if (!isRecord(body) || !Array.isArray(body.tools))
     throw new Error("The model request omitted its tool catalogue.");
-  for (const tool of body.tools)
-    if (
-      isRecord(tool) &&
-      isRecord(tool.function) &&
-      tool.function.name === name
-    )
-      return openRouterToolCall(name, args, callId);
+  if (offeredToolNames(body).includes(name))
+    return openRouterToolCall(name, args, callId);
   model.discoveries.push(name);
   return openRouterToolCall(
     "tool_search",
@@ -5448,7 +5444,7 @@ async function respondAttachmentOrigin(
   if (id === undefined)
     throw new Error("Missing canonical attachment identity");
   model.attachmentId = id;
-  if (!raw.tools.some(inspectionTool)) {
+  if (!offeredToolNames(raw).includes("inspect_message_attachment")) {
     if (++model.discoveries > 8)
       throw new Error("Attachment discovery did not complete");
     return openRouterToolCall(
@@ -5462,13 +5458,6 @@ async function respondAttachmentOrigin(
     "inspect_message_attachment",
     { attachmentId: id },
     "p55_inspect_attachment",
-  );
-}
-function inspectionTool(tool: unknown): boolean {
-  return (
-    isRecord(tool) &&
-    isRecord(tool.function) &&
-    tool.function.name === "inspect_message_attachment"
   );
 }
 function uploadInspectionAttachment(
@@ -5779,7 +5768,7 @@ async function respondCapturedReadOrigin(
       "p55_read_done",
     );
   const name = capturedReadTool(model);
-  if (!raw.tools.some(inspectionNamedTool.bind(null, name))) {
+  if (!offeredToolNames(raw).includes(name)) {
     if (++model.discoveries > 8)
       throw new Error("Captured read discovery failed");
     return openRouterToolCall(
@@ -5793,11 +5782,6 @@ async function respondCapturedReadOrigin(
     name,
     capturedReadArguments(model),
     "p55_read_source",
-  );
-}
-function inspectionNamedTool(name: string, tool: unknown): boolean {
-  return (
-    isRecord(tool) && isRecord(tool.function) && tool.function.name === name
   );
 }
 function capturedReadTool(model: ReadOriginJourney): string {

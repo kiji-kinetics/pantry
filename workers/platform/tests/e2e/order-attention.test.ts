@@ -27,6 +27,7 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
+import { calledToolNames } from "./model-request-support";
 
 const MERCHANT_ID = "merchant_bakery_c3_order_attention";
 const OUTPUT_SHAPE =
@@ -307,19 +308,7 @@ class LiveAttentionProvider {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     const raw: unknown = await request.clone().json();
     if (!isRecord(raw)) throw new Error("Provider request invalid");
-    const toolNames: string[] = [];
-    if (Array.isArray(raw.messages))
-      for (const message of raw.messages) {
-        if (!isRecord(message) || !Array.isArray(message.tool_calls)) continue;
-        for (const call of message.tool_calls) {
-          if (
-            isRecord(call) &&
-            isRecord(call.function) &&
-            typeof call.function.name === "string"
-          )
-            toolNames.push(call.function.name);
-        }
-      }
+    const toolNames = calledToolNames(raw);
     this.calls.push({ model: raw.model, toolNames });
     return fetch(
       bypass(request.url, {

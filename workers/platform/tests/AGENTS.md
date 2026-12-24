@@ -361,6 +361,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   page, and a person who may not read the record gets a missing record.
   `e2e/reads-search.test.ts` asks six plain questions for each read
   (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/chat-found-tools.test.ts` guards the size of an answer: three searches and three
+  found reads in one Portal chat, one tool list, and requests that only add to the end.
+  `e2e/any-screen-support.ts` holds its shop, which `e2e/chat-any-screen.test.ts` shares.
+- `e2e/model-request-support.ts` reads an OpenRouter request for a scripted model: the
+  tools that the model can call and the tools that it called, by their own names. A
+  found tool is not in `tools` of the request (FND-09), so do not look for it there. A
+  script may call it by its own name: Pantry takes both forms.
 - `e2e/page-read.test.ts` asks about each page of the Portal from the place that a
   message names, and staff ask in Slack. The agent reads each page with `page_read`, and
   finds each other tool that the page names, or knows its permission.

@@ -23,7 +23,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { foundTools } from "./read-journey-support";
+import { foundTools } from "./model-request-support";
 import {
   offeredToolNames,
   openRouterText,

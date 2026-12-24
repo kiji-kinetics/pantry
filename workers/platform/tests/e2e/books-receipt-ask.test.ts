@@ -53,6 +53,7 @@ import {
   slackEnvelopeFor,
   slackSimulator,
 } from "./slack-journey-support";
+import { calledToolNames } from "./model-request-support";
 
 const DM_CHANNEL_ID = "D0E2EACTOR";
 const MARKER = "RECEIPTASK";
@@ -473,7 +474,7 @@ function askModel() {
       return readLinesOr(body, last, id);
     }
     if (!said.includes(MARKER)) return openRouterText("Noted.", id);
-    const called = calledTools(body);
+    const called = calledToolNames(body);
     if (last === "ledger_read") outputs.read = requireLastToolOutput(body);
     if (last === "ledger_draft_propose") {
       outputs.propose = requireLastToolOutput(body);
@@ -547,23 +548,5 @@ function searchTool(
     "tool_search",
     { query: wanted, limit: 1 },
     `call_${id}`,
-  );
-}
-
-/** The names of the tools that the turn called, in order. */
-function calledTools(body: Record<string, unknown>): string[] {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  return messages.flatMap((message: unknown) =>
-    isRecord(message) &&
-    message.role === "assistant" &&
-    Array.isArray(message.tool_calls)
-      ? message.tool_calls.flatMap((call: unknown) =>
-          isRecord(call) &&
-          isRecord(call.function) &&
-          typeof call.function.name === "string"
-            ? [call.function.name]
-            : [],
-        )
-      : [],
   );
 }

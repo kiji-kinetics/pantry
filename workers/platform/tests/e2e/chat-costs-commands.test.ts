@@ -28,6 +28,7 @@ import {
   pageCommandCount,
   pendingPageCommand,
 } from "./chat-journey-support";
+import { offeredToolNames } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -224,14 +225,7 @@ async function selectProduct(
     model.toolResults.push(JSON.stringify(last.content));
     return openRouterText("Done.", `j5_reply_${model.requests.length}`);
   }
-  const offered = Array.isArray(body.tools)
-    ? body.tools.some(
-        (tool: unknown) =>
-          isRecord(tool) &&
-          isRecord(tool.function) &&
-          tool.function.name === "costs_view_select_product",
-      )
-    : false;
+  const offered = offeredToolNames(body).includes("costs_view_select_product");
   return offered
     ? openRouterToolCall(
         "costs_view_select_product",
@@ -266,14 +260,7 @@ async function selectInScript(
     model.toolResults.push(JSON.stringify(last.content));
     return openRouterText("Done.", `j5_reply_${model.requests.length}`);
   }
-  const offered = Array.isArray(body.tools)
-    ? body.tools.some(
-        (tool: unknown) =>
-          isRecord(tool) &&
-          isRecord(tool.function) &&
-          tool.function.name === "costs_view_select_product",
-      )
-    : false;
+  const offered = offeredToolNames(body).includes("costs_view_select_product");
   return offered
     ? openRouterToolCall(
         "codemode",

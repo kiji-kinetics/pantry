@@ -36,6 +36,7 @@ import {
   openRouterToolCall,
   requireLastToolOutput,
 } from "./slack-journey-support";
+import { toolNamesCalledIn } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -412,17 +413,10 @@ function proposalCallsAfter(
     )
       start = index;
   });
-  let calls = 0;
-  for (const message of messages.slice(start + 1))
-    if (isRecord(message) && Array.isArray(message.tool_calls))
-      for (const call of message.tool_calls)
-        if (
-          isRecord(call) &&
-          isRecord(call.function) &&
-          call.function.name === "propose_side_case"
-        )
-          calls += 1;
-  return calls;
+  return messages
+    .slice(start + 1)
+    .flatMap(toolNamesCalledIn)
+    .filter((name) => name === "propose_side_case").length;
 }
 
 function messageRoles(body: Record<string, unknown>): unknown[] {

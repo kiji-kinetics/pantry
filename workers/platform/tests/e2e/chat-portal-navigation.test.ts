@@ -30,6 +30,7 @@ import {
   pageCommandCount,
   pendingPageCommand,
 } from "./chat-journey-support";
+import { offeredToolNames } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -351,14 +352,7 @@ async function navigate(
     model.toolResults.push(JSON.stringify(last.content));
     return openRouterText("Done.", `navigation_reply_${model.requests}`);
   }
-  const offered = Array.isArray(body.tools)
-    ? body.tools.some(
-        (tool: unknown) =>
-          isRecord(tool) &&
-          isRecord(tool.function) &&
-          tool.function.name === TOOL,
-      )
-    : false;
+  const offered = offeredToolNames(body).includes(TOOL);
   if (!offered)
     return openRouterToolCall(
       "tool_search",

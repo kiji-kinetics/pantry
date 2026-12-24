@@ -282,6 +282,7 @@ the Tool Host of the Session defines, which runs in Pantry code; `tool_search`; 
 `codemode`, which runs a script. The Tool Host admits each call. Only the model can
 call `tool_search` and `codemode`, so a script cannot start a script. A script does not
 get a tool with the rule `modelOnly`. Pantry code checks each nested call.
+FND-09 states how the model calls a tool that `tool_search` found.
 
 `routeCodeModeExecution` (`actors/code-mode-router.ts`) has one placement: the
 `CodeModeSandbox` Worker, which has no credential, database, storage or outbound

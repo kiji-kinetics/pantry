@@ -141,6 +141,22 @@ also holds the changes of people and workflows.
   does not hold them. A word that few tools have counts more, a word of the name or of
   `search` counts three times (two times for another form of the word), and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
   so a new read adds nothing to the prompt.
+- **A found tool** goes to the model once (`actors/pi-found-tools.ts`). A provider keeps
+  the start of a request in its prompt cache and charges a small part of the price for
+  it, and the tool list is at the start. So the list must not change during a turn.
+  - Gemini and each model of the paid route take tools only in that list. The list stays
+    as the turn started it. The answer of `tool_search` holds the definition of each
+    match, and the model calls it through one fixed tool, `use_tool`, with the `name` and
+    the `parameters`. `withFixedToolList` changes only the request to the provider, and
+    `nameFoundCalls` gives the call back its own name. Authority, history, activity and
+    the replay rules see the call of the found tool, and they do not know `use_tool`.
+  - The GPT and Claude models that take a new tool at its place in the conversation get
+    the definition there. The answer of `tool_search` then has one line for each match.
+  - A match that the turn holds already gets one line. A tool that no search result of
+    the conversation describes, for example after a compaction, joins the list.
+  - `codemode` stays in the list after its one run. Pi refuses a second call.
+  - `e2e/chat-found-tools.test.ts` guards the size: three searches in one answer sent
+    42,400 new tokens before this rule and 16,230 with it (24 December 2026).
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
   `request_permission`. Its list names only what the turn lacks. The tool accepts only
   a direct call, with one item or more. It refuses a capability that the turn holds.

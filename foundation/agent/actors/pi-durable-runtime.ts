@@ -79,6 +79,15 @@ import {
 } from "./pi-model-transport";
 import { toPiPrompt, toHistoryContent } from "./pi-user-input";
 import { materializePiHistory } from "./pi-history-adapter";
+import {
+  describedTools,
+  foundToolDelivery,
+  nameFoundCall,
+  nameFoundCalls,
+  TOOL_SEARCH_NAME,
+  withFixedToolList,
+  type FoundToolDelivery,
+} from "./pi-found-tools";
 import { ActorSqliteDatabase } from "./pi-durable-database";
 import { hasUnfinishedCodeModeCall } from "./pi-durable-recovery";
 import { canonicalFact, canonicalStopNotice } from "./pi-durable-history";
@@ -183,6 +192,9 @@ type RuntimeState =
 class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private state: RuntimeState = { kind: "prepared" };
   private importing = false;
+  private readonly foundTools: FoundToolDelivery;
+  /** The tools of the first request of the turn, before any search. */
+  private startedTools: ReadonlySet<string> = new Set();
   private finalResponse: string | null = null;
   /**
    * The turn's answer: the text of every model response, as it streams, with
@@ -232,6 +244,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     readonly route: PiInferenceRoute,
   ) {
     void this.fault.promise.catch(ignoreFault);
+    this.foundTools = foundToolDelivery(route.model);
     this.historyCursor =
       input.source.kind === "fresh" ? null : input.source.historyCursor;
     this.eventCursor =
@@ -332,6 +345,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       this.preflight.bind(this),
       this.input.turnLease.turn.turnId,
       this.input.toolRules,
+      this.foundTools,
     );
     const extension = defineExtension({ name: "pantry.tools", tools });
     const codeMode = this.input.toolHost.codeMode.kind === "enabled";
@@ -371,7 +385,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         ? tools.filter(
             ({ name }) =>
               firstNames.has(name) ||
-              (name === "tool_search" && offered.length < catalog.length),
+              (name === TOOL_SEARCH_NAME && offered.length < catalog.length),
           )
         : wholeCatalog
           ? tools.filter(
@@ -380,11 +394,21 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           : tools.filter(initialTool),
       thinkingLevel: piThinkingLevel(this.route, this.input.thinkingLevel),
     };
+    this.startedTools = new Set(agent.tools.map(nativeToolName));
     const root = await harness.root(BACKGROUND_CONTEXT, { agent });
-    if (
+    const resumed =
       this.input.source.kind === "restore" ||
-      this.input.source.kind === "resume_turn"
-    ) {
+      this.input.source.kind === "resume_turn";
+    const history = resumed ? [] : this.inheritedMessages();
+    // A tool that an earlier turn found is ready: the history that this turn
+    // sends holds its definition.
+    if (this.foundTools === "described")
+      agent.tools.push(
+        ...describedTools(history, tools).filter(
+          ({ name }) => !this.startedTools.has(name),
+        ),
+      );
+    if (resumed) {
       const previous = await root.agent(BACKGROUND_CONTEXT);
       const names = new Set(previous.tools.map(nativeToolName));
       if (
@@ -399,13 +423,13 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     }
     await root.configure(agent, BACKGROUND_CONTEXT);
     const runtime = { harness, root, storage };
-    if (
-      this.input.source.kind !== "restore" &&
-      this.input.source.kind !== "resume_turn"
-    ) {
+    if (history.length > 0) {
       this.importing = true;
       try {
-        await this.importHistory(root);
+        await root.commit(
+          importMessages.bind(null, root, history),
+          BACKGROUND_CONTEXT,
+        );
       } finally {
         this.importing = false;
       }
@@ -420,11 +444,12 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private report(report: Report): void {
     this.fault.reject(report.error);
   }
-  private async importHistory(root: Conversation): Promise<void> {
+  /** The messages of the earlier turns, for a turn that starts new. */
+  private inheritedMessages(): readonly Message[] {
     const source = this.input.source;
     const own = source.kind === "fresh_lineage" ? source.history.entries : [];
     const entries = [...this.input.inheritedHistory, ...own];
-    if (entries.length === 0) return;
+    if (entries.length === 0) return [];
     const history = materializePiHistory({
       systemPrompt: this.input.harnessInstructions,
       entries,
@@ -432,10 +457,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       model: this.route.model,
     });
     if (history === null) throw new Error("Invalid inherited Pi history");
-    await root.commit(
-      importMessages.bind(null, root, history.messages),
-      BACKGROUND_CONTEXT,
-    );
+    return history.messages;
   }
   private async submit(
     runtime: OpenRuntime,
@@ -538,6 +560,10 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       throw new Error("Model token allowance exhausted");
     }
     const compaction = compactionRequest(context);
+    const request =
+      this.foundTools === "described"
+        ? withFixedToolList(context, this.startedTools)
+        : context;
     const startedAt = this.input.now();
     // A key that cannot be read sends no request: the turn fails with known
     // usage instead of an unknown model call.
@@ -549,7 +575,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       route: this.route,
       apiKey,
       response,
-      context,
+      context: request,
       sessionId: this.input.sessionId,
       tokenAllowance:
         this.input.modelTokenAllowance - this.modelUsage.totalTokens,
@@ -574,6 +600,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         : null;
     let responseStarted = false;
     for await (const event of stream) {
+      if (event.type === "toolcall_end") nameFoundCall(event.toolCall);
+      if (event.type === "done") nameFoundCalls(event.message);
       toolArguments?.accept(event);
       if (answers)
         switch (event.type) {
@@ -599,7 +627,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           normalizeToolCallIds(event.message);
         // A compaction summary is no step of the conversation, so it leaves
         // the context measure of the last real call.
-        this.recordUsage(event.message, false, compaction ? null : context);
+        this.recordUsage(event.message, false, compaction ? null : request);
         this.providerFailed = false;
       }
       if (event.type === "error") {
@@ -1243,7 +1271,7 @@ function unsupportedStream(): never {
   throw new Error("Use the admitted simple transport");
 }
 function searchTool(tool: ToolRegistration): boolean {
-  return tool.name === "tool_search" || tool.name === "codemode";
+  return tool.name === TOOL_SEARCH_NAME || tool.name === "codemode";
 }
 /** The tools that a large catalogue enables before any search. */
 function initialTool(tool: ToolRegistration): boolean {

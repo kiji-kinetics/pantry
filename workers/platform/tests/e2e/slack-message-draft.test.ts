@@ -29,6 +29,7 @@ import {
   requiredVaultHandle,
   requiredWorkspaceId,
 } from "./slack-journey-support";
+import { calledToolNames } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -117,17 +118,7 @@ class DraftingModel {
         ? [JSON.stringify(message.content)]
         : [],
     );
-    const calls = body.messages.flatMap((message) =>
-      isRecord(message) && Array.isArray(message.tool_calls)
-        ? message.tool_calls.flatMap((call) =>
-            isRecord(call) &&
-            isRecord(call.function) &&
-            typeof call.function.name === "string"
-              ? [call.function.name]
-              : [],
-          )
-        : [],
-    );
+    const calls = calledToolNames(body);
     const id = `draft_${String(this.toolOutputs.length)}_${String(calls.length)}`;
     if (!current.includes(turn.text.slice(0, 20)))
       return openRouterText(

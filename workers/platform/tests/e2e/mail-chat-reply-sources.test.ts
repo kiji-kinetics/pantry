@@ -67,6 +67,7 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
+import { calledToolNames } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -652,17 +653,7 @@ class ChatReplyModel {
         ? [JSON.stringify(message.content)]
         : [],
     );
-    const calls = body.messages.flatMap((message: unknown) =>
-      isRecord(message) && Array.isArray(message.tool_calls)
-        ? message.tool_calls.flatMap((call: unknown) =>
-            isRecord(call) &&
-            isRecord(call.function) &&
-            typeof call.function.name === "string"
-              ? [call.function.name]
-              : [],
-          )
-        : [],
-    );
+    const calls = calledToolNames(body);
     const id = `chat_reply_${String(calls.length)}`;
     if (calls.includes("email_reply_propose")) {
       this.proposed = results.at(-1) ?? "";

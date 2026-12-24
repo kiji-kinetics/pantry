@@ -27,7 +27,6 @@ import { network } from "./network";
 import {
   askInSlack,
   DM_CHANNEL_ID,
-  foundTools,
   openReadShop,
   pageOnScreen,
   ReadAgent,
@@ -44,6 +43,7 @@ import {
 } from "./slack-journey-support";
 import { activateOrganisation } from "./kitchen-slack-support";
 import { toolAnswer } from "./tool-answer-support";
+import { foundTools } from "./model-request-support";
 
 type Place = Readonly<{
   page: PortalPage;

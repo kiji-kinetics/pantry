@@ -25,6 +25,7 @@ import {
   lastToolCallName,
   pendingPageCommand,
 } from "./chat-journey-support";
+import { offeredToolNames } from "./model-request-support";
 
 const BROWSER = "browser-pastry-owner";
 const SESSION_ID = "pastry-bench-session-1";
@@ -145,14 +146,7 @@ async function configureBench({
       `pastry_reply_${crypto.randomUUID()}`,
     );
   }
-  const offered =
-    Array.isArray(body.tools) &&
-    body.tools.some(
-      (tool: unknown) =>
-        isRecord(tool) &&
-        isRecord(tool.function) &&
-        tool.function.name === "pastry_bench_configure",
-    );
+  const offered = offeredToolNames(body).includes("pastry_bench_configure");
   return offered
     ? openRouterToolCall(
         "pastry_bench_configure",

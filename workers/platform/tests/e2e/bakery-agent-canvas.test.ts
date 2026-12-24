@@ -36,6 +36,7 @@ import {
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
+import { foundTools } from "./model-request-support";
 import interrupted from "../../../../assets/bakery-mujoco/combined-bakery/rust-evidence/shared-run-interrupted.json";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
@@ -739,7 +740,8 @@ function toolResult(message: unknown): Record<string, unknown>[] {
     !isRecord(message) ||
     message.role !== "tool" ||
     typeof message.content !== "string" ||
-    !message.content.startsWith("{")
+    !message.content.startsWith("{") ||
+    foundTools(message.content).length > 0
   )
     return [];
   const result: unknown = JSON.parse(message.content);

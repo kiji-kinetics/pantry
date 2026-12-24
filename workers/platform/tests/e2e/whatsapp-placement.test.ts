@@ -57,6 +57,7 @@ import {
   startMove,
 } from "./placement-move-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
+import { offeredToolNames } from "./model-request-support";
 
 type SendBoundary = "credential" | "response";
 type ReplyBoundary = "panel" | SendBoundary;
@@ -480,7 +481,7 @@ async function supportReadModel(
       JSON.stringify({ kind: "reply", text: "Support read completed." }),
       "p55_support_done",
     );
-  if (!body.tools.some(isSupportReadTool)) {
+  if (!offeredToolNames(body).includes("whatsapp_support_read")) {
     if (++pause.discoveries > 8)
       throw new Error("Support discovery did not complete");
     return openRouterToolCall(
@@ -494,14 +495,6 @@ async function supportReadModel(
     "whatsapp_support_read",
     { limit: 5 },
     "p55_support_read",
-  );
-}
-
-function isSupportReadTool(raw: unknown): boolean {
-  return (
-    isRecord(raw) &&
-    isRecord(raw.function) &&
-    raw.function.name === "whatsapp_support_read"
   );
 }
 

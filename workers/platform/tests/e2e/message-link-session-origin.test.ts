@@ -13,6 +13,7 @@ import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
+import { offeredToolNames } from "./model-request-support";
 import { parseRequestId, parseSessionId } from "@kiji-kinetics/kernel/ids";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import {
@@ -235,7 +236,7 @@ async function respondToModel(
       JSON.stringify({ kind: "reply", text: "Link request completed." }),
       "p55_link_done",
     );
-  if (!raw.tools.some(isLinkTool)) {
+  if (!offeredToolNames(raw).includes("read_message_link")) {
     if (++journey.discoveries > 8)
       throw new Error("Link discovery did not complete");
     return openRouterToolCall(
@@ -249,13 +250,6 @@ async function respondToModel(
     "read_message_link",
     { url: LINK },
     "p55_link_read",
-  );
-}
-function isLinkTool(raw: unknown): boolean {
-  return (
-    isRecord(raw) &&
-    isRecord(raw.function) &&
-    raw.function.name === "read_message_link"
   );
 }
 function installLinkTransport(

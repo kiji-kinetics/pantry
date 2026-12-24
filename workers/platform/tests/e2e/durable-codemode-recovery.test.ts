@@ -315,8 +315,6 @@ it("returns the receipt of a finished script whose call Pi had not ended when th
   const result = lastToolText(journey.requests[2]);
   expect(result).toContain("Script completed");
   expect(result).toMatch(SCRIPT_REPORT);
-  // The turn offers no second script.
-  expect(offeredTools(journey.requests[2])).not.toContain("codemode");
   expect(await runInDurableObject(session, countExecutions)).toBe(1);
   const settledOrganisation = await readOrganisationLedger(organisation);
   const settledGovernor = await runInDurableObject(
@@ -890,19 +888,6 @@ function readCodeModeWindow(_actor: unknown, state: DurableObjectState) {
     receipt: isRecord(saved) && isRecord(saved.state) ? saved.state.kind : null,
     callOpen: open === 1,
   };
-}
-
-function offeredTools(body: Record<string, unknown> | undefined): string[] {
-  if (body === undefined || !Array.isArray(body.tools)) return [];
-  const names: string[] = [];
-  for (const tool of body.tools)
-    if (
-      isRecord(tool) &&
-      isRecord(tool.function) &&
-      typeof tool.function.name === "string"
-    )
-      names.push(tool.function.name);
-  return names;
 }
 
 /**

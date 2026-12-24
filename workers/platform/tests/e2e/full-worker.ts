@@ -29,6 +29,7 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 export { CodeModePlatformGovernorActor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
+import { calledToolName } from "./model-request-support";
 
 type Region = "wnam" | "apac";
 type FixtureIdentity = {
@@ -324,14 +325,10 @@ function merchantModelStep(payload: unknown): Response | null {
     if (message.role === "user") lastTool = null;
     if (message.role === "assistant" && Array.isArray(message.tool_calls)) {
       for (const call of message.tool_calls) {
-        if (
-          !isRecord(call) ||
-          typeof call.id !== "string" ||
-          !isRecord(call.function) ||
-          typeof call.function.name !== "string"
-        )
+        const name = calledToolName(call);
+        if (!isRecord(call) || typeof call.id !== "string" || name === null)
           throw new Error("merchant_model_tool_call_invalid");
-        calls.set(call.id, call.function.name);
+        calls.set(call.id, name);
       }
     }
     if (message.role === "tool") lastTool = message;

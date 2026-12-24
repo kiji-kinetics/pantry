@@ -36,6 +36,7 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 import { readCaseWorkOutcome } from "./durable-codemode-journey-support";
+import { offeredToolNames } from "./model-request-support";
 
 it("restores native discovery and Code Mode store across Actor eviction after delayed discovery through the durable Slack Actor path", async ({
   task,
@@ -336,7 +337,6 @@ async function respondToParallelFailureModel(
       expect(lastSdkToolText(body)).toContain(
         "do not retry Code Mode admission",
       );
-      expect(modelToolNames(body)).not.toContain("codemode");
       return openRouterToolCall(
         "codemode",
         { code: "text('must-never-start');" },
@@ -767,7 +767,7 @@ async function respondToSdkModel(
       await delay(CODE_MODE_PILOT_BUDGET.maxDurationMs + 1_000);
       // This catalog is small, so the first request offers it whole. The
       // search that follows finds a tool that is enabled and changes nothing.
-      expect(modelToolNames(body)).toEqual(
+      expect(offeredToolNames(body)).toEqual(
         expect.arrayContaining(["codemode", "integration_list", "tool_search"]),
       );
       return openRouterToolCall(
@@ -776,7 +776,7 @@ async function respondToSdkModel(
         "sdk_discover",
       );
     case 2:
-      expect(modelToolNames(body)).toContain("integration_list");
+      expect(offeredToolNames(body)).toContain("integration_list");
       return openRouterToolCall(
         "codemode",
         {
@@ -792,7 +792,7 @@ async function respondToSdkModel(
       expect(JSON.stringify(body)).not.toContain("vault:");
       return openRouterText("SDK_COMPOSED", "sdk_composed_final");
     case 4:
-      expect(modelToolNames(body)).toContain("integration_list");
+      expect(offeredToolNames(body)).toContain("integration_list");
       return openRouterToolCall(
         "codemode",
         { code: "text(load('brief'));" },
@@ -810,19 +810,6 @@ async function respondToSdkModel(
     default:
       throw new Error("Unexpected SDK request");
   }
-}
-
-function modelToolNames(body: Record<string, unknown>): string[] {
-  if (!Array.isArray(body.tools)) return [];
-  const names: string[] = [];
-  for (const tool of body.tools)
-    if (
-      isRecord(tool) &&
-      isRecord(tool.function) &&
-      typeof tool.function.name === "string"
-    )
-      names.push(tool.function.name);
-  return names.sort();
 }
 
 function lastSdkToolText(body: Record<string, unknown>): string {

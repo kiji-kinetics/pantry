@@ -11,6 +11,7 @@ import {
   storedConversation,
   type Member,
 } from "./memory-support";
+import { calledToolNames } from "./model-request-support";
 
 /**
  * Sends a message in the Portal chat, and expects the chat to take it. With
@@ -63,22 +64,7 @@ export function lastCalledTool(body: Record<string, unknown>): string | null {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const last: unknown = messages.at(-1);
   if (!isRecord(last) || last.role !== "tool") return null;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message: unknown = messages[index];
-    if (
-      isRecord(message) &&
-      message.role === "assistant" &&
-      Array.isArray(message.tool_calls)
-    ) {
-      const call: unknown = message.tool_calls.at(-1);
-      return isRecord(call) &&
-        isRecord(call.function) &&
-        typeof call.function.name === "string"
-        ? call.function.name
-        : null;
-    }
-  }
-  return null;
+  return calledToolNames(body).at(-1) ?? null;
 }
 
 /**

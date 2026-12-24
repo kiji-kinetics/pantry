@@ -44,6 +44,8 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import { isRecord } from "@kiji-kinetics/std";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { offeredToolNames } from "./model-request-support";
+export { offeredToolNames };
 export const SLACK_SIGNING_SECRET = "slack-signing-e2e-secret";
 export const ORGANISATION_ID = requiredOrganisationId(
   "organisation_e2e_slack_actor",
@@ -1012,22 +1014,6 @@ export function discoveryModelSimulator(): {
       },
     ),
   };
-}
-
-/** The names of the tools that one model request offers, in order. */
-export function offeredToolNames(body: Record<string, unknown>): string[] {
-  if (!Array.isArray(body.tools)) return [];
-  return body.tools.map(offeredToolName).sort();
-}
-
-function offeredToolName(tool: unknown): string {
-  if (
-    !isRecord(tool) ||
-    !isRecord(tool.function) ||
-    typeof tool.function.name !== "string"
-  )
-    throw new Error("OpenRouter tool is invalid");
-  return tool.function.name;
 }
 
 export function requireLastToolOutput(body: Record<string, unknown>): string {

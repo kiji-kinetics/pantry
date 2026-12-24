@@ -31,6 +31,7 @@ import {
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
+import { calledToolNames } from "./model-request-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -352,7 +353,7 @@ async function replyToModel(
       return reply(SIDE_ANSWERS[proposal.brief] ?? "", id);
     }
   if (!current.includes(QUESTION)) throw new Error("Unexpected model request");
-  const calls = toolCalls(body);
+  const calls = calledToolNames(body);
   const next = PROPOSALS[calls.filter(isProposal).length];
   if (next === undefined) return reply(ANSWER, id);
   // A large catalogue offers the tool after a search, as a real model sees it.
@@ -374,22 +375,6 @@ function isProposal(name: string): boolean {
 
 function reply(text: string, id: string): Response {
   return openRouterText(JSON.stringify({ kind: "reply", text }), id);
-}
-
-/** The tools that this turn called, in order. */
-function toolCalls(body: Record<string, unknown>): string[] {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  const names: string[] = [];
-  for (const message of messages)
-    if (isRecord(message) && Array.isArray(message.tool_calls))
-      for (const call of message.tool_calls)
-        if (
-          isRecord(call) &&
-          isRecord(call.function) &&
-          typeof call.function.name === "string"
-        )
-          names.push(call.function.name);
-  return names;
 }
 
 async function readCards(

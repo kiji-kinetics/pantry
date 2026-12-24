@@ -15,6 +15,7 @@ import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
+import { offeredToolNames } from "./model-request-support";
 import {
   parseSessionId,
   type IntegrationAccountId,
@@ -887,7 +888,7 @@ async function respondToModel(
     );
   const name =
     journey.boundary === "binding_commit" ? "file_search" : "file_read";
-  if (!raw.tools.some(toolHasName.bind(null, name))) {
+  if (!offeredToolNames(raw).includes(name)) {
     if (++journey.discoveries > 8)
       throw new Error("File discovery did not complete");
     return openRouterToolCall(
@@ -904,9 +905,6 @@ async function respondToModel(
       : { query: "protected supplier delivery schedule", limit: 5 },
     "p55_file_read",
   );
-}
-function toolHasName(name: string, raw: unknown): boolean {
-  return isRecord(raw) && isRecord(raw.function) && raw.function.name === name;
 }
 function installProviderConfiguration(actor: object): void {
   const bindings = Reflect.get(actor, "env");

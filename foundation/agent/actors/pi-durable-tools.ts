@@ -57,6 +57,11 @@ import {
   ACTIVITY_STATUSES,
 } from "@kiji-kinetics/operations/activity";
 import type { PiToolRules } from "./pi-tool-replay";
+import {
+  foundToolsText,
+  TOOL_SEARCH_NAME,
+  type FoundToolDelivery,
+} from "./pi-found-tools";
 import { renderHarnessHistoryContent } from "./harness-history";
 import {
   governCodeModeRemote,
@@ -96,6 +101,7 @@ type ToolState = {
   readonly preflight: () => void | Promise<void>;
   readonly turnId: string;
   readonly rules: (name: string) => PiToolRules;
+  readonly foundTools: FoundToolDelivery;
   /**
    * The executions of this process, by the call ID of their Code Mode call.
    * A nested call waits here for its execution: after a restart, Pi can run an
@@ -187,18 +193,20 @@ export function createDurableHostTools(
   preflight: ToolState["preflight"],
   turnId: string,
   rules: ToolState["rules"],
+  foundTools: FoundToolDelivery,
 ): ToolRegistration[] {
   const state: ToolState = {
     host,
     preflight,
     turnId,
     rules,
+    foundTools,
     executions: new Map(),
   };
   return [
     ...host.definitions.map(hostTool.bind(null, state)),
     defineTool({
-      name: "tool_search",
+      name: TOOL_SEARCH_NAME,
       description:
         "Find tools that this turn does not list, and enable the matches for the next calls. What each page of the Portal shows has a read here, such as what waits for a person or the work of the other agents. Search with the words of the person, in English or Japanese, before you say that you cannot see something.",
       parameters: Type.Object({
@@ -551,8 +559,8 @@ function failureText(text: string): string {
 async function searchTools(
   state: ToolState,
   args: { query: string; limit?: number },
-  _api: ToolExecutionApi,
-  _context: Context,
+  api: ToolExecutionApi,
+  context: Context,
 ) {
   await state.preflight();
   const matches = rankTools(
@@ -565,7 +573,14 @@ async function searchTools(
     })),
     args.limit ?? 8,
   ).map(({ definition }) => definition);
-  const result = await readResult(JSON.stringify(matches));
+  const agent = await api.agent(context);
+  const result = await readResult(
+    foundToolsText(
+      matches,
+      state.foundTools,
+      new Set(agent.tools.map(toolName)),
+    ),
+  );
   return {
     ...receiptToolResult(result),
     control: { addTools: matches.map(toolName) },
