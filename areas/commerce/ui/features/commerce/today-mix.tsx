@@ -70,7 +70,11 @@ export function TodayProductMix(
   const top = ranked[0];
   if (top === undefined)
     return (
-      <ChartCard title={text.title} line={text.nothing}>
+      <ChartCard
+        title={text.title}
+        line={text.nothing}
+        oldSince={loaded.oldSince}
+      >
         <MixChart height={200} parts={[]} label={text.chartLabel} />
       </ChartCard>
     );
@@ -96,6 +100,7 @@ export function TodayProductMix(
           {loaded.value.truncated ? text.truncated : null}
         </>
       }
+      oldSince={loaded.oldSince}
     >
       <MixChart height={200} parts={parts} label={text.chartLabel} />
     </ChartCard>

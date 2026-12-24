@@ -976,6 +976,51 @@ function todayBlocks(page: PageContext): TodayBlocks {
   };
 }
 
+/**
+ * Today, and the Approvals and activity section below it. Both show the
+ * action ledger: a decision in the section makes Today read again, and new
+ * work on Today makes the section read again.
+ */
+function TodayPage(
+  props: Readonly<{ page: PageContext; operationsOnPage: boolean }>,
+): React.ReactNode {
+  const { state, canManage, app } = props.page;
+  const organisationId = state.organisation.organisation.organisationId;
+  const decided = commerceActionRefreshKey(state.commerceAction);
+  const [workChanges, countWorkChange] = React.useReducer(
+    (count: number) => count + 1,
+    0,
+  );
+  return (
+    <>
+      <HomePage
+        organisationId={organisationId}
+        organisationHandle={state.organisation.membership.organisationHandle}
+        workspaceHandle={state.workspace.workspaceHandle}
+        operationsOnPage={props.operationsOnPage}
+        refreshKey={decided}
+        onWorkChange={countWorkChange}
+        blocks={todayBlocks(props.page)}
+      />
+      {props.operationsOnPage ? (
+        <AgentOperationsRoute
+          organisationId={organisationId}
+          page="operations"
+          canManage={canManage}
+          commerceActionBusy={mutationKindActive(
+            state.mutations,
+            "commerce_action",
+          )}
+          refreshKey={`${decided}:${workChanges}`}
+          loadAction={app.loadCommerceAction}
+          transport={AGENT_OPERATIONS_TRANSPORT}
+          commerceOperations={COMMERCE_OPERATIONS_TRANSPORT}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function renderWorkspaceHome(page: PageContext): React.ReactNode {
   const { state, canManage, routeSelection, app } = page;
   const integrationsPage = state.page === "integrations";
@@ -992,28 +1037,7 @@ function renderWorkspaceHome(page: PageContext): React.ReactNode {
         <IntegrationsRoute {...integrationsRouteBase(page)} />
       ) : null}
       {homePage ? (
-        <HomePage
-          organisationId={state.organisation.organisation.organisationId}
-          organisationHandle={state.organisation.membership.organisationHandle}
-          workspaceHandle={state.workspace.workspaceHandle}
-          operationsOnPage={!setupHomePage}
-          blocks={todayBlocks(page)}
-        />
-      ) : null}
-      {homePage && !setupHomePage ? (
-        <AgentOperationsRoute
-          organisationId={state.organisation.organisation.organisationId}
-          page="operations"
-          canManage={canManage}
-          commerceActionBusy={mutationKindActive(
-            state.mutations,
-            "commerce_action",
-          )}
-          refreshKey={commerceActionRefreshKey(state.commerceAction)}
-          loadAction={app.loadCommerceAction}
-          transport={AGENT_OPERATIONS_TRANSPORT}
-          commerceOperations={COMMERCE_OPERATIONS_TRANSPORT}
-        />
+        <TodayPage page={page} operationsOnPage={!setupHomePage} />
       ) : null}
       {settingsPage ? (
         <WorkspaceSettingsRoute

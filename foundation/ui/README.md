@@ -1313,7 +1313,10 @@ queue, Payments, Payouts and the order timeline use the hooks.
 
 `useLatestRead(read, options)` reads when the page opens and on `reload()`.
 Its `read` is `loading`, `failed` (no answer yet) or `ready` with the value,
-the time of the answer, and `stale` when a later read failed. An answer that
+the time of the answer, and `stale` when a later read failed. A timed read also
+gives `oldSince`: the time of the answer once the page must say that it is old,
+else null. That is after a failed read and a minute at least, so one lost
+request shows no warning, or after two timed reads with no answer. An answer that
 arrives out of order is dropped, so the page never shows an older answer after
 a newer one. The answer of `reload()` also replaces each read that started
 before it. Call `reload()` after a write: a poll that started before the write
@@ -1325,8 +1328,9 @@ until the answer, for a "Try again" button.
   `controlRead`, and the request stops then. A read that the Portal starts
   early (`early-reads.ts`) passes no signal, because a read with a signal is
   not shared.
-- `everyMs` reads again on a timer, and `pauseWhenHidden` starts no timed read
-  while the tab is hidden.
+- `everyMs` reads again on a timer, and at once when the connection comes back
+  after a failed read. `pauseWhenHidden` starts no timed read while the tab is
+  hidden; a tab that comes back reads at once when it missed one.
 - `reloadOn` reads again when its value changes, and keeps the answer on
   screen meanwhile. A new `read` function starts again from `loading`.
 

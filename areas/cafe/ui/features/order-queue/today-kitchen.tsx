@@ -16,8 +16,9 @@ import { readOrderQueue } from "./requests";
  * The "Kitchen orders" tile of the strip of Today: the open pickups of the
  * order queue as one number, and one dot for each order. Red is an order that
  * is late by the rule of this device (`useLateAfter`), amber is an order that
- * staff still make, and green is an order that waits for its buyer. The tile
- * opens the order queue, where the person moves an order.
+ * staff still make, and green is an order that waits for its buyer. With a
+ * late order the tile is red, and its number is the late orders: a buyer
+ * waits now. The tile opens the order queue, where the person moves an order.
  *
  * The tile reads the queue again each 20 seconds while the page is on screen.
  * It keeps no socket: the order queue page is the live view.
@@ -29,12 +30,14 @@ const MESSAGES = defineMessages({
   en: {
     title: "Kitchen orders",
     unit: "open",
+    late: "late",
     loading: "Loading…",
     failed: "Could not be read",
     none: "No open order",
-    parts: (late: number, making: number, ready: number) =>
+    allLate: "No other open order",
+    /** The other dots, when the number of the tile is the late orders. */
+    parts: (making: number, ready: number) =>
       [
-        ...(late > 0 ? [`${late} late`] : []),
         ...(making > 0 ? [`${making} to make`] : []),
         ...(ready > 0 ? [`${ready} ready`] : []),
       ].join(" · "),
@@ -42,12 +45,13 @@ const MESSAGES = defineMessages({
   ja: {
     title: "キッチンの注文",
     unit: "件",
+    late: "件遅れ",
     loading: "読み込み中…",
     failed: "読み込めませんでした",
     none: "受付中の注文はありません",
-    parts: (late, making, ready) =>
+    allLate: "ほかの注文はありません",
+    parts: (making, ready) =>
       [
-        ...(late > 0 ? [`遅れ ${late}`] : []),
         ...(making > 0 ? [`調理中 ${making}`] : []),
         ...(ready > 0 ? [`受け渡し待ち ${ready}`] : []),
       ].join("・"),
@@ -92,23 +96,31 @@ export default function TodayKitchen(
         <StateDots marks={[]} empty={6} />
       </GlanceTile>
     );
+  // Old orders keep the state of their time: the page does not know if the
+  // kitchen made them since.
+  const at = loaded.oldSince ?? now;
   const marks = loaded.value
-    .map((entry) => orderMark(entry, now, lateAfter.ms))
+    .map((entry) => orderMark(entry, at, lateAfter.ms))
     .sort(
       (left, right) => MARK_ORDER.indexOf(left) - MARK_ORDER.indexOf(right),
     );
   const count = (tone: StateTone): number =>
     marks.filter((mark) => mark === tone).length;
+  const late = count("bad");
   return (
     <GlanceTile
       title={text.title}
       to={props.queueHref}
-      value={String(marks.length)}
-      unit={text.unit}
+      value={String(late > 0 ? late : marks.length)}
+      unit={late > 0 ? text.late : text.unit}
+      tone={late > 0 ? "bad" : undefined}
+      oldSince={loaded.oldSince}
       note={
         marks.length === 0
           ? text.none
-          : text.parts(count("bad"), count("warn"), count("ok"))
+          : late === marks.length
+            ? text.allLate
+            : text.parts(count("warn"), count("ok"))
       }
     >
       <StateDots marks={marks} empty={6} />

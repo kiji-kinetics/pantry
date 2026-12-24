@@ -214,22 +214,31 @@ then how the shop does. A line at the top says the day and how many rows wait.
 
 **The strip** is one row of tiles (`GlanceStrip`, `GlanceTile` in
 `foundation/ui/charts.tsx`), for a look from across the room. A tile is a name, one large
-figure, one small picture and one short line, and it opens the page of its part. The line
-names each state that the picture shows. On a narrow page the tiles are two beside each
-other.
+figure, one small picture and one short line, and it opens the page of its part. The
+figure and the line name each state that the picture shows. On a narrow page the tiles are
+two beside each other.
 
-| Tile           | Figure                                | Picture                                                                                                                              | Opens       | Read                                            |
-| -------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------------------------------------------- |
-| Kitchen orders | The open pickups of the order queue   | One dot for each order: red is late by the rule of the device (`useLateAfter`), amber waits for staff, green waits for its buyer     | Order queue | `…/commerce/order-queue`, again each 20 seconds |
-| To pack        | The open orders of the Pack row       | One dot for each order: amber ships today or earlier, or has no ship day; gray ships later                                           | Orders      | The open orders read of the Pack row            |
-| On the counter | The products that wait for a bake     | One dot for each product with a level: red has no bake, amber waits for a bake, blue bakes now, gray is not counted, green is enough | Bakes       | The Bakes read of the Bake rows                 |
-| Stock          | The counted items that are low or out | One dot for each counted ingredient and supply: red is out, amber is low, green is enough                                            | Ingredients | The inventory read of the Order rows            |
-| Sales today    | The sales of the day so far           | The line of the day, and the same weekday of the week before as dots (`PaceSpark`)                                                   | Orders      | The sales timeline of the sales card            |
+| Tile           | Figure                                                                                             | Picture                                                                                                                                                                                                                             | Opens       | Read                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------- |
+| Kitchen orders | The open pickups of the order queue; with a late order, the late orders, and the whole tile is red | One dot for each order: red is late by the rule of the device (`useLateAfter`), amber waits for staff, green waits for its buyer                                                                                                    | Order queue | `…/commerce/order-queue`, again each 20 seconds |
+| To pack        | The open orders of the Pack row                                                                    | One dot for each order: amber ships today or earlier, or has no ship day; gray ships later                                                                                                                                          | Orders      | The open orders read of the Pack row            |
+| On the counter | The products that wait for a bake                                                                  | The photos of these products (`StatePhotos`), in a red frame with no bake and an amber one that waits for a bake. With nothing to bake, one dot for each product with a level: blue bakes now, gray is not counted, green is enough | Bakes       | The Bakes read of the Bake rows                 |
+| Stock          | The counted items that are low or out                                                              | One dot for each counted ingredient and supply: red is out, amber is low, green is enough                                                                                                                                           | Ingredients | The inventory read of the Order rows            |
+| Sales today    | The sales of the day so far                                                                        | The line of the day, and the same weekday of the week before as dots (`PaceSpark`)                                                                                                                                                  | Orders      | The sales timeline of the sales card            |
 
-The dots take two rows at most, and a tile with more things ends in the number of the
-rest. A tile whose read runs or failed shows "–" in place of the figure, and its line
-says which. A tile with nothing in it keeps empty dots, or the empty base line of the
-day. The Kitchen orders tile keeps no socket: the order queue page is the live view.
+The dots are large while two rows hold them, and small in three rows after that. A tile
+with still more things ends in the number of the rest. A tile whose read runs or failed
+shows "–" in place of the figure, and its line says which. A tile with nothing in it keeps
+empty dots, or the empty base line of the day. The Kitchen orders tile keeps no socket:
+the order queue page is the live view.
+
+**An old number says that it is old.** Today stays open on a screen in the kitchen. When
+the timed reads of a tile or a card get no answer, it keeps its last numbers, turns pale
+and says "Last update 2:20 PM" (`oldSince` of `useLatestRead`): after a failed read and a
+minute at least, or after two timed reads with no answer. A tile with old numbers is not
+red. When the read of the page itself gets no answer, a warning line at the top says since
+when. When the connection or the tab comes back, the reads that failed or that the tab
+missed run at once.
 
 **Waiting for your answer** shows one card for each operation that waits for the person
 who reads, from every chat, thread and schedule (`WaitingOperations`, FND-12). A button
@@ -238,11 +247,12 @@ too. Nothing shows while none waits.
 
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
 rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
-one note in muted text, one number at most and one action at most. A note that is too
-long for the line ends in an ellipsis; on a phone the note is below the title. An action is a write from this page or a link to
-the page of the work. A row with nothing to do is not in the list, and a list with no row
-says "Nothing needs you now." A source whose read fails is one row that says so. The
-kinds come in this order.
+one note in muted text, one number at most and one action at most. A Bake row has the
+photo of its product before the title. A note that is too long for the line ends in an
+ellipsis; on a phone the note is below the title. An action is a write from this page or a
+link to the page of the work. A row with nothing to do is not in the list, and a list with
+no row says "Nothing needs you now." A source whose read fails is one row that says so.
+The kinds come in this order.
 
 1. **Approve**: the commerce actions in the ledger that wait for a review (the Home
    attention items with the status `awaiting_review`). The action opens the approval.
@@ -304,16 +314,18 @@ Order rows and the stock card (`today-stock.tsx`), the Pack row (`today-orders.t
 sales card (`today-sales.tsx`) and the money card (`today-money.tsx`) in
 `areas/commerce/ui/features/commerce/`. Each of these files also owns the tile of its
 read, and Café owns the Kitchen orders tile
-(`areas/cafe/ui/features/order-queue/today-kitchen.tsx`). The page table loads the
-blocks, and `pages.tsx` gives them to the page with the addresses that they open. A frame
-around the page holds the reads that two blocks share (`TodayBakeBoard`,
-`TodayInventory`, `TodayOpenOrders`, `TodaySalesRead`).
-The sales card and the busy hours are in `today-sales.tsx`, and the product mix is in
-`today-mix.tsx`. The Bakes, the inventory and the open orders read again each 60 seconds
-while the page is on screen. A block whose read fails says that it could not be read, and
-the other blocks stay. A closed page reads nothing. No read of Today writes a record in
-the Platform; the bank payouts read keeps a payout in the commerce engine only when the
-provider changed it.
+(`areas/cafe/ui/features/order-queue/today-kitchen.tsx`). The page table loads the blocks,
+and `pages.tsx` gives them to the page with the addresses that they open. A frame around
+the page holds the reads that two blocks share (`TodayBakeBoard`, `TodayInventory`,
+`TodayOpenOrders`, `TodaySalesRead`). The sales card and the busy hours are in
+`today-sales.tsx`, and the product mix is in `today-mix.tsx`. The Home view, the payment
+and shipment counts, the Bakes, the inventory and the open orders read again each 60
+seconds while the page is on screen. The Home view also reads again when a person decides
+an action in the section below. When a later Home view names other work of the ledger, the
+section reads again, so that the row and the section show the same work. A block whose
+read fails says that it could not be read, and the other blocks stay. A closed page reads
+nothing. No read of Today writes a record in the Platform; the bank payouts read keeps a
+payout in the commerce engine only when the provider changed it.
 
 `GET …/commerce/sales-timeline?from=&to=` gives what the shop sold for each half hour of
 a window of 32 days at most: the orders, the online, marketplace and agent orders, and the
@@ -326,15 +338,16 @@ Sales today and Busy hours count the shop's day: it starts at midnight in the sh
 as the day close and the books count it, and the times, weekdays and hours of both cards
 are on that clock. The first read of today takes the browser's day; when its answer names
 another zone, the day moves to that zone and the read runs again, and the read of the 4
-weeks before waits until the day is known. So a shop in another zone than the browser
-costs one more read of today. Sales today names the orders of each channel when an order
-is not at the counter, and the marketplace and agent orders only when there are some. The
-Organisations page reads the same day for the line of each shop. The product mix and the
-Money card read when that day is known: the mix counts the orders from the shop's midnight,
-and the Money card names the payout days on the shop's calendar. Outside the Today page
-they keep the browser's day. The Orders page names the channel of each order, a marketplace
-or an agent order apart from the counter, and its key shows the marketplace and the agent
-only when an order of the period came from one.
+weeks before waits until the day is known. A page that stays open past midnight moves to
+the new day in the next minute, and each read of the day runs again. So a shop in another
+zone than the browser costs one more read of today. Sales today names the orders of each
+channel when an order is not at the counter, and the marketplace and agent orders only
+when there are some. The Organisations page reads the same day for the line of each shop.
+The product mix and the Money card read when that day is known: the mix counts the orders
+from the shop's midnight, and the Money card names the payout days on the shop's calendar.
+The Orders page names the channel of each order, a marketplace or an agent order apart
+from the counter, and its key shows the marketplace and the agent only when an order of
+the period came from one.
 
 The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
 (`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and
@@ -353,14 +366,14 @@ only. "Approvals" is the section below the board. With a shipment to fix or an a
 decide, its heading is **Approvals and activity** and it shows that work first. With no
 such work, its heading is **Recent activity** and it shows the last six commerce actions
 as quiet lines; a line opens the outcome. With no action in the ledger, the section is
-absent. Its heading has the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A To
-do link to it, such as **Review change**, **Review recovery** or **Open operations**,
-moves the section into view and focuses its heading, also when the address with the hash
-opens Today. While the
-workspace is `configuring` or `activating`, the section is absent, and Today shows no link
-to it. The client can show a warning for a `delayed` source on an active workspace. The server sends only
-`current` or `unavailable`, so this warning does not appear. During a refresh, Today
-keeps the last answer and shows an updating notice.
+absent. Its heading has the id `OPERATIONS_SECTION_ID` (`foundation/ui/route.ts`). A To do
+link to it, such as **Review change**, **Review recovery** or **Open operations**, moves
+the section into view and focuses its heading, also when the address with the hash opens
+Today. While the workspace is `configuring` or `activating`, the section is absent, and
+Today shows no link to it. The client can show a warning for a `delayed` source on an
+active workspace. The server sends only `current` or `unavailable`, so this warning does
+not appear. A person who comes back to Today sees the last answer and an updating notice
+until the first read ends. A timed read shows no notice.
 
 ### Bakes
 
