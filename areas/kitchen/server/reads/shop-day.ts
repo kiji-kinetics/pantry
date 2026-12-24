@@ -88,13 +88,15 @@ export const shopDayRead = defineRead({
   description:
     "Read the shop's day, as the Close the day sheet shows it. state open: the day that is open now. summary has businessDate, the window, sales by channel and tax rate (amount and tax with tax included; export true is a sale shipped out of Japan, free of consumption tax), charges (shipping, duty, the foreign tax of an export, …), refunds, tenders (each way of payment), cash (openingFloat, sales and refunds in cash), exceptions (the orders that wait for a payment or a refund), disputes (chargebacks that opened, were won or were lost) and unplacedCaptures (payments with no order that opened, were refunded or became an order by hand). expectedBeforePaidOutMinor is the cash that the drawer should hold before the cash paid from it. firstClose true means the shop never closed a day: the person gives the float that the drawer started with. " +
     "state closed: the shop closed today already; close has the counted cash, the expected cash and the difference (below zero: short). state shop_hours_not_set: the shop needs its hours on the Hours & roster page first. state not_connected: the shop has no commerce connection. state nothing_sold_yet: the shop has no currency, because it sells nothing yet. " +
-    "Each amount is in the minor unit of the currency. To close the day, use shop_day_close_propose.",
+    "Each amount is in the minor unit of the currency.",
+  sousChefNote: "To close the day, use shop_day_close_propose.",
   words: {
     en: "close the day, cash in the drawer, till count, cash up, end of day report, Z report, how much cash should there be, refunds today, tax on today's sales, did we close yesterday, float",
     ja: "レジ締め、日締め、現金はいくらあるはずですか、レジの現金、本日の売上報告、今日の返金、消費税ごとの売上、釣り銭、閉店作業、現金過不足",
   },
   role: "operator",
   readers: "every_member",
+  outsideApps: "may_read",
   input: Type.Object({}, { additionalProperties: false }),
   subject: () => ({ type: "shop_day", id: null }),
   view: Type.Union([

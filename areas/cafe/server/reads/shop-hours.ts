@@ -35,6 +35,7 @@ export const shopHoursRead = defineRead({
   },
   role: "viewer",
   readers: "page_roles",
+  outsideApps: "may_read",
   input: Type.Object(
     {
       from: orNull(dayInput("The first date as YYYY-MM-DD, or null for today")),

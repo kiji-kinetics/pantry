@@ -44,6 +44,7 @@ export const rosterRead = defineRead({
   },
   role: "operator",
   readers: "page_roles",
+  outsideApps: "may_read",
   input: Type.Object(
     {
       week: orNull(

@@ -56,7 +56,7 @@ import {
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
 import { modeLabel } from "./presentation";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";

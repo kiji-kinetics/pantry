@@ -15,6 +15,7 @@ import {
   useLatestRead,
   useMutation,
 } from "@kiji-kinetics/ui/index";
+import { CopyValue } from "@kiji-kinetics/ui/copy-value";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -103,8 +104,6 @@ const MESSAGES = defineMessages({
     regularHours: "Regular hours",
     noLink: "The shop has no order page yet. Publish the menu first.",
     timeZone: (zone: string) => `Times are in ${zone}.`,
-    copy: "Copy",
-    copied: "Copied",
     specialDays: "Special days on Google",
     notLoaded: "The Google profile could not be loaded. Reload the page.",
     actionFailed: "That did not work. Try again.",
@@ -187,8 +186,6 @@ const MESSAGES = defineMessages({
     regularHours: "曜日どおりの営業時間",
     noLink: "注文ページがまだありません。先にメニューを公開してください。",
     timeZone: (zone: string) => `時刻は${zone}です。`,
-    copy: "コピー",
-    copied: "コピーしました",
     specialDays: "Googleの特別営業日",
     notLoaded:
       "Googleプロフィールを読み込めませんでした。ページを再読み込みしてください。",
@@ -605,7 +602,7 @@ function ProfileValues(
         </li>
         <li>
           <span>{messages.stepName}</span>
-          <CopyValue value={pantry.name} messages={messages} />
+          <CopyValue value={pantry.name} />
         </li>
         <li>
           <span>{messages.stepHours}</span>
@@ -613,10 +610,7 @@ function ProfileValues(
             <span>{messages.noHours}</span>
           ) : (
             <>
-              <CopyValue
-                value={weekLines(pantry.hours, messages).join("\n")}
-                messages={messages}
-              />
+              <CopyValue value={weekLines(pantry.hours, messages).join("\n")} />
               {pantry.timeZone === null ? null : (
                 <span>{messages.timeZone(pantry.timeZone)}</span>
               )}
@@ -630,7 +624,6 @@ function ProfileValues(
               value={pantry.specialDays
                 .map((day) => `${day.date}: ${specialDayText(day, messages)}`)
                 .join("\n")}
-              messages={messages}
             />
           </li>
         )}
@@ -639,30 +632,10 @@ function ProfileValues(
           {pantry.orderPageUrl === null ? (
             <span>{messages.noLink}</span>
           ) : (
-            <CopyValue value={pantry.orderPageUrl} messages={messages} />
+            <CopyValue value={pantry.orderPageUrl} />
           )}
         </li>
       </ol>
-    </div>
-  );
-}
-
-function CopyValue(
-  props: Readonly<{ value: string; messages: Messages }>,
-): React.ReactNode {
-  const [copied, setCopied] = React.useState(false);
-  // A browser that refuses the clipboard leaves the value to select by hand.
-  const copy = (): Promise<void> =>
-    navigator.clipboard.writeText(props.value).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
-  return (
-    <div className="google-profile-value">
-      <code>{props.value}</code>
-      <Button variant="secondary" onClick={() => void copy()}>
-        {copied ? props.messages.copied : props.messages.copy}
-      </Button>
     </div>
   );
 }

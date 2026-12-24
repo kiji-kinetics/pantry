@@ -1,4 +1,7 @@
-import type { Operation } from "@kiji-kinetics/operations/operation";
+import {
+  agentCapability,
+  type Operation,
+} from "@kiji-kinetics/operations/operation";
 import {
   defineToolFamily,
   type RegisteredTool,
@@ -110,7 +113,7 @@ function operationTool<Bindings, const Id extends string>(
     },
     selection: {
       kind: "capability",
-      capability: operation.authority.capability as HarnessCapabilityName,
+      capability: agentCapability(operation) as HarnessCapabilityName,
     },
     unavailable: `${operation.id} is unavailable`,
     readReceipt: (value) => (value as OperationToolValue).activityId,
@@ -133,9 +136,7 @@ type OperationTools<List extends readonly Operation[]> = {
 export function operationTools<const List extends readonly Operation[]>(
   operations: List,
 ): OperationTools<List> {
-  return operations.map((operation) => {
-    if (operation.humanOnly !== null)
-      throw new Error(`${operation.id} is for people only and has no tool`);
-    return operationTool(operation);
-  }) as OperationTools<List>;
+  return operations.map((operation) =>
+    operationTool(operation),
+  ) as OperationTools<List>;
 }

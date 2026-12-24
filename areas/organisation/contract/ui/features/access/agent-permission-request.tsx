@@ -178,7 +178,7 @@ type Props = Readonly<{
   language: Language;
   /**
    * The name of a member role, for a language other than English: the
-   * caller passes `roleName` of `@kiji-kinetics/ui/role-names`. English
+   * caller passes `roleName` of `@kiji-kinetics/control-api/texts/role-names`. English
    * names the role by its value.
    */
   roleName: (role: MemberRole, language: Language) => string;
@@ -627,7 +627,9 @@ function decisionError(messages: Messages, caught: unknown): string {
   return messages.unanswered;
 }
 
-function notGranted(item: AgentPermissionRequestView["items"][number]): boolean {
+function notGranted(
+  item: AgentPermissionRequestView["items"][number],
+): boolean {
   return !item.granted;
 }
 

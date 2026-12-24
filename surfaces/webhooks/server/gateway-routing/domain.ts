@@ -1,3 +1,4 @@
+import type { OutsideAppsRoute } from "@kiji-kinetics/surface-outside-apps/server/route";
 import type { GatewaySlackRoute } from "@kiji-kinetics/surface-slack/server/gateway-routing/slack";
 
 type GatewayStaticRoute =
@@ -52,6 +53,7 @@ export type GatewayAcceptanceRoute = Readonly<{
 export type GatewayRoute =
   | GatewayStaticRoute
   | GatewaySlackRoute
+  | OutsideAppsRoute
   | GatewayAdminRoute
   | GatewayWebhookRoute
   | GatewayIdentityRoute

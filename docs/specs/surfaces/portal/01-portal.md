@@ -480,6 +480,9 @@ of the shop that buyers see, and each member can open the page.
   and answers no key. A connected account shows its mode, its methods, its days and the
   webhook URL to enter in KOMOJU's dashboard, with **Copy webhook URL** and **Replace
   keys** (the same form again). An operator and a viewer see a sentence, not the form.
+- **Connected apps on Workspace settings.** The section allows the AI apps outside Pantry,
+  shows the address of the shop and lists the connections (MCP-01). A member of each role
+  reads it and ends their own connection. Only an owner or admin has the switch.
 - **Payment methods on Checkout.** Section 4 of the profile editor
   (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
   takes: a checkbox turns the method on, and a `Select` names the account that takes it.

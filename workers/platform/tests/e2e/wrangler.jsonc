@@ -3,7 +3,7 @@
   "name": "pantry-e2e",
   "main": "./runtime-worker.ts",
   "compatibility_date": "2026-07-07",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "secrets_store_secrets": [
     {
       "binding": "DATA_ENCRYPTION_ROOT",
@@ -132,6 +132,13 @@
       "binding": "DB",
       "database_name": "pantry-e2e",
       "database_id": "00000000-0000-0000-0000-000000000001",
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "OUTSIDE_APP_CALLS",
+      "namespace_id": "2001",
+      "simple": { "limit": 60, "period": 60 },
     },
   ],
   "kv_namespaces": [

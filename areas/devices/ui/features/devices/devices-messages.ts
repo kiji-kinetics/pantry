@@ -473,9 +473,6 @@ export const DEVICES_MESSAGES = defineMessages({
       installTitle: "Run this command on the gateway",
       codeEnds: (time: string) =>
         `The code works one time. It ends at ${time}.`,
-      copied: "Copied",
-      copyCommand: "Copy command",
-      copyByHand: "Select the command and copy it by hand.",
       waiting: "Waiting for the gateway to connect.",
       expiredTitle: "The code ended",
       expiredLead:
@@ -884,9 +881,6 @@ export const DEVICES_MESSAGES = defineMessages({
       installTitle: "ゲートウェイでこのコマンドを実行してください",
       codeEnds: (time) =>
         `このコードは1回だけ使えます。有効期限は${time}です。`,
-      copied: "コピーしました",
-      copyCommand: "コマンドをコピー",
-      copyByHand: "コマンドを選択して、手動でコピーしてください。",
       waiting: "ゲートウェイの接続を待っています。",
       expiredTitle: "コードの有効期限が切れました",
       expiredLead:

@@ -11,6 +11,7 @@ export const COMMON_MESSAGES = defineMessages({
     tryAgain: "Try again",
     copy: "Copy",
     copied: "Copied",
+    copyByHand: "Select the text and copy it by hand.",
     unavailable: "Unavailable",
     /** The state of one task of a plan or one step of an agent's work. */
     workState: {
@@ -29,6 +30,7 @@ export const COMMON_MESSAGES = defineMessages({
     tryAgain: "再試行",
     copy: "コピー",
     copied: "コピーしました",
+    copyByHand: "テキストを選択して、手動でコピーしてください。",
     unavailable: "利用できません",
     workState: {
       pending: "未着手",

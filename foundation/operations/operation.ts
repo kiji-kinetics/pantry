@@ -201,9 +201,13 @@ type OperationSpec<
     outcome: Static<Outcome> | null,
   ) => OperationSubject;
   authority: Readonly<{
-    capability: CapabilityKey;
-    /** The lowest role that may do it, on a page and through the agent. */
-    role: "operator" | "admin";
+    /** The right that an agent needs. Null: `humanOnly`, so no agent asks. */
+    capability: CapabilityKey | null;
+    /**
+     * The lowest role that may do it, on a page and through the agent. A step
+     * of a viewer is `humanOnly`: an operator or a higher role decides a card.
+     */
+    role: "viewer" | "operator" | "admin";
     /** The lowest role that may read the record, and so its history. */
     readRole: ControlRole;
   }>;
@@ -328,6 +332,11 @@ export function defineOperation<
   if (!/^[a-z][a-z_]*(?:\.[a-z][a-z_]*)+$/u.test(spec.id))
     throw new Error(`Operation id is not <record>.<verb>: ${spec.id}`);
   requireFacts(spec.id, spec.outcome);
+  const humanOnly = spec.humanOnly ?? null;
+  if ((spec.authority.capability === null) !== (humanOnly !== null))
+    throw new Error(`${spec.id} has no capability, or one that no agent uses`);
+  if (spec.authority.role === "viewer" && humanOnly === null)
+    throw new Error(`${spec.id} gives a viewer a step that can wait`);
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
   const { undo } = spec;
@@ -362,7 +371,7 @@ export function defineOperation<
             ],
             read: spec.spoken.read,
           },
-    humanOnly: spec.humanOnly ?? null,
+    humanOnly,
     admit: (value) => {
       if (!Value.Check(spec.input, value)) {
         const [first] = Value.Errors(spec.input, value);
@@ -400,4 +409,14 @@ export function defineOperation<
       return result;
     },
   };
+}
+
+/** The right that an agent needs for the step. A step for people only has none. */
+export function agentCapability(
+  operation: Pick<Operation, "id" | "authority">,
+): CapabilityKey {
+  const { capability } = operation.authority;
+  if (capability === null)
+    throw new Error(`${operation.id} is for people only`);
+  return capability;
 }

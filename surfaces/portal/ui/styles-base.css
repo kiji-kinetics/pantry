@@ -1341,6 +1341,7 @@ h2 {
 .section-heading + .connection-actions,
 .section-heading + .account-list,
 .section-heading + .agent-rows,
+.section-heading + .pantry-settings-card,
 .section-heading + .resource-list {
   margin-top: 20px;
 }

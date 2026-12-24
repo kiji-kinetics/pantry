@@ -240,7 +240,8 @@ never look alike.
 - **Archive** first ends a paid plan at Stripe, through the port `planStop` (BIL-01). When
   Stripe does not answer, the route answers `billing_provider_unavailable` (503) and nothing
   changes. The automatic archive then tries again in its next run. The archive sets `archived_at`, `purge_after` (30 days later) and `organisation.status`
-  `deleted`. In the same batch, it disables each account, connection and webhook. It
+  `deleted`. In the same batch, it disables each account, connection and webhook, and it
+  ends the outside apps and their permission (MCP-01). A restore does not bring them back. It
   clears `is_default_for_provider` on each account that it disables, and it writes
   `organisation_archive_cleanup` (`pending_provider_cleanup`) and
   `organisation_archive_tombstone`. The route then deletes the latest policy pointer in

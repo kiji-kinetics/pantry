@@ -58,6 +58,18 @@ export const READ_QUESTIONS: Readonly<
       "土曜日は普段より提供が遅かったですか？",
     ],
   },
+  "outside_apps.read": {
+    en: [
+      "Can I ask about our sales in Claude on my laptop?",
+      "Who of us connected ChatGPT to the shop?",
+      "What has Antigravity read of our shop?",
+    ],
+    ja: [
+      "自分のパソコンのClaudeからうちの売上を聞けますか？",
+      "ChatGPTをこの店につないだのはだれですか？",
+      "Antigravityはうちの何を読みましたか？",
+    ],
+  },
   ...COMMERCE_QUESTIONS,
   ...CAFE_QUESTIONS,
   ...DEVICES_QUESTIONS,

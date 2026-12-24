@@ -26,12 +26,22 @@ export function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
   return id.replaceAll(".", "_") as ReadToolName<Id>;
 }
 
+/** The description of a read as a tool, for each caller that is a model. */
+export function readToolDescription({
+  description,
+  role,
+}: Pick<Read, "description" | "role">): string {
+  return `${description}${role === "viewer" ? "" : ` For the ${role} role or higher.`} It reads only.`;
+}
+
 function readTool<Bindings, const Id extends string>(
   read: Read<Bindings, Id>,
 ): RegisteredTool<ReadToolName<Id>, "reads", ReadToolServices> {
   return defineReadToolIn({
     name: readToolName(read.id),
-    description: `${read.description}${read.role === "viewer" ? "" : ` For the ${read.role} role or higher.`} It reads only.`,
+    description: [readToolDescription(read), read.sousChefNote]
+      .filter((part) => part !== undefined)
+      .join(" "),
     input: read.input,
     // The gate checks the input and says what is wrong with it.
     decodeOnly: true,

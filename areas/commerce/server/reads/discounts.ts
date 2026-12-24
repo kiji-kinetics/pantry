@@ -29,6 +29,7 @@ export const discountsRead = defineRead({
   },
   role: "operator",
   readers: "every_member",
+  outsideApps: "may_read",
   input: Type.Object({}, { additionalProperties: false }),
   subject: () => ({ type: "discounts", id: null }),
   view: Type.Object(

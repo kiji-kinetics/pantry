@@ -6,7 +6,10 @@ import {
 import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { FlowAnswer, FlowCheck } from "@kiji-kinetics/operations/gate";
-import type { Operation } from "@kiji-kinetics/operations/operation";
+import {
+  agentCapability,
+  type Operation,
+} from "@kiji-kinetics/operations/operation";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -39,11 +42,11 @@ type AuthorityBoundary = Pick<
   "database" | "accountAccess"
 >;
 
-function operationFlowEffect(
-  operation: Pick<Operation, "authority" | "content">,
-): FlowEffect {
+type FlowOperation = Pick<Operation, "id" | "authority" | "content">;
+
+function operationFlowEffect(operation: FlowOperation): FlowEffect {
   return {
-    capabilityId: operation.authority.capability,
+    capabilityId: agentCapability(operation),
     resourceScope: operation.content.scope,
     readers: operation.content.readers,
   };
@@ -52,7 +55,7 @@ function operationFlowEffect(
 /** The check for the turn that asks now, with its context for a decision. */
 export async function turnOperationFlow(
   context: Pick<SessionToolContext, "storage" | "execution" | "lease">,
-  operation: Pick<Operation, "authority" | "content">,
+  operation: FlowOperation,
 ): Promise<FlowCheck> {
   const { execution, lease } = context;
   const turn: TurnFlow = {
@@ -77,7 +80,7 @@ export async function turnOperationFlow(
 /** The same check again, for a decision that a person allows now. */
 export async function storedOperationFlow(
   scope: AuthorityBoundary,
-  operation: Pick<Operation, "authority" | "content">,
+  operation: FlowOperation,
   stored: string,
 ): Promise<FlowAnswer> {
   const turn = await parseTurnFlow(stored);

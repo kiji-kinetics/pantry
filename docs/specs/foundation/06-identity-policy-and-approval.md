@@ -44,8 +44,8 @@ records each answer.
   admin changes a role below `owner` or removes a member who is not an owner. Only an
   owner gives the role `owner`, takes it away, or removes an owner. An admin who tries
   gets `organisation_owner_required` (403). A removal revokes the grant, returns the
-  private chats of the member to the default Project and removes the Project
-  memberships, in one batch. Each change raises the configuration version of the
+  private chats of the member to the default Project, removes the Project
+  memberships and ends the outside apps of the member (MCP-01), in one batch. Each change raises the configuration version of the
   Organisation, so a turn with the old version stops at its next authority check. The
   code and two D1 triggers keep one active owner (`organisation_final_owner_required`).
   A change with an old version answers `configuration_version_conflict`. A change to an

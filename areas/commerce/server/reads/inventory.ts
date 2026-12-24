@@ -36,13 +36,16 @@ export const inventoryRead = defineRead({
   title: { en: "Products and stock", ja: "商品と在庫" },
   description:
     "Read the shop's products and stock, as staff see them on the Products and Stock pages. stock has one line for each stock item at each location: the quantity on hand, allocated to orders and available, the reorder point, the target, the status (uncounted, out, low, healthy, or unconfigured when it has no reorder point), the lots with their expiry, and for a product its price. A quantity has its unit. productsWithoutStock lists the products that the shop sells and does not count, and archivedProducts the products that are off sale. " +
-    "show chooses the lines: all, products, supplies (ingredients, packaging and operating supplies), or low (the items that are out or at their reorder point). search keeps the lines whose name has the words, or null for all. For the whole record of one product, use commerce_entity_context.",
+    "show chooses the lines: all, products, supplies (ingredients, packaging and operating supplies), or low (the items that are out or at their reorder point). search keeps the lines whose name has the words, or null for all.",
+  sousChefNote:
+    "For the whole record of one product, use commerce_entity_context.",
   words: {
     en: "how much butter is left, stock level, out of stock, running low, what must we reorder, price of a product, product list, ingredients on hand, packaging left, which lots expire, how many pieces are left, do we have enough",
     ja: "在庫、バターはあとどのくらいありますか、残り、在庫切れ、足りない材料、発注が必要なもの、商品の値段、商品一覧、包装材の残り、賞味期限、あと何個残っていますか、足りますか",
   },
   role: "viewer",
   readers: "page_roles",
+  outsideApps: "may_read",
   input: Type.Object(
     {
       show: oneOf(["all", "products", "supplies", "low"]),

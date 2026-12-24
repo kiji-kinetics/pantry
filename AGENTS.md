@@ -143,7 +143,7 @@ keep the names of their time: do not rewrite them.
 ## Where things are
 
 A spec describes what is built; a plan describes work that is not built. [The
-spec index](docs/specs/README.md) lists the 37 specs and maps each old plan
+spec index](docs/specs/README.md) lists the 38 specs and maps each old plan
 number to its spec. Read the spec of a subsystem before you change it, and
 correct it in the same commit when a statement changes. Open plans are in
 `docs/`, closed plans in `docs/history/`. `workers/platform` is the Worker
@@ -151,21 +151,21 @@ correct it in the same commit when a statement changes. Open plans are in
 Each area has a short guide, `areas/<area>/AGENTS.md`: read it before a change
 in that area.
 
-| Layer        | Code                                                                              | Specs                                                                                                      |
-| ------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Foundation   | `foundation/*`, `packages/contracts`, `packages/collaboration`                    | [FND-01](docs/specs/foundation/01-tenancy-and-placement.md) to FND-12                                      |
-| Commerce     | `areas/commerce`, `services/commerce` (the engine)                                | [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) to COM-05                                        |
-| Café         | `areas/cafe`: menus, boards, the order queue, the Register                        | [CAFE-01](docs/specs/areas/cafe/01-menus-boards-and-the-order-queue.md)                                    |
-| Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                          | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                     |
-| Books        | `areas/books`, `services/ledger`: the books, receipts, month packs                | [BKS-01](docs/specs/areas/books/01-books.md)                                                               |
-| Inbox        | `areas/inbox`: email and WhatsApp conversations                                   | [INB-01](docs/specs/areas/inbox/01-one-inbox.md)                                                           |
-| Brain        | `areas/brain`: Memory, Evals, Case execution                                      | [BRN-01](docs/specs/areas/brain/01-brain.md)                                                               |
-| Integrations | `areas/integrations`: providers                                                   | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |
-| Devices      | `areas/devices`: the device fleet, the shop gateway                               | [DEV-01](docs/specs/areas/devices/01-devices.md)                                                           |
-| Organisation | `areas/organisation`: onboarding, access, Jev                                     | [ORG-01](docs/specs/areas/organisation/01-onboarding-and-lifecycle.md), ORG-02                             |
-| Billing      | `areas/billing`: plans, payments and Pantry's own Stripe account                  | [BIL-01](docs/specs/areas/billing/01-billing.md)                                                           |
-| Surfaces     | `surfaces/*`: Slack, email, WhatsApp, voice, the Portal (`apps/portal` builds it) | [PRT-01](docs/specs/surfaces/portal/01-portal.md), [VOX-01](docs/specs/surfaces/voice/01-voice-control.md) |
-| Engineering  | Decisions, code and repository, names, testing                                    | [ENG-01](docs/specs/engineering/01-decision-log.md) to ENG-04                                              |
+| Layer        | Code                                                                                                  | Specs                                                                                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foundation   | `foundation/*`, `packages/contracts`, `packages/collaboration`                                        | [FND-01](docs/specs/foundation/01-tenancy-and-placement.md) to FND-12                                                                                                     |
+| Commerce     | `areas/commerce`, `services/commerce` (the engine)                                                    | [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) to COM-05                                                                                                       |
+| Café         | `areas/cafe`: menus, boards, the order queue, the Register                                            | [CAFE-01](docs/specs/areas/cafe/01-menus-boards-and-the-order-queue.md)                                                                                                   |
+| Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                                              | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                                                                                    |
+| Books        | `areas/books`, `services/ledger`: the books, receipts, month packs                                    | [BKS-01](docs/specs/areas/books/01-books.md)                                                                                                                              |
+| Inbox        | `areas/inbox`: email and WhatsApp conversations                                                       | [INB-01](docs/specs/areas/inbox/01-one-inbox.md)                                                                                                                          |
+| Brain        | `areas/brain`: Memory, Evals, Case execution                                                          | [BRN-01](docs/specs/areas/brain/01-brain.md)                                                                                                                              |
+| Integrations | `areas/integrations`: providers                                                                       | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                                                                                 |
+| Devices      | `areas/devices`: the device fleet, the shop gateway                                                   | [DEV-01](docs/specs/areas/devices/01-devices.md)                                                                                                                          |
+| Organisation | `areas/organisation`: onboarding, access, Jev                                                         | [ORG-01](docs/specs/areas/organisation/01-onboarding-and-lifecycle.md), ORG-02                                                                                            |
+| Billing      | `areas/billing`: plans, payments and Pantry's own Stripe account                                      | [BIL-01](docs/specs/areas/billing/01-billing.md)                                                                                                                          |
+| Surfaces     | `surfaces/*`: Slack, email, WhatsApp, voice, outside apps (MCP), the Portal (`apps/portal` builds it) | [PRT-01](docs/specs/surfaces/portal/01-portal.md), [VOX-01](docs/specs/surfaces/voice/01-voice-control.md), [MCP-01](docs/specs/surfaces/outside-apps/01-outside-apps.md) |
+| Engineering  | Decisions, code and repository, names, testing                                                        | [ENG-01](docs/specs/engineering/01-decision-log.md) to ENG-04                                                                                                             |
 
 ## Code rules
 

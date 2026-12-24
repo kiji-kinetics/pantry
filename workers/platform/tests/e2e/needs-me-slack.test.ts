@@ -88,7 +88,7 @@ it(
     expect(channel.text).not.toContain(orderId);
     expect(channel.answer).toMatchObject({
       notRead: [],
-      notShownHere: expect.stringContaining("Other people read this chat"),
+      notShownHere: expect.stringContaining("other people read this chat"),
     });
 
     // 2. In a direct message only the operator reads, so the order is there.

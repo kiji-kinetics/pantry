@@ -33,9 +33,17 @@ import {
   dueSocketSweepNow,
   expectPong,
   openSocket,
+  PUBLIC_ORIGIN,
 } from "./hibernatable-socket-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
+import { operate } from "./operation-support";
+import {
+  OutsideApp,
+  PersonBrowser,
+  serveClientDocuments,
+  WEEK,
+} from "./outside-app-support";
 import { PlanJourney } from "./production-plan-support";
 import {
   seedSlackWorkspace,
@@ -94,13 +102,13 @@ it(
 
 /**
  * A café is set up with its shop in Commerce and its Slack workspace, staff
- * change two products, and Pantry's scheduled jobs run for the shop's first
- * hour. Then nothing changes. Cloudflare stops each idle object, so every
- * later call starts it again: a start must write nothing. Every cron trigger
- * of the production Worker then runs for one more hour, with the objects
- * stopped before each five minutes. The 15-minute health check still asks
- * Slack about the bot token, and a result that stays the same writes
- * nothing. The shop stays inside the budget above, still reads as in sync,
+ * change two products, its owner reads it in an AI app outside Pantry, and
+ * Pantry's scheduled jobs run for the shop's first hour. Then nothing
+ * changes. Cloudflare stops each idle object, so every later call starts it
+ * again: a start must write nothing. Every cron trigger of the production
+ * Worker then runs for one more hour, with the objects stopped before each
+ * five minutes. The 15-minute health check still asks Slack about the bot
+ * token, and a result that stays the same writes nothing. The shop stays inside the budget above, still reads as in sync,
  * and its Slack still reads as healthy. No alarm that ran in the idle hour
  * is armed again. A day later, the shop's daily pass wakes no Actor and
  * writes only its record.
@@ -133,6 +141,24 @@ async function idleTenantCostJourney({ task }: TestContext): Promise<void> {
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
   for (const slug of ["ginger_cookie", "taro_cookie"])
     await shop.describeProduct(slug);
+  // The owner reads the shop in their own AI app (MCP-01), and then asks no
+  // more: the connection stays, and it writes nothing.
+  const allowed = await operate(
+    { organisationId },
+    owner,
+    "outside_apps.allow",
+    {
+      allowed: true,
+    },
+  );
+  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  serveClientDocuments();
+  const outsideApp = new OutsideApp(
+    "claude",
+    `${PUBLIC_ORIGIN}/mcp/${organisationId}`,
+  );
+  await outsideApp.connect(new PersonBrowser(owner.session));
+  expect((await outsideApp.call("shop_hours_read", WEEK)).refused).toBe(false);
 
   const meter = new WriteMeter({ commerceMerchantId: merchantId });
   const crons = env.TEST_PRODUCTION_CRONS;

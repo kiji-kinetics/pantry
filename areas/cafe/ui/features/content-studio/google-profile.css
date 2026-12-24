@@ -203,19 +203,3 @@
 .google-profile-steps li > span:first-child {
   color: var(--ink);
 }
-
-.google-profile-value {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-}
-
-.google-profile-value code {
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  white-space: pre-wrap;
-}

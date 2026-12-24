@@ -55,6 +55,13 @@ type ReadSubject = Readonly<{ type: string; id: string | null }>;
  */
 type ReadReaders = "page_roles" | "every_member" | "asker";
 
+/**
+ * Whether an AI app outside Pantry may have the content (MCP-01). The answer
+ * is no for a read that does not say it. Only a record of the shop can say
+ * yes: no text of a person from outside, and nothing of one person alone.
+ */
+type OutsideApps = Readonly<{ outsideApps?: "may_read" }>;
+
 /** The source of the content, as the information flow check needs it. */
 type ReadSource = Readonly<{
   /** The lowest role that may see the content, or only the person who asked. */
@@ -105,17 +112,18 @@ export type ReadAnswer =
   | Readonly<{ kind: "missing" }>
   | Readonly<{ kind: "unavailable" }>;
 
-type ReadPartSpec<Input, View extends TSchema, Bindings> = Readonly<{
-  /** The lowest role of the page that shows it. */
-  role: ControlRole;
-  readers: ReadReaders;
-  /** The answer: ids, states, numbers, times and marked texts, with bounds. */
-  view: View;
-  run: (
-    context: ReadContext<Bindings>,
-    input: Input,
-  ) => Promise<ReadRun<Static<View>>>;
-}>;
+type ReadPartSpec<Input, View extends TSchema, Bindings> = OutsideApps &
+  Readonly<{
+    /** The lowest role of the page that shows it. */
+    role: ControlRole;
+    readers: ReadReaders;
+    /** The answer: ids, states, numbers, times and marked texts, with bounds. */
+    view: View;
+    run: (
+      context: ReadContext<Bindings>,
+      input: Input,
+    ) => Promise<ReadRun<Static<View>>>;
+  }>;
 
 type ReadNames<Id extends string> = Readonly<{
   /** `<record>.read`, for example `members.read`. */
@@ -123,17 +131,20 @@ type ReadNames<Id extends string> = Readonly<{
   title: ReadWords;
   /** What the model reads to choose and to call the read. */
   description: string;
+  /** What Sous Chef does next with a tool that only Sous Chef has. */
+  sousChefNote?: string;
   /** The words that people use for it. The tool search reads them. */
   words: ReadWords;
 }>;
 
 /** One source of a composed read. An area gives it to the owner of the read. */
-export type ReadPart<View, Bindings> = Readonly<{
-  id: string;
-  role: ControlRole;
-  readers: ReadReaders;
-  run: (context: ReadContext<Bindings>) => Promise<ReadRun<View>>;
-}>;
+export type ReadPart<View, Bindings> = OutsideApps &
+  Readonly<{
+    id: string;
+    role: ControlRole;
+    readers: ReadReaders;
+    run: (context: ReadContext<Bindings>) => Promise<ReadRun<View>>;
+  }>;
 
 /** How one part of a composed read ended. A part that the role closes has none. */
 type ReadPartAnswer<View> =
@@ -152,12 +163,18 @@ export type Read<
     input: Input;
     /** The lowest role that gets an answer. */
     role: ControlRole;
+    /** An AI app outside Pantry may have the answer, or a part of it. */
+    mayLeave: boolean;
     answer: (call: GateCall<Bindings>, input: unknown) => Promise<ReadAnswer>;
   }>;
 
 type GateCall<Bindings> = Readonly<{
   context: ReadContext<Bindings>;
-  flow: ReadFlow | null;
+  /**
+   * Where the answer goes. Null: to a page. `outside_app`: out of Pantry, so
+   * the gate gives only what may leave.
+   */
+  flow: ReadFlow | "outside_app" | null;
 }>;
 
 /**
@@ -180,14 +197,18 @@ export function defineRead<
   requireReadId(spec.id);
   requireStrictInput(spec.id, spec.input);
   requireStatedView(spec.id, spec.view);
+  requireMayLeave(spec.id, spec, spec.view);
   return {
     ...readNames(spec),
     input: spec.input,
     role: spec.role,
+    mayLeave: mayLeave(spec),
     answer: async (call, value) => {
       const input = value as Static<Input>;
       if (!roleReaches(call.context.member.role, spec.role))
         return { kind: "forbidden", because: "role" };
+      if (call.flow === "outside_app" && !mayLeave(spec))
+        return { kind: "forbidden", because: "flow" };
       return readThrough(call, {
         id: spec.id,
         source: {
@@ -230,16 +251,21 @@ export function defineComposedRead<
   const names = new Set(spec.parts.map(({ id }) => id));
   if (names.size !== spec.parts.length)
     throw new Error(`${spec.id} has two parts with one id`);
+  for (const part of spec.parts)
+    requireMayLeave(`${spec.id}/${part.id}`, part, spec.partView);
   return {
     ...readNames(spec),
     input: Type.Object({}, { additionalProperties: false }),
     role: "viewer",
-    answer: async (call) => {
-      const { context, flow } = call;
-      const open = spec.parts.filter(({ role }) =>
-        roleReaches(context.member.role, role),
-      );
+    mayLeave: spec.parts.some(mayLeave),
+    answer: async ({ context, flow }) => {
       const answers = new Map<string, ReadPartAnswer<Static<PartView>>>();
+      const open = spec.parts.filter((part) => {
+        if (!roleReaches(context.member.role, part.role)) return false;
+        if (flow !== "outside_app" || mayLeave(part)) return true;
+        answers.set(part.id, { id: part.id, kind: "left_out" });
+        return false;
+      });
       // Parts with the same readers are one source, so the turn records them
       // one time. The records follow each other: each one moves the label of
       // the turn.
@@ -335,13 +361,15 @@ async function readThrough<Bindings>(
   return { kind: "found", view: result.value };
 }
 
-/** Null: a page has no flow of a turn. */
+/** Null: a page and an outside app have no flow of a turn. */
 async function enter(
-  flow: ReadFlow | null,
+  flow: GateCall<never>["flow"],
   source: ReadSource,
   how: "asked" | "automatic",
 ): Promise<ReadEntry | null | "refused"> {
-  return flow === null ? null : ((await flow.admit(source, how)) ?? "refused");
+  return flow === null || flow === "outside_app"
+    ? null
+    : ((await flow.admit(source, how)) ?? "refused");
 }
 
 type SettledRun =
@@ -429,11 +457,42 @@ function requireReadId(id: string): void {
     throw new Error(`Read id is not <record>.read: ${id}`);
 }
 
+function mayLeave({ outsideApps }: OutsideApps): boolean {
+  return outsideApps === "may_read";
+}
+
+/** What may leave Pantry holds no text of a stranger and is not private. */
+function requireMayLeave(
+  id: string,
+  source: OutsideApps & Readonly<{ readers: ReadReaders }>,
+  view: TSchema,
+): void {
+  if (!mayLeave(source)) return;
+  if (source.readers === "asker")
+    throw new Error(`${id} is private to one person and may not leave Pantry`);
+  if (holdsOutsideText(view))
+    throw new Error(`${id} has a text from outside and may not leave Pantry`);
+}
+
+function holdsOutsideText(schema: unknown): boolean {
+  if (!isRecord(schema)) return false;
+  return (
+    schema[WRITER] === "outside" ||
+    holdsOutsideText(schema.items) ||
+    (Array.isArray(schema.anyOf) && schema.anyOf.some(holdsOutsideText)) ||
+    (isRecord(schema.properties) &&
+      Object.values(schema.properties).some(holdsOutsideText))
+  );
+}
+
 function readNames<Id extends string>(spec: ReadNames<Id>): ReadNames<Id> {
   return {
     id: spec.id,
     title: spec.title,
     description: spec.description,
+    ...(spec.sousChefNote === undefined
+      ? {}
+      : { sousChefNote: spec.sousChefNote }),
     words: spec.words,
   };
 }

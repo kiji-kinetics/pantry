@@ -23,14 +23,16 @@ export const costsRead = defineRead({
     "Read and model the shop's recipe sourcing costs, supply stock coverage (daysOfSupply, reorderSuggested) and SKU reach (usedInProductCount), Mon-Sun and daily batch budgets, fixed daily labor and rent, break-even volume, waste, included consumption tax, product margins, 7-day or 30-day Plan vs Actuals variance, and the 12-Week P&L & Cash Runway forecast (seasonal demand curves, bulk tier unlocks, step-shift labor, Net-30 payables + monthly rent cash troughs, and equipment capex payback), as staff see them on the Kitchen Costs & margins spreadsheet. " +
     "Set each what-if field to null to use the shop's saved plan and defaults. Pass actualsWindowDays (7 or 30) to read Plan vs Actuals margin leaks against live POS and online orders. Pass forecast for the 12-week cash runway: each of its fields null for the saved plan, or scenario overrides (openingCashMinor, demandCurve, supplierTerms, extraShiftThresholdPct, extraShiftWeeklyMinor, capexMinor). Pass dailyTargets (1-8 targets focuses products with per-ingredient bomLines and enriches supplies with daysOfSupply, reorderSuggested and usedInProductCount), bakeShelfWastePct, prepRejectPct, channelFeeBps, includedTaxBps or applyBulkTiers to model a scenario without changing live stock or prices. " +
     "A product that the live café menu sells with options has options: for each option, priceDeltaMinor (the price change), netPriceDeltaMinor (without the included tax and the channel fee), lines (the stock that the option uses more of, kind add, or less of, kind reduce, with qty in the item's unit and costMinor, null without a pack price), costDeltaMinor (add lines minus reduce lines) and contributionDeltaMinor (the change of the product's net contribution per unit). " +
-    "Pass priceTest: true for the price test of the Prices stage: each product gets priceTest with its saved sensitivity (little, normal or a_lot: how much sales fall when the price rises; the units follow a line through the planned price and units), the best price for the daily profit, the units and the daily profit at that price, the change from the current price, and the prices within 2% of the best (goodLowMinor to goodHighMinor). It is an estimate; propose a price change with menu_board_propose_price. " +
+    "Pass priceTest: true for the price test of the Prices stage: each product gets priceTest with its saved sensitivity (little, normal or a_lot: how much sales fall when the price rises; the units follow a line through the planned price and units), the best price for the daily profit, the units and the daily profit at that price, the change from the current price, and the prices within 2% of the best (goodLowMinor to goodHighMinor). It is an estimate. " +
     "draftCells are the changes in the shared sheet that nobody saved yet.",
+  sousChefNote: "Propose a price change with menu_board_propose_price.",
   words: {
     en: "what does it cost to make, margin on a croissant, profit per piece, ingredient cost, food cost, break even, are we making money, which product earns most, should we raise the price, cash runway, supplier pack price, is it too cheap, is it too expensive, cover the rent, how many must we sell",
     ja: "原価、利益率、一個あたりの利益、材料費、原価率、損益分岐点、もうかっていますか、一番利益が出る商品、値上げするべきですか、資金繰り、仕入れ値、値段は安すぎますか、高すぎますか、家賃を払うには何個売ればいいですか",
   },
   role: "viewer",
   readers: "page_roles",
+  outsideApps: "may_read",
   input: COSTS_INPUT,
   subject: () => ({ type: "costs", id: null }),
   view: COSTS_VIEW,

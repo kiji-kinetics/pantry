@@ -6,13 +6,14 @@ import { deleteOldDecisions } from "@kiji-kinetics/operations/decisions";
 import { deleteOldEventWatches } from "@kiji-kinetics/operations/event-watch";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
 import { moveIdleChatsCold } from "@kiji-kinetics/conversation/chat/cold-chats";
+import { deleteIdleConnections } from "@kiji-kinetics/surface-outside-apps/server/store";
 
 /**
  * The daily work of each Organisation that runs in its daily pass, after the
  * attachment collection: the retention of the page effects, of the
  * relevance records, of the activity with its decisions and its watches
- * (FND-12) and of the Portal chats, and the move of idle chats to cold storage
- * (Plan 112).
+ * (FND-12) and of the Portal chats, the move of idle chats to cold storage
+ * (Plan 112), and the end of the outside apps that nobody uses (MCP-01).
  */
 export const ORGANISATION_DAILY_STEPS: readonly OrganisationDailyStep[] = [
   async function deletePageEffects(_env, scope, now) {
@@ -49,5 +50,8 @@ export const ORGANISATION_DAILY_STEPS: readonly OrganisationDailyStep[] = [
   },
   async function moveOldChatsCold(env, scope, now) {
     await moveIdleChatsCold(env, scope, now);
+  },
+  async function endIdleOutsideApps(_env, scope, now) {
+    await deleteIdleConnections(scope, now);
   },
 ];

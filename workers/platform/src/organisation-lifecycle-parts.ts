@@ -49,6 +49,10 @@ import {
   prepareOrganisationProjectMembersDeletion,
   prepareProjectMembershipRevocation,
 } from "@kiji-kinetics/conversation/projects/default-project";
+import {
+  prepareArchivedOrganisationOutsideAppsEnd,
+  prepareMemberConnectionsEnd,
+} from "@kiji-kinetics/surface-outside-apps/server/store";
 import { PURGE_CATALOGUE } from "./purge-catalogue";
 
 /**
@@ -114,6 +118,7 @@ export const ORGANISATION_LIFECYCLE_PARTS: OrganisationLifecycleParts = {
         guard: null,
       }),
       prepareChatDirectoryRevisionBump(session, input.organisationId),
+      prepareMemberConnectionsEnd(session, input.organisationId, input.userId),
     ],
     readinessInvalidation: (session, organisationId) =>
       prepareReadinessAssessmentDeletion(session, organisationId),
@@ -125,6 +130,7 @@ export const ORGANISATION_LIFECYCLE_PARTS: OrganisationLifecycleParts = {
       prepareArchivedOrganisationAccountsDisable(session, input),
       prepareArchivedOrganisationConnectionsDisable(session, input),
       prepareArchivedOrganisationWebhooksDisable(session, input),
+      ...prepareArchivedOrganisationOutsideAppsEnd(session, input),
     ],
     projectMembersDeletion: (session, input) =>
       prepareOrganisationProjectMembersDeletion(session, input),

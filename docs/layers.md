@@ -86,10 +86,11 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/control
 
-- Folders: 4
+- Folders: 5
   - `foundation/control/portal/`
   - `foundation/control/worker/`
   - `foundation/control/worker/admission/`
+  - `foundation/control/worker/card-page/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
 - Tables (2): `control_oidc_state`, `control_support_role`
@@ -531,6 +532,18 @@ import each of its files. A module with no line for one of these has none.
   - `surfaces/email/server/gateway/`
   - `surfaces/email/server/mail/`
 - Packages: `surfaces/email`
+
+## surfaces/outside-apps
+
+- Folders: 6
+  - `surfaces/outside-apps/server/`
+  - `surfaces/outside-apps/server/mcp/`
+  - `surfaces/outside-apps/server/oauth/`
+  - `surfaces/outside-apps/server/operations/`
+  - `surfaces/outside-apps/server/reads/`
+  - `surfaces/outside-apps/ui/features/connected-apps/`
+- Packages: `surfaces/outside-apps`
+- Tables (2): `outside_app_connection`, `outside_app_permission`
 
 ## surfaces/portal
 

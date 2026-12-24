@@ -20,6 +20,7 @@ import { AUTHORITY_PURGE_ENTRIES } from "@kiji-kinetics/authority/data/purge-ent
 import { CONNECTIONS_PURGE_ENTRIES } from "@kiji-kinetics/connections/data/purge-entries";
 import { CONVERSATION_PURGE_ENTRIES } from "@kiji-kinetics/conversation/data/purge-entries";
 import { OPERATIONS_PURGE_ENTRIES } from "@kiji-kinetics/operations/purge-entries";
+import { OUTSIDE_APPS_PURGE_ENTRIES } from "@kiji-kinetics/surface-outside-apps/server/purge-entries";
 import { SLACK_PURGE_ENTRIES } from "@kiji-kinetics/surface-slack/server/data/purge-entries";
 import { VOICE_PURGE_ENTRIES } from "@kiji-kinetics/surface-voice/server/purge-entries";
 import {
@@ -61,6 +62,7 @@ export const PURGE_CATALOGUE = joinPurgeCatalogue(
   INTEGRATIONS_PURGE_ENTRIES,
   KITCHEN_PURGE_ENTRIES,
   ORGANISATION_PURGE_ENTRIES,
+  OUTSIDE_APPS_PURGE_ENTRIES,
   SLACK_PURGE_ENTRIES,
   VOICE_PURGE_ENTRIES,
   WORKER_PURGE_ENTRIES,

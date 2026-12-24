@@ -68,7 +68,7 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { planName } from "@kiji-kinetics/area-billing-contract/ui/plan-name";
 import { ACCOUNT_MESSAGES } from "./account-messages";
 

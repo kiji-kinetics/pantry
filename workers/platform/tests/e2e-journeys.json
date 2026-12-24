@@ -357,6 +357,10 @@
       "paths": ["surfaces/voice/", "services/shop-voice/"],
       "journeys": ["voice-control"]
     },
+    "outside-apps": {
+      "paths": ["surfaces/outside-apps/"],
+      "journeys": ["outside-apps"]
+    },
     "core": {
       "paths": [],
       "journeys": [
@@ -390,6 +394,7 @@
         "proposal-staging-origin",
         "read-gate",
         "reads-*",
+        "outside-apps",
         "page-read",
         "session-*",
         "sous-chef-language",

@@ -647,3 +647,13 @@ export function utcMonth(
     next: Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
   };
 }
+
+/** A text as HTML, for the text of an element and for an attribute in quotes. */
+export function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}

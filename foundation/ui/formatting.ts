@@ -94,7 +94,7 @@ export function formatAbsoluteTime(value: number): string {
 }
 
 /** A date with the month as a word: "Oct 10, 2026", not "10/10/2026". */
-function formatMediumDate(value: number): string {
+export function formatMediumDate(value: number): string {
   return new Date(value).toLocaleDateString(portalLocale(), {
     dateStyle: "medium",
   });

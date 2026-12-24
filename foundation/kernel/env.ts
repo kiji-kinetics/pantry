@@ -42,6 +42,8 @@ export interface Env {
   ORGANISATION_DB_APAC?: D1Database;
   ORGANISATION_DB_EU?: D1Database;
   POLICY_KV: KVNamespace;
+  /** The calls of one connection of an outside AI app in a minute (MCP-01). */
+  OUTSIDE_APP_CALLS: RateLimit;
   ARCHIVE: R2Bucket;
   DATA_ENCRYPTION_ROOT: SecretsStoreSecret;
   VAULT_ROOT_V1?: SecretsStoreSecret;

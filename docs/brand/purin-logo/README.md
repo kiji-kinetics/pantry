@@ -17,7 +17,7 @@ this image on 19 November 2026. The mark has four flat colours:
 The Portal shows the mark through `PantryMark` (see Components), and its
 browser tab shows the favicon of the icon pack. The page that the Worker shows
 after a provider sign-in shows the icon beside the name Purin Pantry
-(`areas/integrations/server/control/routes/integrations/provider-callback-page.ts`).
+(`foundation/control/worker/card-page/card-page.ts`).
 The documentation site (`apps/docs`) shows `purin-mark.svg` on its light theme
 and `purin-icon.svg` on its dark theme, with the same favicons.
 

@@ -231,9 +231,10 @@ The link reader (`messages/link-reader.ts`) works as follows:
   (`runOrganisationDailyPass`). After the record, while the placement of the
   Organisation is active, the pass runs the other daily steps of the Worker
   (`ORGANISATION_DAILY_STEPS`): the retention of the page effects, of the relevance
-  records and of the agent's action record (FND-09), and the delete of old Portal chats
-  (`deleteOldChats`, FND-03). A step that fails does not stop the others. No other cron wakes an idle Organisation
-  each day.
+  records and of the agent's action record (FND-09), the delete of old Portal chats
+  (`deleteOldChats`, FND-03) and the delete of the outside app connections that nobody
+  used for 30 days (MCP-01). A step that fails does not stop the others. No other cron
+  wakes an idle Organisation each day.
 - The erasure of an Organisation deletes each R2 prefix of `PURGE_R2_PREFIXES`
   (`data/purge-catalogue.ts`). Two of them are `attachments/<organisationId>/` and
   `attachment-collection/<organisationId>/`.

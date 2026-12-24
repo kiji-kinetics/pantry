@@ -1,0 +1,36 @@
+{
+  "name": "@kiji-kinetics/surface-outside-apps",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server/*": {
+      "types": "./server/*.ts",
+      "default": "./server/*.ts"
+    },
+    "./ui/*.css": "./ui/*.css",
+    "./ui/features/connected-apps/section": "./ui/features/connected-apps/section.tsx"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@kiji-kinetics/agent-tools": "workspace:*",
+    "@kiji-kinetics/area-organisation-contract": "workspace:*",
+    "@kiji-kinetics/authority": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/control": "workspace:*",
+    "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*",
+    "@kiji-kinetics/ui": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
+    "react": "^19.1.1",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260707.1",
+    "@types/react": "^19.1.12",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}

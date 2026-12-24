@@ -905,7 +905,7 @@ export function WorkspaceSettingsRouteView(props: {
             requestConfirm={props.requestConfirm}
             actions={props.actions}
             feedback={props.feedback}
-            operationalAreas={props.props.operationalAreas}
+            sections={props.props.sections}
           />
         </>
       );

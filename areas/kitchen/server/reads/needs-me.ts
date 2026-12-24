@@ -27,6 +27,7 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
     id: "bake_proposal",
     role: "viewer",
     readers: "page_roles",
+    outsideApps: "may_read",
     run: async ({ scope, member }) => {
       const proposals = await listBakeProposals(
         scope.database,
@@ -49,6 +50,7 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
     id: "low_stock",
     role: "viewer",
     readers: "page_roles",
+    outsideApps: "may_read",
     run: async (context) => {
       const merchant = await openMemberMerchant(context.env, readerOf(context));
       if (!merchant.ok) return partOfNoMerchant(merchant.error, "inventory");
@@ -74,6 +76,7 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
     id: "purchase_to_order",
     role: "viewer",
     readers: "page_roles",
+    outsideApps: "may_read",
     run: async (context) => {
       const opened = await openMemberEntityPlane(
         context.env,

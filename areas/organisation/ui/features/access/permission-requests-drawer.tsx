@@ -14,7 +14,7 @@ import { AgentPermissionRequestPrompt } from "@kiji-kinetics/area-organisation-c
 import { HeldOutputPrompt } from "./held-output-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { PermissionRequestRows } from "./permission-request-queue";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { ACCESS_MESSAGES } from "./access-messages";

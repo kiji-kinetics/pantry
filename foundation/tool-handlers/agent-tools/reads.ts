@@ -1,6 +1,6 @@
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PageReadRequest } from "@kiji-kinetics/agent-tools/reads/page-read";
-import { readToolName } from "@kiji-kinetics/agent-tools/reads/reads";
+import { pageAnswers } from "@kiji-kinetics/agent-tools/reads/page-answers";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -10,13 +10,10 @@ import {
   type ReadContext,
 } from "@kiji-kinetics/operations/read";
 import type { ReadRegistry } from "@kiji-kinetics/operations/read-registry";
-import {
-  readsAt,
-  type PageContents,
-} from "@kiji-kinetics/operations/page-content";
+import type { PageContents } from "@kiji-kinetics/operations/page-content";
+import { readRefusal } from "@kiji-kinetics/operations/read-refusal";
 import { PORTAL_PAGE_LABELS } from "@kiji-kinetics/control-api";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
-import { assertNever } from "@kiji-kinetics/std";
 import { enterMemberRecord, requireLiveMember } from "./member-record-read";
 
 /**
@@ -56,36 +53,26 @@ export async function readPageForEmbeddedHarness(
 ): Promise<unknown> {
   const content = pages[page];
   const gate = await memberGate(context);
-  const answers: unknown[] = [];
-  const answered = new Set<string>();
-  // One read can stand for two tabs, so each name comes once.
-  const more = new Map<string, { tool: string; shows: string }>();
-  // One after the other: each record moves the label of the turn.
-  for (const { read, input } of readsAt(content, page, place, Date.now())) {
-    const tool = readToolName(read.id);
-    if (input === null) {
-      more.set(tool, { tool, shows: read.title.en });
-      continue;
-    }
-    answered.add(tool);
-    try {
-      answers.push({
-        tool,
-        shows: read.title.en,
-        view: readValue(read, await gate(read, input)),
-      });
-    } catch (error) {
-      if (!(error instanceof ToolRequestError)) throw error;
-      answers.push({ tool, shows: read.title.en, notRead: error.message });
-    }
-  }
+  const { answers, more } = await pageAnswers(
+    content,
+    page,
+    place,
+    async (read, input) => {
+      try {
+        return { view: readValue(read, await gate(read, input)) };
+      } catch (error) {
+        if (!(error instanceof ToolRequestError)) throw error;
+        return { notRead: error.message };
+      }
+    },
+  );
   return {
     page,
     title: PORTAL_PAGE_LABELS[page],
     ...place,
     answers,
     tools: [
-      ...[...more.values()].filter(({ tool }) => !answered.has(tool)),
+      ...more,
       ...content.tools.map(({ tool, shows }) => ({
         tool,
         shows,
@@ -144,32 +131,12 @@ export function memberReadContext(
 }
 
 function readValue(read: Read<Env>, answer: ReadAnswer): unknown {
-  switch (answer.kind) {
-    case "found":
-      return answer.view;
-    case "invalid":
-      throw new ToolRequestError(
-        `${answer.detail.replace(/\.$/u, "")}. Nothing was read. Correct the input and call the tool again.`,
-      );
-    case "forbidden":
-      throw new ToolRequestError(
-        answer.because === "role"
-          ? `The page of this read needs the ${read.role} role or higher, and the person who asked does not have it now. Nothing was read. Tell the person. Do not ask for a permission or retry.`
-          : "The readers of this chat may not see this content. Nothing was read. Tell the person to ask in a private chat.",
-      );
-    case "closed":
-      throw new ToolRequestError(
-        `The person who asked does not hold the permission ${answer.capability}, so the page does not show this either. Nothing was read. Tell the person that an administrator gives it on the Access page.`,
-      );
-    case "missing":
-      throw new ToolRequestError(
-        "No such record is there for the person who asked. Nothing was read. Do not guess. Read the list first if you need an id.",
-      );
-    case "unavailable":
-      throw new ToolRequestError(
-        "The store of this read did not answer. Nothing was read. Try one more time, and then tell the person that Kiji Pantry could not read it.",
-      );
-    default:
-      return assertNever(answer);
-  }
+  if (answer.kind === "found") return answer.view;
+  throw new ToolRequestError(
+    readRefusal(
+      read,
+      answer,
+      "The readers of this chat may not see this content. Nothing was read. Tell the person to ask in a private chat.",
+    ),
+  );
 }

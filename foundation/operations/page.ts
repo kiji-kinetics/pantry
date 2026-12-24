@@ -101,6 +101,8 @@ export async function handleOperationControlRoute<Bindings extends Env>(
     route.organisationIdRaw,
     operation.authority.role,
     true,
+    // A viewer changes nothing of the shop: only a thing of their own.
+    operation.authority.role === "viewer" ? "disclose" : "execute",
   );
   if (!authorized.ok) return authorized.response;
   const context = personContext(request, env, authorized);

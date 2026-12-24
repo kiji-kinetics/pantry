@@ -9,13 +9,16 @@ import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipe
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Operation } from "@kiji-kinetics/operations/operation";
 import { createOperationRegistry } from "@kiji-kinetics/operations/registry";
+import {
+  outsideAppDisconnect,
+  outsideAppsAllow,
+} from "@kiji-kinetics/surface-outside-apps/server/operations/outside-apps";
 
 /**
- * The one list of the operations of Pantry (FND-12). A new operation goes at
- * the end of its area. The control route, the agent tools and the decisions
- * read this list.
+ * The operations of Pantry that an agent may ask for (FND-12): each one is a
+ * tool. A new operation goes at the end of its area.
  */
-export const OPERATIONS = [
+export const AGENT_OPERATIONS = [
   discountCreate,
   discountTurnOff,
   recipeSave,
@@ -24,4 +27,10 @@ export const OPERATIONS = [
   menuBoardPublish,
 ] as const satisfies readonly Operation<Env>[];
 
-export const OPERATION_REGISTRY = createOperationRegistry<Env>(OPERATIONS);
+/** The one list for the control route, the activity and the decisions. */
+export const OPERATION_REGISTRY = createOperationRegistry<Env>([
+  ...AGENT_OPERATIONS,
+  // These two are for people only.
+  outsideAppsAllow,
+  outsideAppDisconnect,
+]);

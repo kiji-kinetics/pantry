@@ -4,8 +4,8 @@ A spec describes what is built, for one subsystem. A plan describes work that is
 built. [Refactor 17](../refactor-17.md) gives the rules and the reasons.
 
 State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). KIT-05
-came on 7 December 2026, BKS-01 on 13 December 2026, FND-12 on 23 December 2026 and BIL-01 on 24 December 2026, so
-the index lists 37 specs. A
+came on 7 December 2026, BKS-01 on 13 December 2026, FND-12 on 23 December 2026, BIL-01
+on 24 December 2026 and MCP-01 on 25 December 2026, so the index lists 38 specs. A
 written spec is the reference for its subsystem. 57 source plans and 3 other source
 documents are in `docs/history/`. A plan that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
@@ -20,7 +20,8 @@ Then `node scripts/move-plan-to-history.mjs <plan>` moves each source plan uncha
 ## The layers
 
 ```text
-surfaces/     portal · slack · email · whatsapp · webhooks · storefront · shop · voice · docs-site
+surfaces/     portal · slack · email · whatsapp · webhooks · storefront · shop · voice
+              outside-apps · docs-site
 areas/        commerce · cafe · kitchen · books · inbox · brain · integrations · devices · organisation · billing
 foundation/   std · kernel · contracts · tenancy · actor-runtime · authority · connections
               control · agent-tools · agent · conversation · collaboration · ui · testing
@@ -41,45 +42,46 @@ each source file its module.
 
 ## The specs
 
-| Id      | Spec                                                                                   | Folder                | Written from                                                                          | State              |
-| ------- | -------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------- | ------------------ |
-| FND-01  | [Tenancy and placement](foundation/01-tenancy-and-placement.md)                        | `foundation/`         | `architecture/runtime.md` (data model, placement), Refactor 12, `economics-costs.md`  | Written 2026-11-23 |
-| FND-02  | [Actor runtime](foundation/02-actor-runtime.md)                                        | `foundation/`         | Plan 14, `architecture/runtime.md` (platform layout, actors)                          | Written 2026-11-23 |
-| FND-03  | [Cases, Sessions and conversations](foundation/03-cases-sessions-and-conversations.md) | `foundation/`         | Plans 15, 42H and 74, Refactor 9, `architecture/runtime.md` (Case coordination, cues) | Written 2026-11-23 |
-| FND-04  | [Agent harness and model routes](foundation/04-agent-harness-and-model-routes.md)      | `foundation/`         | Plans 28, 73 and 75, `architecture/runtime.md` (harness adapter)                      | Written 2026-11-23 |
-| FND-05  | [Messages, attachments and context](foundation/05-messages-attachments-and-context.md) | `foundation/`         | Plans 37 and 42G                                                                      | Written 2026-11-23 |
-| FND-06  | [Identity, policy and approval](foundation/06-identity-policy-and-approval.md)         | `foundation/`         | `architecture/security.md`                                                            | Written 2026-11-23 |
-| FND-07  | [Information flow](foundation/07-information-flow.md)                                  | `foundation/`         | Plans 27, 27C and 89                                                                  | Written 2026-11-23 |
-| FND-08  | [Vault](foundation/08-vault.md)                                                        | `foundation/`         | Plans 12 and 79                                                                       | Written 2026-11-23 |
-| FND-09  | [Agent tools and screen context](foundation/09-agent-tools-and-screen-context.md)      | `foundation/`         | Plans 81 and 87                                                                       | Written 2026-11-23 |
-| FND-10  | [Shared drafts](foundation/10-shared-drafts.md)                                        | `foundation/`         | Plans 40 and 40C                                                                      | Written 2026-11-23 |
-| FND-11  | [Contracts](foundation/11-contracts.md)                                                | `foundation/`         | Plan 78                                                                               | Written 2026-11-23 |
-| FND-12  | [Operations](foundation/12-operations.md)                                              | `foundation/`         | Plan 200, waves 1, 2                                                                  | Written 2026-12-23 |
-| COM-01  | [Commerce domain](areas/commerce/01-commerce-domain.md)                                | `areas/commerce/`     | `history/commerce-domain-architecture.md`, `history/commerce-monorepo.md`, Plan 22    | Written 2026-11-23 |
-| COM-02  | [Commerce engine](areas/commerce/02-commerce-engine.md)                                | `areas/commerce/`     | Plans 76, 76A, 77 and 80                                                              | Written 2026-11-23 |
-| COM-03  | [Providers and the read layer](areas/commerce/03-providers-and-the-read-layer.md)      | `areas/commerce/`     | Plans 9 and 47, Refactor 19                                                           | Written 2026-11-23 |
-| COM-04  | [Checkout and payments](areas/commerce/04-checkout-and-payments.md)                    | `areas/commerce/`     | Plans 33, 33C and 33D                                                                 | Written 2026-11-23 |
-| COM-05  | [Merchant operations](areas/commerce/05-merchant-operations.md)                        | `areas/commerce/`     | Plans 16, 23, 31B and 39                                                              | Written 2026-11-23 |
-| CAFE-01 | [Menus, boards and the order queue](areas/cafe/01-menus-boards-and-the-order-queue.md) | `areas/cafe/`         | Plan 40B                                                                              | Written 2026-11-23 |
-| KIT-01  | [Orchestration views](areas/kitchen/01-orchestration-views.md)                         | `areas/kitchen/`      | Plans 42, 42E and 42F                                                                 | Written 2026-11-23 |
-| KIT-02  | [Physics and equipment models](areas/kitchen/02-physics-and-equipment-models.md)       | `areas/kitchen/`      | Plans 42B and 60A, the calibration worksheet                                          | Written 2026-11-23 |
-| KIT-03  | [Recipe workflows](areas/kitchen/03-recipe-workflows.md)                               | `areas/kitchen/`      | Plans 61A, 61E and 84, `workflow-canvas-design-profile.md`                            | Written 2026-11-23 |
-| KIT-04  | [Costs and margins](areas/kitchen/04-costs-and-margins.md)                             | `areas/kitchen/`      | Plan 86                                                                               | Written 2026-11-23 |
-| KIT-05  | [Sell-outs and the bake plan](areas/kitchen/05-sell-outs-and-the-bake-plan.md)         | `areas/kitchen/`      | Plan 106                                                                              | Written 2026-12-07 |
-| BKS-01  | [Books: the ledger adapter of the shop](areas/books/01-books.md)                       | `areas/books/`        | Plan 110 (phases 1, 4 and 5), Plan 111 (the room of the Books page)                   | Written 2026-12-13 |
-| INB-01  | [One Inbox](areas/inbox/01-one-inbox.md)                                               | `areas/inbox/`        | Plan 83                                                                               | Written 2026-11-23 |
-| BRN-01  | [Brain](areas/brain/01-brain.md)                                                       | `areas/brain/`        | Plans 42J and 42K                                                                     | Written 2026-11-23 |
-| INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/` | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |
-| DEV-01  | [Devices](areas/devices/01-devices.md)                                                 | `areas/devices/`      | Plan 85                                                                               | Written 2026-11-22 |
-| ORG-01  | [Onboarding and lifecycle](areas/organisation/01-onboarding-and-lifecycle.md)          | `areas/organisation/` | `architecture/onboarding.md`, `history/organisation-setup-flow.md`                    | Written 2026-11-23 |
-| ORG-02  | [Jev from Kiji](areas/organisation/02-jev-from-kiji.md)                                | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
-| BIL-01  | [Billing](areas/billing/01-billing.md)                                                 | `areas/billing/`      | Plan 95 step 6, split from ORG-02                                                     | Written 2026-12-24 |
-| PRT-01  | [The Portal](surfaces/portal/01-portal.md)                                             | `surfaces/portal/`    | Plan 21, `history/portal-ui-inventory.md`, `style-guide.md`                           | Written 2026-11-23 |
-| VOX-01  | [Voice control](surfaces/voice/01-voice-control.md)                                    | `surfaces/voice/`     | Plans 82 and 82C, the voice handover                                                  | Written 2026-11-23 |
-| ENG-01  | [Decision log](engineering/01-decision-log.md)                                         | `engineering/`        | Plan 3                                                                                | Written 2026-11-23 |
-| ENG-02  | [Code and repository](engineering/02-code-and-repository.md)                           | `engineering/`        | `history/code-style.md`, Refactor 10, Plans 92 and 94                                 | Written 2026-11-23 |
-| ENG-03  | [Names](engineering/03-names.md)                                                       | `engineering/`        | Plans 91 and 93, the names table of `AGENTS.md`                                       | Written 2026-11-23 |
-| ENG-04  | [Testing](engineering/04-testing.md)                                                   | `engineering/`        | `test-coverage-e2e.md`                                                                | Written 2026-11-23 |
+| Id      | Spec                                                                                   | Folder                   | Written from                                                                          | State              |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------- | ------------------ |
+| FND-01  | [Tenancy and placement](foundation/01-tenancy-and-placement.md)                        | `foundation/`            | `architecture/runtime.md` (data model, placement), Refactor 12, `economics-costs.md`  | Written 2026-11-23 |
+| FND-02  | [Actor runtime](foundation/02-actor-runtime.md)                                        | `foundation/`            | Plan 14, `architecture/runtime.md` (platform layout, actors)                          | Written 2026-11-23 |
+| FND-03  | [Cases, Sessions and conversations](foundation/03-cases-sessions-and-conversations.md) | `foundation/`            | Plans 15, 42H and 74, Refactor 9, `architecture/runtime.md` (Case coordination, cues) | Written 2026-11-23 |
+| FND-04  | [Agent harness and model routes](foundation/04-agent-harness-and-model-routes.md)      | `foundation/`            | Plans 28, 73 and 75, `architecture/runtime.md` (harness adapter)                      | Written 2026-11-23 |
+| FND-05  | [Messages, attachments and context](foundation/05-messages-attachments-and-context.md) | `foundation/`            | Plans 37 and 42G                                                                      | Written 2026-11-23 |
+| FND-06  | [Identity, policy and approval](foundation/06-identity-policy-and-approval.md)         | `foundation/`            | `architecture/security.md`                                                            | Written 2026-11-23 |
+| FND-07  | [Information flow](foundation/07-information-flow.md)                                  | `foundation/`            | Plans 27, 27C and 89                                                                  | Written 2026-11-23 |
+| FND-08  | [Vault](foundation/08-vault.md)                                                        | `foundation/`            | Plans 12 and 79                                                                       | Written 2026-11-23 |
+| FND-09  | [Agent tools and screen context](foundation/09-agent-tools-and-screen-context.md)      | `foundation/`            | Plans 81 and 87                                                                       | Written 2026-11-23 |
+| FND-10  | [Shared drafts](foundation/10-shared-drafts.md)                                        | `foundation/`            | Plans 40 and 40C                                                                      | Written 2026-11-23 |
+| FND-11  | [Contracts](foundation/11-contracts.md)                                                | `foundation/`            | Plan 78                                                                               | Written 2026-11-23 |
+| FND-12  | [Operations](foundation/12-operations.md)                                              | `foundation/`            | Plan 200, waves 1, 2                                                                  | Written 2026-12-23 |
+| COM-01  | [Commerce domain](areas/commerce/01-commerce-domain.md)                                | `areas/commerce/`        | `history/commerce-domain-architecture.md`, `history/commerce-monorepo.md`, Plan 22    | Written 2026-11-23 |
+| COM-02  | [Commerce engine](areas/commerce/02-commerce-engine.md)                                | `areas/commerce/`        | Plans 76, 76A, 77 and 80                                                              | Written 2026-11-23 |
+| COM-03  | [Providers and the read layer](areas/commerce/03-providers-and-the-read-layer.md)      | `areas/commerce/`        | Plans 9 and 47, Refactor 19                                                           | Written 2026-11-23 |
+| COM-04  | [Checkout and payments](areas/commerce/04-checkout-and-payments.md)                    | `areas/commerce/`        | Plans 33, 33C and 33D                                                                 | Written 2026-11-23 |
+| COM-05  | [Merchant operations](areas/commerce/05-merchant-operations.md)                        | `areas/commerce/`        | Plans 16, 23, 31B and 39                                                              | Written 2026-11-23 |
+| CAFE-01 | [Menus, boards and the order queue](areas/cafe/01-menus-boards-and-the-order-queue.md) | `areas/cafe/`            | Plan 40B                                                                              | Written 2026-11-23 |
+| KIT-01  | [Orchestration views](areas/kitchen/01-orchestration-views.md)                         | `areas/kitchen/`         | Plans 42, 42E and 42F                                                                 | Written 2026-11-23 |
+| KIT-02  | [Physics and equipment models](areas/kitchen/02-physics-and-equipment-models.md)       | `areas/kitchen/`         | Plans 42B and 60A, the calibration worksheet                                          | Written 2026-11-23 |
+| KIT-03  | [Recipe workflows](areas/kitchen/03-recipe-workflows.md)                               | `areas/kitchen/`         | Plans 61A, 61E and 84, `workflow-canvas-design-profile.md`                            | Written 2026-11-23 |
+| KIT-04  | [Costs and margins](areas/kitchen/04-costs-and-margins.md)                             | `areas/kitchen/`         | Plan 86                                                                               | Written 2026-11-23 |
+| KIT-05  | [Sell-outs and the bake plan](areas/kitchen/05-sell-outs-and-the-bake-plan.md)         | `areas/kitchen/`         | Plan 106                                                                              | Written 2026-12-07 |
+| BKS-01  | [Books: the ledger adapter of the shop](areas/books/01-books.md)                       | `areas/books/`           | Plan 110 (phases 1, 4 and 5), Plan 111 (the room of the Books page)                   | Written 2026-12-13 |
+| INB-01  | [One Inbox](areas/inbox/01-one-inbox.md)                                               | `areas/inbox/`           | Plan 83                                                                               | Written 2026-11-23 |
+| BRN-01  | [Brain](areas/brain/01-brain.md)                                                       | `areas/brain/`           | Plans 42J and 42K                                                                     | Written 2026-11-23 |
+| INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/`    | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |
+| DEV-01  | [Devices](areas/devices/01-devices.md)                                                 | `areas/devices/`         | Plan 85                                                                               | Written 2026-11-22 |
+| ORG-01  | [Onboarding and lifecycle](areas/organisation/01-onboarding-and-lifecycle.md)          | `areas/organisation/`    | `architecture/onboarding.md`, `history/organisation-setup-flow.md`                    | Written 2026-11-23 |
+| ORG-02  | [Jev from Kiji](areas/organisation/02-jev-from-kiji.md)                                | `areas/organisation/`    | Plan 88                                                                               | Written 2026-11-23 |
+| BIL-01  | [Billing](areas/billing/01-billing.md)                                                 | `areas/billing/`         | Plan 95 step 6, split from ORG-02                                                     | Written 2026-12-24 |
+| PRT-01  | [The Portal](surfaces/portal/01-portal.md)                                             | `surfaces/portal/`       | Plan 21, `history/portal-ui-inventory.md`, `style-guide.md`                           | Written 2026-11-23 |
+| VOX-01  | [Voice control](surfaces/voice/01-voice-control.md)                                    | `surfaces/voice/`        | Plans 82 and 82C, the voice handover                                                  | Written 2026-11-23 |
+| MCP-01  | [Outside apps](surfaces/outside-apps/01-outside-apps.md)                               | `surfaces/outside-apps/` | The Pantry MCP server, step 1                                                         | Written 2026-12-25 |
+| ENG-01  | [Decision log](engineering/01-decision-log.md)                                         | `engineering/`           | Plan 3                                                                                | Written 2026-11-23 |
+| ENG-02  | [Code and repository](engineering/02-code-and-repository.md)                           | `engineering/`           | `history/code-style.md`, Refactor 10, Plans 92 and 94                                 | Written 2026-11-23 |
+| ENG-03  | [Names](engineering/03-names.md)                                                       | `engineering/`           | Plans 91 and 93, the names table of `AGENTS.md`                                       | Written 2026-11-23 |
+| ENG-04  | [Testing](engineering/04-testing.md)                                                   | `engineering/`           | `test-coverage-e2e.md`                                                                | Written 2026-11-23 |
 
 ## Old plan numbers
 

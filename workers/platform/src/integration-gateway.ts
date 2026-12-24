@@ -23,11 +23,13 @@ import { runScheduledPaidReceiptDelivery } from "@kiji-kinetics/area-commerce/se
 import { runFileContextReconciliation } from "@kiji-kinetics/agent/context/files/index";
 import { runAttachmentCollection } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { ORGANISATION_DAILY_STEPS } from "./organisation-daily-steps";
+import { OUTSIDE_APP_TOOLS } from "./outside-app-tools";
 import { runWeeklyChatGptLoginRefresh } from "@kiji-kinetics/agent/models/codex-connection";
 import { runScheduledActorRegistryReconciliation } from "@kiji-kinetics/actor-runtime/actors/actor-registry-sweep";
 import { handleCommerceWebhook } from "@kiji-kinetics/area-commerce/server/webhooks";
 import { handleMenuScreenRequest } from "@kiji-kinetics/area-cafe/server/control/routes/menu-screens";
 import { handleVoiceMacRequest } from "@kiji-kinetics/surface-voice/server/mac-routes";
+import { handleOutsideAppsRoute } from "@kiji-kinetics/surface-outside-apps/server/route";
 import { handleDeviceGatewayRequest } from "@kiji-kinetics/area-devices/server/gateway-routes";
 import { assertNever } from "@kiji-kinetics/std";
 import {
@@ -190,6 +192,14 @@ async function handleRequest(
         return handleVoiceMacRequest(request, env);
       case "deviceGateway":
         return handleDeviceGatewayRequest(request, env);
+      case "outsideApps":
+        return await handleOutsideAppsRoute(
+          request,
+          env,
+          ctx,
+          route,
+          OUTSIDE_APP_TOOLS,
+        );
       case "slackEvents":
         return handleSlackEvents(request, env, ctx);
       case "slackInteractions":

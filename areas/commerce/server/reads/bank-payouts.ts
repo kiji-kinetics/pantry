@@ -39,6 +39,7 @@ export const bankPayoutsRead = defineRead({
   },
   role: "operator",
   readers: "every_member",
+  outsideApps: "may_read",
   input: Type.Object(
     {
       start: dayInput("The first arrival day, inclusive, as YYYY-MM-DD."),

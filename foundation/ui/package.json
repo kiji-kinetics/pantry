@@ -13,6 +13,7 @@
     "./bench-timer-parts": "./bench-timer-parts.tsx",
     "./charts": "./charts.tsx",
     "./choice-cards": "./choice-cards.tsx",
+    "./copy-value": "./copy-value.tsx",
     "./page-link": "./page-link.tsx",
     "./console-sidebar": "./console-sidebar.tsx",
     "./canvas-chrome": "./canvas-chrome.tsx",

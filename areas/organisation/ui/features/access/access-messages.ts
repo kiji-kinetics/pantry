@@ -1,6 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 
 type MemberRole = "owner" | "admin" | "operator" | "viewer";
 

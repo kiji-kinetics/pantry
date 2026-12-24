@@ -34,7 +34,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { CHAT_MESSAGES } from "./chat-messages";
 

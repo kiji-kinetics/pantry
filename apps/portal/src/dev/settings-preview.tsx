@@ -10,8 +10,10 @@ import type {
   OrganisationInvitation,
   OrganisationMember,
 } from "@kiji-kinetics/control-api/portal/settings";
+import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
 import {
   AgentOperationsRoute,
+  ConnectedAppsSection,
   WorkspaceSettingsRoute,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
@@ -111,7 +113,34 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-window.fetch = async function previewFetch(): Promise<Response> {
+const CONNECTED_APPS: OutsideAppsView = {
+  allowed: scenario !== "archived",
+  mayManage: scenario !== "viewer",
+  address: "https://pantry.nuki.example/mcp/organisation_preview",
+  connections: [
+    {
+      connectionId: "connection_claude",
+      app: "Claude",
+      person: "Pta",
+      mine: true,
+      connectedAt: new Date(NOW - 9 * DAY).toISOString(),
+      lastUsedAt: new Date(NOW - DAY).toISOString(),
+      reads: [
+        {
+          en: "Sales",
+          ja: "売上",
+          lastUsedAt: new Date(NOW - DAY).toISOString(),
+        },
+      ],
+    },
+  ],
+  more: false,
+};
+
+window.fetch = async function previewFetch(input): Promise<Response> {
+  const url = input instanceof Request ? input.url : String(input);
+  if (url.endsWith("/reads/outside_apps.read"))
+    return json({ ok: true, view: CONNECTED_APPS });
   // The areas section reads the published commerce resources for its drawer.
   return json({
     ok: true,
@@ -208,19 +237,22 @@ function PreviewPage(): React.ReactNode {
             organisation={{ name: "Nuki Inc.", lifecycle: "active", role }}
             canManage={canManage}
             transport={SETTINGS_TRANSPORT}
-            operationalAreas={
-              canManage ? (
-                <AgentOperationsRoute
-                  organisationId="organisation_preview"
-                  page="areas"
-                  canManage
-                  commerceActionBusy={false}
-                  refreshKey="preview"
-                  loadAction={refuseInPreview}
-                  transport={AREAS_TRANSPORT}
-                  commerceOperations={COMMERCE_OPERATIONS}
-                />
-              ) : null
+            sections={
+              <>
+                <ConnectedAppsSection organisationId="organisation_preview" />
+                {canManage ? (
+                  <AgentOperationsRoute
+                    organisationId="organisation_preview"
+                    page="areas"
+                    canManage
+                    commerceActionBusy={false}
+                    refreshKey="preview"
+                    loadAction={refuseInPreview}
+                    transport={AREAS_TRANSPORT}
+                    commerceOperations={COMMERCE_OPERATIONS}
+                  />
+                ) : null}
+              </>
             }
           />
         </Frame>

@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Six changes are operations. Each other change of Pantry still has its own
+definition. Eight changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -31,6 +31,9 @@ route and its own tool.
   throws when its module loads.
 - **The input** has no optional field, because a model provider refuses such a tool. A
   field that a caller can leave out is `orNull`.
+- **Outside apps.** `outsideApps: "may_read"` says that an AI app outside Pantry may have the
+  answer (MCP-01). Only a record of the shop has it. A definition with the mark throws when
+  its readers are `asker` or its view holds a text with the writer `outside`.
 
 ### The gate of a read
 
@@ -43,6 +46,9 @@ route and its own tool.
 5. For an agent, it records the observation before the model gets the answer. If the
    answer holds a text of a person outside the Organisation, the observation has the
    writer `outside`.
+
+For an outside app, step 3 asks only if the read has the mark `outsideApps`. If not, the
+answer is `forbidden`. Step 5 does not apply, because the call belongs to no turn.
 
 - A record that does not exist and a record that this person may not see have the same
   answer: `missing`.
@@ -63,6 +69,8 @@ route and its own tool.
   `readTool` (`foundation/agent-tools/reads/reads.ts`) makes it from the definition. The
   tool acts for the person of the turn: the Portal person, or the Slack person whose
   account is a member.
+- **An outside app** has one tool for each read with the mark `outsideApps`, with the same
+  name, input and description (MCP-01). It acts for the member who connected it.
 - **The one capability** `portal.pages.read` opens the reads to the agents of an
   Organisation. It is on by default for each role, an administrator can switch it off, and
   an agent can ask for it. It replaces no role: the gate still checks the role of each read.
@@ -80,6 +88,8 @@ Worker lists the parts (`workers/platform/src/reads.ts`).
 - In a conversation with other readers, a part whose content they may not see stays out.
   The answer then says that some content is left out, with no count.
 - The view can name a part that did not answer, as `notRead` does below.
+- Each part has its own mark `outsideApps`. A part with no mark stays out of the answer to
+  an outside app, and the answer says that some content is left out.
 
 ### A page
 
@@ -122,16 +132,18 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The six changes
+### The eight changes
 
-| Id                   | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before             |
-| -------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------- |
-| `discount.create`    | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04) |
-| `discount.turn_off`  | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04) |
-| `recipe.save`        | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins      |
-| `roster.shifts_set`  | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)      |
-| `shop_hours.change`  | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)      |
-| `menu_board.publish` | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)    |
+| Id                       | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                  |
+| ------------------------ | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ---------------------------------- |
+| `discount.create`        | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04)      |
+| `discount.turn_off`      | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04)      |
+| `recipe.save`            | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins           |
+| `roster.shifts_set`      | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)           |
+| `shop_hours.change`      | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)           |
+| `menu_board.publish`     | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)         |
+| `outside_apps.allow`     | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01) |
+| `outside_app.disconnect` | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01) |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 
@@ -139,25 +151,26 @@ stock, purchases to order, device faults and failed connections.
 
 `defineOperation` (`foundation/operations/operation.ts`) takes these parts:
 
-| Part                   | What it says                                                                                                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                    |
-| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                             |
-| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                        |
-| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                     |
-| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                   |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history                 |
-| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)      |
-| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                               |
-| `repeat`               | Why a second run of the same call makes no second change                                                                   |
-| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                           |
-| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                  |
-| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for                             |
-| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known" |
+| Part                   | What it says                                                                                                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                     |
+| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                              |
+| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                         |
+| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                      |
+| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                    |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. The capability is `null` when `humanOnly` is set, and only then |
+| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                       |
+| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                |
+| `repeat`               | Why a second run of the same call makes no second change                                                                                                                    |
+| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                            |
+| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                   |
+| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                             |
+| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                  |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
 
 - two operations with one id, or with one spoken sentence
+- a capability with `humanOnly`, or no capability without it
 - an undo that names no operation, and a level 1 operation with no undo
 - a level 1 operation with the repeat `key`: only a decision keeps the first key of an agent
 - a capability for which an Organisation cannot ask for an approval (FND-06)
@@ -442,6 +455,7 @@ The reads:
 | The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                            |
 | The reads of an area  | `areas/<area>/server/reads/`                                                             |
 | Chats and projects    | `surfaces/portal/server/reads/`                                                          |
+| Connected apps        | `surfaces/outside-apps/server/reads/`                                                    |
 | The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
 
 The changes:
@@ -470,6 +484,8 @@ The changes:
 4. Ask for it in the journey of its area, in English and in Japanese.
 5. Add it to the page that shows it, in `workers/platform/src/page-contents.ts`. The journey
    `page-read` reads each page.
+6. If it holds shop records only, give it `outsideApps: "may_read"` (MCP-01). A read of a
+   customer, a message, a payroll or one person alone gets no mark.
 
 ### How to add a change
 
@@ -529,11 +545,12 @@ authorize a change. The baseline is 294 in
   the decisions. A commerce action with a step-up is not an operation.
 - **FND-07** owns the exit check. The gate only asks it.
 - **FND-09** owns the tool list, the catalog of a turn and `activity_read`.
+- **MCP-01** owns the outside apps: their sign-in, their connections and their server.
 - **VOX-01** owns the wake phrase, the phrase of a card and what a speaker may say.
 
 ## Open work
 
-- **The other changes.** A person can make 249 changes, and 6 of them are operations.
+- **The other changes.** A person can make 251 changes, and 8 of them are operations.
   [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
 - **Level 4.** The registry accepts the level, but the gate has no strong sign-in. The
   action ledger keeps those steps.

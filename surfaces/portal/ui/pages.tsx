@@ -66,6 +66,7 @@ import {
   TodayStockCard,
   TodayStockTile,
   VaultRoute,
+  ConnectedAppsSection,
   WorkspaceSettingsRoute,
 } from "./page-code";
 import type { TodayBlocks } from "./pages/home";
@@ -1026,19 +1027,26 @@ function renderWorkspaceHome(page: PageContext): React.ReactNode {
           }}
           canManage={canManage}
           transport={WORKSPACE_SETTINGS_ROUTE_TRANSPORT}
-          operationalAreas={
-            canManage ? (
-              <AgentOperationsRoute
+          sections={
+            <>
+              <ConnectedAppsSection
                 organisationId={state.organisation.organisation.organisationId}
-                page="areas"
-                canManage={canManage}
-                commerceActionBusy={false}
-                refreshKey={commerceActionRefreshKey(state.commerceAction)}
-                loadAction={app.loadCommerceAction}
-                transport={AGENT_OPERATIONS_TRANSPORT}
-                commerceOperations={COMMERCE_OPERATIONS_TRANSPORT}
               />
-            ) : null
+              {canManage ? (
+                <AgentOperationsRoute
+                  organisationId={
+                    state.organisation.organisation.organisationId
+                  }
+                  page="areas"
+                  canManage={canManage}
+                  commerceActionBusy={false}
+                  refreshKey={commerceActionRefreshKey(state.commerceAction)}
+                  loadAction={app.loadCommerceAction}
+                  transport={AGENT_OPERATIONS_TRANSPORT}
+                  commerceOperations={COMMERCE_OPERATIONS_TRANSPORT}
+                />
+              ) : null}
+            </>
           }
         />
       ) : null}

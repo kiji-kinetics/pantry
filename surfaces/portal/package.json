@@ -57,6 +57,7 @@
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/surface-slack": "workspace:*",
     "@kiji-kinetics/surface-voice": "workspace:*",
+    "@kiji-kinetics/surface-outside-apps": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/ui": "workspace:*",

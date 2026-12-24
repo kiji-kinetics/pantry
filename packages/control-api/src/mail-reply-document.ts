@@ -1,4 +1,5 @@
 import { textLimit } from "@kiji-kinetics/contract-schema";
+import { escapeHtml } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 
@@ -277,15 +278,6 @@ function runsText(runs: readonly MailReplyRun[]): string {
         : `${run.text} (${run.href})`,
     )
     .join("");
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 /** The files of a reply together, before base64. */

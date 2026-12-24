@@ -110,7 +110,7 @@ import {
   projectsRead,
 } from "@kiji-kinetics/surface-portal/server/reads/projects";
 import type { ToolName } from "./agent-tools/registry";
-import { needsMeRead } from "./reads";
+import { needsMeRead, outsideAppsRead } from "./reads";
 
 /** A read that needs nothing. */
 const whole = () => ({});
@@ -568,6 +568,7 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
       shownBy(membersRead, whole),
       shownBy(aiBudgetRead, whole),
       shownBy(preferencesRead, whole),
+      shownBy(outsideAppsRead, whole),
     ],
     tools: [
       { tool: "billing_account_read", shows: "The plan and the bill" },

@@ -2,6 +2,7 @@ import { matchAcceptanceRoute } from "./acceptance";
 import { matchAdminRoute } from "./admin";
 import type { GatewayRoute } from "./domain";
 import { matchIdentityRoute } from "./identity-and-installs";
+import { matchOutsideAppsRoute } from "@kiji-kinetics/surface-outside-apps/server/route";
 import { matchSlackRoute } from "@kiji-kinetics/surface-slack/server/gateway-routing/slack";
 import { matchWebhookRoute } from "./webhooks";
 
@@ -24,6 +25,11 @@ export function matchGatewayRoute(pathname: string): GatewayRoute {
 
   if (pathname === "/health") {
     return { kind: "health" };
+  }
+
+  const outsideAppsRoute = matchOutsideAppsRoute(pathname);
+  if (outsideAppsRoute !== null) {
+    return outsideAppsRoute;
   }
 
   const slackRoute = matchSlackRoute(pathname);

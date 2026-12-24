@@ -2,6 +2,7 @@ import type { AiBalanceView } from "@kiji-kinetics/control-api/portal/ai-balance
 import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
@@ -27,6 +28,7 @@ const TEXT = demoText(
 );
 
 const MONTH_FREE = 1_000_000;
+const HOUR = 3_600_000;
 
 function nextMonth(): number {
   const now = new Date();
@@ -255,7 +257,47 @@ function terminalOperations(): object {
   };
 }
 
+/** Two outside apps that read the demo shop. */
+function connectedApps(): OutsideAppsView {
+  const now = Date.now();
+  const read = (en: string, ja: string, hoursAgo: number) => ({
+    en,
+    ja,
+    lastUsedAt: iso(now - hoursAgo * HOUR),
+  });
+  const sales = read("Sales", "売上", 2);
+  const recipes = read("Recipes", "レシピ", 30);
+  return {
+    allowed: true,
+    mayManage: true,
+    address: "https://pantry.demo.example/mcp/demo-shop",
+    connections: [
+      {
+        connectionId: "connection_demo_claude",
+        app: "Claude",
+        person: DEMO_PERSON.displayName,
+        mine: true,
+        connectedAt: iso(now - 12 * 24 * HOUR),
+        lastUsedAt: sales.lastUsedAt,
+        reads: [sales, read("Shop day", "店舗の1日", 26)],
+      },
+      {
+        connectionId: "connection_demo_chatgpt",
+        app: "ChatGPT",
+        person: DEMO_BAKER.displayName,
+        mine: false,
+        connectedAt: iso(now - 5 * 24 * HOUR),
+        lastUsedAt: recipes.lastUsedAt,
+        reads: [recipes],
+      },
+    ],
+    more: false,
+  };
+}
+
 export const settingsArea: DemoArea = (request) => {
+  if (request.path === "/reads/outside_apps.read")
+    return ok({ view: connectedApps() });
   if (request.path === "/reads/ai_balance.read")
     return ok({ view: AI_BALANCE });
   if (request.path === "/reads/ai_use.read" && isRecord(request.body))

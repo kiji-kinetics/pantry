@@ -35,13 +35,15 @@ export const recipeRead = defineRead({
   title: { en: "Recipes", ja: "レシピ" },
   description:
     "Read the shop's recipes, as staff see them on the Recipes page: each recipe's recipeId, latest revision, name, ingredients, output and method (the steps that a person follows, in order), and the stock items that a recipe can use with their ids and base units. An ingredient can be the output item of another recipe: a part. In the text of a step, @{inventoryItemId} names an ingredient of the recipe. A step can have minutes, and waiting: true for a step that needs no hands. " +
-    "A recipe can be one flavour of a set: flavour gives the recipeId of the base of the set (baseRecipeId), the name of the flavour and, on the base, the name of the set. The page shows a set as one recipe with a column for each flavour. The method of a set is on its base: a step with a flavour (a recipeId) is for that flavour only. recipe_save changes a recipe.",
+    "A recipe can be one flavour of a set: flavour gives the recipeId of the base of the set (baseRecipeId), the name of the flavour and, on the base, the name of the set. The page shows a set as one recipe with a column for each flavour. The method of a set is on its base: a step with a flavour (a recipeId) is for that flavour only.",
+  sousChefNote: "recipe_save changes a recipe.",
   words: {
     en: "recipe, ingredients, how do we make, grams of flour, method, formula, which recipes use butter, flavours of a product, yield of a batch, allergen ingredients, dough quantities, how much sugar goes into it, how much butter goes in, what is in it",
     ja: "レシピ、材料、作り方、配合、小麦粉は何グラム、バターを使うレシピ、味の種類、出来上がりの数、分量、手順、砂糖は何グラム入れますか、何が入っていますか",
   },
   role: "viewer",
   readers: "page_roles",
+  outsideApps: "may_read",
   input: Type.Object({}, { additionalProperties: false }),
   subject: () => ({ type: "recipes", id: null }),
   view: Type.Object({

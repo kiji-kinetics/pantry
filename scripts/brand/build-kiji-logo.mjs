@@ -14,7 +14,7 @@
 // Writes  docs/brand/kiji-mark/*.svg               the mark and the app icon
 //         docs/brand/kiji-mark/icon-pack/*         favicons, app icons and PNG marks
 //         foundation/ui/kiji-mark-paths.ts         the outline for KijiMark and KijiIcon
-//         areas/integrations/server/control/routes/integrations/kiji-icon.ts
+//         foundation/control/worker/card-page/kiji-icon.ts
 //                                                  the icon for the pages that the Worker serves
 //         apps/portal/public/brand/favicon.*, apple-touch-icon.png
 //                                                  the Portal's browser tab and home screen icons
@@ -133,7 +133,7 @@ const portalBrandDir = path.join(outRoot, "apps/portal/public/brand");
 const docsBrandDir = path.join(outRoot, "apps/docs/src/public/brand");
 const workerIconFile = path.join(
   outRoot,
-  "areas/integrations/server/control/routes/integrations/kiji-icon.ts",
+  "foundation/control/worker/card-page/kiji-icon.ts",
 );
 if (!withPng && !existsSync(path.join(packDir, "favicon.ico")))
   throw new Error(

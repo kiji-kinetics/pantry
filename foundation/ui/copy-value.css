@@ -1,0 +1,27 @@
+/* A text to copy, with its button at the end. */
+.pantry-copy-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.pantry-copy-value code {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.pantry-copy-value[data-kind="code"] code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.pantry-copy-value > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

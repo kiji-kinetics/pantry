@@ -174,7 +174,7 @@ import {
   memoryProposal,
   sideCaseProposal,
 } from "@kiji-kinetics/agent-tools/turn/turn";
-import { OPERATIONS } from "../operations";
+import { AGENT_OPERATIONS } from "../operations";
 
 /**
  * The one list of the agent tools: each family gives its tools, and this list
@@ -323,7 +323,7 @@ export const TOOLS = [
   eventWatch,
   eventWatchStop,
   // The operations (FND-12): each one of the list has its tool.
-  ...operationTools(OPERATIONS),
+  ...operationTools(AGENT_OPERATIONS),
 ] as const;
 
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);

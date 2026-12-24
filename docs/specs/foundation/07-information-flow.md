@@ -146,6 +146,8 @@ the exit decides.
   (`holdsBuyerWrittenText`, COM-04). No other source sets the writer.
 - A join keeps the writer. Only `acceptedByPersonFlowLabel` removes it, when a turn
   reads an accepted Memory. The stored label keeps it. A model summary removes nothing.
+- **An outside app** (MCP-01) has no turn and no label. A read says with `outsideApps` that
+  its content may leave Pantry, and a read with a text of the writer `outside` cannot say it.
 - **An operation** (FND-12) meets the same exit check, but it uses no pass. Its decision
   freezes the input, so one Allow covers that exact step. The decision keeps the authority
   and the label of the turn, and the gate makes the check again after the allow. The Worker

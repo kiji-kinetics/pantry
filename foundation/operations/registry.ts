@@ -35,12 +35,15 @@ export function createOperationRegistry<Bindings>(
       throw new Error(`${id} is level 1 and has no undo`);
     if (level === 1 && repeat === "key")
       throw new Error(`${id} is level 1 and repeats by its key`);
-    const { policyModes } = capabilityDefinitionById(authority.capability);
-    if (policyModes === "enabled_disabled")
-      throw new Error(`${authority.capability} of ${id} has no approval mode`);
+    const { capability } = authority;
     if (
-      capabilityReachesOutside(authority.capability) !==
-      (content.reaches === "outside")
+      capability !== null &&
+      capabilityDefinitionById(capability).policyModes === "enabled_disabled"
+    )
+      throw new Error(`${capability} of ${id} has no approval mode`);
+    if (
+      capability !== null &&
+      capabilityReachesOutside(capability) !== (content.reaches === "outside")
     )
       throw new Error(`${id} and the exit check differ on where it goes`);
     for (const { pattern } of spoken?.forms ?? []) {

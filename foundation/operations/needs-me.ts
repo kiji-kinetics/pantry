@@ -87,7 +87,7 @@ const needsMeView = Type.Object({
   notRead: Type.Array(oneOf(NEEDS_ME_KINDS), {
     maxItems: NEEDS_ME_KINDS.length,
   }),
-  /** Set when a kind stays out because other people read this chat. */
+  /** Set when a kind stays out: other people read the chat, or it is outside. */
   notShownHere: orNull(writtenText("pantry", 200)),
 });
 
@@ -170,7 +170,7 @@ export function defineNeedsMeRead<Bindings>(
           (kind) => byKind.get(kind)?.kind === "unavailable",
         ),
         notShownHere: answers.some(({ kind }) => kind === "left_out")
-          ? "Other people read this chat, so some kinds are not in this list. The person sees all kinds in a private chat or on the Today page."
+          ? "Some kinds are not in this list, because other people read this chat or it is outside Pantry. The person sees all kinds on the Today page, or in a private chat with Sous Chef."
           : null,
       };
     },

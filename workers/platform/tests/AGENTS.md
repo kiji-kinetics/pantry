@@ -47,7 +47,8 @@ test and any fixture that exists only for the obsolete behavior.
   stops each Durable Object before each five minutes, and fails when the shop
   writes more than the budget in the file: Durable Object rows, D1 rows, queue
   messages, KV writes and R2 writes. An object that starts again must write
-  nothing. The shop has a Slack workspace, so the 15-minute provider health
+  nothing. The shop has a connected outside app that nobody asks (MCP-01). It
+  has a Slack workspace, so the 15-minute provider health
   check asks Slack in the idle hour, and a result that stays the same writes
   nothing. `e2e/write-meter.ts` counts the writes and names the D1 statement
   that wrote. Run the journey after a change to a cron, an alarm, a poll or a
@@ -371,6 +372,11 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/page-read.test.ts` asks about each page of the Portal from the place that a
   message names, and staff ask in Slack. The agent reads each page with `page_read`, and
   finds each other tool that the page names, or knows its permission.
+- `e2e/outside-apps.test.ts` connects the official MCP client to a shop (MCP-01):
+  the sign-in, the reads of an operator and a viewer, the words that no tool gives,
+  and each end of a connection. `e2e/outside-app-support.ts` holds the app
+  (`OutsideApp`), the browser of its person and the client documents of the makers.
+  When a new read may leave Pantry, give it an input in the list of step 5.
 - `e2e/chat-agent-recipes-suppliers.test.ts` follows the Portal chat agent through
   recipes and suppliers (Plan 81): a prompt for each missing read and capability,
   the exit check of a private chat, a save that the person's page shows, a stale

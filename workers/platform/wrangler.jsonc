@@ -2,7 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": "src/integration-gateway.ts",
   "compatibility_date": "2026-07-07",
-  "compatibility_flags": ["nodejs_compat"],
+  // `global_fetch_strictly_public`: a fetch of an address that an outside app
+  // gave goes to the public internet, never to an origin of our zone (MCP-01).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "minify": true,
   // Plan 93: the Worker has one address, its custom domain on kiji.sh.
   "workers_dev": false,
@@ -24,6 +26,8 @@
       "/hook/*",
       "/webhooks/*",
       "/slack/*",
+      "/mcp/*",
+      "/.well-known/*",
       "/health",
       "/__scheduled",
       "/cdn-cgi/local/scheduled",
@@ -268,6 +272,14 @@
           "database_name": "pantry-local-eu",
           "database_id": "00000000-0000-4000-8000-000000000056",
           "migrations_dir": "migrations-regional",
+        },
+      ],
+      // The calls of one connection of an outside AI app (MCP-01).
+      "ratelimits": [
+        {
+          "name": "OUTSIDE_APP_CALLS",
+          "namespace_id": "2001",
+          "simple": { "limit": 60, "period": 60 },
         },
       ],
       "kv_namespaces": [
@@ -538,6 +550,14 @@
           "database_name": "pantry-organisation-apac",
           "database_id": "dc427b1b-2cd9-4fd1-ac2e-dc71f4f752ff",
           "migrations_dir": "migrations-regional",
+        },
+      ],
+      // The calls of one connection of an outside AI app (MCP-01).
+      "ratelimits": [
+        {
+          "name": "OUTSIDE_APP_CALLS",
+          "namespace_id": "2001",
+          "simple": { "limit": 60, "period": 60 },
         },
       ],
       "kv_namespaces": [

@@ -30,7 +30,7 @@ type PageRead<Bindings, Tab extends string = string> = Readonly<{
 /** A tool that reads more of the page. The agent calls it itself. */
 type PageTool<Tool extends string> = Readonly<{ tool: Tool; shows: string }>;
 
-type PageContent<
+export type PageContent<
   Bindings,
   Tool extends string,
   Tab extends string = string,
@@ -68,7 +68,7 @@ export function shownBy<
  * does not say enough for it, so the agent calls it with its own input.
  */
 export function readsAt<Bindings>(
-  { reads }: PageContent<Bindings, string>,
+  { reads }: Pick<PageContent<Bindings, string>, "reads">,
   page: PortalHomePage,
   place: PagePlace,
   now: number,

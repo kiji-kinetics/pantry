@@ -6,7 +6,7 @@ import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/fea
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   isInvitationMutation,
@@ -189,7 +189,7 @@ export function WorkspaceSettingsPage(
           </form>
         ) : null}
       </section>
-      {props.canManage ? (props.operationalAreas ?? null) : null}
+      {props.sections}
       {lifecycle}
     </>
   );

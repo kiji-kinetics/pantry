@@ -16,22 +16,22 @@ schema upgrades. FND-03 gives what a Case and a Session do with them.
 The platform Worker `pantry` starts in `workers/platform/src/integration-gateway.ts`
 and exports each Actor class. `workers/platform/wrangler.jsonc` binds:
 
-| Binding                                    | Resource                                               | Responsibility                                                                         |
-| ------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `ORGANISATION`                             | `OrganisationDO`                                       | Policy head, action ledger, cue claims, commerce projections, shared drafts            |
-| `CONNECTOR`                                | `ConnectorDO`                                          | Provider ingress, Case work, delivery and receipts                                     |
-| `CASE`                                     | `CaseDO`                                               | Journal, bindings, assignments, proposals, output outbox                               |
-| `SESSION`                                  | `SessionDO`                                            | Private history, turn lease, checkpoints, budget                                       |
-| `CONVERSATION_RESIDENCY`                   | `ConversationResidencyActor`                           | Keeps the Actors of an active conversation in memory                                   |
-| `CODE_MODE_PLATFORM_GOVERNOR_ACTOR`        | `CodeModePlatformGovernorActor`                        | Platform admission of Code Mode scripts                                                |
-| `CODE_MODE_SANDBOX`                        | `CodeModeSandbox`, in the Worker `pantry-code-sandbox` | The QuickJS VM of a Code Mode script                                                   |
-| `DEVICE_FLEET`, `BAKE_RUN`                 | `DeviceFleetActor`, `BakeRunActor`                     | Shop gateways (DEV-01) and bake runs (Plan 24)                                         |
-| `WORKSPACE_EXECUTOR`, `MESSAGE_LINK_FETCH` | Two container classes                                  | Linux-heavy work, link reads                                                           |
-| `DB`                                       | D1, global                                             | Identity, ingress directory, placement, relocation and restore journals                |
-| `ORGANISATION_DB_<REGION>`                 | D1, one for each placement cell                        | The operational records of an Organisation, and the Actor registry                     |
-| `POLICY_KV`                                | KV                                                     | The compiled policy snapshot, the cue snapshot and the hourly counters of ignored cues |
-| `ARCHIVE`                                  | R2                                                     | Checkpoints, attachments, workspace revisions, Actor exports                           |
-| `EVENT_Q`, `CUE_Q`                         | Queues                                                 | `pantry-events` and `pantry-cues`                                                      |
+| Binding                                    | Resource                                               | Responsibility                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ORGANISATION`                             | `OrganisationDO`                                       | Policy head, action ledger, cue claims, commerce projections, shared drafts                                                           |
+| `CONNECTOR`                                | `ConnectorDO`                                          | Provider ingress, Case work, delivery and receipts                                                                                    |
+| `CASE`                                     | `CaseDO`                                               | Journal, bindings, assignments, proposals, output outbox                                                                              |
+| `SESSION`                                  | `SessionDO`                                            | Private history, turn lease, checkpoints, budget                                                                                      |
+| `CONVERSATION_RESIDENCY`                   | `ConversationResidencyActor`                           | Keeps the Actors of an active conversation in memory                                                                                  |
+| `CODE_MODE_PLATFORM_GOVERNOR_ACTOR`        | `CodeModePlatformGovernorActor`                        | Platform admission of Code Mode scripts                                                                                               |
+| `CODE_MODE_SANDBOX`                        | `CodeModeSandbox`, in the Worker `pantry-code-sandbox` | The QuickJS VM of a Code Mode script                                                                                                  |
+| `DEVICE_FLEET`, `BAKE_RUN`                 | `DeviceFleetActor`, `BakeRunActor`                     | Shop gateways (DEV-01) and bake runs (Plan 24)                                                                                        |
+| `WORKSPACE_EXECUTOR`, `MESSAGE_LINK_FETCH` | Two container classes                                  | Linux-heavy work, link reads                                                                                                          |
+| `DB`                                       | D1, global                                             | Identity, ingress directory, placement, relocation and restore journals                                                               |
+| `ORGANISATION_DB_<REGION>`                 | D1, one for each placement cell                        | The operational records of an Organisation, and the Actor registry                                                                    |
+| `POLICY_KV`                                | KV                                                     | The compiled policy snapshot, the cue snapshot, the hourly counters of ignored cues and the token hashes of the outside apps (MCP-01) |
+| `ARCHIVE`                                  | R2                                                     | Checkpoints, attachments, workspace revisions, Actor exports                                                                          |
+| `EVENT_Q`, `CUE_Q`                         | Queues                                                 | `pantry-events` and `pantry-cues`                                                                                                     |
 
 - Service bindings reach `pantry-commerce`, `pantry-model-exit`, `pantry-chatgpt-exit`
   and `pantry-vault-onepassword`. Secrets Store binds `DATA_ENCRYPTION_ROOT` and

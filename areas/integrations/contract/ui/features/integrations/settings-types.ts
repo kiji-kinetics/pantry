@@ -555,9 +555,9 @@ export type WorkspaceSettingsPageProps = {
   readonly requestConfirm: (key: string) => void;
   readonly actions: WorkspaceSettingsPageActions;
   readonly feedback: SettingsMutationFeedback;
-  /** The operational areas section, which reads the agent records itself.
-   * The page shows it only to a member who can manage the workspace. */
-  readonly operationalAreas?: React.ReactNode;
+  /** The sections of other modules, below the members. Each one reads its
+   * own records. */
+  readonly sections?: React.ReactNode;
 };
 
 export type WorkspaceSettingsRouteData = {

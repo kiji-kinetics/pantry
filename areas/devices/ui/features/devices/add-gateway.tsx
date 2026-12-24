@@ -6,6 +6,7 @@ import {
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 
+import { CopyValue } from "@kiji-kinetics/ui/copy-value";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -329,29 +330,13 @@ function InstallStep(
   props: Readonly<{ command: string; expiresAt: number; close: () => void }>,
 ): React.ReactNode {
   const words = useMessages(DEVICES_MESSAGES);
-  const [copied, setCopied] = React.useState<"no" | "yes" | "failed">("no");
   return (
     <>
       <h2 id="add-gateway-title">{words.gateway.installTitle}</h2>
       <p className="devices-add-lead">
         {words.gateway.codeEnds(clockTime(props.expiresAt))}
       </p>
-      <div className="devices-command">
-        <code>{props.command}</code>
-        <Button
-          onClick={() => {
-            navigator.clipboard.writeText(props.command).then(
-              () => setCopied("yes"),
-              () => setCopied("failed"),
-            );
-          }}
-        >
-          {copied === "yes" ? words.gateway.copied : words.gateway.copyCommand}
-        </Button>
-      </div>
-      {copied === "failed" ? (
-        <p className="error-text">{words.gateway.copyByHand}</p>
-      ) : null}
+      <CopyValue value={props.command} kind="code" />
       <p className="devices-add-lead" role="status">
         {words.gateway.waiting}
       </p>

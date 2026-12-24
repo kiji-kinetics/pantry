@@ -3024,6 +3024,64 @@ importers:
         specifier: 0.18.0-ts7.1.0-dev.20260929
         version: 0.18.0-ts7.1.0-dev.20260929
 
+  surfaces/outside-apps:
+    dependencies:
+      '@cloudflare/workers-oauth-provider':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@kiji-kinetics/agent-tools':
+        specifier: workspace:*
+        version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-organisation-contract':
+        specifier: workspace:*
+        version: link:../../areas/organisation/contract
+      '@kiji-kinetics/authority':
+        specifier: workspace:*
+        version: link:../../foundation/authority
+      '@kiji-kinetics/contract-schema':
+        specifier: workspace:*
+        version: link:../../packages/contract-schema
+      '@kiji-kinetics/control':
+        specifier: workspace:*
+        version: link:../../foundation/control
+      '@kiji-kinetics/control-api':
+        specifier: workspace:*
+        version: link:../../packages/control-api
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../foundation/kernel
+      '@kiji-kinetics/operations':
+        specifier: workspace:*
+        version: link:../../foundation/operations
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../packages/std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../foundation/tenancy
+      '@kiji-kinetics/ui':
+        specifier: workspace:*
+        version: link:../../foundation/ui
+      '@modelcontextprotocol/server':
+        specifier: 2.6.0
+        version: 2.6.0
+      react:
+        specifier: ^19.1.1
+        version: 19.2.7
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260707.1
+        version: 5.20260707.1
+      '@types/react':
+        specifier: ^19.1.12
+        version: 19.2.17
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
+
   surfaces/portal:
     dependencies:
       '@base-ui/react':
@@ -3137,6 +3195,9 @@ importers:
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std
+      '@kiji-kinetics/surface-outside-apps':
+        specifier: workspace:*
+        version: link:../outside-apps
       '@kiji-kinetics/surface-slack':
         specifier: workspace:*
         version: link:../slack
@@ -3407,6 +3468,9 @@ importers:
       '@kiji-kinetics/surface-email':
         specifier: workspace:*
         version: link:../email
+      '@kiji-kinetics/surface-outside-apps':
+        specifier: workspace:*
+        version: link:../outside-apps
       '@kiji-kinetics/surface-slack':
         specifier: workspace:*
         version: link:../slack
@@ -3637,6 +3701,9 @@ importers:
       '@kiji-kinetics/surface-email':
         specifier: workspace:*
         version: link:../../surfaces/email
+      '@kiji-kinetics/surface-outside-apps':
+        specifier: workspace:*
+        version: link:../../surfaces/outside-apps
       '@kiji-kinetics/surface-portal':
         specifier: workspace:*
         version: link:../../surfaces/portal
@@ -3680,6 +3747,9 @@ importers:
       '@kiji-kinetics/iot-sensors-simulator':
         specifier: workspace:*
         version: link:../../packages/iot-sensors-simulator
+      '@modelcontextprotocol/client':
+        specifier: 2.6.0
+        version: 2.6.0
       '@msw/cloudflare':
         specifier: 0.0.1
         version: 0.0.1(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))
@@ -4036,6 +4106,9 @@ packages:
     engines: {node: '>=16'}
     cpu: [x64]
     os: [win32]
+
+  '@cloudflare/workers-oauth-provider@1.5.0':
+    resolution: {integrity: sha512-XkvUdpCCW0sOPw7r/G4K9b4A0/Sngutp6fAhBa6syfSkch6wczzIXDyHDEq6Mzm+6SQja2Qt/kThPvZ0bDkWRw==}
 
   '@cloudflare/workers-types@5.20260707.1':
     resolution: {integrity: sha512-oTiTTaRNR4mMbuiQo2ijAYMAvjFVWn0uDDfawdT2XS4t6hSa7hNPelDV9aWv/pXuz5ew+HPCabE8TMBy7qLwGQ==}
@@ -4999,6 +5072,18 @@ packages:
 
   '@mermaid-js/parser@1.2.1':
     resolution: {integrity: sha512-n12NohV3mrUyUL2o93IgG/ifeW9FTyeJn3zDxkhwa8MJ9Fxg3HQMlA3RiGmD/3UnJvheztkjjQAjA2T4LmUcpw==}
+
+  '@modelcontextprotocol/client@2.6.0':
+    resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/core@2.6.0':
+    resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/server@2.6.0':
+    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
+    engines: {node: '>=20'}
 
   '@msw/cloudflare@0.0.1':
     resolution: {integrity: sha512-baTWdbz1Aeiyk7/Gjw9xv6OscQuvXvVTAgvX3OYZuAbI+lI2Lys/38EFqyfmB055p1k3I+u0HdH+ZwOr4jFyZg==}
@@ -6827,6 +6912,14 @@ packages:
     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
     engines: {node: '>=0.10.0'}
 
+  eventsource-parser@3.1.1:
+    resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
+    engines: {node: '>=18.0.0'}
+
+  eventsource@3.0.7:
+    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
+    engines: {node: '>=18.0.0'}
+
   expect-type@1.3.0:
     resolution: {integrity: sha512-knvyeauYhqjOYvQ66MznSMs83wmHrCycNEN6Ao+2AeYEfxUIkuiVxdEa1qlGEPK+We3n0THiDciYSsCcgW/DoA==}
     engines: {node: '>=12.0.0'}
@@ -7034,6 +7127,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   jscpd-darwin-arm64@5.4.3:
     resolution: {integrity: sha512-2Zu6FrML6exhznj4hryUrnfVRM6dmfH0N7nldeY09cs7fA2TRQD+xzo5wA7SIqzhRDaUo0CBPBNVJz/XFmUEbg==}
@@ -7422,6 +7518,10 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pkce-challenge@5.0.2:
+    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
+    engines: {node: '>=16.20.0'}
 
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
@@ -8551,6 +8651,8 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20260820.1':
     optional: true
 
+  '@cloudflare/workers-oauth-provider@1.5.0': {}
+
   '@cloudflare/workers-types@5.20260707.1': {}
 
   '@cspotcode/source-map-support@0.8.1':
@@ -9282,6 +9384,27 @@ snapshots:
     dependencies:
       '@chevrotain/types': 11.1.2
 
+  '@modelcontextprotocol/client@2.6.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.6.0
+      '@opentelemetry/api': 1.9.1
+      cross-spawn: 7.0.6
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      jose: 6.3.1
+      pkce-challenge: 5.0.2
+      zod: 4.4.3
+
+  '@modelcontextprotocol/core@2.6.0':
+    dependencies:
+      zod: 4.4.3
+
+  '@modelcontextprotocol/server@2.6.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.6.0
+      '@opentelemetry/api': 1.9.1
+      zod: 4.4.3
+
   '@msw/cloudflare@0.0.1(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))':
     dependencies:
       '@mswjs/interceptors': 0.41.9
@@ -9324,8 +9447,7 @@ snapshots:
 
   '@open-draft/until@2.1.0': {}
 
-  '@opentelemetry/api@1.9.1':
-    optional: true
+  '@opentelemetry/api@1.9.1': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.156.0':
     optional: true
@@ -11080,6 +11202,12 @@ snapshots:
 
   esutils@2.0.3: {}
 
+  eventsource-parser@3.1.1: {}
+
+  eventsource@3.0.7:
+    dependencies:
+      eventsource-parser: 3.1.1
+
   expect-type@1.3.0: {}
 
   extend@3.0.2: {}
@@ -11292,6 +11420,8 @@ snapshots:
   isomorphic.js@0.2.5: {}
 
   jiti@2.7.0: {}
+
+  jose@6.3.1: {}
 
   jscpd-darwin-arm64@5.4.3:
     optional: true
@@ -11721,6 +11851,8 @@ snapshots:
   picomatch@4.0.4: {}
 
   picomatch@4.0.7: {}
+
+  pkce-challenge@5.0.2: {}
 
   platform@1.3.6: {}
 

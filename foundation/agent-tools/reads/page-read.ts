@@ -5,7 +5,7 @@ import {
   type PortalPage,
 } from "@kiji-kinetics/control-api";
 import { textLimit } from "@kiji-kinetics/contract-schema";
-import { oneOf } from "@kiji-kinetics/operations/read";
+import { oneOf, orNull } from "@kiji-kinetics/operations/read";
 import { Type, type Static } from "typebox";
 import { pageAndTab } from "../page-tab";
 import { defineReadToolIn } from "./reads";
@@ -15,22 +15,15 @@ export const PAGE_READ_TOOL_NAME = "page_read";
 
 const PAGES = Object.keys(PORTAL_PAGE_LABELS) as PortalPage[];
 
+/** The place on a page, as a model gives it. */
+export const pagePlaceFields = {
+  record: orNull(textLimit(Type.String({ minLength: 1, maxLength: 200 }))),
+  tab: orNull(textLimit(Type.String({ minLength: 1, maxLength: 60 }))),
+  filter: orNull(textLimit(Type.String({ minLength: 1, maxLength: 120 }))),
+};
+
 const pageReadInput = Type.Object(
-  {
-    page: oneOf(PAGES),
-    record: Type.Union([
-      textLimit(Type.String({ minLength: 1, maxLength: 200 })),
-      Type.Null(),
-    ]),
-    tab: Type.Union([
-      textLimit(Type.String({ minLength: 1, maxLength: 60 })),
-      Type.Null(),
-    ]),
-    filter: Type.Union([
-      textLimit(Type.String({ minLength: 1, maxLength: 120 })),
-      Type.Null(),
-    ]),
-  },
+  { page: oneOf(PAGES), ...pagePlaceFields },
   { additionalProperties: false },
 );
 

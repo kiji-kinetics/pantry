@@ -38,7 +38,11 @@ export const SUPPLIER = {
 export const base = `/v1/control/organisations/${ORGANISATION_ID}`;
 
 /** The mailbox of the shop with its agent, and two mails that it answered. */
-export async function openMailbox(owner: Member) {
+export async function openMailbox(
+  owner: Member,
+  /** A shop that is `connected` has its merchant already. */
+  commerce: "connect" | "connected" = "connect",
+) {
   const gmail = new FakeGmailMailbox({
     address: ADDRESS,
     sender: `Supplier <${SUPPLIER_ADDRESS}>`,
@@ -58,7 +62,8 @@ export async function openMailbox(owner: Member) {
     address: ADDRESS,
   });
   await setUpMailbox(owner, ORGANISATION_ID, account);
-  await seedMailSuppliers(ORGANISATION_ID, owner.userId);
+  if (commerce === "connect")
+    await seedMailSuppliers(ORGANISATION_ID, owner.userId);
   const path = `${base}/agent-mailboxes/${account}`;
   const on = await sendAs(owner, `${path}/policy`, {
     policy: {

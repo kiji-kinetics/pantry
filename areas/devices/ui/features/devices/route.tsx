@@ -26,7 +26,7 @@ import {
   useMutation,
 } from "@kiji-kinetics/ui/index";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
-import { roleName } from "@kiji-kinetics/ui/role-names";
+import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import {
   ShareBar,
   Sparkline,
