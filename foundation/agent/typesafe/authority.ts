@@ -4,7 +4,7 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { backoffDelay, errorMessage } from "@kiji-kinetics/std";
 import type { TypeSafeAuthority } from "@kiji-kinetics/authority/policy/information-flow/types";
-import type { TypeSafeCredential } from "./credential";
+import type { ClassifierBackend, TypeSafeCredential } from "./credential";
 import {
   readTypeSafeConnection,
   resolveTypeSafeConnectionKey,
@@ -23,7 +23,27 @@ const PANTRY_TYPESAFE_AUTHORITY: TypeSafeAuthority = Object.freeze({
 
 type TypeSafePlatformBindings = Readonly<{
   TYPESAFE_API_KEY?: string;
+  VERTEX_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  PANTRY_CLASSIFIER_BACKEND?: string;
 }>;
+
+/**
+ * Selects the classifier backend funded by Kiji: `"google_vertex"` or
+ * `"google_gemini"` when `PANTRY_CLASSIFIER_BACKEND` is `"gemini-decision-2"`,
+ * otherwise `"typesafe"` (Jev).
+ */
+function selectedPantryClassifierBackend(
+  keys: TypeSafePlatformBindings,
+): ClassifierBackend {
+  if (keys.PANTRY_CLASSIFIER_BACKEND?.trim() !== "gemini-decision-2") {
+    return "typesafe";
+  }
+  if (keys.VERTEX_API_KEY !== undefined && validJevApiKey(keys.VERTEX_API_KEY)) {
+    return "google_vertex";
+  }
+  return "google_gemini";
+}
 
 /** The authority that a new call or a new pin uses now. */
 export function currentTypeSafeAuthority(
@@ -102,18 +122,34 @@ export async function resolveTypeSafeCredential(
     const key = await resolveTypeSafeConnectionKey(input);
     if (key === null || key.revision !== authority.connectionRevision)
       return null;
-    return { provider: "typesafe", apiKey: key.apiKey, authority };
+    return {
+      provider: "typesafe",
+      backend: "typesafe",
+      apiKey: key.apiKey,
+      authority,
+    };
   }
+  const backend = selectedPantryClassifierBackend(input.keys);
   const apiKey = resolvePantryTypeSafeKey(input.keys);
   if (apiKey === null) return null;
-  return { provider: "typesafe", apiKey, authority };
+  return { provider: "typesafe", backend, apiKey, authority };
 }
 
-/** Pantry's own key, or null when the Worker has no valid `TYPESAFE_API_KEY`. */
+/**
+ * Pantry's own classifier key, or null when the selected backend has no valid
+ * key (`VERTEX_API_KEY` or `GEMINI_API_KEY` for `gemini-decision-2`,
+ * `TYPESAFE_API_KEY` for Jev).
+ */
 export function resolvePantryTypeSafeKey(
   keys: TypeSafePlatformBindings,
 ): string | null {
-  const apiKey = keys.TYPESAFE_API_KEY;
+  const backend = selectedPantryClassifierBackend(keys);
+  const apiKey =
+    backend === "google_vertex"
+      ? keys.VERTEX_API_KEY
+      : backend === "google_gemini"
+        ? keys.GEMINI_API_KEY
+        : keys.TYPESAFE_API_KEY;
   return apiKey !== undefined && validJevApiKey(apiKey) ? apiKey : null;
 }
 

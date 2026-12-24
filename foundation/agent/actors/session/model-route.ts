@@ -26,6 +26,7 @@ import {
   recordOrganisationChatGptResponse,
   resolveOrganisationChatGptAccessToken,
 } from "../../models/codex-connection";
+import { resolvePlatformInferenceHost } from "../../models/route";
 import type { ChatGptSubscriptionApi } from "../embedded-harness";
 import { resolveOrganisationModelCredentialForRoute } from "@kiji-kinetics/authority/credential-vault/index";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
@@ -69,10 +70,23 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
   if (admission === "used_up")
     return { ok: false, error: { code: PLATFORM_MODEL_BALANCE_USED_UP } };
   if (platformKey) {
+    const host =
+      resolvePlatformInferenceHost(input.env, input.modelRoute.model) ??
+      "openrouter";
+    const cloudflareAccountId = input.env.CLOUDFLARE_ACCOUNT_ID?.trim();
     return {
       ok: true,
       value: {
         kind: "platform_api_key",
+        host,
+        ...(host === "cloudflare_workers_ai" &&
+        cloudflareAccountId !== undefined &&
+        cloudflareAccountId.length > 0
+          ? { cloudflareAccountId }
+          : {}),
+        ...(host === "google_vertex" || host === "google_gemini"
+          ? { providerFetch: modelProviderFetch(input.env) }
+          : {}),
         use: createPlatformUseMeter({
           env: input.env,
           scope: input.scope,
@@ -289,7 +303,17 @@ async function resolveEmbeddedSessionModelApiKey(
     authority.modelRoute.keySource === "platform" &&
     authority.modelRoute.provider === "openai-compatible"
   ) {
-    const key = env.OPENROUTER_API_KEY?.trim() ?? "";
+    const host = resolvePlatformInferenceHost(env, authority.modelRoute.model);
+    const key =
+      host === "google_vertex"
+        ? (env.VERTEX_API_KEY?.trim() ?? "")
+        : host === "google_gemini"
+          ? (env.GEMINI_API_KEY?.trim() ?? "")
+          : host === "cloudflare_workers_ai"
+            ? (env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim() ?? "")
+            : host === "openrouter"
+              ? (env.OPENROUTER_API_KEY?.trim() ?? "")
+              : "";
     if (key.length === 0) {
       throw new Error("embedded_harness_model_credential_unavailable");
     }
@@ -363,6 +387,13 @@ export function authorizedTransientModelLease(
     case "platform_api_key":
       return {
         kind: lease.kind,
+        ...(lease.host === undefined ? {} : { host: lease.host }),
+        ...(lease.cloudflareAccountId === undefined
+          ? {}
+          : { cloudflareAccountId: lease.cloudflareAccountId }),
+        ...(lease.providerFetch === undefined
+          ? {}
+          : { providerFetch: lease.providerFetch }),
         use: lease.use,
         resolveModelApiKey: authorizedTransientModelKey.bind(
           null,

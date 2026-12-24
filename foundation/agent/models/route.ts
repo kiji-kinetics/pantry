@@ -10,6 +10,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { readOrganisationCodexConnectionAtScope } from "./codex-connection";
+import type { PlatformInferenceHost } from "../actors/embedded-harness";
 import {
   PLATFORM_DEFAULT_PI_MODEL,
   PACKAGED_PI_OPENAI_MODEL,
@@ -351,20 +352,54 @@ function chatModelOptionHasId(
   return option.id === id;
 }
 
-export function resolvePantryPlatformModelRoute(
-  env: Pick<Env, "OPENROUTER_API_KEY" | "PANTRY_PLATFORM_PI_MODEL">,
-): Result<PantryPlatformModelRoute, PantryPlatformModelRouteError> {
-  const key = env.OPENROUTER_API_KEY?.trim() ?? "";
-  if (key.length === 0) {
-    return {
-      ok: false,
-      error: { code: "pantry_platform_credential_unavailable" },
-    };
+type PlatformModelRouteEnv = Pick<
+  Env,
+  | "VERTEX_API_KEY"
+  | "GEMINI_API_KEY"
+  | "CLOUDFLARE_ACCOUNT_ID"
+  | "CLOUDFLARE_WORKERS_AI_TOKEN"
+  | "OPENROUTER_API_KEY"
+  | "PANTRY_PLATFORM_PI_MODEL"
+>;
+
+/**
+ * Selects the backing host for a Kiji AI model from Worker credentials.
+ * Vertex AI (`VERTEX_API_KEY`) or Gemini Developer API (`GEMINI_API_KEY`)
+ * serves Gemini models; Cloudflare Workers AI serves `@cf/...` models;
+ * OpenRouter remains the fallback until Google keys are configured in
+ * production.
+ */
+export function resolvePlatformInferenceHost(
+  env: PlatformModelRouteEnv,
+  model: string,
+): PlatformInferenceHost | null {
+  if (model.startsWith("@cf/")) {
+    const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+    const token = env.CLOUDFLARE_WORKERS_AI_TOKEN?.trim() ?? "";
+    return accountId.length > 0 && token.length > 0
+      ? "cloudflare_workers_ai"
+      : null;
   }
+  if (model === "google/gemini-4-hydrogen") {
+    if ((env.VERTEX_API_KEY?.trim() ?? "").length > 0) return "google_vertex";
+    if ((env.GEMINI_API_KEY?.trim() ?? "").length > 0) return "google_gemini";
+  }
+  return (env.OPENROUTER_API_KEY?.trim() ?? "").length > 0 ? "openrouter" : null;
+}
+
+export function resolvePantryPlatformModelRoute(
+  env: PlatformModelRouteEnv,
+): Result<PantryPlatformModelRoute, PantryPlatformModelRouteError> {
   const model =
     env.PANTRY_PLATFORM_PI_MODEL?.trim() || PLATFORM_DEFAULT_PI_MODEL;
   if (!isPlatformPiModel(model)) {
     return { ok: false, error: { code: "pantry_platform_model_unsupported" } };
+  }
+  if (resolvePlatformInferenceHost(env, model) === null) {
+    return {
+      ok: false,
+      error: { code: "pantry_platform_credential_unavailable" },
+    };
   }
   return {
     ok: true,

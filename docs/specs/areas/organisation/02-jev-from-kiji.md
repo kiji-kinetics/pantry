@@ -242,8 +242,13 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
   `paid_use_unfunded`, `rate_limited`, `store_invalid`. The port `typeSafePaidUse` admits
   a call above the free use; the Worker registers `admitJevPaidUse` (`worker-ports.ts`).
 - The transport (`typesafe/system-one-client.ts`) posts to
-  `https://api.typesafe.ai/v1/systemone`. A request is at most 24,576 bytes and a response
-  32,768 bytes. HTTP 401 and 403 give `jev_credential_rejected`, 402 gives
+  `https://api.typesafe.ai/v1/systemone` by default, or to Google Decisions API
+  (`https://aiplatform.googleapis.com/v1beta1/decisions` with `VERTEX_API_KEY`, or
+  `https://generativelanguage.googleapis.com/v1beta/decisions` with `GEMINI_API_KEY`,
+  model `gemini-decision-2`, $0.10 per million input tokens, through `MODEL_EXIT`) when
+  `PANTRY_CLASSIFIER_BACKEND` is `"gemini-decision-2"` on Kiji's funding. An Organisation
+  with its own TypeSafe key always uses TypeSafe. A request is at most 24,576 bytes and a
+  response 32,768 bytes. HTTP 401 and 403 give `jev_credential_rejected`, 402 gives
   `jev_budget_exhausted`, and other errors give `jev_unavailable`.
 - The sink `TypeSafeInferenceSink` (`policy/information-flow/types.ts`) names the
   purpose, the `funding` and the model of each call.
@@ -325,8 +330,7 @@ parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor
   - BIL-01 owns the payment, the Stripe account and Settings › Billing.
   - FND-08 owns the Vault that keeps the Organisation's key. FND-06 owns roles. COM-05 describes the store `operator_configuration_draft`.
   - ORG-01 owns the setup dialog.
-- **Out of scope:** a new Jev feature, a model other than `jev-1.13.0`, and the price of
-  the Pantry subscription.
+- **Out of scope:** a new Jev feature, and the price of the Pantry subscription.
 
 ## Open work
 

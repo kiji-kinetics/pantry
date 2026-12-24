@@ -88,6 +88,7 @@ type DirectAccountRoute = Readonly<
 
 // Kept unchanged until Part 2 replaces OpenRouter so existing Kiji AI consent rows stay valid.
 const OPENROUTER_TERMS = "https://openrouter.ai/docs/guides/features/zdr";
+const CLOUDFLARE_TERMS = "https://www.cloudflare.com/terms/";
 const OPENAI_API_TERMS = "https://openai.com/policies/business-terms";
 const OPENAI_CHATGPT_TERMS = "https://openai.com/policies/terms-of-use";
 const ANTHROPIC_API_TERMS = "https://www.anthropic.com/legal/commercial-terms";
@@ -113,6 +114,11 @@ export const GMAIL_MODEL_REVIEWS: readonly GmailModelReview[] = [
   paidRouteReview("moonshotai/kimi-k3", {
     disclosedRecipients: "OpenRouter",
     finding: "Mail is sent to Kimi K3 through OpenRouter.",
+  }),
+  paidRouteReview("@cf/google/gemma-4-26b-a4b-it", {
+    evidenceReference: CLOUDFLARE_TERMS,
+    disclosedRecipients: "Cloudflare Workers AI",
+    finding: "Mail is sent to Gemma 4 26B through Cloudflare Workers AI.",
   }),
   shopAccountReview(
     {
@@ -178,15 +184,18 @@ export const GMAIL_MODEL_REVIEWS: readonly GmailModelReview[] = [
 
 function paidRouteReview(
   model: ZeroRetentionPlatformPiModel,
-  terms: Pick<GmailModelReview, "disclosedRecipients" | "finding">,
+  terms: Pick<GmailModelReview, "disclosedRecipients" | "finding"> & {
+    readonly evidenceReference?: string;
+  },
 ): GmailModelReview {
   return {
     route: { keySource: "platform", provider: "openai-compatible", model },
     name: platformPiModelName(model),
-    evidenceReference: OPENROUTER_TERMS,
+    evidenceReference: terms.evidenceReference ?? OPENROUTER_TERMS,
     evidenceOwner: REVIEWER,
     permittedPurpose: "email_processing",
-    ...terms,
+    disclosedRecipients: terms.disclosedRecipients,
+    finding: terms.finding,
     ...PAID_ROUTE_REVIEW,
   };
 }

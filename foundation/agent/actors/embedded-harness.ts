@@ -184,14 +184,25 @@ export type HarnessToolArgumentObserver = {
 /** Reaches the sandbox Worker that runs the VM of one execution. */
 export type { HarnessCodeModeSandbox, HarnessNativeCodeMode };
 
+/** The backing host that serves Kiji AI (`keySource: "platform"`). */
+export type PlatformInferenceHost =
+  | "google_vertex"
+  | "google_gemini"
+  | "cloudflare_workers_ai"
+  | "openrouter";
+
 /**
  * A route that calls the provider directly sends each model request with
- * `providerFetch`, through the model exit Worker (Plan 73). The platform
- * route calls OpenRouter with the runtime's fetch.
+ * `providerFetch`, through the model exit Worker (Plan 73). Kiji AI selects
+ * its host internally (Google Vertex AI, Cloudflare Workers AI, or legacy
+ * OpenRouter fallback).
  */
 export type EmbeddedHarnessModelRouteLease =
   | {
       readonly kind: "platform_api_key";
+      readonly host?: PlatformInferenceHost;
+      readonly cloudflareAccountId?: string;
+      readonly providerFetch?: typeof fetch;
       /** Kiji pays for this key, so each run counts its use (BIL-01). */
       readonly use: PlatformUseMeter;
       resolveModelApiKey(): Promise<string>;

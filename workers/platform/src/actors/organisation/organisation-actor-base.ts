@@ -6,6 +6,7 @@ import {
 import { decideScreenRelevanceRecord } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
 import type { ScreenRelevanceChoice } from "@kiji-kinetics/control-api";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { modelProviderFetch } from "@kiji-kinetics/agent/model-exit/provider-fetch";
 import {
   evaluateMail,
   type MailEvaluationInput,
@@ -154,19 +155,24 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
       input.organisationId,
     );
     if (!organisation.ok) return organisation;
+    const credential = await resolveTypeSafeCredential({
+      sql: this.ctx.storage.sql,
+      db: admission.scope.database,
+      keys: this.env,
+      organisationId: admission.scope.organisationId,
+    });
     return evaluateMail({
       env: this.env,
       sql: this.ctx.storage.sql,
       scope: admission.scope,
       transaction: schemaTransaction(this.ctx.storage, this.ctx.storage.sql),
-      credential: await resolveTypeSafeCredential({
-        sql: this.ctx.storage.sql,
-        db: admission.scope.database,
-        keys: this.env,
-        organisationId: admission.scope.organisationId,
-      }),
+      credential,
       request: input,
-      fetcher: runtimeFetch,
+      fetcher:
+        credential?.backend === "google_vertex" ||
+        credential?.backend === "google_gemini"
+          ? modelProviderFetch(this.env)
+          : runtimeFetch,
     });
   }
 
@@ -180,17 +186,22 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
       input.organisationId,
     );
     if (!organisation.ok) return organisation;
+    const credential = await resolveTypeSafeCredential({
+      sql: this.ctx.storage.sql,
+      db: scope.database,
+      keys: this.env,
+      organisationId: input.organisationId,
+    });
     return runScreenRelevanceCheck({
       sql: this.ctx.storage.sql,
       transaction: schemaTransaction(this.ctx.storage, this.ctx.storage.sql),
-      credential: await resolveTypeSafeCredential({
-        sql: this.ctx.storage.sql,
-        db: scope.database,
-        keys: this.env,
-        organisationId: input.organisationId,
-      }),
+      credential,
       request: input,
-      fetcher: runtimeFetch,
+      fetcher:
+        credential?.backend === "google_vertex" ||
+        credential?.backend === "google_gemini"
+          ? modelProviderFetch(this.env)
+          : runtimeFetch,
     });
   }
 

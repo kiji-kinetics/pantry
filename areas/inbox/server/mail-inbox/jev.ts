@@ -103,7 +103,10 @@ export class JevMailRequest {
         return invalid();
       decisions.push({ ruleId: rule.ruleId, outcome: answer.choice });
     }
-    const cost = jevInputCostMicrousd(raw.usage.input_tokens);
+    const cost = jevInputCostMicrousd(
+      raw.usage.input_tokens,
+      input.credential.backend,
+    );
     if (!Number.isSafeInteger(cost)) return invalid();
     return {
       ok: true,

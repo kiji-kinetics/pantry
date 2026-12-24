@@ -35,6 +35,8 @@ const MODEL_PROVIDER_HOSTS: ReadonlySet<string> = new Set([
   "platform.claude.com",
   // BYO Gemini route (spec FND-04). The Gemini API refuses Hong Kong.
   "generativelanguage.googleapis.com",
+  // Kiji AI on Google Vertex AI and `gemini-decision-2` classifier.
+  "aiplatform.googleapis.com",
 ]);
 
 async function forwardModelProviderRequest(
