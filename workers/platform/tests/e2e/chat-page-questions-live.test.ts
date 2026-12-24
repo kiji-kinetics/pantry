@@ -6,7 +6,8 @@
 // see what the page shows.
 //
 // Only Slack, Google, WhatsApp, Square and ChatGPT are simulated. The run is
-// skipped without PANTRY_PI_ACCEPTANCE_API_KEY, and it costs about USD 6. The
+// skipped without PANTRY_PI_ACCEPTANCE_API_KEY, and it costs less than USD 1 on
+// the model of `vitest.e2e.config.ts` (an estimate). The
 // answers go to `output/plan-200/page-questions-<shop>.json`.
 //
 // Run, from workers/platform:

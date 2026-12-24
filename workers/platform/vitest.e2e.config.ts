@@ -20,6 +20,20 @@ import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
 const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
+/**
+ * The model of the paid route when a journey calls OpenRouter for real: the
+ * cheapest one, for each live journey. Without a real key the paid route has
+ * its default model, as in production. A wrong answer can be a fault of this
+ * model: the calls in the notes of the journey show what the tools gave.
+ */
+const LIVE_MODEL_BINDINGS: Readonly<Record<string, string>> =
+  process.env.PANTRY_PI_ACCEPTANCE_API_KEY === undefined
+    ? {}
+    : {
+        PANTRY_PLATFORM_PI_MODEL:
+          process.env.PANTRY_PLATFORM_PI_MODEL ?? "qwen/qwen3.7-flash",
+      };
+
 const TEST_SECRET_BINDINGS = {
   GMAIL_OAUTH_CLIENT_SECRET: "gmail-e2e-secret",
   GOOGLE_OIDC_CLIENT_SECRET: "google-oidc-e2e-secret",
@@ -237,6 +251,7 @@ async function cloudflareOptions() {
         OPENROUTER_API_KEY:
           process.env.PANTRY_PI_ACCEPTANCE_API_KEY ??
           TEST_SECRET_BINDINGS.OPENROUTER_API_KEY,
+        ...LIVE_MODEL_BINDINGS,
         ...TEST_VALUE_BINDINGS,
         TEST_MIGRATIONS: migrations,
         TEST_REGIONAL_MIGRATIONS: regionalMigrations,

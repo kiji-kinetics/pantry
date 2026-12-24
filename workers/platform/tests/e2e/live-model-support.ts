@@ -36,22 +36,23 @@ export async function askLiveModel(
     bypass(request.url, { method: "POST", headers: request.headers, body }),
   );
   const said = await response.clone().text();
+  const asked: unknown = JSON.parse(body);
+  const model =
+    isRecord(asked) && typeof asked.model === "string" ? asked.model : "";
   if (!response.ok)
     return {
       body,
       response,
       call: null,
       refused: [401, 402, 403].includes(response.status)
-        ? `OpenRouter ${String(response.status)}: ${said.slice(0, 300)}`
+        ? `OpenRouter ${String(response.status)} for ${model}: ${said.slice(0, 300)}`
         : null,
     };
-  const asked: unknown = JSON.parse(body);
   return {
     body,
     response,
     call: {
-      model:
-        isRecord(asked) && typeof asked.model === "string" ? asked.model : "",
+      model,
       tools: offered(asked),
       ...readStream(said),
     },

@@ -1,7 +1,7 @@
 // Plan 40B: the permission tool tells a real model that the board tools need
 // commerce.menu_draft.read. The owner has no grant for it. In a Portal chat
 // with no page on screen, the owner asks about a saved board. The real model
-// (Pantry's OpenRouter route, the production model) finds no board tool, asks
+// (Pantry's OpenRouter route) finds no board tool, asks
 // for the access with the Allow prompt, and after Allow reads the board and
 // answers with its content. Only Slack-free control routes and the model
 // network are real; the run is skipped without PANTRY_PI_ACCEPTANCE_API_KEY.
@@ -109,7 +109,7 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
 
     task.meta.menuBoardPermissionLive = {
       substituted: [],
-      real: ["Pantry Worker and the Portal chat routes", "OpenRouter with Pantry's production model"],
+      real: ["Pantry Worker and the Portal chat routes", "OpenRouter"],
       models: [...new Set(calls.map((call) => call.model))],
       requests: requests.map((request) => ({ action: request.action, items: request.items })),
       toolsCalled: calls.flatMap((call) => call.called),
