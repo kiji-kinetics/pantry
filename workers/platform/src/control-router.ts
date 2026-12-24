@@ -25,7 +25,7 @@ import {
 import {
   handleBillingRoute,
   matchBillingRoute,
-} from "@kiji-kinetics/area-organisation/server/control/routes/billing";
+} from "@kiji-kinetics/area-billing/server/control/routes/billing";
 import {
   handleMailAssistantRoute,
   matchMailAssistantRoute,

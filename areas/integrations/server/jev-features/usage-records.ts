@@ -3,7 +3,7 @@ import {
   sendStripeJevMeterEvent,
   stripeBillingConfig,
   type StripeBillingBindings,
-} from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+} from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
   parseOrganisationId,
   type OrganisationId,

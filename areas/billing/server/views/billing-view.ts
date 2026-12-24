@@ -1,12 +1,12 @@
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   readBillingAccount,
   readOrganisationBillingProfile,
-} from "./billing-account";
+} from "../account/billing-account";
+import { jevBilling } from "../jev-billing-port";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   chatHistoryRule,
@@ -38,13 +38,10 @@ export async function readBillingView(
   ]);
   if (profile === null)
     return { ok: false, error: { code: "billing_organisation_not_found" } };
-  const organisation = await requireActiveOrganisationActor({
+  const jev = await jevBilling.use().readUse({
     env: input.env,
     organisationId: scope.organisationId,
     now: input.now,
-  });
-  const jev = await organisation.readJevFeatures({
-    organisationId: scope.organisationId,
   });
   if (!jev.ok) return jev;
   const { allowance, paidUse } = jev.value;

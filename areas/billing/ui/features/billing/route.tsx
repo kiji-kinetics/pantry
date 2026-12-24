@@ -24,7 +24,7 @@ import {
   openBillingPayment,
   readBilling,
 } from "./api";
-import { planName } from "../../pages/account-messages";
+import { planName } from "@kiji-kinetics/area-billing-contract/ui/plan-name";
 
 const MESSAGES = defineMessages({
   en: {

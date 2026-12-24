@@ -58,7 +58,9 @@
     "three": "0.180.0",
     "@kiji-kinetics/area-books": "workspace:*",
     "@kiji-kinetics/area-books-contract": "workspace:*",
-    "@kiji-kinetics/ledger-contracts": "workspace:*"
+    "@kiji-kinetics/ledger-contracts": "workspace:*",
+    "@kiji-kinetics/area-billing": "workspace:*",
+    "@kiji-kinetics/area-billing-contract": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.1.12",

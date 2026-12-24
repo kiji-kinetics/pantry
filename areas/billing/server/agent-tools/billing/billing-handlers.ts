@@ -2,7 +2,7 @@ import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
-import { readBillingView } from "../../billing/view";
+import { readBillingView } from "../../views/billing-view";
 import { BillingRequestError } from "./services";
 
 /**

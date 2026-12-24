@@ -9,8 +9,8 @@ import {
   openBillingPaymentPortal,
   startBillingPaymentSetup,
   type BillingSetupError,
-} from "../../billing/payment-setup";
-import { readBillingView } from "../../billing/view";
+} from "../../payments/payment-setup";
+import { readBillingView } from "../../views/billing-view";
 
 /**
  * Settings › Billing (Plan 95 step 6). The owner and an admin read the

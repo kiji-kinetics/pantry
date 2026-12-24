@@ -1,17 +1,19 @@
 import {
-  createStripeBillingCheckout,
-  createStripeBillingCustomer,
-  createStripeBillingPortal,
   stripeBillingConfig,
   type StripeBillingBindings,
-} from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+} from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   createBillingAccount,
   readBillingAccount,
   readOrganisationBillingProfile,
-} from "./billing-account";
+} from "../account/billing-account";
+import {
+  createStripeBillingCheckout,
+  createStripeBillingCustomer,
+  createStripeBillingPortal,
+} from "./stripe-client";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 /**

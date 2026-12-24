@@ -115,7 +115,7 @@ import {
   booksYearClose,
   booksYearRead,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/year-end";
-import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
+import { billingAccountRead } from "@kiji-kinetics/area-billing/server/agent-tools/billing/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
   bakeProposal,

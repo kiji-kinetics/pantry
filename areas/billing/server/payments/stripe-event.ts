@@ -1,6 +1,5 @@
 import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/server/billing/stripe-client";
+import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 import {
   verifyStripeWebhookSignature,
   type StripeSignatureError,
@@ -15,7 +14,8 @@ import {
   readBillingAccountOfStripeCustomer,
   updateBillingAccountFromStripeEvent,
   type BillingAccount,
-} from "./billing-account";
+} from "../account/billing-account";
+import { jevBilling } from "../jev-billing-port";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
@@ -27,9 +27,10 @@ import {
  * only on a change, so a repeated event writes nothing. `past_due` and
  * `canceled` stop new paid use; free use continues.
  *
- * The Organisation Actor keeps a copy of the payment state for its admission
- * of paid use. The Actor gets the change first and the row last, so an event
- * that failed between the two writes runs again in full at Stripe's retry.
+ * Jev keeps a copy of the payment state for its admission of paid use
+ * (`jev-billing-port.ts`). Jev gets the change first and the row last, so an
+ * event that failed between the two writes runs again in full at Stripe's
+ * retry.
  */
 export type BillingEventError = Readonly<{
   code:
@@ -98,8 +99,19 @@ export async function applyStripeBillingEvent(
   if (event.created < account.lastStripeEventCreated)
     return ignored("event_older");
 
+  // Jev admits paid use from its own copy of the payment state.
+  const syncJev = (
+    of: BillingAccount,
+    paymentState: BillingPaymentState,
+  ): Promise<void> =>
+    jevBilling.use().syncPayment({
+      env: input.env,
+      organisationId: of.organisationId,
+      account: { paymentState, stripeCustomerId: of.stripeCustomerId },
+      now: input.now,
+    });
   try {
-    await syncActor(input.env, account, next.paymentState, input.now);
+    await syncJev(account, next.paymentState);
     const stored = await updateBillingAccountFromStripeEvent(scope.database, {
       organisationId: account.organisationId,
       stripeSubscriptionId: next.stripeSubscriptionId,
@@ -108,14 +120,13 @@ export async function applyStripeBillingEvent(
       now: input.now,
     });
     if (!stored) {
-      // A newer event took the row between the read and the write. The Actor
+      // A newer event took the row between the read and the write. Jev
       // gets the state of the row again, and this event counts as older.
       const current = await readBillingAccount(
         scope.database,
         account.organisationId,
       );
-      if (current !== null)
-        await syncActor(input.env, current, current.paymentState, input.now);
+      if (current !== null) await syncJev(current, current.paymentState);
       return ignored("event_older");
     }
   } catch {
@@ -129,25 +140,6 @@ export async function applyStripeBillingEvent(
       paymentState: next.paymentState,
     },
   };
-}
-
-/** Gives the Organisation Actor the payment state for its admission of paid use. */
-async function syncActor(
-  env: Env,
-  account: BillingAccount,
-  paymentState: BillingPaymentState,
-  now: number,
-): Promise<void> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: account.organisationId,
-    now,
-  });
-  const synced = await organisation.syncJevPaymentAccount({
-    organisationId: account.organisationId,
-    account: { paymentState, stripeCustomerId: account.stripeCustomerId },
-  });
-  if (!synced.ok) throw new Error(synced.error.code);
 }
 
 /**

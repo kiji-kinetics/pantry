@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
-import { BillingRoute } from "@kiji-kinetics/area-organisation/ui/features/billing/route";
+import { BillingRoute } from "@kiji-kinetics/area-billing/ui/features/billing/route";
 import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/jev-features/route";
 
 // Settings › Jev and Settings › Billing with a stand-in Platform.

@@ -6,7 +6,7 @@ import {
 } from "@kiji-kinetics/kernel/http";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceLog } from "@kiji-kinetics/kernel/observability";
-import { applyStripeBillingEvent } from "../billing/stripe-event";
+import { applyStripeBillingEvent } from "./stripe-event";
 
 /** The largest event body that the webhook reads. A Stripe event is far smaller. */
 const MAX_EVENT_BYTES = 262_144;

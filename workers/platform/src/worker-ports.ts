@@ -2,6 +2,11 @@
 // entry module loads (Refactor 17). A port reads its implementation at the
 // call, so each part names its function when it runs.
 import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
+import { jevBilling } from "@kiji-kinetics/area-billing/server/jev-billing-port";
+import {
+  readJevUseOfMonth,
+  syncJevPayment,
+} from "@kiji-kinetics/area-integrations/server/jev-features/billing";
 import { admitJevPaidUse } from "@kiji-kinetics/area-integrations/server/jev-features/paid-use";
 import { typeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import { provideOrganisationLifecycleParts } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
@@ -855,3 +860,8 @@ placementMoveConditions.register({
 // Paid Jev use above the free use (Plan 95 step 6): the ledger of the
 // foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);
+// Billing gives Jev the payment state and shows its use (ORG-02).
+jevBilling.register({
+  syncPayment: syncJevPayment,
+  readUse: readJevUseOfMonth,
+});

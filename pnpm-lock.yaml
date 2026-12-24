@@ -67,6 +67,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@kiji-kinetics/area-billing':
+        specifier: workspace:*
+        version: link:../../areas/billing
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:../../areas/billing/contract
       '@kiji-kinetics/area-books':
         specifier: workspace:*
         version: link:../../areas/books
@@ -270,6 +276,77 @@ importers:
       vitest:
         specifier: ^4.1.0
         version: 4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  areas/billing:
+    dependencies:
+      '@kiji-kinetics/agent':
+        specifier: workspace:*
+        version: link:../../foundation/agent
+      '@kiji-kinetics/agent-tools':
+        specifier: workspace:*
+        version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:contract
+      '@kiji-kinetics/area-integrations-contract':
+        specifier: workspace:*
+        version: link:../integrations/contract
+      '@kiji-kinetics/authority':
+        specifier: workspace:*
+        version: link:../../foundation/authority
+      '@kiji-kinetics/control':
+        specifier: workspace:*
+        version: link:../../foundation/control
+      '@kiji-kinetics/control-api':
+        specifier: workspace:*
+        version: link:../../packages/control-api
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../foundation/kernel
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../packages/std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../foundation/tenancy
+      '@kiji-kinetics/tool-handlers':
+        specifier: workspace:*
+        version: link:../../foundation/tool-handlers
+      '@kiji-kinetics/type-utils':
+        specifier: workspace:*
+        version: link:../../packages/type-utils
+      '@kiji-kinetics/ui':
+        specifier: workspace:*
+        version: link:../../foundation/ui
+      react:
+        specifier: ^19.1.1
+        version: 19.2.7
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260707.1
+        version: 5.20260707.1
+      '@types/react':
+        specifier: ^19.1.12
+        version: 19.2.17
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
+
+  areas/billing/contract:
+    dependencies:
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../../foundation/kernel
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../../packages/std
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260707.1
+        version: 5.20260707.1
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
 
   areas/books:
     dependencies:
@@ -1185,6 +1262,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:../billing/contract
       '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../cafe/contract
@@ -1564,6 +1644,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:../billing/contract
       '@kiji-kinetics/area-books-contract':
         specifier: workspace:*
         version: link:../books/contract
@@ -2931,6 +3014,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing':
+        specifier: workspace:*
+        version: link:../../areas/billing
       '@kiji-kinetics/area-books':
         specifier: workspace:*
         version: link:../../areas/books
@@ -3371,6 +3457,12 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-billing':
+        specifier: workspace:*
+        version: link:../../areas/billing
+      '@kiji-kinetics/area-billing-contract':
+        specifier: workspace:*
+        version: link:../../areas/billing/contract
       '@kiji-kinetics/area-books':
         specifier: workspace:*
         version: link:../../areas/books

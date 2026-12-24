@@ -360,7 +360,7 @@ async function loadJevFeaturesRoute() {
 
 async function loadBillingRoute() {
   const module =
-    await import("@kiji-kinetics/area-organisation/ui/features/billing/route");
+    await import("@kiji-kinetics/area-billing/ui/features/billing/route");
   return { default: module.BillingRoute };
 }
 

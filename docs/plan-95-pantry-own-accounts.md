@@ -766,7 +766,7 @@ What is built, and where the work differs from the design:
   The ledger and the paid-use limit read it. The Actor reads its plan from
   its Organisation record.
 - **Billing account.** `organisation_billing_account` (regional) belongs to
-  the Organisation area (`areas/organisation/server/billing/`), not to
+  the Organisation area (now `areas/billing/server/`, BIL-01), not to
   tenancy: the layer rules give the word "billing" to that area. Pantry makes
   the row and the Stripe customer when the owner starts payment setup, with
   the payment state `none`.
