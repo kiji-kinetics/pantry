@@ -2987,6 +2987,7 @@ CREATE TABLE gmail_inference_eligibility (
   PRIMARY KEY (organisation_id, key_source, provider, model),
   CHECK (
     (key_source = 'organisation_subscription' AND provider = 'openai') OR
+    (key_source = 'organisation_oauth' AND provider = 'anthropic') OR
     (key_source = 'organisation_byo' AND provider IN ('openai', 'anthropic', 'google')) OR
     (key_source = 'platform' AND provider = 'openai-compatible')
   )

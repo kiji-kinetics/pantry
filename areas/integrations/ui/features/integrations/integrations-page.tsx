@@ -632,7 +632,18 @@ function integrationSearchAliases(integrationId: string): readonly string[] {
       "ai",
       "api key",
     ];
-  if (integrationId === "codex") return ["ai", "openai", "chatgpt", "model"];
+  if (integrationId === "codex")
+    return [
+      "ai",
+      "openai",
+      "chatgpt",
+      "claude",
+      "anthropic",
+      "gemini",
+      "google",
+      "kiji",
+      "model",
+    ];
   if (integrationId === "onepassword")
     return ["1password", "password", "passwords", "vault", "logins", "secrets"];
   if (integrationId === "commerce") {

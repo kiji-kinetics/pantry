@@ -20,6 +20,9 @@ export class FakeAnthropicApi {
   rateLimitRefusals = 0;
   refusedRequests = 0;
 
+  /** Optional OAuth bearer token accepted alongside `apiKey`. */
+  bearerToken: string | null = null;
+
   constructor(readonly apiKey: string) {}
 
   install(): void {
@@ -36,7 +39,12 @@ export class FakeAnthropicApi {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     if (!request.headers.has(MODEL_EXIT_EGRESS_HEADER))
       return anthropicError(403, "forbidden", "Request not allowed");
-    if (request.headers.get("x-api-key") !== this.apiKey)
+    const apiKeyMatches = request.headers.get("x-api-key") === this.apiKey;
+    const bearerMatches =
+      this.bearerToken !== null &&
+      request.headers.get("authorization") === `Bearer ${this.bearerToken}` &&
+      request.headers.get("x-api-key") === null;
+    if (!apiKeyMatches && !bearerMatches)
       return anthropicError(401, "authentication_error", "invalid x-api-key");
     if (this.rateLimitRefusals > 0) {
       this.rateLimitRefusals -= 1;

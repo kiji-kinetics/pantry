@@ -44,7 +44,7 @@ const MESSAGES = defineMessages({
     steps: {
       inference: {
         title: "Choose your AI account",
-        detail: "Your Claude or ChatGPT plan, an API key, or Kiji AI.",
+        detail: "ChatGPT, Claude, Gemini, or Kiji AI.",
         action: "Choose AI account",
       },
       commerce: {
@@ -116,7 +116,7 @@ const MESSAGES = defineMessages({
     steps: {
       inference: {
         title: "AIアカウントを選ぶ",
-        detail: "Claude か ChatGPT のプラン、APIキー、または Kiji AI です。",
+        detail: "ChatGPT、Claude、Gemini、または Kiji AI です。",
         action: "AIアカウントを選ぶ",
       },
       commerce: {

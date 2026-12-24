@@ -1,15 +1,12 @@
-// A shop answers its mail on its own AI account (INB-01, FND-04). An owner
-// connects an OpenAI, an Anthropic or a Gemini API key. Before new mail goes
-// to that provider, the mailbox setup shows who receives the mail, how long
-// the provider keeps it and what must be true of the account, and an owner
-// or admin accepts that. Each change of the provider asks again, and the mail
-// that waited gets its draft from the provider that the owner accepted. On a
-// ChatGPT sign-in the mail waits: the person of that account chooses model
-// training there, so Kiji reviewed no such route. Kiji AI gets no mail of a
-// shop that uses its own account.
-import { runInDurableObject } from "cloudflare:test";
+// A shop answers its mail on its own AI account (INB-01, FND-04): OpenAI,
+// Anthropic or Gemini API key, ChatGPT sign-in, or Claude sign-in via Pi.
+// Before new mail goes to a provider, the mailbox setup names the model and
+// recipients and an owner or admin confirms it. Each change of the provider
+// asks again, and the mail that waited gets its draft from the provider that
+// the owner confirmed. Kiji AI gets no mail of a shop that uses its own account.
 import { expect, it, type TestContext } from "vitest";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   encodeMailboxSetupAgentChoice,
   mailboxModelConsentRequest,
@@ -38,7 +35,6 @@ import {
   mailboxConnector,
   portalSetupTransport,
   readPlan,
-  readReplyTurns,
   reviewOf,
   runDueMailWork,
   sendAs,
@@ -49,52 +45,50 @@ const CUSTOMER_TEXT = "Can you add ten cases of butter to my order?";
 const OPENAI_KEY = "sk-project-e2e-mailbox-own-key-0001";
 const ANTHROPIC_KEY = "sk-ant-api03-e2e-mailbox-own-key-0001";
 const GEMINI_KEY = "AIzaE2EMailboxOwnKeyJourney000000000001";
+const CLAUDE_OAUTH_TOKEN = "sk-ant-oat01-e2e-mailbox-claude-0001";
 
-/** Each account, with what its setup must show before the owner accepts. */
-const ACCOUNTS = [
+/** Each API-key account, with what its setup shows before the owner confirms. */
+const KEY_ACCOUNTS = [
   {
     source: "organisation_openai_api_key",
     apiKey: OPENAI_KEY,
+    label: "openai",
     review: {
       keySource: "organisation_byo",
       provider: "openai",
       model: "gpt-5.6-luna",
       name: "GPT-5.6 Luna",
       recipients: "OpenAI",
-      retention: { everyDays: 30, flaggedDays: 30 },
-      accountCondition: "data_sharing_off",
     },
   },
   {
     source: "organisation_anthropic_api_key",
     apiKey: ANTHROPIC_KEY,
+    label: "anthropic",
     review: {
       keySource: "organisation_byo",
       provider: "anthropic",
       model: "claude-sonnet-5-5",
       name: "Claude Sonnet 5.5",
       recipients: "Anthropic",
-      retention: { everyDays: 30, flaggedDays: 730 },
-      accountCondition: null,
     },
   },
   {
     source: "organisation_google_api_key",
     apiKey: GEMINI_KEY,
+    label: "google",
     review: {
       keySource: "organisation_byo",
       provider: "google",
       model: "gemini-4-hydrogen",
       name: "Gemini 4 Hydrogen",
       recipients: "Google",
-      retention: { everyDays: 55, flaggedDays: 55 },
-      accountCondition: "billing_on",
     },
   },
 ] as const;
 
 it(
-  "answers mail on the shop's own OpenAI, Anthropic and Gemini keys after the owner accepts each provider's terms, and holds mail on a ChatGPT sign-in",
+  "answers mail on the shop's own API keys, ChatGPT sign-in and Claude sign-in after the owner confirms each provider",
   { timeout: 300_000 },
   ownKeyMailJourney,
 );
@@ -120,21 +114,45 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   openai.install();
   anthropic.install();
   gemini.install();
+  let claudeOAuthState = "";
+  let claudeOAuthTurnStart = 0;
   network.use(
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
       kijiAi.answer.bind(kijiAi),
     ),
+    http.post("https://platform.claude.com/v1/oauth/token", async ({ request }) => {
+      const body: unknown = await request.json();
+      if (!isRecord(body) || body.state !== claudeOAuthState) {
+        return HttpResponse.json({ error: "invalid_grant" }, { status: 400 });
+      }
+      return HttpResponse.json({
+        access_token: CLAUDE_OAUTH_TOKEN,
+        refresh_token: "refresh-token-claude-mailbox",
+        expires_in: 3600,
+      });
+    }),
   );
   openai.answer = (_request, index) => replyTurnStep("openai", index);
-  anthropic.answer = (_request, index) => replyTurnStep("anthropic", index);
+  anthropic.answer = (_request, index) =>
+    replyTurnStep(
+      claudeOAuthTurnStart > 0 && index >= claudeOAuthTurnStart
+        ? "claude_oauth"
+        : "anthropic",
+      claudeOAuthTurnStart > 0 && index >= claudeOAuthTurnStart
+        ? index - claudeOAuthTurnStart
+        : index,
+    );
   for (const index of [0, 1, 2])
     gemini.answers.push(() => geminiParts(replyTurnStep("google", index)));
+  signIn.answer = (_request, index) => replyTurnStep("chatgpt_signin", index);
+
   /** The requests that each provider got, as text. */
   const received = () => ({
     openai: openai.modelRequests.map(({ body }) => JSON.stringify(body)),
     anthropic: anthropic.requests.map((body) => JSON.stringify(body)),
     google: gemini.requests.map(({ body }) => JSON.stringify(body)),
+    chatgptSignIn: signIn.modelRequests.map(({ body }) => JSON.stringify(body)),
   });
 
   const account = await connectGmailMailbox(organisationId, owner, {
@@ -169,8 +187,8 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     ).toMatchObject({ status: 200 });
 
   // 1. The shop uses its own OpenAI key. The mailbox does not turn on before
-  //    the owner accepts OpenAI's terms, and it does with the acceptance.
-  const [first] = ACCOUNTS;
+  //    the owner confirms OpenAI, and it does with the confirmation.
+  const [first] = KEY_ACCOUNTS;
   await useAccount({ selection: { kind: first.source }, apiKey: first.apiKey });
   await expect(turnOn(null)).rejects.toThrow();
   await turnOn(reviewOf(await plan()));
@@ -196,15 +214,15 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   expect(drafts(gmail)).toEqual([draftOf("openai")]);
 
   // 2. The owner moves the shop to its Anthropic key, then to its Gemini key.
-  //    Each time the setup shows the new provider's terms, and new mail waits:
-  //    the provider gets none of it. A viewer cannot accept. The owner does,
-  //    and the mail that waited gets its draft from the new provider.
-  for (const { source, apiKey, review } of ACCOUNTS.slice(1)) {
+  //    Each time the setup asks to confirm the new provider, and new mail
+  //    waits: the provider gets none of it. A viewer cannot confirm. The owner
+  //    does, and the mail that waited gets its draft from the new provider.
+  for (const { source, apiKey, label, review } of KEY_ACCOUNTS.slice(1)) {
     await useAccount({ selection: { kind: source }, apiKey });
     const setup = await plan();
     expect(setup?.model).toMatchObject({ kind: "consent_needed", review });
     const waiting = drafts(gmail);
-    await arrive(`on_${review.provider}`);
+    await arrive(`on_${label}`);
     await runDueMailWork(connector);
     expect(drafts(gmail)).toEqual(waiting);
     expect(received()[review.provider]).toEqual([]);
@@ -216,11 +234,11 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     });
     expect(await sendAs(owner, accept, consent)).toMatchObject({ status: 200 });
     await finishReplyTurns(connector);
-    expect(drafts(gmail)).toEqual([...waiting, draftOf(review.provider)]);
+    expect(drafts(gmail)).toEqual([...waiting, draftOf(label)]);
   }
 
-  // 3. The shop moves to a ChatGPT sign-in. The setup offers no terms to
-  //    accept, and new mail waits.
+  // 3. The shop moves to a ChatGPT sign-in. Setup asks to confirm OpenAI,
+  //    mail waits until the owner confirms, and then ChatGPT drafts the reply.
   signIn.install();
   await signInWithChatGpt(signIn, {
     organisationId,
@@ -228,18 +246,90 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     reconnect: false,
   });
   await useAccount({ selection: { kind: "codex_subscription" } });
-  expect((await plan())?.model).toMatchObject({ kind: "not_reviewed" });
-  const beforeSignIn = drafts(gmail);
-  await arrive("on_chatgpt");
+  const chatGptSetup = await plan();
+  expect(chatGptSetup?.model).toMatchObject({
+    kind: "consent_needed",
+    review: {
+      keySource: "organisation_subscription",
+      provider: "openai",
+      model: "gpt-5.6-luna",
+      name: "GPT-5.6 Luna",
+      recipients: "OpenAI",
+    },
+  });
+  const beforeChatGpt = drafts(gmail);
+  await arrive("on_chatgpt_signin");
   await runDueMailWork(connector);
-  expect(drafts(gmail)).toEqual(beforeSignIn);
-  expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(1);
+  expect(drafts(gmail)).toEqual(beforeChatGpt);
   expect(signIn.modelRequests).toEqual([]);
+  expect(
+    await sendAs(
+      owner,
+      `${mailboxPath}/model-consent`,
+      mailboxModelConsentRequest(reviewOf(chatGptSetup)),
+    ),
+  ).toMatchObject({ status: 200 });
+  await finishReplyTurns(connector);
+  expect(drafts(gmail)).toEqual([...beforeChatGpt, draftOf("chatgpt_signin")]);
 
-  // 4. Each provider got the customer's text of its own turn. Kiji AI got
+  // 4. The shop moves to a Claude subscription sign-in (via Pi). Setup asks
+  //    to confirm Anthropic, D1 stores the organisation_oauth acceptance, and
+  //    Claude drafts the reply.
+  const claudeUrl = `/v1/control/organisations/${organisationId}/inference/claude`;
+  const started = await sendAs(owner, claudeUrl, { kind: "start" });
+  expect(started.status).toBe(200);
+  const startBody = started.body as {
+    authorization: { attemptId: string; authorizationUrl: string };
+  };
+  claudeOAuthState =
+    new URL(startBody.authorization.authorizationUrl).searchParams.get(
+      "state",
+    ) ?? "";
+  expect(claudeOAuthState).not.toBe("");
+  expect(
+    await sendAs(owner, claudeUrl, {
+      kind: "complete",
+      attemptId: startBody.authorization.attemptId,
+      code: `code#${claudeOAuthState}`,
+    }),
+  ).toMatchObject({ status: 200 });
+  anthropic.bearerToken = CLAUDE_OAUTH_TOKEN;
+  claudeOAuthTurnStart = anthropic.requests.length;
+  await useAccount({ selection: { kind: "claude_oauth" } });
+  const claudeSetup = await plan();
+  expect(claudeSetup?.model).toMatchObject({
+    kind: "consent_needed",
+    review: {
+      keySource: "organisation_oauth",
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      name: "Claude Sonnet 5.5",
+      recipients: "Anthropic",
+    },
+  });
+  const beforeClaude = drafts(gmail);
+  await arrive("on_claude_oauth");
+  await runDueMailWork(connector);
+  expect(drafts(gmail)).toEqual(beforeClaude);
+  expect(
+    await sendAs(
+      owner,
+      `${mailboxPath}/model-consent`,
+      mailboxModelConsentRequest(reviewOf(claudeSetup)),
+    ),
+  ).toMatchObject({ status: 200 });
+  await finishReplyTurns(connector);
+  expect(drafts(gmail)).toEqual([...beforeClaude, draftOf("claude_oauth")]);
+
+  // 5. Each provider got the customer's text of its own turn. Kiji AI got
   //    no request.
   const requests = received();
-  for (const provider of ["openai", "anthropic", "google"] as const)
+  for (const provider of [
+    "openai",
+    "anthropic",
+    "google",
+    "chatgptSignIn",
+  ] as const)
     expect(
       requests[provider].some((body) => body.includes(CUSTOMER_TEXT)),
       provider,
@@ -249,13 +339,16 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
 
   Object.assign(task.meta, {
     mailboxOwnKey: {
-      accounts: ACCOUNTS.map(({ source, review }) => ({ source, review })),
+      accounts: [
+        ...KEY_ACCOUNTS.map(({ source, review }) => ({ source, review })),
+        { source: "codex_subscription", provider: "openai" },
+        { source: "claude_oauth", provider: "anthropic" },
+      ],
       drafts: drafts(gmail),
       requestsByProvider: Object.fromEntries(
         Object.entries(requests).map(([name, sent]) => [name, sent.length]),
       ),
       kijiAiRequests: kijiAi.models.length,
-      chatGptSignIn: "waits",
     },
   });
 }

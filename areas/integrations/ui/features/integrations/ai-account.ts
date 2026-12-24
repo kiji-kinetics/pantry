@@ -24,9 +24,6 @@ export const AI_ACCOUNT_MESSAGES = defineMessages({
     /** A save button that names what it chooses: "Use ChatGPT". */
     use: (name: string) => `Use ${name}`,
     useKey: (provider: string) => `Use this ${provider} key`,
-    /** Google can use the content of free-tier requests for its products. */
-    paidProjectNote:
-      "Use a key from a Google Cloud project with billing turned on.",
     inUse: "In use",
     finishSignIn: "Finish sign-in",
     signInAgain: "Sign in again",
@@ -44,8 +41,6 @@ export const AI_ACCOUNT_MESSAGES = defineMessages({
     apiKeyLabel: (provider) => `${provider} APIキー`,
     use: (name) => `${name} を使う`,
     useKey: (provider) => `この ${provider} キーを使う`,
-    paidProjectNote:
-      "課金を有効にした Google Cloud プロジェクトのキーを使ってください。",
     inUse: "使用中",
     finishSignIn: "ログインを完了",
     signInAgain: "もう一度ログイン",
@@ -69,6 +64,9 @@ function aiAccountMessages(): AiAccountMessages {
 /** The AI source that runs the agents of the Organisation. */
 export type AiSource = OrganisationInferenceSelection["kind"];
 
+/** The four equal providers shown on the AI account sheet. */
+export type AiProvider = "chatgpt" | "claude" | "gemini" | "kiji_ai";
+
 type AiSourcePresentation = Readonly<{
   /** The account, or the provider of a model key. */
   name: string;
@@ -83,6 +81,44 @@ export const AI_SOURCES: Readonly<Record<AiSource, AiSourcePresentation>> = {
   organisation_anthropic_api_key: { name: "Anthropic", tile: "claude" },
   organisation_google_api_key: { name: "Gemini", tile: "gemini" },
 };
+
+/** The provider card that owns a given inference source. */
+export function aiProviderOf(source: AiSource): AiProvider {
+  switch (source) {
+    case "codex_subscription":
+    case "organisation_openai_api_key":
+      return "chatgpt";
+    case "claude_oauth":
+    case "organisation_anthropic_api_key":
+      return "claude";
+    case "organisation_google_api_key":
+      return "gemini";
+    case "pantry_platform":
+      return "kiji_ai";
+    default:
+      return assertNever(source, "Unexpected settings state");
+  }
+}
+
+/** The source opened first when a person chooses one of the four provider cards. */
+export function aiProviderDefaultSource(
+  provider: AiProvider,
+  selected: AiSource,
+): AiSource {
+  if (aiProviderOf(selected) === provider) return selected;
+  switch (provider) {
+    case "chatgpt":
+      return "codex_subscription";
+    case "claude":
+      return "claude_oauth";
+    case "gemini":
+      return "organisation_google_api_key";
+    case "kiji_ai":
+      return "pantry_platform";
+    default:
+      return assertNever(provider, "Unexpected settings state");
+  }
+}
 
 /** The name of a source in the list: "ChatGPT", or "OpenAI API key". */
 export function aiSourceLabel(
@@ -110,32 +146,23 @@ export type AiKeySource = Readonly<{
   field: "openAiApiKey" | "anthropicApiKey" | "googleApiKey";
   /** The company that bills the key. */
   provider: string;
-  /** The key must come from a project that pays (`paidProjectNote`). */
-  paidProjectOnly: boolean;
 }>;
 
-export const OPENAI_KEY_SOURCE: AiKeySource = {
-  kind: "organisation_openai_api_key",
-  field: "openAiApiKey",
-  provider: "OpenAI",
-  paidProjectOnly: false,
-};
-
-export const AI_KEY_SOURCES: readonly AiKeySource[] = [
-  OPENAI_KEY_SOURCE,
+const AI_KEY_SOURCES: readonly AiKeySource[] = [
+  {
+    kind: "organisation_openai_api_key",
+    field: "openAiApiKey",
+    provider: "OpenAI",
+  },
   {
     kind: "organisation_anthropic_api_key",
     field: "anthropicApiKey",
     provider: "Anthropic",
-    paidProjectOnly: false,
   },
   {
     kind: "organisation_google_api_key",
     field: "googleApiKey",
     provider: "Google",
-    // Google can use the content of free-tier requests to improve its
-    // products, so the key comes from a project that pays.
-    paidProjectOnly: true,
   },
 ];
 
@@ -245,6 +272,28 @@ export function aiSourceStatus(
       return null;
     default:
       return assertNever(state, "Unexpected settings state");
+  }
+}
+
+/** The one status chip shown on each of the four equal provider cards. */
+export function aiProviderStatus(
+  provider: AiProvider,
+  connections: AiConnections,
+): StatusChipStatus | null {
+  if (aiProviderOf(connections.selected) === provider) {
+    return aiSourceStatus(connections.selected, connections);
+  }
+  switch (provider) {
+    case "chatgpt":
+      return aiSourceStatus("codex_subscription", connections);
+    case "claude":
+      return aiSourceStatus("claude_oauth", connections);
+    case "gemini":
+      return aiSourceStatus("organisation_google_api_key", connections);
+    case "kiji_ai":
+      return aiSourceStatus("pantry_platform", connections);
+    default:
+      return assertNever(provider, "Unexpected settings state");
   }
 }
 

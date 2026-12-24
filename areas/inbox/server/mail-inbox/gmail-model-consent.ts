@@ -171,8 +171,6 @@ function reviewView(review: GmailModelReview): MailboxModelReview {
     name: review.name,
     recipients: review.disclosedRecipients,
     termsUrl: review.evidenceReference,
-    retention: review.retention,
-    accountCondition: review.accountCondition,
     reviewExpiresAt: review.reviewExpiresAt,
   };
 }

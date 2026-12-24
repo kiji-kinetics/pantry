@@ -487,20 +487,18 @@ async function previewMailboxSetup(
   };
 }
 
-/** Kiji's review of the paid route's default model, as the setup names it. */
+/** The paid route's default model, as the setup names it. */
 const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   keySource: "platform",
   provider: "openai-compatible",
   model: "google/gemini-4-hydrogen",
   name: "Gemini 4 Hydrogen",
   recipients: "OpenRouter and Google Vertex AI",
-  termsUrl: "https://openrouter.ai/docs/guides/features/zdr",
-  retention: { everyDays: 0, flaggedDays: 90 },
-  accountCondition: null,
+  termsUrl: "https://openrouter.ai/terms",
   reviewExpiresAt: Date.UTC(2027, 1, 20),
 };
 
-/** Kiji's review of a shop's own Gemini key, as the setup names it. */
+/** A shop's own Gemini key, as the setup names it. */
 const PREVIEW_OWN_KEY_REVIEW: MailboxModelReview = {
   keySource: "organisation_byo",
   provider: "google",
@@ -508,9 +506,7 @@ const PREVIEW_OWN_KEY_REVIEW: MailboxModelReview = {
   name: "Gemini 4 Hydrogen",
   recipients: "Google",
   termsUrl: "https://ai.google.dev/gemini-api/terms",
-  retention: { everyDays: 55, flaggedDays: 55 },
-  accountCondition: "billing_on",
-  reviewExpiresAt: Date.UTC(2027, 2, 24),
+  reviewExpiresAt: Date.UTC(2027, 11, 24),
 };
 
 /** One reply that waits for review, with the memories its draft used. */

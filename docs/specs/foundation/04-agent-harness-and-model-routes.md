@@ -128,8 +128,11 @@ OpenRouter route of Kiji AI goes direct.
 - A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
-- The AI account sheet lists ChatGPT, Claude, Kiji AI and one API key card, which
-  holds the three key sources. The chosen card holds its setup. A choice alone saves
+- The AI account sheet lists four equal providers at one level: ChatGPT, Claude, Gemini,
+  and Kiji AI. The chosen card holds its setup. ChatGPT and Claude each offer Sign in or
+  API key inside their card. Gemini holds its API key form. Kiji AI shows "In use" and an
+  Open Billing link for an Organisation already on Kiji AI, and directs other
+  Organisations to `Settings › Billing` to sign up and get access. A choice alone saves
   nothing.
 - A card shows one state. "In use" means that the source is saved and that agents can
   work with it. A saved source whose account is not connected shows "Not connected",
@@ -222,8 +225,6 @@ OpenRouter route of Kiji AI goes direct.
   the change still pins the key: it stops with the general failure text of its surface.
 - A source change with no other stored key adds no statement. A key that an
   Organisation kept before this rule goes at its next change of the source.
-- The Portal note for a Gemini key tells the admin to use a Google Cloud project with
-  billing turned on.
 - A change of the source names the current configuration version. Another version
   gets HTTP 409 `configuration_version_conflict`.
 - An Organisation that is `activating`, `suspended`, `archived`, `purging` or `purged`

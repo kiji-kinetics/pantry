@@ -1,6 +1,6 @@
 import React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { Button, SegmentedChoice } from "@kiji-kinetics/ui/index";
+import { Button, ButtonLink, SegmentedChoice } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { ProviderTile, StatusChip } from "@kiji-kinetics/ui/page-components";
 import type {
@@ -13,10 +13,11 @@ import type {
 } from "@kiji-kinetics/control-api/portal/settings";
 import {
   AI_ACCOUNT_MESSAGES,
-  AI_KEY_SOURCES,
   AI_SOURCES,
-  OPENAI_KEY_SOURCE,
   aiKeySource,
+  aiProviderDefaultSource,
+  aiProviderOf,
+  aiProviderStatus,
   aiSourceLabel,
   aiSourceState,
   aiSourceStatus,
@@ -24,6 +25,7 @@ import {
   type AiAccountMessages,
   type AiConnections,
   type AiKeySource,
+  type AiProvider,
   type AiSource,
 } from "./ai-account";
 import {
@@ -40,11 +42,19 @@ import {
 const MESSAGES = defineMessages({
   en: {
     onlyAdminChanges: "Only an admin can change the AI account.",
-    usePlan: (name: string) => `Use your ${name} plan.`,
+    usePlanOrKey: (plan: string, provider: string) =>
+      `Use your ${plan} plan or ${provider} API key.`,
+    useGeminiKey: "Use your Gemini API key.",
     kijiProvides: "Kiji provides the AI. You need no other account.",
+    kijiRequiresPlan: "Kiji provides the AI on a plan or with credits.",
+    kijiSignUpInBilling:
+      "Sign up on the Billing page to get access to Kiji AI.",
+    kijiInUseBilling: "Kiji provides the AI for this workspace.",
+    goToBilling: "Go to Billing",
+    openBilling: "Open Billing",
+    connectionMethod: "How to connect",
+    signIn: "Sign in",
     apiKey: "API key",
-    ownKey: "Use your own key from OpenAI, Anthropic or Google.",
-    keySaved: (name: string) => `Your ${name} key is saved.`,
     workspaceAccount: "The AI account of this workspace.",
     setup: (label: string) => `${label} setup`,
     newConversationsOnly: "A change applies to new conversations only.",
@@ -53,7 +63,6 @@ const MESSAGES = defineMessages({
     billsYou: (provider: string) => `${provider} bills you.`,
     keyNotShownAgain: "Kiji Pantry does not show the key again.",
     newKeyToReplace: "Enter a new key only to replace it.",
-    keyProvider: "Provider of the API key",
     enterKey: (label: string) => `Enter the ${label}.`,
     replaceKey: "Replace key",
     /** The space between two sentences of one hint. */
@@ -61,11 +70,19 @@ const MESSAGES = defineMessages({
   },
   ja: {
     onlyAdminChanges: "AIアカウントを変更できるのは管理者だけです。",
-    usePlan: (name) => `${name} のプランを使います。`,
+    usePlanOrKey: (plan, provider) =>
+      `${plan} のプランまたは ${provider} APIキーを使います。`,
+    useGeminiKey: "Gemini APIキーを使います。",
     kijiProvides: "Kiji が AI を用意します。ほかのアカウントは必要ありません。",
+    kijiRequiresPlan: "プランまたはクレジットで Kiji の AI を使います。",
+    kijiSignUpInBilling:
+      "Kiji AI を使うには、請求ページでプランまたはクレジットを申し込んでください。",
+    kijiInUseBilling: "このワークスペースでは Kiji が AI を提供しています。",
+    goToBilling: "請求ページを開く",
+    openBilling: "請求を見る",
+    connectionMethod: "接続方法",
+    signIn: "ログイン",
     apiKey: "APIキー",
-    ownKey: "OpenAI、Anthropic、Google のご自身のキーを使います。",
-    keySaved: (name) => `${name} のキーを保存済みです。`,
     workspaceAccount: "このワークスペースのAIアカウントです。",
     setup: (label) => `${label} の設定`,
     newConversationsOnly: "変更は新しい会話にだけ適用されます。",
@@ -74,7 +91,6 @@ const MESSAGES = defineMessages({
     billsYou: (provider) => `料金は ${provider} から請求されます。`,
     keyNotShownAgain: "Kiji Pantry はこのキーを二度と表示しません。",
     newKeyToReplace: "キーを置き換えるときだけ、新しいキーを入力してください。",
-    keyProvider: "APIキーのプロバイダー",
     enterKey: (label) => `${label} を入力してください。`,
     replaceKey: "キーを置き換える",
     sentenceSpace: "",
@@ -87,6 +103,7 @@ type InferencePanelProps = Readonly<{
   claudeState: ClaudeConnectionState;
   setClaudeState: React.Dispatch<React.SetStateAction<ClaudeConnectionState>>;
   organisationId: string;
+  billingHref: string;
   connection: OrganisationCodexConnection;
   selection: OrganisationInferenceSelection;
   canManage: boolean;
@@ -98,9 +115,10 @@ type InferencePanelProps = Readonly<{
 }>;
 
 /**
- * The accounts as one list. Each card names its account and the one state it
- * has, and the chosen card holds its own setup. The choice alone saves
- * nothing: a sign-in or the button in the card does.
+ * The four equal AI providers as one list: ChatGPT, Claude, Gemini, and
+ * Kiji AI. Each card names its provider and the one state it has, and the
+ * chosen card holds its own setup (sign-in or API key, or Billing for Kiji
+ * AI). A choice alone saves nothing: a sign-in or the button in the card does.
  */
 export function InferenceIntegrationPanel(
   props: InferencePanelProps,
@@ -136,7 +154,6 @@ export function InferenceIntegrationPanel(
       setSeen(props.feedback);
     },
   };
-  const savedKey = aiKeySource(props.selection.kind);
   const { messages } = context;
   if (!props.canManage)
     return (
@@ -151,35 +168,38 @@ export function InferenceIntegrationPanel(
   return (
     <fieldset className="inference-choices">
       <legend className="visually-hidden">{context.account.aiAccount}</legend>
-      {renderCard(context, {
-        source: "codex_subscription",
+      {renderProviderCard(context, {
+        provider: "chatgpt",
         label: AI_SOURCES.codex_subscription.name,
         tile: AI_SOURCES.codex_subscription.tile,
-        detail: messages.usePlan(AI_SOURCES.codex_subscription.name),
+        detail: messages.usePlanOrKey(
+          AI_SOURCES.codex_subscription.name,
+          AI_SOURCES.organisation_openai_api_key.name,
+        ),
       })}
-      {renderCard(context, {
-        source: "claude_oauth",
+      {renderProviderCard(context, {
+        provider: "claude",
         label: AI_SOURCES.claude_oauth.name,
         tile: AI_SOURCES.claude_oauth.tile,
-        detail: messages.usePlan(AI_SOURCES.claude_oauth.name),
+        detail: messages.usePlanOrKey(
+          AI_SOURCES.claude_oauth.name,
+          AI_SOURCES.organisation_anthropic_api_key.name,
+        ),
       })}
-      {renderCard(context, {
-        source: "pantry_platform",
+      {renderProviderCard(context, {
+        provider: "gemini",
+        label: AI_SOURCES.organisation_google_api_key.name,
+        tile: AI_SOURCES.organisation_google_api_key.tile,
+        detail: messages.useGeminiKey,
+      })}
+      {renderProviderCard(context, {
+        provider: "kiji_ai",
         label: AI_SOURCES.pantry_platform.name,
         tile: AI_SOURCES.pantry_platform.tile,
-        detail: messages.kijiProvides,
-      })}
-      {renderCard(context, {
-        // One card for the three providers: the setup chooses between them,
-        // and the row keeps the state of the saved key.
-        source: (aiKeySource(draft) ?? savedKey ?? OPENAI_KEY_SOURCE).kind,
-        stateOf: savedKey?.kind,
-        label: messages.apiKey,
-        tile: "api_key",
         detail:
-          savedKey === null
-            ? messages.ownKey
-            : messages.keySaved(AI_SOURCES[savedKey.kind].name),
+          props.selection.kind === "pantry_platform"
+            ? messages.kijiProvides
+            : messages.kijiRequiresPlan,
       })}
     </fieldset>
   );
@@ -198,10 +218,8 @@ type PanelContext = Readonly<{
   choose: (source: AiSource) => void;
 }>;
 
-type Card = Readonly<{
-  source: AiSource;
-  /** The source whose state the row shows, when it is another one. */
-  stateOf?: AiSource | undefined;
+type ProviderCard = Readonly<{
+  provider: AiProvider;
   label: string;
   tile: Parameters<typeof ProviderTile>[0]["provider"];
   detail: string;
@@ -270,27 +288,35 @@ function selectAfterSignIn(
     void props.actions.selectSignedInAccount({ kind: "codex_subscription" });
 }
 
-function renderCard(context: PanelContext, card: Card): React.ReactNode {
-  const chosen = context.draft === card.source;
+function renderProviderCard(
+  context: PanelContext,
+  card: ProviderCard,
+): React.ReactNode {
+  const chosen = aiProviderOf(context.draft) === card.provider;
+  const status = aiProviderStatus(card.provider, context.connections);
+  const nextSource = aiProviderDefaultSource(
+    card.provider,
+    context.props.selection.kind,
+  );
   return (
     <div className="inference-choice">
       <label className="inference-choice-row">
         <input
           type="radio"
           name="aiAccount"
-          value={aiKeySource(card.source) === null ? card.source : "api_key"}
+          value={card.provider}
           checked={chosen}
           disabled={context.props.selectionBusy}
-          onChange={context.choose.bind(null, card.source)}
+          onChange={context.choose.bind(null, nextSource)}
         />
-        {renderIdentity(context, card)}
+        {renderIdentity(card.label, card.tile, card.detail, status)}
       </label>
       {chosen ? (
         <ChosenSetup
           label={context.messages.setup(card.label)}
           reveal={context.moved}
         >
-          {renderSetup(context)}
+          {renderSetup(context, card.provider)}
         </ChosenSetup>
       ) : null}
     </div>
@@ -302,15 +328,11 @@ function renderSavedCard(context: PanelContext): React.ReactNode {
   const source = context.props.selection.kind;
   const label = aiSourceLabel(source, context.account);
   const { tile } = AI_SOURCES[source];
+  const status = aiSourceStatus(source, context.connections);
   return (
     <div className="inference-choice">
       <div className="inference-choice-row">
-        {renderIdentity(context, {
-          source,
-          label,
-          tile,
-          detail: context.messages.workspaceAccount,
-        })}
+        {renderIdentity(label, tile, context.messages.workspaceAccount, status)}
       </div>
       <div className="inference-choice-setup">
         {renderAccount(context, source)}
@@ -319,22 +341,23 @@ function renderSavedCard(context: PanelContext): React.ReactNode {
   );
 }
 
-function renderIdentity(context: PanelContext, card: Card): React.ReactNode {
-  const status = aiSourceStatus(
-    card.stateOf ?? card.source,
-    context.connections,
-  );
+function renderIdentity(
+  label: string,
+  tile: Parameters<typeof ProviderTile>[0]["provider"],
+  detail: string,
+  status: ReturnType<typeof aiSourceStatus>,
+): React.ReactNode {
   return (
     <>
       <span className="inference-choice-mark" aria-hidden="true">
-        <ProviderTile provider={card.tile} label={card.label} />
+        <ProviderTile provider={tile} label={label} />
       </span>
       <span className="inference-choice-text">
         <span className="inference-choice-title">
-          <strong>{card.label}</strong>
+          <strong>{label}</strong>
           {status === null ? null : <StatusChip status={status} />}
         </span>
-        <small>{card.detail}</small>
+        <small>{detail}</small>
       </span>
     </>
   );
@@ -371,13 +394,18 @@ function revealSetup(
   if (reveal) ref.current?.scrollIntoView({ block: "nearest" });
 }
 
-function renderSetup(context: PanelContext): React.ReactNode {
-  const { props, draft } = context;
+function renderSetup(
+  context: PanelContext,
+  provider: AiProvider,
+): React.ReactNode {
+  if (provider === "kiji_ai") return renderKijiAiSetup(context);
+  const { props, draft, messages } = context;
   const error = mutationFeedbackMessage(context.feedback, {
     kind: "inference_selection",
   });
   const key = aiKeySource(draft);
   const changed = draft !== props.selection.kind;
+  const methodToggle = renderMethodToggle(context, provider);
   // An account that is not connected has no save button: its sign-in saves
   // the choice.
   const save =
@@ -386,6 +414,7 @@ function renderSetup(context: PanelContext): React.ReactNode {
     aiSourceState(draft, context.connections) === "ready";
   return (
     <>
+      {methodToggle}
       {key === null ? null : renderKeyForm(context, key, error)}
       {save ? (
         <form onSubmit={props.actions.saveInferenceSelection}>
@@ -412,6 +441,63 @@ function renderSetup(context: PanelContext): React.ReactNode {
       {changed ? (
         <p className="field-hint">{changeConsequence(context)}</p>
       ) : null}
+      {provider === "chatgpt" || provider === "claude" ? null : (
+        <span className="visually-hidden">{messages.apiKey}</span>
+      )}
+    </>
+  );
+}
+
+/**
+ * ChatGPT and Claude each support two ways to connect: sign in with a
+ * subscription, or enter an API key.
+ */
+function renderMethodToggle(
+  context: PanelContext,
+  provider: AiProvider,
+): React.ReactNode {
+  if (provider !== "chatgpt" && provider !== "claude") return null;
+  const { messages, props, draft } = context;
+  const signInSource: AiSource =
+    provider === "chatgpt" ? "codex_subscription" : "claude_oauth";
+  const keySource: AiSource =
+    provider === "chatgpt"
+      ? "organisation_openai_api_key"
+      : "organisation_anthropic_api_key";
+  return (
+    <SegmentedChoice
+      label={messages.connectionMethod}
+      options={[
+        { value: signInSource, label: messages.signIn },
+        { value: keySource, label: messages.apiKey },
+      ]}
+      value={draft}
+      disabled={props.selectionBusy}
+      onChange={context.choose}
+    />
+  );
+}
+
+/**
+ * Kiji AI is paid through Settings › Billing. Existing shops on Kiji AI keep
+ * it and can open Billing; new shops go to Billing to sign up and get access.
+ */
+function renderKijiAiSetup(context: PanelContext): React.ReactNode {
+  const { props, messages } = context;
+  const inUse = props.selection.kind === "pantry_platform";
+  return (
+    <>
+      <p className="field-hint">
+        {inUse ? messages.kijiInUseBilling : messages.kijiSignUpInBilling}
+      </p>
+      <div className="connection-actions">
+        <ButtonLink
+          variant={inUse ? "secondary" : "primary"}
+          to={props.billingHref}
+        >
+          {inUse ? messages.openBilling : messages.goToBilling}
+        </ButtonLink>
+      </div>
     </>
   );
 }
@@ -466,7 +552,6 @@ function renderKeyForm(
   const changed = key.kind !== props.selection.kind;
   const label = aiSourceLabel(key.kind, context.account);
   const about = [
-    key.paidProjectOnly ? context.account.paidProjectNote : null,
     messages.billsYou(key.provider),
     changed ? messages.keyNotShownAgain : messages.newKeyToReplace,
   ];
@@ -476,13 +561,6 @@ function renderKeyForm(
       onSubmit={props.actions.saveInferenceSelection}
     >
       <input type="hidden" name="inferenceSelection" value={key.kind} />
-      <SegmentedChoice
-        label={messages.keyProvider}
-        options={KEY_SEGMENTS}
-        value={key.kind}
-        disabled={props.selectionBusy}
-        onChange={context.choose}
-      />
       <label>
         {label}
         <input
@@ -504,7 +582,7 @@ function renderKeyForm(
         />
       </label>
       <p id="inference-api-key-help" className="field-hint">
-        {about.filter((text) => text !== null).join(messages.sentenceSpace)}
+        {about.join(messages.sentenceSpace)}
       </p>
       {error === null ? null : (
         <p id="inference-api-key-error" className="error-text" role="alert">
@@ -523,8 +601,3 @@ function renderKeyForm(
     </form>
   );
 }
-
-const KEY_SEGMENTS = AI_KEY_SOURCES.map((source) => ({
-  value: source.kind,
-  label: AI_SOURCES[source.kind].name,
-}));
