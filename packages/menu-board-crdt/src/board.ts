@@ -407,46 +407,133 @@ export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
 /**
  * The geometry of a band of photos (the designed menus), in board units,
- * as the board's CSS sets it: the gap between cells, a cell's smallest
- * width, and the column at the left for the section's name (at most 200
- * units, 22 per cent of the band, with its gap) that every round band and a
- * gallery band wider than 900 units have.
+ * as the board's CSS sets it: the gaps between cells and between rows, the
+ * section's name above the photos, and the column at the left that holds
+ * the name instead (at most 200 units, 22 per cent of the band, and its gap).
  */
 export const MENU_BOARD_BAND = {
   cellGap: 24,
-  cellMin: 160,
+  rowGap: 12,
+  title: 44,
   nameColumn: 200,
   nameShare: 0.22,
   nameGap: 32,
-  galleryWide: 900,
+  /** A narrower band has the name of its section above the photos. */
+  nameLeft: 900,
+  /** A narrower cell sets the name of an item in a small text. */
+  cellMin: 160,
 } as const;
 
-/** The width that the photos of a band share. */
-export function menuBoardBandItemsWidth(row: MenuBoardItemRow, width: number): number {
-  const nameAtLeft = row === "round" || (row === "gallery" && width > MENU_BOARD_BAND.galleryWide);
-  return nameAtLeft
-    ? width - Math.min(MENU_BOARD_BAND.nameColumn, width * MENU_BOARD_BAND.nameShare) - MENU_BOARD_BAND.nameGap
-    : width;
+/**
+ * The item rows that put each item's photo first, with the room under a
+ * photo for its label, the padding of a card, and whether the photo fills
+ * its cell (a crop) or shows whole in it.
+ */
+const PHOTO_ROWS: Readonly<
+  Partial<Record<MenuBoardItemRow, Readonly<{ label: number; padding: number; crop: boolean }>>>
+> = {
+  poster: { label: 56, padding: 24, crop: true },
+  catalogue: { label: 56, padding: 0, crop: false },
+  gallery: { label: 52, padding: 0, crop: true },
+  round: { label: 52, padding: 0, crop: false },
+};
+
+export function isMenuBoardPhotoRow(row: MenuBoardItemRow): boolean {
+  return PHOTO_ROWS[row] !== undefined;
+}
+
+/** A section shown as a band of photos: its box and its number of items. */
+type MenuBoardBand = Readonly<{ width: number; height: number; items: number }>;
+
+export type MenuBoardBandGrid = Readonly<{
+  /** The names stand at the left of the photos, not above them. */
+  namesAtLeft: boolean;
+  /** The cells of each band, in the order of the bands. */
+  cells: readonly Readonly<{ columns: number; rows: number }>[];
+  photo: Readonly<{ width: number; height: number }>;
+  /** How well the photos show; a higher score is better. */
+  score: number;
+}>;
+
+/**
+ * One grid for all the bands of photos on a board that have the same item
+ * row, so that their photos have one size and line up. It takes the width of
+ * a cell that gives the largest photos. A band has as many rows as its box
+ * holds, so a band with fewer items keeps empty cells.
+ */
+export function menuBoardBandGrid(row: MenuBoardItemRow, bands: readonly MenuBoardBand[]): MenuBoardBandGrid {
+  const namesAtLeft = bandNamesAtLeft(row, bands);
+  const boxes = bands.map((band) => ({
+    width: namesAtLeft
+      ? band.width - Math.min(MENU_BOARD_BAND.nameColumn, band.width * MENU_BOARD_BAND.nameShare) - MENU_BOARD_BAND.nameGap
+      : band.width,
+    height: namesAtLeft ? band.height : band.height - MENU_BOARD_BAND.title,
+    items: Math.max(1, band.items),
+  }));
+  let best: MenuBoardBandGrid | null = null;
+  for (const box of boxes)
+    for (let count = 1; count <= box.items; count++) {
+      const width = (box.width - (count - 1) * MENU_BOARD_BAND.cellGap) / count;
+      if (width <= 0) break;
+      // A band that is narrower than a cell would cut its photos off.
+      if (boxes.some((other) => other.width < width - 1)) continue;
+      const grid = bandGridOf(row, boxes, width, namesAtLeft);
+      if (best === null || grid.score > best.score) best = grid;
+    }
+  return best ?? { namesAtLeft, cells: [], photo: { width: 0, height: 0 }, score: 0 };
 }
 
 /**
- * The cells of every band of photos on a board: `most` equal columns (the
- * most items in one band), or fewer when a column would be narrower than
- * its smallest width, and the rows that `most` items then take. Round
- * photos keep one row. Every band of the board takes these cells, so that
- * its photos have one size and line up.
+ * A gallery and a leaflet put the names at the left of the photos when each
+ * band is wide and has a shelf for itself.
  */
-export function menuBoardBandCells(
+function bandNamesAtLeft(row: MenuBoardItemRow, bands: readonly MenuBoardBand[]): boolean {
+  const width = bands[0]?.width ?? 0;
+  return (row === "round" || row === "gallery") && width > MENU_BOARD_BAND.nameLeft &&
+    bands.every((band) => Math.abs(band.width - width) < 1);
+}
+
+function bandGridOf(
   row: MenuBoardItemRow,
-  itemsWidth: number,
-  most: number,
-): Readonly<{ columns: number; rows: number }> {
-  const count = Math.max(1, most);
-  const even = (itemsWidth - (count - 1) * MENU_BOARD_BAND.cellGap) / count;
-  const columns = row === "round" || even >= MENU_BOARD_BAND.cellMin
-    ? count
-    : Math.max(1, Math.floor((itemsWidth + MENU_BOARD_BAND.cellGap) / (MENU_BOARD_BAND.cellMin + MENU_BOARD_BAND.cellGap)));
-  return { columns, rows: Math.ceil(count / columns) };
+  boxes: readonly MenuBoardBand[],
+  cellWidth: number,
+  namesAtLeft: boolean,
+): MenuBoardBandGrid {
+  const { cellGap, rowGap, cellMin } = MENU_BOARD_BAND;
+  // How many cells of one side, with their gaps, a length holds.
+  const held = (length: number, side: number, gap: number): number =>
+    Math.max(1, Math.floor((length + gap + 1) / (side + gap)));
+  const columns = boxes.map((box) => held(box.width, cellWidth, cellGap));
+  const cellHeight = Math.min(...boxes.map((box, index) => {
+    const rows = Math.ceil(box.items / (columns[index] ?? 1));
+    return (box.height - (rows - 1) * rowGap) / rows;
+  }));
+  const { label, padding, crop } = PHOTO_ROWS[row] ?? { label: 0, padding: 0, crop: true };
+  const photo = { width: cellWidth - padding, height: cellHeight - label - padding / 2 };
+  return {
+    namesAtLeft,
+    cells: boxes.map((box, index) => ({
+      columns: columns[index] ?? 1,
+      rows: cellHeight <= 0
+        ? Math.ceil(box.items / (columns[index] ?? 1))
+        : held(box.height, cellHeight, rowGap),
+    })),
+    photo,
+    score: photoScore(photo, crop) * Math.min(1, cellWidth / cellMin) ** 3,
+  };
+}
+
+/**
+ * A whole photo counts by its shorter side. A cropped photo counts by its
+ * area, less a share for a cell much wider than 1.6 : 1, and with no part
+ * above 1.3 : 1, which would crop a product's sides.
+ */
+function photoScore(photo: Readonly<{ width: number; height: number }>, crop: boolean): number {
+  if (photo.width <= 0 || photo.height <= 0) return 0;
+  if (!crop) return Math.min(photo.width, photo.height) ** 2;
+  const height = Math.min(photo.height, photo.width * 1.3);
+  const wide = photo.width / height;
+  return photo.width * height * (wide > 1.6 ? (1.6 / wide) ** 2 : 1);
 }
 
 export function isMenuBoardItemRow(value: unknown): value is MenuBoardItemRow {
@@ -1132,7 +1219,7 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
       background: "#e5e5e3",
       surface: "#e5e5e3",
       ink: "#2f2f2e",
-      accent: "#7b7b78",
+      accent: "#646461",
       fontDisplay: "sans",
       fontBody: "sans",
       typeBase: 17,

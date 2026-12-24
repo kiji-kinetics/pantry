@@ -152,7 +152,7 @@ const MESSAGES = defineMessages({
     noteUnderTitle: "Note under the title",
     menuDefault: (row: string) => `The menu’s default (${row.toLowerCase()})`,
     sectionNote:
-      "Items, prices and sold-out marks come from the published Menu items.",
+      "Items, prices and sold-out marks come from the published Menu items. A list that is too long for its box gets a smaller text, and then shows no descriptions. Make the box larger to show them.",
     look: "Look",
     item: "Item",
     label: "Label",
@@ -279,7 +279,7 @@ const MESSAGES = defineMessages({
     noteUnderTitle: "タイトルの下の注記",
     menuDefault: (row) => `メニューの既定（${row}）`,
     sectionNote:
-      "商品、価格、売り切れ表示は、公開済みのメニュー項目から取得します。",
+      "商品、価格、売り切れ表示は、公開済みのメニュー項目から取得します。枠に入りきらない長いリストは、まず文字が小さくなり、次に説明文が表示されなくなります。説明文を表示するには、枠を大きくしてください。",
     look: "見た目",
     item: "商品",
     label: "ラベル",

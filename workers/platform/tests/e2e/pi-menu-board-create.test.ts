@@ -127,9 +127,12 @@ it(
       ]);
       const bands = board.elements.flatMap((element) =>
         element.kind === "section" && element.placement.frameId === "canvas" ? [element.placement.rect] : []);
-      // Every band has the same size, so the photos of all bands line up, and
-      // the columns of bands span the board from margin to margin.
-      expect(new Set(bands.map((rect) => `${rect.width}x${rect.height}`)).size).toBe(1);
+      // No band lies on another one, and the bands span the board from margin
+      // to margin.
+      const covered = bands.filter((rect, index) => bands.slice(index + 1).some((other) =>
+        rect.x < other.x + other.width && other.x < rect.x + rect.width &&
+        rect.y < other.y + other.height && other.y < rect.y + rect.height));
+      expect(covered).toEqual([]);
       expect(Math.min(...bands.map((rect) => rect.x))).toBe(48);
       expect(Math.max(...bands.map((rect) => rect.x + rect.width))).toBeGreaterThanOrEqual(720 - 48 - 1);
       task.meta.menuBoardCreate = {

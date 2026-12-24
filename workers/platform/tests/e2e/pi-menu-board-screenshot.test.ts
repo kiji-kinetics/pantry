@@ -6,14 +6,19 @@
 // draft with the renderer of the editor and the TV, and the model request
 // carries the picture and the faults that the page measured. Sous Chef moves
 // the notice and looks again: no fault is left. All of this is a draft: the
-// public address of the photo answers nothing. When the owner takes the right
-// to read the menu draft away, Sous Chef gets no picture.
+// public address of the photo answers nothing.
 //
-// Artifact: output/menu-board-screenshot/ with before.jpg, after.jpg and
-// journey.json.
+// Then the menu grows from 3 to 24 items for the winter. Sous Chef looks at a
+// board that the owner made for the small menu, and at a new Poster board.
+// Both show each item whole. When the owner takes the right to read the menu
+// draft away, Sous Chef gets no picture.
+//
+// Artifact: output/menu-board-screenshot/ with before.jpg, after.jpg,
+// winter-counter.jpg, winter-poster.jpg and journey.json.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { MENU_BOARD_SCREENSHOT_WINDOW } from "@kiji-kinetics/cafe-control-api";
+import type { MenuBoardStart } from "@kiji-kinetics/menu-board-crdt/board";
 import { decodeBase64, isRecord } from "@kiji-kinetics/std";
 import { revokeGrant } from "./access-route-support";
 import {
@@ -44,13 +49,52 @@ const NOTICE =
   "Fresh from the oven at ten and at three. Ask at the counter for a warm one.";
 /** A small box on the first items of the drinks. */
 const BAD_PLACE = { x: 48, y: 250, width: 300, height: 64 };
-/** The free room below the two lists. */
-const GOOD_PLACE = { x: 48, y: 720, width: 992, height: 120 };
-const PHOTO_PLACE = { x: 560, y: 440, width: 480, height: 240 };
+/** The free room below the drinks. */
+const GOOD_PLACE = { x: 48, y: 440, width: 480, height: 200 };
+/** The free room below the pastries. */
+const PHOTO_PLACE = { x: 560, y: 600, width: 480, height: 240 };
 const MENU = {
   section_drinks: ["Taro Milk Tea", "Matcha Tea"],
   section_pastries: ["Sesame Financier"],
 } as const;
+/** The items that the winter adds, by the title of their menu section. */
+const WINTER_MENU = {
+  Drinks: [
+    "Yuzu Honey Tea",
+    "Roasted Rice Latte",
+    "Brown Sugar Milk",
+    "Ginger Oat Latte",
+    "Hot Chocolate with Sea Salt",
+    "Black Sesame Latte",
+  ],
+  Pastries: [
+    "Matcha and White Chocolate Financier",
+    "Hazelnut Financier",
+    "Candied Orange Madeleine",
+    "Chestnut Tart",
+    "Apple and Calvados Turnover",
+    "Pistachio Escargot",
+    "Buckwheat Canelé",
+  ],
+  Menu: [
+    "Steak and Pepper Pie",
+    "Chicken and Leek Pie",
+    "Mushroom and Miso Quiche",
+    "Pumpkin Soup",
+    "Smoked Duck Sandwich",
+    "Onion Soup Gratin",
+    "Croque-madame with Comté",
+    "Winter Vegetable Salad",
+  ],
+} as const;
+
+/** The file of each look, in the order of the looks. */
+const PICTURES = [
+  "before.jpg",
+  "after.jpg",
+  "winter-counter.jpg",
+  "winter-poster.jpg",
+];
 
 type Look = Readonly<{
   answer: Record<string, unknown>;
@@ -58,6 +102,8 @@ type Look = Readonly<{
 }>;
 type Script = {
   boardId: string;
+  counterId: string;
+  posterId: string;
   mediaId: string;
   drinksId: string;
   noticeId: string;
@@ -74,6 +120,8 @@ it(
   async (): Promise<void> => {
     const script: Script = {
       boardId: "",
+      counterId: "",
+      posterId: "",
       mediaId: "",
       drinksId: "",
       noticeId: "",
@@ -87,13 +135,8 @@ it(
     );
     await publishMenu(journey);
     script.mediaId = await addPhoto(journey);
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
-      title: "Window",
-      layout: "canvas_landscape",
-      start: "template",
-    });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
-    script.boardId = boardIdOf(created.body);
+    script.boardId = await makeBoard(journey, "Window", "template");
+    script.counterId = await makeBoard(journey, "Counter", "template");
 
     await sendListingMessage(
       "app_mention",
@@ -141,6 +184,28 @@ it(
     );
     expect(publicPhoto.status).toBe(404);
 
+    // The winter menu has 24 items. The Counter board has the boxes that the
+    // small menu got, and the Poster gets its boxes from the full menu.
+    await addWinterMenu(journey);
+    script.posterId = await makeBoard(journey, "Winter", "poster");
+    await sendListingMessage(
+      "message",
+      "EvLookWinter",
+      "1710000300.000100",
+      "The winter menu is on. Can guests read every item on the Counter and the Winter menu?",
+      ROOT_TS,
+    );
+    await expect
+      .poll(delivered.bind(null, journey.slack), { timeout: 60_000 })
+      .toContain("LK_WINTER");
+    const [, , counter, poster] = script.looks;
+    if (counter === undefined || poster === undefined)
+      throw new Error("Sous Chef did not look at the winter boards");
+    await keep("winter-counter.jpg", new Uint8Array(counter.picture));
+    await keep("winter-poster.jpg", new Uint8Array(poster.picture));
+    expect(counter.answer.faults).toEqual([]);
+    expect(poster.answer.faults).toEqual([]);
+
     // The owner takes the right to read the menu draft away.
     await revokeGrant(
       ORGANISATION_ID,
@@ -175,7 +240,7 @@ it(
           "Commerce fixture Worker",
         ],
         looks: script.looks.map((look, index) => ({
-          picture: index === 0 ? "before.jpg" : "after.jpg",
+          picture: PICTURES[index],
           answer: JSON.parse(redactIds(JSON.stringify(look.answer))),
         })),
         publicPhoto: publicPhoto.status,
@@ -184,6 +249,20 @@ it(
     );
   },
 );
+
+async function makeBoard(
+  { owner }: BoardJourney,
+  title: string,
+  start: MenuBoardStart,
+): Promise<string> {
+  const created = await send(`${BASE}/menu-boards`, owner, "POST", {
+    title,
+    layout: "canvas_landscape",
+    start,
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  return boardIdOf(created.body);
+}
 
 /** The owner's menu: two sections with their items, open to guests. */
 async function publishMenu({ owner, products }: BoardJourney): Promise<void> {
@@ -206,6 +285,10 @@ async function publishMenu({ owner, products }: BoardJourney): Promise<void> {
     if (failed === undefined) throw new Error("No item to add");
     return failed;
   });
+  await publishDraft(owner);
+}
+
+async function publishDraft(owner: BoardJourney["owner"]): Promise<void> {
   const published = await send(
     `${BASE}/commerce/menu-publication`,
     owner,
@@ -213,6 +296,31 @@ async function publishMenu({ owner, products }: BoardJourney): Promise<void> {
     { documentRevision: await menuRevision(owner) },
   );
   expect(published.status, JSON.stringify(published.body)).toBe(200);
+}
+
+/** Adds the winter items to the menu and opens it to guests. */
+async function addWinterMenu({ owner, products }: BoardJourney): Promise<void> {
+  const productIds = [...products.values()];
+  await changeDraft(owner, "add-winter", (draft) => {
+    const { sections } = draft.read();
+    const added = Object.entries(WINTER_MENU).flatMap(([title, names]) => {
+      const section = sections.find((candidate) => candidate.title === title);
+      if (section === undefined) throw new Error(`No section ${title}`);
+      return names.map((displayName, index) =>
+        draft.addItem({
+          id: `item_winter_${section.id}_${String(index)}`,
+          productId: productIds[index % productIds.length] ?? "",
+          displayName,
+          description: "Made in the shop for the cold months.",
+          placement: { sectionId: section.id, order: 10 + index },
+        }),
+      );
+    });
+    const failed = added.find((result) => !result.ok) ?? added[0];
+    if (failed === undefined) throw new Error("No item to add");
+    return failed;
+  });
+  await publishDraft(owner);
 }
 
 /** A photo that a browser can draw, in the shop's library. */
@@ -292,7 +400,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       const edited: unknown = JSON.parse(last);
       const change = isRecord(edited) ? edited.change : null;
       script.noticeId = isRecord(change) ? String(change.elementId) : "";
-      return lookAtBoard(script, "lk_look");
+      return lookAtBoard(script.boardId, "lk_look");
     }
     case 6:
       script.looks.push(lookOf(last, pictures));
@@ -302,14 +410,22 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         ...GOOD_PLACE,
       });
     case 7:
-      return lookAtBoard(script, "lk_look_again");
+      return lookAtBoard(script.boardId, "lk_look_again");
     case 8:
       script.looks.push(lookOf(last, pictures));
       return openRouterText("LK_READY", "lk_ready");
     case 9:
-      script.picturesBefore = pictures.length;
-      return lookAtBoard(script, "lk_no_right");
+      return lookAtBoard(script.counterId, "lk_look_counter");
     case 10:
+      script.looks.push(lookOf(last, pictures));
+      return lookAtBoard(script.posterId, "lk_look_poster");
+    case 11:
+      script.looks.push(lookOf(last, pictures));
+      return openRouterText("LK_WINTER", "lk_winter");
+    case 12:
+      script.picturesBefore = pictures.length;
+      return lookAtBoard(script.boardId, "lk_no_right");
+    case 13:
       script.refused = { answer: last, pictures: pictures.length };
       return openRouterText("LK_NOT_SEEN", "lk_not_seen");
     default:
@@ -317,10 +433,10 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
-function lookAtBoard(script: Script, callId: string): Response {
+function lookAtBoard(boardId: string, callId: string): Response {
   return openRouterToolCall(
     "menu_board_screenshot",
-    { boardId: script.boardId, languages: [] },
+    { boardId, languages: [] },
     callId,
   );
 }

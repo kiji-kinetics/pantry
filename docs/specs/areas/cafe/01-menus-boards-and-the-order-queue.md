@@ -117,38 +117,60 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and
   `round` put each item's photo first: `poster` on a white card with a strip for the
   name and the price, `catalogue` whole on the ground over a thin rule with a number, the
-  name and the description, `gallery` on the ground with the section's name at the left,
-  and `round` in a circle with the price after the name, all items of a band in one row.
-  Every band of photos on a board has the same cells (`menuBoardBandCells`): as many
-  equal columns as the most items in one band (fewer when a column would be narrower than
-  160 units, except for `round`), and the rows that those items take. A band with fewer
-  items keeps empty cells. Every label of a photo row has a fixed room (a name keeps to
-  one line; a card narrower than 200 units puts the price under the name; a band shorter
-  than 200 units drops the notes), so the photos of all bands have one size and line up.
-  A catalogue cell is square, and its band starts at the top. An item with no photo
-  keeps a blank place.
+  name and the description, `gallery` on the ground, and `round` in a circle with the
+  price after the name. `gallery` and `round` set the section's name at the left when each
+  band is wider than 900 units and has the whole width for itself, else above the photos.
+  All bands of a board with the same item row share one grid (`menuBoardBandGrid`): the
+  cell that gives the largest photos, and as many rows as the box of a band holds. So the
+  photos of all bands have one size and line up, and a band with fewer items keeps empty
+  cells. A name breaks in lines; no name and no description ends in "…". An item with no
+  photo keeps a blank place.
   `thumbnail` puts a small round photo before the name and the description, under the
   section's name in condensed capitals between two rules; an item with no photo keeps
   its name in line. `compact` lists the name, the price and the description in columns.
   The board's `itemRow` is also on the board as `data-item-row`, so that a design can
   style its heading.
+- A list fits its box (`board-fit.ts`). The board measures its lists where it shows: in
+  the editor, in a small picture, in the screenshot and on each TV, with the fonts and the
+  languages of that device. A list that is too long gives up the room between its items
+  first, then takes a smaller text (12 units or more), and then shows no descriptions. All
+  lists of a board share one text size, and the photo labels share another, so one long
+  list also makes the others smaller. A photo keeps at least half of its cell's width as
+  its height (up to 88 units; 115 units above descriptions). A box that is too small for
+  the smallest text does not count for the other lists, and its rest is cut off: Sous
+  Chef's look reports it. A list that fits keeps the text size of the style. The board
+  measures again when the menu, the prices, the style or the size of a section changes,
+  not when an element moves. One measurement of 24 items takes about 60 ms in Chrome on a
+  Mac.
 - A new board starts from one of `template`, `blank`, `poster`, `catalogue`, `gallery`,
   `price_list`, `leaflet` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
   the designs fill the board from the menu draft. Each designed menu shows the heading
   and the order QR code beside it (a square code with its title on a portrait board), in
   its preset and its item row:
-  - Poster, Catalogue and Gallery: one band for each section, in one, two or three
-    columns of bands, whichever gives the largest photos without a strong crop (a
-    cropped photo never in a cell taller than 1.3 : 1; more columns only when clearly
-    better). Every band has the same size.
+  - Poster, Catalogue and Gallery: one band for each section, on shelves in menu order. A
+    long section takes more than one row of photos, and short sections share a shelf when
+    the photos get clearly larger. All bands stand on the cells of one grid. When a photo
+    would be smaller than 96 × 72 units, the design becomes a price list in its colours.
   - Price list: the sections in columns (three on a landscape board, two on a tablet or
     a portrait board), in menu order down each column, with the columns as even as the
-    order allows. A section's height follows its number of items.
+    order allows. The height of a section follows its number of items. A long menu takes
+    more columns, each at least 290 units wide, and shows no photos when it is still too
+    long.
   - Leaflet: the first half of the sections in bands of round photos, and the others as
     `compact` lists: in a column at the right of a landscape or tablet board, or side by
-    side at the foot of a portrait board.
+    side at the foot of a portrait board. A menu with too many items for photos has
+    `compact` lists only.
   - Night market: the order codes and the QR code.
+
+  The start `template` sets the sections in columns in the same way. A menu with more than
+  14 items for each list column takes the side column too: the board then has no featured
+  item, and keeps the QR code at the foot of its last column.
+
+  On a free canvas, each start shows the 24 items of the pâtisserie menu whole in one and
+  in two languages, and 48 items in one language. The fixed layouts keep their columns, so
+  they hold less: `portrait_list` about 30 items in one language and 16 in two, and
+  `two_columns` and `tablet_two_columns` about 36.
 
   The Portal start screen makes only landscape boards.
 
@@ -679,7 +701,8 @@ what is wrong and to look again, before it says that the menu is ready.
 - An idle Organisation costs nothing: only a call starts a browser. The trace
   `menu_board.screenshot` has the browser time of each call.
 - The browser has other fonts than a TV may have: the Portal ships no font, so each device
-  uses its own. A text that just fits in the picture can be cut off on a TV.
+  uses its own. The lists fit again on each device, but a heading or a text that just fits
+  in the picture can be cut off on a TV.
 - `wrangler dev` has no quick actions, so the tool gives no picture there. The journey
   `pi-menu-board-screenshot` uses a local Chrome in the place of Browser Run.
 
