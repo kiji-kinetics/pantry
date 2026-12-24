@@ -230,6 +230,11 @@ function integrationEntries(
           claudeState={claudeState}
           setClaudeState={setClaudeState}
           organisationId={props.organisationId}
+          billingHref={workspacePagePath(
+            props.organisationHandle,
+            props.workspaceHandle,
+            "billing",
+          )}
           connection={props.codexConnection}
           selection={props.inferenceSelection}
           canManage={props.canManage}

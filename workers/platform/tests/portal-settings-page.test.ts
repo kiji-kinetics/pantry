@@ -533,11 +533,29 @@ describe("Café settings page ownership", () => {
       }),
     );
     expect(integrationsMarkup).toContain("Connected systems");
+    expect(integrationsMarkup).toContain('value="chatgpt"');
+    expect(integrationsMarkup).toContain('value="claude"');
+    expect(integrationsMarkup).toContain('value="gemini"');
+    expect(integrationsMarkup).toContain('value="kiji_ai"');
     expect(integrationsMarkup).toContain('type="password"');
     expect(integrationsMarkup).toContain('name="openAiApiKey"');
     expect(integrationsMarkup).toContain("OpenAI bills you.");
     expect(integrationsMarkup).not.toContain("sk-organisation-secret");
     expect(workspaceMarkup).toContain('id="team-title">Members</h2>');
+
+    const kijiAiMarkup = renderIntegrationsPage({
+      initialIntegrationId: "codex",
+      inferenceSelection: { kind: "pantry_platform" },
+    });
+    expect(kijiAiMarkup).toContain("Open Billing");
+    expect(kijiAiMarkup).toContain("/billing");
+    const geminiMarkup = renderIntegrationsPage({
+      initialIntegrationId: "codex",
+      inferenceSelection: { kind: "organisation_google_api_key" },
+    });
+    expect(geminiMarkup).toContain('name="googleApiKey"');
+    expect(geminiMarkup).toContain("Google bills you.");
+    expect(geminiMarkup).not.toContain("billing turned on");
   });
 
   it("associates Slack setup errors with the affected field", () => {

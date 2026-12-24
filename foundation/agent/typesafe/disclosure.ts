@@ -113,6 +113,9 @@ export class TypeSafeDisclosure {
     if (credentialValue.length > 0 && this.#body.includes(credentialValue))
       return { ok: false, error: { code: "jev_input_invalid" } };
     return postSystemOne({
+      ...(input.credential.backend === undefined
+        ? {}
+        : { backend: input.credential.backend }),
       apiKey: input.credential.apiKey,
       body: this.#body,
       timeoutMs: input.timeoutMs,

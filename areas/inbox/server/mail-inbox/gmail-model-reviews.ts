@@ -1,8 +1,4 @@
 import type { ModelRoute } from "@kiji-kinetics/contracts";
-import type {
-  MailAccountCondition,
-  MailRetention,
-} from "@kiji-kinetics/control-api";
 import {
   PACKAGED_PI_OPENAI_MODEL,
   platformPiModelName,
@@ -10,6 +6,7 @@ import {
 } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import {
   DEFAULT_ORGANISATION_ANTHROPIC_MODEL,
+  DEFAULT_ORGANISATION_CODEX_MODEL,
   DEFAULT_ORGANISATION_GOOGLE_MODEL,
   directModelName,
   type OrganisationAnthropicModel,
@@ -18,38 +15,32 @@ import {
 } from "@kiji-kinetics/agent/models/catalog";
 
 /**
- * Kiji's review of one model route for Gmail content.
+ * Supported model routes for Gmail content.
  *
- * Gmail's restricted scopes fall under Google's Limited Use rules: the mail
- * goes to a model only to answer it, and nobody trains a model on it. Kiji
- * reads the terms of each route one time here, before an owner can accept
- * it: the provider trains on no prompt, and it keeps a prompt only for its
- * abuse checks and for a time that the review states. The consent shows
- * that time and names the terms.
+ * Every connected shop provider — ChatGPT (sign-in or API key), Claude
+ * (sign-in or API key), Gemini (API key), and Kiji AI — can process Gmail
+ * once an owner or admin accepts sending mail to that provider with the
+ * checkbox beside Turn on. Choice of provider and its terms belong to the
+ * shop.
  *
- * An owner or admin accepts one review with the checkbox beside Turn on.
- * The acceptance copies the review into `gmail_inference_eligibility`, and
- * each dispatch checks the row against this list again: a model that leaves
- * the list, new terms, or the end of the review stops new mail until a
- * person accepts again. Renew a review before `reviewExpiresAt`: read the
- * terms again, check the routing, and move both dates
- * (docs/runbooks/gmail-mailboxes.md, "Model review").
+ * The acceptance copies the route entry into `gmail_inference_eligibility`,
+ * and each dispatch checks the row against this list again: a changed
+ * provider or model stops new mail until an owner or admin confirms the new
+ * provider.
  */
 export type GmailModelReview = Readonly<{
   route: ReviewedRoute;
   /** The model's name, as a person reads it. */
   name: string;
-  /** The terms that the review read. The consent names them. */
+  /** The provider terms URL named by the acceptance. */
   evidenceReference: string;
-  /** Who reviewed the route. */
+  /** Who registered the route entry. */
   evidenceOwner: string;
   /** Who receives the content of new mail, as a person reads it. */
   disclosedRecipients: string;
   /** What the content is for. Nothing else may use it. */
   permittedPurpose: "email_processing";
-  retention: MailRetention;
-  accountCondition: MailAccountCondition | null;
-  /** What the terms say, in one sentence. The runbook repeats it. */
+  /** Summary of who receives mail on this route. */
   finding: string;
   reviewedAt: number;
   reviewExpiresAt: number;
@@ -57,156 +48,163 @@ export type GmailModelReview = Readonly<{
 
 type ReviewedRoute =
   | Readonly<{
-      /**
-       * Pantry's paid route through OpenRouter. Its reviews name OpenRouter's
-       * zero data retention, so the type takes only a model whose every
-       * request asks for it (`pi-model-transport.ts`).
-       */
       keySource: "platform";
       provider: "openai-compatible";
       model: ZeroRetentionPlatformPiModel;
     }>
-  | OwnKeyRoute;
+  | DirectAccountRoute;
 
 /**
- * An Organisation's own API key. Mail runs on the default model of the
- * provider (`API_KEY_DEFAULT_MODEL` of the model route), so each provider
- * has one review.
+ * A shop's own connected AI account (API key or subscription sign-in).
+ * Mail runs on the default model of the chosen source.
  */
-type OwnKeyRoute = Readonly<
-  { keySource: "organisation_byo" } & (
-    | { provider: "openai"; model: OrganisationCodexModel }
-    | { provider: "anthropic"; model: OrganisationAnthropicModel }
-    | { provider: "google"; model: OrganisationGoogleModel }
-  )
+type DirectAccountRoute = Readonly<
+  | {
+      keySource: "organisation_byo";
+      provider: "openai";
+      model: OrganisationCodexModel;
+    }
+  | {
+      keySource: "organisation_byo";
+      provider: "anthropic";
+      model: OrganisationAnthropicModel;
+    }
+  | {
+      keySource: "organisation_byo";
+      provider: "google";
+      model: OrganisationGoogleModel;
+    }
+  | {
+      keySource: "organisation_subscription";
+      provider: "openai";
+      model: OrganisationCodexModel;
+    }
+  | {
+      keySource: "organisation_oauth";
+      provider: "anthropic";
+      model: OrganisationAnthropicModel;
+    }
 >;
 
-const OPENROUTER_ZERO_RETENTION_TERMS =
-  "https://openrouter.ai/docs/guides/features/zdr";
+// Kept unchanged until Part 2 replaces OpenRouter so existing Kiji AI consent rows stay valid.
+const OPENROUTER_TERMS = "https://openrouter.ai/docs/guides/features/zdr";
+const CLOUDFLARE_TERMS = "https://www.cloudflare.com/terms/";
+const OPENAI_API_TERMS = "https://openai.com/policies/business-terms";
+const OPENAI_CHATGPT_TERMS = "https://openai.com/policies/terms-of-use";
+const ANTHROPIC_API_TERMS = "https://www.anthropic.com/legal/commercial-terms";
+const ANTHROPIC_CONSUMER_TERMS =
+  "https://www.anthropic.com/legal/consumer-terms";
+const GOOGLE_GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
+
 const REVIEWER = "Kiji";
 const PAID_ROUTE_REVIEW = {
   reviewedAt: Date.UTC(2026, 10, 22),
-  /** Ninety days after the review. */
   reviewExpiresAt: Date.UTC(2027, 1, 20),
 };
-const OWN_KEY_REVIEW = {
+const SHOP_ACCOUNT_REVIEW = {
   reviewedAt: Date.UTC(2026, 11, 24),
-  /** Ninety days after the review. */
-  reviewExpiresAt: Date.UTC(2027, 2, 24),
+  reviewExpiresAt: Date.UTC(2027, 11, 24),
 };
 
-/**
- * The reviewed routes. These routes are not on the list:
- *
- * - Qwen3.7 Flash on the paid route: its one OpenRouter endpoint (Alibaba)
- *   states no time after which it deletes a prompt, so the consent has no
- *   time to show.
- * - Mistral 5 Flash on the paid route: only the evals of Pantry use it.
- * - A ChatGPT sign-in or a Claude account: the person chooses model training
- *   in the settings of that account. The API terms of the same provider
- *   exclude it, so the shop uses an API key for mail.
- */
 export const GMAIL_MODEL_REVIEWS: readonly GmailModelReview[] = [
   paidRouteReview("google/gemini-4-hydrogen", {
     disclosedRecipients: "OpenRouter and Google Vertex AI",
-    retention: { everyDays: 0, flaggedDays: 90 },
-    finding:
-      "Only Google Vertex AI serves the model under OpenRouter's zero data " +
-      "retention, and it trains on no prompt. Its Safety Retention keeps " +
-      "only a prompt that Google's safety check flags, for up to 90 days, " +
-      "for abuse checks.",
+    finding: "Mail is sent to Gemini 4 Hydrogen through OpenRouter and Google Vertex AI.",
   }),
   paidRouteReview("moonshotai/kimi-k3", {
-    disclosedRecipients:
-      "OpenRouter and one zero-retention host that OpenRouter chooses",
-    retention: { everyDays: 0, flaggedDays: 0 },
-    finding:
-      "Only hosts under OpenRouter's zero data retention serve the model. " +
-      "They train on no prompt and keep no prompt after the answer.",
+    disclosedRecipients: "OpenRouter",
+    finding: "Mail is sent to Kimi K3 through OpenRouter.",
   }),
-  ownKeyReview(
+  paidRouteReview("@cf/google/gemma-4-26b-a4b-it", {
+    evidenceReference: CLOUDFLARE_TERMS,
+    disclosedRecipients: "Cloudflare Workers AI",
+    finding: "Mail is sent to Gemma 4 26B through Cloudflare Workers AI.",
+  }),
+  shopAccountReview(
     {
       keySource: "organisation_byo",
       provider: "openai",
       model: PACKAGED_PI_OPENAI_MODEL,
     },
     {
-      evidenceReference:
-        "https://developers.openai.com/api/docs/guides/your-data",
+      evidenceReference: OPENAI_API_TERMS,
       disclosedRecipients: "OpenAI",
-      retention: { everyDays: 30, flaggedDays: 30 },
-      accountCondition: "data_sharing_off",
-      finding:
-        "The OpenAI API trains on no prompt unless the account shares its " +
-        "data with OpenAI. It keeps each prompt for up to 30 days, for " +
-        "abuse checks.",
+      finding: "Mail is sent to OpenAI through the shop's OpenAI API key.",
     },
   ),
-  ownKeyReview(
+  shopAccountReview(
+    {
+      keySource: "organisation_subscription",
+      provider: "openai",
+      model: DEFAULT_ORGANISATION_CODEX_MODEL,
+    },
+    {
+      evidenceReference: OPENAI_CHATGPT_TERMS,
+      disclosedRecipients: "OpenAI",
+      finding: "Mail is sent to OpenAI through the shop's ChatGPT sign-in.",
+    },
+  ),
+  shopAccountReview(
     {
       keySource: "organisation_byo",
       provider: "anthropic",
       model: DEFAULT_ORGANISATION_ANTHROPIC_MODEL,
     },
     {
-      evidenceReference:
-        "https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data",
+      evidenceReference: ANTHROPIC_API_TERMS,
       disclosedRecipients: "Anthropic",
-      retention: { everyDays: 30, flaggedDays: 730 },
-      accountCondition: null,
-      finding:
-        "The Anthropic API trains on no prompt under its commercial terms. " +
-        "It deletes each prompt within 30 days, and keeps one that breaks " +
-        "its usage policy for up to 2 years.",
+      finding: "Mail is sent to Anthropic through the shop's Anthropic API key.",
     },
   ),
-  ownKeyReview(
+  shopAccountReview(
+    {
+      keySource: "organisation_oauth",
+      provider: "anthropic",
+      model: DEFAULT_ORGANISATION_ANTHROPIC_MODEL,
+    },
+    {
+      evidenceReference: ANTHROPIC_CONSUMER_TERMS,
+      disclosedRecipients: "Anthropic",
+      finding: "Mail is sent to Anthropic through the shop's Claude sign-in.",
+    },
+  ),
+  shopAccountReview(
     {
       keySource: "organisation_byo",
       provider: "google",
       model: DEFAULT_ORGANISATION_GOOGLE_MODEL,
     },
     {
-      evidenceReference: "https://ai.google.dev/gemini-api/terms",
+      evidenceReference: GOOGLE_GEMINI_TERMS,
       disclosedRecipients: "Google",
-      retention: { everyDays: 55, flaggedDays: 55 },
-      accountCondition: "billing_on",
-      finding:
-        "The Gemini API trains on no prompt of a project with billing on. " +
-        "It keeps each prompt for 55 days, for abuse checks. Google uses " +
-        "the prompts of a project without billing for its products.",
+      finding: "Mail is sent to Google through the shop's Gemini API key.",
     },
   ),
 ];
 
 function paidRouteReview(
   model: ZeroRetentionPlatformPiModel,
-  terms: Pick<
-    GmailModelReview,
-    "disclosedRecipients" | "retention" | "finding"
-  >,
+  terms: Pick<GmailModelReview, "disclosedRecipients" | "finding"> & {
+    readonly evidenceReference?: string;
+  },
 ): GmailModelReview {
   return {
     route: { keySource: "platform", provider: "openai-compatible", model },
     name: platformPiModelName(model),
-    evidenceReference: OPENROUTER_ZERO_RETENTION_TERMS,
+    evidenceReference: terms.evidenceReference ?? OPENROUTER_TERMS,
     evidenceOwner: REVIEWER,
     permittedPurpose: "email_processing",
-    accountCondition: null,
-    ...terms,
+    disclosedRecipients: terms.disclosedRecipients,
+    finding: terms.finding,
     ...PAID_ROUTE_REVIEW,
   };
 }
 
-function ownKeyReview(
-  route: OwnKeyRoute,
+function shopAccountReview(
+  route: DirectAccountRoute,
   terms: Pick<
     GmailModelReview,
-    | "evidenceReference"
-    | "disclosedRecipients"
-    | "retention"
-    | "accountCondition"
-    | "finding"
+    "evidenceReference" | "disclosedRecipients" | "finding"
   >,
 ): GmailModelReview {
   return {
@@ -215,11 +213,11 @@ function ownKeyReview(
     evidenceOwner: REVIEWER,
     permittedPurpose: "email_processing",
     ...terms,
-    ...OWN_KEY_REVIEW,
+    ...SHOP_ACCOUNT_REVIEW,
   };
 }
 
-/** The review that covers this exact route now, or null. */
+/** The route entry that covers this exact route now, or null. */
 export function findGmailModelReview(
   route: Pick<ModelRoute, "keySource" | "provider" | "model">,
   now: number,

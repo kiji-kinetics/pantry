@@ -1205,7 +1205,10 @@ function piThinkingLevel(
 ): "minimal" | "low" | "medium" | "high" | "xhigh" | "max" {
   switch (route.kind) {
     case "openrouter":
+    case "cloudflare-workers-ai":
       return requested ?? "minimal";
+    case "google-vertex":
+      return requested ?? "low";
     case "openai-codex":
     case "openai-chatgpt":
     case "openai":

@@ -7,7 +7,10 @@ import {
   TypeSafeDisclosure,
   type TypeSafeDisclosureDenied,
 } from "@kiji-kinetics/agent/typesafe/disclosure";
-import type { TypeSafeCredential } from "@kiji-kinetics/agent/typesafe/credential";
+import type {
+  ClassifierBackend,
+  TypeSafeCredential,
+} from "@kiji-kinetics/agent/typesafe/credential";
 import {
   jevInputCostMicrousd,
   type JevError,
@@ -87,7 +90,7 @@ export class JevScreenRelevanceRequest {
   ): Promise<Result<ScreenRelevanceScores, JevError>> {
     const raw = await this.disclosure.post(input);
     if (!raw.ok) return raw;
-    return parseScores(raw.value);
+    return parseScores(raw.value, input.credential.backend);
   }
 }
 
@@ -109,7 +112,10 @@ function requestBody(state: ScreenRelevanceState): string {
   });
 }
 
-function parseScores(raw: unknown): Result<ScreenRelevanceScores, JevError> {
+function parseScores(
+  raw: unknown,
+  backend?: ClassifierBackend,
+): Result<ScreenRelevanceScores, JevError> {
   if (
     !isRecord(raw) ||
     raw.model !== SCREEN_RELEVANCE_JEV_MODEL ||
@@ -132,7 +138,7 @@ function parseScores(raw: unknown): Result<ScreenRelevanceScores, JevError> {
       usage: {
         inputTokens: raw.usage.input_tokens,
         outputTokens: raw.usage.output_tokens,
-        costMicrousd: jevInputCostMicrousd(raw.usage.input_tokens),
+        costMicrousd: jevInputCostMicrousd(raw.usage.input_tokens, backend),
       },
     },
   };

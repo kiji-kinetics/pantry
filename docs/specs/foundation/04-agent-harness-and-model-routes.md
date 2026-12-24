@@ -67,9 +67,9 @@ OpenRouter route of Kiji AI goes direct.
 
 ### Model routes
 
-| `keySource` + `provider`               | Inference source                 | Lease kind                          | Pi provider                                   | Leaves through                         | Models                                                                              |
-| -------------------------------------- | -------------------------------- | ----------------------------------- | --------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `platform` + `openai-compatible`       | `pantry_platform` ("Kiji AI")    | `platform_api_key`                  | OpenRouter                                    | The Worker itself                      | `google/gemini-4-hydrogen` (default), `moonshotai/kimi-k3`, `qwen/qwen3.7-flash`    |
+| `keySource` + `provider`               | Inference source                 | Lease kind                          | Pi provider                                                      | Leaves through                         | Models                                                                                              |
+| -------------------------------------- | -------------------------------- | ----------------------------------- | ---------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `platform` + `openai-compatible`       | `pantry_platform` ("Kiji AI")    | `platform_api_key`                  | Google Vertex AI, Cloudflare Workers AI, or legacy OpenRouter    | Model exit Worker (Vertex), or Worker  | `google/gemini-4-hydrogen` (default), `@cf/google/gemma-4-26b-a4b-it`, `moonshotai/kimi-k3`, `qwen/qwen3.7-flash` |
 | `organisation_byo` + `openai`          | `organisation_openai_api_key`    | `organisation_openai_api_key`       | OpenAI                                        | Model exit Worker                      | `gpt-5.6-luna`                                                                      |
 | `organisation_byo` + `anthropic`       | `organisation_anthropic_api_key` | `organisation_anthropic_api_key`    | Anthropic                                     | Model exit Worker                      | `claude-opus-5-5`, `claude-sonnet-5-5` (default), `claude-sonnet-4-6`               |
 | `organisation_byo` + `google`          | `organisation_google_api_key`    | `organisation_google_api_key`       | Google (Gemini API)                           | Model exit Worker                      | `gemini-4-hydrogen` (default), `gemini-4-carbon`, `gemini-4-argon`, `gemini-4-neon` |
@@ -128,8 +128,11 @@ OpenRouter route of Kiji AI goes direct.
 - A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
-- The AI account sheet lists ChatGPT, Claude, Kiji AI and one API key card, which
-  holds the three key sources. The chosen card holds its setup. A choice alone saves
+- The AI account sheet lists four equal providers at one level: ChatGPT, Claude, Gemini,
+  and Kiji AI. The chosen card holds its setup. ChatGPT and Claude each offer Sign in or
+  API key inside their card. Gemini holds its API key form. Kiji AI shows "In use" and an
+  Open Billing link for an Organisation already on Kiji AI, and directs other
+  Organisations to `Settings › Billing` to sign up and get access. A choice alone saves
   nothing.
 - A card shows one state. "In use" means that the source is saved and that agents can
   work with it. A saved source whose account is not connected shows "Not connected",
@@ -222,8 +225,6 @@ OpenRouter route of Kiji AI goes direct.
   the change still pins the key: it stops with the general failure text of its surface.
 - A source change with no other stored key adds no statement. A key that an
   Organisation kept before this rule goes at its next change of the source.
-- The Portal note for a Gemini key tells the admin to use a Google Cloud project with
-  billing turned on.
 - A change of the source names the current configuration version. Another version
   gets HTTP 409 `configuration_version_conflict`.
 - An Organisation that is `activating`, `suspended`, `archived`, `purging` or `purged`
@@ -245,7 +246,7 @@ OpenRouter route of Kiji AI goes direct.
 | Name (production, local) | `pantry-model-exit`, `pantry-model-exit-local`                                                                                                    | `pantry-chatgpt-exit`, `pantry-chatgpt-exit-local`                               |
 | Placement                | `aws:ap-northeast-1`                                                                                                                              | `aws:ap-northeast-1`                                                             |
 | Bindings                 | The variable `PANTRY_DEPLOYMENT_PROFILE` only                                                                                                     | That variable, and `CHATGPT_EXIT_CONTAINER` for the class `ChatGptExitContainer` |
-| Accepts                  | HTTPS on the default port to `auth.openai.com`, `api.openai.com`, `api.anthropic.com`, `platform.claude.com`, `generativelanguage.googleapis.com` | `chatgpt.com`; the container forwards only HTTPS paths under `/backend-api/`     |
+| Accepts                  | HTTPS on the default port to `auth.openai.com`, `api.openai.com`, `api.anthropic.com`, `platform.claude.com`, `generativelanguage.googleapis.com`, `aiplatform.googleapis.com` | `chatgpt.com`; the container forwards only HTTPS paths under `/backend-api/`     |
 | Refuses                  | Each other host: HTTP 403, `model_exit_host_refused`                                                                                              | Each other host: HTTP 403, `chatgpt_exit_host_refused`                           |
 | Script limit             | 64 KiB, no Wasm                                                                                                                                   | 96 KiB, no Wasm                                                                  |
 
@@ -415,9 +416,13 @@ This subsystem has no event kind, no capability and no agent tool.
 | Container sleep                           | 1 hour                   | `sleepAfter`                                                      |
 | Exit script size                          | 64 KiB, 96 KiB           | `MAXIMUM_SCRIPT_BYTES` in each script                             |
 
-- **No fallback.** A Session uses its pinned route for its lineage. Kiji AI needs
-  `OPENROUTER_API_KEY`. No failure selects another funding authority. Only a pinned
-  model with no adapter moves the Session to the current route, in a new lineage.
+- **No fallback.** A Session uses its pinned route for its lineage. Kiji AI selects its
+  host internally: Google Vertex AI (`VERTEX_API_KEY`) or Google Gemini Developer API
+  (`GEMINI_API_KEY`) for `google/gemini-4-hydrogen`, Cloudflare Workers AI
+  (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_WORKERS_AI_TOKEN`) for `@cf/...` models, or
+  legacy OpenRouter (`OPENROUTER_API_KEY`) until Google keys are configured in
+  production. No failure selects another funding authority. Only a pinned model with no
+  adapter moves the Session to the current route, in a new lineage.
 - **Credentials.** A key or a token reaches Pi only for one model request, under the
   admission of the turn. It does not enter Actor state, a prompt, the history, a
   checkpoint, generated code or a tool argument. D1 holds Vault handles only.
@@ -440,7 +445,7 @@ This subsystem has no event kind, no capability and no agent tool.
 - **Idle cost.** An idle Organisation writes no row here. The cron reads each regional
   database one time in each run and writes only when a sign-in is older than 7 days.
   The removal of a key runs only in the source change of an admin.
-- **Out of scope:** Vertex AI; a Gemini subscription sign-in; a model choice on the
+- **Out of scope:** a Gemini subscription sign-in; a model choice on the
   Kiji AI route; more than one ChatGPT or Claude connection for an Organisation; a
   change of route inside one lineage.
 

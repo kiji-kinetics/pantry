@@ -1,4 +1,5 @@
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { modelProviderFetch } from "../../model-exit/provider-fetch";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -517,7 +518,11 @@ export async function admittedEvaluateCaseContextDiscovery(
     request: scoped.value,
     sourceAccess: sourceAccess.value,
     signal: new AbortController().signal,
-    fetcher: runtimeFetch,
+    fetcher:
+      credential?.backend === "google_vertex" ||
+      credential?.backend === "google_gemini"
+        ? modelProviderFetch(host.env)
+        : runtimeFetch,
     now: Date.now,
   });
   await host.rearm();
