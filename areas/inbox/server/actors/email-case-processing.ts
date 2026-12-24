@@ -100,7 +100,7 @@ import {
   type PinnedSessionPolicy,
 } from "@kiji-kinetics/authority/policy-snapshot";
 import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
-import { readGmailInferenceEligibility } from "../mail-inbox/contract/gmail-inference-eligibility";
+import { readGmailInferenceEligibility } from "../mail-inbox/gmail-inference-eligibility";
 import {
   BACKGROUND_MEMORY_DEADLINE_MS,
   prepareTurnAuthority,

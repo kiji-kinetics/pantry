@@ -33,7 +33,7 @@ const AGENT_TEXT = defineMessages({
       termsManager: (model: string) =>
         `the agent answers no new mail until an owner or admin accepts the data terms of ${model}`,
       notReviewed: (model: string) =>
-        `Kiji has not reviewed ${model} for email, so the agent answers no new mail`,
+        `Kiji has not reviewed this connection to ${model} for email, so the agent answers no new mail`,
     },
     pause: {
       cases: (observed: number, limit: number) =>
@@ -83,7 +83,7 @@ const AGENT_TEXT = defineMessages({
       termsManager: (model) =>
         `オーナーか管理者が ${model} のデータ利用規約に同意するまで、エージェントは新しいメールに返信しません`,
       notReviewed: (model) =>
-        `Kiji は ${model} をメール用にまだ審査していないため、エージェントは新しいメールに返信しません`,
+        `Kiji は ${model} へのこの接続方法をメール用に審査していないため、エージェントは新しいメールに返信しません`,
     },
     pause: {
       cases: (observed, limit) =>

@@ -26,7 +26,7 @@ type GmailInferenceEligibility =
 export async function readGmailInferenceEligibility(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
-  readonly modelRoute: ModelRoute;
+  readonly modelRoute: Pick<ModelRoute, "keySource" | "provider" | "model">;
   readonly now: number;
 }): Promise<GmailInferenceEligibility> {
   const review = findGmailModelReview(input.modelRoute, input.now);

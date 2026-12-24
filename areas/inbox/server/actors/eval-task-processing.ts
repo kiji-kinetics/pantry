@@ -20,7 +20,7 @@ import {
 } from "@kiji-kinetics/agent/context/turn-context";
 import { readContactVerificationStanding } from "../data/contact-verification";
 import { readAgentMailboxBinding } from "../data/email-mailbox";
-import { readGmailInferenceEligibility } from "../mail-inbox/contract/gmail-inference-eligibility";
+import { readGmailInferenceEligibility } from "../mail-inbox/gmail-inference-eligibility";
 import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   composeAgentInstructions,

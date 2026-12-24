@@ -379,8 +379,8 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   posts. A bill that names no known supplier, or a name that two suppliers share,
   stages nothing, and the agent hears that a person can add the bill or link the
   sender. A photo gets the
-  one-time read when the Organisation's model route has a review in
-  `GMAIL_MODEL_REVIEWS`, as the mailbox agent of the mailbox; else the row waits with
+  one-time read when an owner or admin accepted the terms of the Organisation's present
+  model for mail (INB-01), as the mailbox agent of the mailbox; else the row waits with
   no read. A PDF always waits for a person: the read of PDF pages waits for Pi. A
   person confirms each bill on the Books page.
 - **The invoice state** of each taxable purchase line and each return of one comes
@@ -978,8 +978,8 @@ Organisation actor to start the read and answers at once
 (`requestBooksReceiptRead` of `server/actors/receipt-read.ts`). A photo bill from the
 Inbox starts the same read for the mailbox agent: its authority is the mailbox agent,
 with the accepted execution of the read's own assignment and no control session, and
-it runs only when the Organisation's model route has a review in
-`GMAIL_MODEL_REVIEWS`. A failure leaves the row as it was, for a person. A PDF has no
+it runs only when an owner or admin accepted the terms of the Organisation's present
+model for mail (INB-01, "The model gate for Gmail"). A failure leaves the row as it was, for a person. A PDF has no
 read. The read of a bill fills its lines and its date; the supplier and its T-number
 stay those of the row, and a bill never posts by itself.
 

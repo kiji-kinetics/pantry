@@ -102,6 +102,9 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   changes the card and wakes the waiting mail, which gets its draft from the
   default at once. The removed-model journey of `e2e/inbox-whatsapp.test.ts`
   answers a WhatsApp customer on the default at once.
+- `e2e/mailbox-own-key.test.ts` answers mail on the shop's own OpenAI, Anthropic
+  and Gemini keys. Each change of the provider asks for its terms, the mail
+  waits until the owner accepts, and mail on a ChatGPT sign-in waits.
 - `e2e/case-context-discovery-access.test.ts` is the allowed/denied journey of
   the case context policy route: an administrator publishes the policy, and a
   viewer's read, change and relationship review are refused.

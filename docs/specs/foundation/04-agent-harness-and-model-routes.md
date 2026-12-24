@@ -490,7 +490,8 @@ Boundaries:
     `model-key-removal.test.ts`, `platform-model-change.test.ts`,
     `slack-model-change.test.ts`, `slack-thread-new-session.test.ts`,
     `slack-reasoning-effort.test.ts` and `chat-model-route-unavailable.test.ts`. The
-    fake Gemini API is in `gemini-support.ts`, and the `PUT` of the AI account is in
+    fake Gemini API is in `gemini-support.ts`, the fake Anthropic API is in
+    `anthropic-support.ts`, and the `PUT` of the AI account is in
     `ai-account-support.ts`.
   - Harness: `pi-sdk-actor.test.ts`, `pi-sdk-effect.test.ts`,
     `pi-sdk-compaction.test.ts`, `pi-native-steering.test.ts`,

@@ -202,6 +202,21 @@ export type OrganisationCodexModel =
 export const DEFAULT_ORGANISATION_CODEX_MODEL: OrganisationCodexModel =
   "gpt-5.6-luna";
 
+/** The menu name of a model that a provider's own account runs. */
+export function directModelName(
+  id:
+    | OrganisationCodexModel
+    | OrganisationAnthropicModel
+    | OrganisationGoogleModel,
+): string {
+  const options: readonly { readonly id: string; readonly name: string }[] = [
+    ...ORGANISATION_CODEX_MODEL_OPTIONS,
+    ...ORGANISATION_ANTHROPIC_MODEL_OPTIONS,
+    ...ORGANISATION_GOOGLE_MODEL_OPTIONS,
+  ];
+  return options.find((option) => option.id === id)?.name ?? id;
+}
+
 /** The id of the option that `raw` names, from one model menu. */
 function optionId<Id extends string>(
   options: readonly { readonly id: Id }[],

@@ -27,8 +27,9 @@
  * mailbox's own view. A mailbox that is off shows Turn on: `&setup=new` for
  * a workspace with no agent, `&setup=model` for a reviewed model whose
  * terms nobody accepted yet (the checkbox above Turn on; a mailbox that is
- * on shows Continue), `&setup=unreviewed` for a model that Kiji has not
- * reviewed for email (Turn on waits), and `&setup=failed` for a setup that
+ * on shows Continue), `&setup=own-key` for the terms of the shop's own Gemini
+ * key, `&setup=unreviewed` for a connection that Kiji has not reviewed for
+ * email (Turn on waits), and `&setup=failed` for a setup that
  * cannot be read.
  *
  * Route mode (`?mode=route&integration=<tile>&scenario=…`) mounts the real
@@ -459,7 +460,8 @@ async function previewMailboxSetup(
   const assigned = ASSIGNED_MAILBOXES.includes(integrationAccountId);
   const agent = previewSetupAgent(choice, assigned, variant);
   const answers = agent.state === "assigned";
-  const approved = variant !== "model" && variant !== "unreviewed";
+  const approved =
+    variant !== "model" && variant !== "own-key" && variant !== "unreviewed";
   return {
     agent,
     requirements: [
@@ -474,10 +476,13 @@ async function previewMailboxSetup(
       : { kind: "assign_agent", body: { installationId: "inst_urk" } },
     model:
       variant === "unreviewed"
-        ? { kind: "not_reviewed", name: "Qwen3.7 Flash" }
+        ? { kind: "not_reviewed", name: "GPT-5.6 Luna" }
         : {
             kind: approved ? "approved" : "consent_needed",
-            review: PREVIEW_MODEL_REVIEW,
+            review:
+              variant === "own-key"
+                ? PREVIEW_OWN_KEY_REVIEW
+                : PREVIEW_MODEL_REVIEW,
           },
   };
 }
@@ -490,7 +495,22 @@ const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   name: "Gemini 4 Hydrogen",
   recipients: "OpenRouter and Google Vertex AI",
   termsUrl: "https://openrouter.ai/docs/guides/features/zdr",
+  retention: { everyDays: 0, flaggedDays: 90 },
+  accountCondition: null,
   reviewExpiresAt: Date.UTC(2027, 1, 20),
+};
+
+/** Kiji's review of a shop's own Gemini key, as the setup names it. */
+const PREVIEW_OWN_KEY_REVIEW: MailboxModelReview = {
+  keySource: "organisation_byo",
+  provider: "google",
+  model: "gemini-4-hydrogen",
+  name: "Gemini 4 Hydrogen",
+  recipients: "Google",
+  termsUrl: "https://ai.google.dev/gemini-api/terms",
+  retention: { everyDays: 55, flaggedDays: 55 },
+  accountCondition: "billing_on",
+  reviewExpiresAt: Date.UTC(2027, 2, 24),
 };
 
 /** One reply that waits for review, with the memories its draft used. */

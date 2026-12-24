@@ -123,7 +123,7 @@ export const MAILBOX_MESSAGES = defineMessages({
     acceptTermsAgain:
       "AI モデルの規約にもう一度同意するまで、エージェントは新しいメールに返信しません。モデルが変わったか、Kiji によるモデルの審査期間が終わりました。",
     notReviewed: (hint) =>
-      `${hint}このモデルでは、エージェントは新しいメールに返信しません。`,
+      `${hint}この接続では、エージェントは新しいメールに返信しません。`,
     lostAccess: (agent) =>
       `${agent} は、メールに返信するために必要なアクセスを失いました。「設定を完了」でアクセスを戻します。`,
     turnOn: "オンにする",

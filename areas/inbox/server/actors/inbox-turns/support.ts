@@ -3,7 +3,7 @@ import {
   type CancellableTask,
   type TaskCancellationReason,
 } from "@kiji-kinetics/async-control/cancellable-task";
-import { readGmailInferenceEligibility } from "../../mail-inbox/contract/gmail-inference-eligibility";
+import { readGmailInferenceEligibility } from "../../mail-inbox/gmail-inference-eligibility";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { authorizeMailAssistant } from "../../mail-inbox/assistant-eligibility";

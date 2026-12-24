@@ -46,7 +46,7 @@ import {
   agentMailboxWire,
   readAgentMailboxState,
 } from "../../../mail-inbox/agent-mailbox-projection";
-import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox/contract/gmail-inference-eligibility";
+import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox/gmail-inference-eligibility";
 import { consentToGmailModel } from "../../../mail-inbox/gmail-model-consent";
 import { parseMailboxModelConsentRequest } from "@kiji-kinetics/control-api";
 

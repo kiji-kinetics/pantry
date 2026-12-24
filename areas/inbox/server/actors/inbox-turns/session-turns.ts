@@ -39,7 +39,7 @@ import {
   parseCaseContextCollectionEvidenceDependency,
   caseContextCollectionEvidenceDependency,
 } from "@kiji-kinetics/agent/case-context-discovery/evidence";
-import { readGmailInferenceEligibility } from "../../mail-inbox/contract/gmail-inference-eligibility";
+import { readGmailInferenceEligibility } from "../../mail-inbox/gmail-inference-eligibility";
 import { runTransientTurn } from "@kiji-kinetics/agent/actors/transient-turn";
 import { createWhatsAppHarnessToolHost } from "../whatsapp-harness-tools";
 import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
