@@ -179,7 +179,7 @@ async function currentDraft({
     organisationId: scope.organisationId,
   });
   if (read.ok) return { kind: "read", draft: read.value.draft };
-  return read.error.code === "invalid_state"
+  return read.error.code === "not_started"
     ? { kind: "read", draft: null }
     : { kind: "unavailable" };
 }
