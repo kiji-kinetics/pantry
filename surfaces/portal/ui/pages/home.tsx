@@ -8,8 +8,6 @@ import {
   lastControlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { homePath } from "@kiji-kinetics/control/portal/control-paths";
-import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
-import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
   Notice,
@@ -26,18 +24,20 @@ import {
   type CommerceProblemCount,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
+  Button,
   WorkList,
   WorkRows,
+  useLatestRead,
   type WorkListAction,
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
 import { GlanceStrip } from "@kiji-kinetics/ui/charts";
-import type { Variant } from "@kiji-kinetics/type-utils";
+import { formatSince } from "@kiji-kinetics/ui/formatting";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
-import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type {
   HomeAttentionItem,
   HomeBlocker,
@@ -53,6 +53,9 @@ const MESSAGES = defineMessages({
     unavailable: "Today is unavailable",
     roleCannotView: "Your role cannot view this workspace.",
     readFailed: "Today could not be read.",
+    /** The page kept its last answer, because each later read failed. */
+    notUpdated: (since: string) =>
+      `Pantry does not answer. This page has not updated since ${since}.`,
     dataDelayed: "Some connected data is delayed.",
     /** The sentence after `dataDelayed`, with its gap. */
     lastObserved: (time: string) => ` Last observed ${time}.`,
@@ -101,6 +104,8 @@ const MESSAGES = defineMessages({
     unavailable: "今日のページを表示できません",
     roleCannotView: "あなたの役割では、このワークスペースを表示できません。",
     readFailed: "今日のページを読み込めませんでした。",
+    notUpdated: (since) =>
+      `Pantry から応答がありません。このページは${since}から更新されていません。`,
     dataDelayed: "接続先のデータの一部が遅れています。",
     lastObserved: (time) => `最終確認: ${time}。`,
     preparing: "今日の概要を準備しています",
@@ -182,6 +187,8 @@ export type TodayBlocks = Readonly<{
   hours: React.ReactNode;
 }>;
 
+const REFRESH_MS = 60_000;
+
 /**
  * Today, the first page of a workspace: the shop now, what needs the person,
  * then how the shop does. The strip is one tile for each part of the work of
@@ -191,6 +198,10 @@ export type TodayBlocks = Readonly<{
  * The board below it is one card for each part of the business. Both show for
  * an active workspace; while a workspace sets up, the checklist above this
  * page owns the story.
+ *
+ * The page stays open on a screen in the kitchen, so it reads the day, the
+ * approvals and the problems again each minute while it is on screen. When
+ * the reads fail it keeps the last answer and says since when it is old.
  */
 export function HomePage(props: {
   readonly organisationId: string;
@@ -198,248 +209,104 @@ export function HomePage(props: {
   readonly workspaceHandle: string;
   /** Whether the Approvals and activity section is on this page. */
   readonly operationsOnPage: boolean;
+  /** Today reads again when this changes: a person decided an approval. */
+  readonly refreshKey: string;
+  /**
+   * Called when a later read names other work of the ledger, so that the
+   * Approvals section, which a row opens, shows the same work.
+   */
+  readonly onWorkChange: () => void;
   readonly blocks: TodayBlocks;
 }): React.ReactNode {
-  const [content, setContent] = React.useState<HomePageContent>({
-    kind: "loading",
+  const { organisationId, onWorkChange } = props;
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
+  const timed = { everyMs: REFRESH_MS, pauseWhenHidden: true };
+  const readHome = React.useCallback(
+    async () => parseHomeResponse(await controlRead(homePath(organisationId))),
+    [organisationId],
+  );
+  const { read: home, retry } = useLatestRead(readHome, {
+    ...timed,
+    reloadOn: props.refreshKey,
   });
-  const [commerceProblems, setCommerceProblems] =
-    React.useState<CommerceProblemsState>({ kind: "loading" });
-  const requestRevision = React.useRef(0);
-  const aggregationRequestRevision = React.useRef(0);
-  React.useEffect(
-    beginHomePageLoad.bind(
-      null,
-      props.organisationId,
-      requestRevision,
-      setContent,
-    ),
-    [props.organisationId],
+  const work = home.kind === "ready" ? workKey(home.value) : null;
+  const lastWork = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (work === null) return;
+    if (lastWork.current !== null && lastWork.current !== work) onWorkChange();
+    lastWork.current = work;
+  }, [work, onWorkChange]);
+  const readProblems = React.useCallback(
+    () => readCommerceProblemCounts(organisationId),
+    [organisationId],
   );
-  React.useEffect(
-    beginCommerceProblemsLoad.bind(
-      null,
-      props.organisationId,
-      aggregationRequestRevision,
-      setCommerceProblems,
-    ),
-    [props.organisationId],
+  const { read: problems } = useLatestRead(readProblems, timed);
+  // What an earlier visit read, for the time until this visit has an answer.
+  const lastVisit = React.useMemo(
+    () => lastHome(organisationId),
+    [organisationId],
   );
+  if (home.kind === "failed")
+    return home.error instanceof ControlApiError &&
+      home.error.kind === "forbidden" ? (
+      <EmptyState
+        title={messages.unavailable}
+        detail={messages.roleCannotView}
+        action={null}
+      />
+    ) : (
+      <RecoverableError
+        message={messages.readFailed}
+        action={<Button onClick={() => void retry()}>{common.tryAgain}</Button>}
+      />
+    );
+  const snapshot = home.kind === "ready" ? home.value : lastVisit;
+  if (snapshot === null) return <HomeLoading />;
   return (
-    <HomePageView
+    <HomeReady
       links={{
         organisationHandle: props.organisationHandle,
         workspaceHandle: props.workspaceHandle,
         operationsOnPage: props.operationsOnPage,
       }}
-      content={content}
+      snapshot={snapshot}
+      state={
+        home.kind === "loading"
+          ? { kind: "updating" }
+          : home.oldSince === null
+            ? { kind: "current" }
+            : { kind: "old", since: home.oldSince }
+      }
       blocks={props.blocks}
-      commerceProblems={commerceProblems}
-      retry={retryHomePage.bind(
-        null,
-        props.organisationId,
-        requestRevision,
-        setContent,
-        aggregationRequestRevision,
-        setCommerceProblems,
-      )}
+      commerceProblems={problems.kind === "ready" ? problems.value : []}
+      messages={messages}
     />
   );
 }
 
-function HomePageView(props: {
-  readonly links: HomeLinks;
-  readonly content: HomePageContent;
-  readonly blocks: TodayBlocks;
-  readonly commerceProblems: CommerceProblemsState;
-  readonly retry: () => void;
-}): React.ReactNode {
-  const messages = useMessages(MESSAGES);
-  switch (props.content.kind) {
-    case "loading":
-      return <HomeLoading />;
-    case "ready":
-      return (
-        <HomeReady
-          links={props.links}
-          content={props.content}
-          blocks={props.blocks}
-          commerceProblems={props.commerceProblems}
-          messages={messages}
-        />
-      );
-    case "failed":
-      return (
-        <RecoverableError
-          message={props.content.problem}
-          action={
-            <button type="button" onClick={props.retry}>
-              {props.content.recovery.label}
-            </button>
-          }
-        />
-      );
-    case "unauthorized":
-      return (
-        <EmptyState
-          title={messages.unavailable}
-          detail={props.content.reason}
-          action={null}
-        />
-      );
-    default:
-      return assertNever(props.content, "Unhandled Home value");
-  }
+/** Whether the page shows the answer of now, of an earlier visit, or an old one. */
+type HomeState =
+  | Readonly<{ kind: "current" }>
+  | Readonly<{ kind: "updating" }>
+  | Readonly<{ kind: "old"; since: number }>;
+
+/** Names the work of the ledger in one answer: it changes when the work does. */
+function workKey(home: HomeSnapshot): string {
+  return home.attention
+    .map((item) => `${item.title}:${item.status}:${item.observedAt}`)
+    .join("|");
 }
 
-/** Home has no empty state: an Organisation with nothing to show still has its sections. */
-type HomePageContent = Variant<
-  PageContent<HomeSnapshot>,
-  "loading" | "ready" | "failed" | "unauthorized"
->;
-
-type HomeRequestRevision = { current: number };
-type HomeContentSetter = React.Dispatch<React.SetStateAction<HomePageContent>>;
-
-/** The commerce counts of the Problems block. A count is null when its read failed. */
-type CommerceProblemsState =
-  | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready"; counts: readonly CommerceProblemCount[] }>;
-
-function beginHomePageLoad(
-  organisationId: string,
-  requestRevision: HomeRequestRevision,
-  setContent: HomeContentSetter,
-): () => void {
-  void loadHomePage(organisationId, requestRevision, setContent, "initial");
-  return invalidateHomePageRequest.bind(null, requestRevision);
-}
-
-function retryHomePage(
-  organisationId: string,
-  requestRevision: HomeRequestRevision,
-  setContent: HomeContentSetter,
-  aggregationRequestRevision: HomeRequestRevision,
-  setCommerceProblems: React.Dispatch<
-    React.SetStateAction<CommerceProblemsState>
-  >,
-): void {
-  void loadHomePage(organisationId, requestRevision, setContent, "refresh");
-  void loadCommerceProblems(
-    organisationId,
-    aggregationRequestRevision,
-    setCommerceProblems,
-  );
-}
-
-function beginCommerceProblemsLoad(
-  organisationId: string,
-  requestRevision: HomeRequestRevision,
-  setState: React.Dispatch<React.SetStateAction<CommerceProblemsState>>,
-): () => void {
-  void loadCommerceProblems(organisationId, requestRevision, setState);
-  return invalidateHomePageRequest.bind(null, requestRevision);
-}
-
-async function loadCommerceProblems(
-  organisationId: string,
-  requestRevision: HomeRequestRevision,
-  setState: React.Dispatch<React.SetStateAction<CommerceProblemsState>>,
-): Promise<void> {
-  const revision = ++requestRevision.current;
-  setState({ kind: "loading" });
-  const counts = await readCommerceProblemCounts(organisationId);
-  if (requestRevision.current === revision) setState({ kind: "ready", counts });
-}
-
-async function loadHomePage(
-  organisationId: string,
-  requestRevision: HomeRequestRevision,
-  setContent: HomeContentSetter,
-  mode: "initial" | "refresh",
-): Promise<void> {
-  const revision = ++requestRevision.current;
-  setContent(
-    mode === "initial"
-      ? lastHomeContent(organisationId)
-      : refreshingPageContent,
-  );
-  try {
-    const home = parseHomeResponse(await controlRead(homePath(organisationId)));
-    if (requestRevision.current !== revision) return;
-    setContent(readyHomeContent(home, false));
-  } catch (error) {
-    if (requestRevision.current !== revision) return;
-    const kind = error instanceof ControlApiError ? error.kind : null;
-    setContent(homeFailureContent(kind, portalLanguage()));
-  }
-}
-
-/** The ready page. Its text is in the language of the Portal when the read ends. */
-function readyHomeContent(
-  home: HomeSnapshot,
-  updating: boolean,
-): Variant<PageContent<HomeSnapshot>, "ready"> {
-  return {
-    kind: "ready",
-    data: home,
-    freshness: homeFreshness(home, MESSAGES[portalLanguage()]),
-    updating,
-  };
-}
-
-/**
- * What an earlier visit read for this Organisation, shown while the read
- * runs again. Without an earlier visit the page shows that it is loading.
- */
-function lastHomeContent(organisationId: string): HomePageContent {
+/** What an earlier visit read for this Organisation, or null. */
+function lastHome(organisationId: string): HomeSnapshot | null {
   const last = lastControlRead(homePath(organisationId));
-  if (last === undefined) return { kind: "loading" };
+  if (last === undefined) return null;
   try {
-    return readyHomeContent(parseHomeResponse(last), true);
+    return parseHomeResponse(last);
   } catch {
-    return { kind: "loading" };
+    return null;
   }
-}
-
-function invalidateHomePageRequest(requestRevision: HomeRequestRevision): void {
-  requestRevision.current += 1;
-}
-
-function refreshingPageContent(content: HomePageContent): HomePageContent {
-  return content.kind === "ready"
-    ? { ...content, updating: true }
-    : { kind: "loading" };
-}
-
-function homeFailureContent(
-  errorKind: ControlErrorKind | null,
-  language: Language,
-): Variant<PageContent<HomeSnapshot>, "failed" | "unauthorized"> {
-  const messages = MESSAGES[language];
-  if (errorKind === "forbidden") {
-    return { kind: "unauthorized", reason: messages.roleCannotView };
-  }
-  return {
-    kind: "failed",
-    problem: messages.readFailed,
-    recovery: { label: COMMON_MESSAGES[language].tryAgain },
-  };
-}
-
-function homeFreshness(
-  home: HomeSnapshot,
-  messages: HomeMessages,
-): Variant<PageContent<HomeSnapshot>, "ready">["freshness"] {
-  const delayed = home.sourceObservations.find(sourceObservationIsDelayed);
-  if (delayed?.observedAt !== null && delayed?.observedAt !== undefined) {
-    return {
-      kind: "delayed",
-      observedAt: delayed.observedAt,
-      explanation: messages.dataDelayed,
-    };
-  }
-  return { kind: "current" };
 }
 
 function sourceObservationIsCurrent(
@@ -470,16 +337,17 @@ function HomeLoading(): React.ReactNode {
 
 function HomeReady(props: {
   readonly links: HomeLinks;
-  readonly content: Variant<PageContent<HomeSnapshot>, "ready">;
+  readonly snapshot: HomeSnapshot;
+  readonly state: HomeState;
   readonly blocks: TodayBlocks;
-  readonly commerceProblems: CommerceProblemsState;
+  /** Empty until the counts are read. */
+  readonly commerceProblems: readonly CommerceProblemCount[];
   readonly messages: HomeMessages;
 }): React.ReactNode {
-  const { messages } = props;
+  const { messages, snapshot } = props;
   // The server words the rows of this read; Today shows them in the
   // person's language (`HOME_TEXTS`).
   const language = useLanguage();
-  const snapshot = props.content.data;
   const lifecycle = snapshot.workspace.lifecycle;
   const active = lifecycle === "active";
   /* While configuring, the setup checklist above this page owns the whole
@@ -513,7 +381,7 @@ function HomeReady(props: {
   if (!active)
     return (
       <div className="today">
-        {renderHomeFreshness(props.content, active, messages)}
+        {renderHomeFreshness(snapshot, props.state, messages)}
         {problems.length === 0 ? null : (
           <WorkList title={messages.toDo} empty={messages.nothingNeedsYou}>
             {problemRows}
@@ -530,9 +398,9 @@ function HomeReady(props: {
   const { blocks } = props;
   return blocks.frame(
     <div className="today">
-      {renderHomeFreshness(props.content, active, messages)}
+      {renderHomeFreshness(snapshot, props.state, messages)}
       <p className="today-brief">
-        {todayWords(props.content.data.generatedAt, messages)}
+        {todayWords(snapshot.generatedAt, messages)}
         {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
       </p>
       <GlanceStrip label={messages.shopNow}>
@@ -650,11 +518,10 @@ function blockerRow(
 function commerceProblemRows(
   links: HomeLinks,
   messages: HomeMessages,
-  state: CommerceProblemsState,
+  counts: readonly CommerceProblemCount[],
 ): readonly WorkListRow[] {
-  if (state.kind === "loading") return [];
   const rows: WorkListRow[] = [];
-  for (const { name, count } of state.counts) {
+  for (const { name, count } of counts) {
     if (count === null || count === 0) continue;
     rows.push({
       id: name,
@@ -674,7 +541,7 @@ function commerceProblemRows(
       problem: null,
     });
   }
-  if (state.counts.some(countIsUnread))
+  if (counts.some(countIsUnread))
     rows.push({
       id: "commerce_unread",
       title: messages.commerceUnread,
@@ -722,35 +589,43 @@ function renderHomeSources(
   );
 }
 
+/**
+ * One line above the day when the page is not of now. The server names a
+ * source with a delay; that is news only for an active workspace.
+ */
 function renderHomeFreshness(
-  content: Variant<PageContent<HomeSnapshot>, "ready">,
-  active: boolean,
+  snapshot: HomeSnapshot,
+  state: HomeState,
   messages: HomeMessages,
 ): React.ReactNode {
-  if (content.updating) {
-    return (
-      <Notice tone="neutral" announcement="polite">
-        {messages.refreshing}
-      </Notice>
-    );
-  }
-  switch (content.freshness.kind) {
-    case "current":
-      return null;
-    case "delayed":
-      /* A "data is delayed" warning is only meaningful once the workspace is
-       * live; before activation there is no expectation of fresh data. */
-      if (!active) return null;
+  switch (state.kind) {
+    case "updating":
       return (
-        <Notice tone="warning" announcement="none">
-          {content.freshness.explanation}
-          {messages.lastObserved(
-            formatObservedAt(content.freshness.observedAt),
-          )}
+        <Notice tone="neutral" announcement="polite">
+          {messages.refreshing}
         </Notice>
       );
+    case "old":
+      return (
+        <Notice tone="warning" announcement="polite">
+          {messages.notUpdated(formatSince(state.since))}
+        </Notice>
+      );
+    case "current": {
+      const observedAt = snapshot.sourceObservations.find(
+        sourceObservationIsDelayed,
+      )?.observedAt;
+      if (observedAt == null || snapshot.workspace.lifecycle !== "active")
+        return null;
+      return (
+        <Notice tone="warning" announcement="none">
+          {messages.dataDelayed}
+          {messages.lastObserved(formatObservedAt(observedAt))}
+        </Notice>
+      );
+    }
     default:
-      return assertNever(content.freshness, "Unhandled Home value");
+      return assertNever(state, "Unhandled Home value");
   }
 }
 

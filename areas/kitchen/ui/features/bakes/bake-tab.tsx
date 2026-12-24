@@ -10,6 +10,7 @@ import type {
 
 import { Button, EmptyState } from "@kiji-kinetics/ui/index";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { formatClockTime } from "@kiji-kinetics/ui/formatting";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
@@ -171,7 +172,7 @@ export function BakeTab(
       </div>
       {props.stale ? (
         <p className="bake-note" role="status">
-          {text.tab.stale(timeText(board.readAt))}
+          {text.tab.stale(formatClockTime(board.readAt))}
         </p>
       ) : null}
       {mayBake ? null : <p className="bake-note">{text.tab.readOnly}</p>}
@@ -600,7 +601,7 @@ function TodayRecord(
   const busy = hand.running(record.recordId);
   const name = text.tab.bakedAt(
     record.productName,
-    timeText(record.recordedAt),
+    formatClockTime(record.recordedAt),
   );
   const sent = hand.unknown.get(record.recordId);
   const write =
@@ -623,7 +624,7 @@ function TodayRecord(
           </span>
         )}
         <span className="bake-today-detail" aria-live="polite">
-          {bakedText(record, hand, timeText(record.recordedAt), text)}
+          {bakedText(record, hand, formatClockTime(record.recordedAt), text)}
         </span>
       </div>
       {write === null ? (
@@ -651,10 +652,4 @@ function dayText(at: number): string {
     day: "numeric",
     month: "long",
   }).format(new Date(at));
-}
-
-function timeText(at: number): string {
-  return new Intl.DateTimeFormat(portalLocale(), { timeStyle: "short" }).format(
-    new Date(at),
-  );
 }

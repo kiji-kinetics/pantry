@@ -36,6 +36,8 @@ export type WorkListRow = Readonly<{
   title: string;
   /** The kind of this row, when it is not the kind of its rows. */
   kind?: string;
+  /** A small picture of the thing before its title: the photo of a product. */
+  picture?: React.ReactNode;
   note: string | null;
   /** The one number of the row, with its unit when it has one. */
   amount: string | null;
@@ -162,6 +164,9 @@ export function WorkRows(
   return rows.map((row) => (
     <li key={row.id}>
       <span className="work-list-kind">{row.kind ?? props.kind}</span>
+      {row.picture === undefined ? null : (
+        <span className="work-list-picture">{row.picture}</span>
+      )}
       <div className="work-list-main">
         <strong>{row.title}</strong>
         {row.note === null ? null : <span>{row.note}</span>}

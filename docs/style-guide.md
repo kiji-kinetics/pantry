@@ -117,8 +117,8 @@ both appearances.
 
 ### Slate-coral reference colors
 
-| Reference                  | Palette anchor      | OKLCH                      |
-| -------------------------- | ------------------- | -------------------------- |
+| Reference                  | Palette anchor       | OKLCH                      |
+| -------------------------- | -------------------- | -------------------------- |
 | Blush `#F6E8E3`            | `--pantry-coral-100` | `oklch(0.941 0.017 40.8)`  |
 | Peach `#F0B1A1`            | `--pantry-coral-300` | `oklch(0.815 0.078 34.7)`  |
 | Coral `#C96357`            | `--pantry-coral-500` | `oklch(0.619 0.132 28.4)`  |
@@ -143,28 +143,28 @@ Three-decimal OKLCH rounding can change a source RGB channel by one level.
 
 ### Semantic roles
 
-| Global token                                              | Role                                                           |
-| --------------------------------------------------------- | -------------------------------------------------------------- |
+| Global token                                               | Role                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
 | `--pantry-ground`                                          | Page canvas                                                    |
 | `--pantry-paper`                                           | Cards, menus, input and secondary-button surfaces              |
 | `--pantry-surface`                                         | Recessed groups, tracks, neutral chips                         |
 | `--pantry-border`                                          | Decorative dividers; never the sole control boundary           |
 | `--pantry-hairline`                                        | Visible input and control boundary                             |
-| `--pantry-ink` / `--pantry-ink-strong`                      | Body text / emphasized supporting text                         |
-| `--pantry-ink-muted` / `--pantry-ink-subtle`                | Supporting copy / captions and placeholders                    |
-| `--pantry-primary` / `--pantry-on-primary`                  | Primary action / contrasting label                             |
-| `--pantry-primary-hover` / `--pantry-primary-border`        | Action hover / visible action boundary                         |
+| `--pantry-ink` / `--pantry-ink-strong`                     | Body text / emphasized supporting text                         |
+| `--pantry-ink-muted` / `--pantry-ink-subtle`               | Supporting copy / captions and placeholders                    |
+| `--pantry-primary` / `--pantry-on-primary`                 | Primary action / contrasting label                             |
+| `--pantry-primary-hover` / `--pantry-primary-border`       | Action hover / visible action boundary                         |
 | `--pantry-hover`                                           | Quiet navigation hover surface                                 |
-| `--pantry-selected` / `--pantry-on-selected`                | Selected navigation and text selection                         |
+| `--pantry-selected` / `--pantry-on-selected`               | Selected navigation and text selection                         |
 | `--pantry-link`                                            | Inline links and form-control accents; underline links         |
 | `--pantry-focus`                                           | Opaque keyboard focus outline, with a 2px offset               |
-| `--pantry-disabled-surface` / `--pantry-disabled-text`      | Unavailable controls; preserve disabled semantics              |
+| `--pantry-disabled-surface` / `--pantry-disabled-text`     | Unavailable controls; preserve disabled semantics              |
 | `--pantry-{success,info,warning,danger}-surface` / `-text` | Paired status surfaces and labels                              |
 | `--pantry-category-{accent,neutral}-surface` / `-text`     | Paired category fills and labels, including workflow timelines |
-| `--pantry-sidebar` / `--pantry-chat-surface`                | Workspace navigation / chat canvas                             |
-| `--pantry-sidebar-hover` / `--pantry-sidebar-selected`      | Rail item hover / selected rail item                           |
+| `--pantry-sidebar` / `--pantry-chat-surface`               | Workspace navigation / chat canvas                             |
+| `--pantry-sidebar-hover` / `--pantry-sidebar-selected`     | Rail item hover / selected rail item                           |
 | `--pantry-sidebar-selected-ring`                           | Inset outline on the selected rail item, or `none`             |
-| `--pantry-shadow-color` / `--pantry-shadow-card`            | Tint for shadows and scrims / raised card elevation            |
+| `--pantry-shadow-color` / `--pantry-shadow-card`           | Tint for shadows and scrims / raised card elevation            |
 
 Mix `--pantry-shadow-color` with `transparent` for shadows and modal scrims, for
 example `color-mix(in oklch, var(--pantry-shadow-color) 24%, transparent)`.
@@ -437,13 +437,24 @@ today. A tile is a name, one large figure, one small picture and one short line,
 opens the page of its part. The figure of a tile is the only large number of the Portal.
 A figure counts the work that waits (the open orders, the products to bake, the items to
 order), so a zero is a calm shop; the Sales tile is the amount of the day. The picture is
-one dot for each thing in the color of its state (`StateDots`), or the line of the day
-(`PaceSpark`). The line names each state that the picture shows, so no fact is in a color
-only. A tile whose read runs or failed shows "–" and says which.
+one dot for each thing in the color of its state (`StateDots`), the photos of the products
+to bake (`StatePhotos`), or the line of the day (`PaceSpark`). The dots are large while two
+rows hold them. The figure and the line name each state that the picture shows, so no fact
+is in a color only. A tile whose read runs or failed shows "–" and says which.
+
+A tile turns red (`tone="bad"`) only for a thing that is late now, with a person who waits:
+the late orders of the kitchen. Its figure then counts the late things. Do not use the red
+tile for work that can wait, such as an item to order: with two red tiles, none is the first.
+
+Today stays open on a screen in the kitchen, so an old number must not look like a new one.
+A tile or a card whose reads get no answer (`oldSince` of `useLatestRead`) is pale and says
+"Last update 2:20 PM", also when it was red. When the page itself gets no answer, one
+warning line at the top says so. The page moves to the new day at midnight.
 
 **To do** is one `WorkList`; its rows come in the order **Approve**,
 **Bake**, **Order**, **Pack**, **Problem**, and each row starts with its kind. A row is one
-line: a title, one note, one number at most and one action at most. Work of one kind with
+line: a title, one note, one number at most and one action at most. A row about one product
+has its photo before the title (`picture`). Work of one kind with
 no action on this page is one row with its number, so the list stays short. A second number or a second
 action belongs on the page that the row opens. A row with nothing to do is not in the
 list.
@@ -464,7 +475,9 @@ does not display invented zeroes.
 
 Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
 `PaceChart`, `Ring`, `LevelBar`, `ShareBar`, `DayBars`, `MixChart` and `HeatGrid`, inside a
-`ChartCard`; `StateDots` and `PaceSpark` are the small pictures of a `GlanceTile`. Import
+`ChartCard`; `StateDots`, `StatePhotos` and `PaceSpark` are the small pictures of a
+`GlanceTile`. A mark of a tile that asks for work (red, amber, blue) has a contrast of 3 to 1
+or more against its card; green and gray are pale, because they ask for nothing. Import
 them from `@kiji-kinetics/ui/charts`. A chart takes numbers that the page calculated; it
 reads nothing. The accent color is the value that the chart is about, green
 (`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or

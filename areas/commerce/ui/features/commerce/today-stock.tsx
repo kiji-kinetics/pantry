@@ -283,6 +283,7 @@ export function TodayStockTile(
             ? text.enough(counted.length)
             : text.parts(out, low)
       }
+      oldSince={loaded.oldSince}
     >
       <StateDots
         marks={counted.map((row) => STOCK_TONE[row.status])}
@@ -327,6 +328,7 @@ export function TodayStockCard(
           ? text.enough(counted.length)
           : text.short(counted.length, out, low)
       }
+      oldSince={loaded.oldSince}
     >
       <ul className="today-levels">
         {[...counted]

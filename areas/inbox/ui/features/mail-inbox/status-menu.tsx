@@ -6,7 +6,7 @@ import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { formatClockTime } from "@kiji-kinetics/ui/formatting";
 import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import { INBOX_TEXT, type InboxText } from "./inbox-messages";
 
@@ -127,7 +127,7 @@ export function MailStatusMenu(props: Props): React.ReactNode {
       <p className="mail-agent-check" role="status">
         {props.mailCheckAt === null
           ? null
-          : words.readsNewMailAt(formatMailCheckTime(props.mailCheckAt))}
+          : words.readsNewMailAt(formatClockTime(props.mailCheckAt))}
       </p>
     </>
   );
@@ -177,10 +177,4 @@ function agentState(
     default:
       return assertNever(agent);
   }
-}
-
-export function formatMailCheckTime(at: number): string {
-  return new Intl.DateTimeFormat(portalLocale(), { timeStyle: "short" }).format(
-    at,
-  );
 }

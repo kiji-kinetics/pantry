@@ -3,7 +3,6 @@ import type { SalesTimeline } from "@kiji-kinetics/control-api";
 
 import {
   dayAfter,
-  startOfDay,
   useLatestRead,
   weekdayAndHour,
 } from "@kiji-kinetics/ui/index";
@@ -112,15 +111,10 @@ export function TodaySalesRead(
 /**
  * The shop's day for a block of Today that reads its own records (the product
  * mix, the payouts): the clock of `TodaySalesRead` once it knows the shop's
- * zone, null before. Outside `TodaySalesRead`, the browser's day.
+ * zone, null before.
  */
 export function useTodayShopClock(): ShopClock | null {
-  const read = React.useContext(SalesReadContext);
-  const browser = React.useMemo(
-    () => ({ dayStart: startOfDay(Date.now()), timeZone: null }),
-    [],
-  );
-  if (read === null) return browser;
+  const read = useSalesRead();
   return read.settled ? read.clock : null;
 }
 
@@ -173,6 +167,8 @@ type DayRead =
       weekday: string;
       weekdayShort: string;
       truncated: boolean;
+      /** When the answer came, once it is old; else null. */
+      oldSince: number | null;
     }>;
 
 function useSalesDay(): DayRead {
@@ -194,6 +190,7 @@ function useSalesDay(): DayRead {
     weekday: weekdayOf("long"),
     weekdayShort: weekdayOf("short"),
     truncated: today.value.truncated,
+    oldSince: today.oldSince,
   };
 }
 
@@ -224,8 +221,9 @@ export function TodaySalesTile(
         to={props.salesHref}
         value="0"
         note={text.none}
+        oldSince={read.oldSince}
       >
-        <PaceSpark height={30} {...quietDay(clock)} current={[]} before={[]} />
+        <PaceSpark {...quietDay(clock)} current={[]} before={[]} />
       </GlanceTile>
     );
   const { pace, currency } = day;
@@ -250,9 +248,9 @@ export function TodaySalesTile(
               read.weekdayShort,
             )
       }
+      oldSince={read.oldSince}
     >
       <PaceSpark
-        height={30}
         start={pace.start}
         end={pace.end}
         current={pace.current}
@@ -277,7 +275,12 @@ export function TodaySales(): React.ReactNode {
     const quiet = quietDay(clock);
     const now = Math.min(Date.now(), quiet.end);
     return (
-      <ChartCard title={text.title} line={text.noSale(weekday)} wide>
+      <ChartCard
+        title={text.title}
+        line={text.noSale(weekday)}
+        oldSince={read.oldSince}
+        wide
+      >
         <PaceChart
           height={210}
           {...quiet}
@@ -336,6 +339,7 @@ export function TodaySales(): React.ReactNode {
           ]}
         />
       }
+      oldSince={read.oldSince}
       wide
     >
       <PaceChart

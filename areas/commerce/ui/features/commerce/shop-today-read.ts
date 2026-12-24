@@ -3,7 +3,7 @@ import type { SalesTimeline } from "@kiji-kinetics/control-api";
 import {
   browserTimeZone,
   dayAfter,
-  startOfDay,
+  useDayStart,
   useLatestRead,
 } from "@kiji-kinetics/ui/index";
 import { readSalesTimeline } from "../orders/requests";
@@ -15,7 +15,7 @@ import type { ShopClock } from "./sales-day";
  * books count it. The first read takes the browser's day. When its answer
  * names a shop zone on another clock, the day moves to that zone and the read
  * runs again; only that case costs a second read. A shop with no hours keeps
- * the browser's day.
+ * the browser's day. A page that stays open past midnight moves to the new day.
  */
 
 type Read = ReturnType<typeof useLatestRead<SalesTimeline>>["read"];
@@ -42,12 +42,7 @@ export function useShopTodaySales(
   options: Parameters<typeof useLatestRead>[1] = {},
 ): ShopToday {
   const [timeZone, setTimeZone] = React.useState<string | null>(null);
-  // The day of the page. A page that stays open past midnight keeps its day
-  // until the person opens it again.
-  const dayStart = React.useMemo(
-    () => startOfDay(Date.now(), timeZone),
-    [timeZone],
-  );
+  const dayStart = useDayStart(timeZone);
   const readToday = React.useCallback(
     (signal: AbortSignal) =>
       readSalesTimeline(

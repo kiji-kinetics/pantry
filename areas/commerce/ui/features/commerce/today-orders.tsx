@@ -143,6 +143,7 @@ export function TodayPackTile(
       note={
         orders.length === 0 ? text.none : text.parts(now, orders.length - now)
       }
+      oldSince={loaded.oldSince}
     >
       <StateDots
         marks={orders.map((order) =>

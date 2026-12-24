@@ -7,14 +7,33 @@ type LatestRead<Value> =
   | Readonly<{ kind: "failed"; error: unknown }>
   /**
    * The newest answer. `stale` is true when a later read failed, so the page
-   * still shows this answer; `readAt` is when it arrived.
+   * still shows this answer; `readAt` is when it arrived. `oldSince` is that
+   * time once a timed answer is too old to show with no warning, and null
+   * before.
    */
-  | Readonly<{ kind: "ready"; value: Value; readAt: number; stale: boolean }>;
+  | (Answer<Value> & Readonly<{ oldSince: number | null }>);
+
+type Answer<Value> = Readonly<{
+  kind: "ready";
+  value: Value;
+  readAt: number;
+  stale: boolean;
+}>;
+
+/** The reads as they are, before the clock says which answer is old. */
+type ReadState<Value> =
+  Exclude<LatestRead<Value>, Readonly<{ kind: "ready" }>> | Answer<Value>;
 
 type LatestReadOptions = Readonly<{
-  /** Reads again each `everyMs` milliseconds while the page is open. */
+  /**
+   * Reads again each `everyMs` milliseconds while the page is open, and at
+   * once when the connection comes back after a failed read.
+   */
   everyMs?: number;
-  /** A timed read does not start while the tab is hidden. */
+  /**
+   * A timed read does not start while the tab is hidden. A tab that comes
+   * back reads at once when it missed one.
+   */
   pauseWhenHidden?: boolean;
   /**
    * Reads again when this value changes, as `reload` does. The answer on
@@ -81,6 +100,40 @@ function cancelBelow(tracked: Tracked<unknown>, number: number): void {
   }
 }
 
+const MINUTE_MS = 60_000;
+/** How often the page looks at the age of its answer. */
+const AGE_CHECK_MS = 15_000;
+
+/**
+ * The time of the answer when the page must say that it is old, else null.
+ * After a failed read that is at the next timed read, and after a minute at
+ * least, so that one lost request shows no warning. With no failed read it is
+ * two timed reads that gave no answer: a request that hangs, or a computer
+ * that slept. An answer with no timed read is a read of one time: it has no
+ * age.
+ */
+function useOldSince(
+  state: ReadState<unknown>,
+  everyMs: number | undefined,
+): number | null {
+  const readAt = state.kind === "ready" ? state.readAt : null;
+  const stale = state.kind === "ready" && state.stale;
+  const [old, setOld] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    if (readAt === null || everyMs === undefined) return undefined;
+    const limit = stale
+      ? Math.max(everyMs, MINUTE_MS)
+      : 2 * everyMs + MINUTE_MS;
+    const check = (): void => {
+      if (Date.now() - readAt >= limit) setOld(readAt);
+    };
+    check();
+    const timer = setInterval(check, AGE_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [readAt, stale, everyMs]);
+  return old === readAt ? old : null;
+}
+
 /**
  * Reads a record when the page opens, every `everyMs` while it is open, and on
  * `reload`. An answer that arrives out of order is dropped: the page never
@@ -97,10 +150,13 @@ export function useLatestRead<Value>(
   options: LatestReadOptions = {},
 ): LatestReadControl<Value> {
   const { everyMs, pauseWhenHidden = false, reloadOn } = options;
-  const [state, setState] = React.useState<LatestRead<Value>>({
+  const [state, setState] = React.useState<ReadState<Value>>({
     kind: "loading",
   });
+  const oldSince = useOldSince(state, everyMs);
   const order = React.useRef(track(read));
+  // True after a read that failed, and after a timed read that did not start.
+  const behind = React.useRef(false);
   // The newest `reloadOn`, and the one that the last started read answers.
   const reloadKey = React.useRef({ latest: reloadOn, readFor: reloadOn });
   reloadKey.current.latest = reloadOn;
@@ -121,10 +177,12 @@ export function useLatestRead<Value>(
       const value = await tracked.read(controller.signal);
       if (!accept()) return;
       tracked.shown = number;
+      behind.current = false;
       cancelBelow(tracked, number);
       setState({ kind: "ready", value, readAt: Date.now(), stale: false });
     } catch (error) {
       if (!accept()) return;
+      behind.current = true;
       setState((current) =>
         current.kind === "ready"
           ? { ...current, stale: true }
@@ -161,10 +219,23 @@ export function useLatestRead<Value>(
 
   React.useEffect(() => {
     if (everyMs === undefined) return undefined;
+    const paused = (): boolean => pauseWhenHidden && document.hidden;
     const timer = setInterval(() => {
-      if (!(pauseWhenHidden && document.hidden)) void start(false);
+      if (paused()) behind.current = true;
+      else void start(false);
     }, everyMs);
-    return () => clearInterval(timer);
+    const catchUp = (): void => {
+      if (!behind.current || paused()) return;
+      behind.current = false;
+      void start(false);
+    };
+    document.addEventListener("visibilitychange", catchUp);
+    window.addEventListener("online", catchUp);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", catchUp);
+      window.removeEventListener("online", catchUp);
+    };
   }, [everyMs, pauseWhenHidden, start]);
 
   // This effect runs after the first one, so a new `read` that came with a
@@ -180,8 +251,12 @@ export function useLatestRead<Value>(
     setState({ kind: "loading" });
     return fence();
   }, [fence]);
+  const latest = React.useMemo<LatestRead<Value>>(
+    () => (state.kind === "ready" ? { ...state, oldSince } : state),
+    [state, oldSince],
+  );
   return React.useMemo(
-    () => ({ read: state, reload, retry }),
-    [state, reload, retry],
+    () => ({ read: latest, reload, retry }),
+    [latest, reload, retry],
   );
 }

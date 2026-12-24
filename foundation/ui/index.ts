@@ -110,7 +110,7 @@ export {
 } from "./time-lanes-frame";
 export { useLatestRead } from "./use-latest-read";
 export { useMutation, type Mutation } from "./use-mutation";
-export { useNow } from "./use-now";
+export { useDayStart, useNow } from "./use-now";
 export {
   DecisionButtons,
   type DecisionButton,

@@ -722,6 +722,8 @@ export function TodayPreviewPage(props: {
         organisationHandle={props.organisationHandle}
         workspaceHandle={props.workspaceHandle}
         operationsOnPage={true}
+        refreshKey=""
+        onWorkChange={noSection}
         blocks={{
           frame: (content) => (
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
@@ -777,6 +779,9 @@ export function TodayPreviewPage(props: {
     </React.Suspense>
   );
 }
+
+/** The preview has no Approvals section to refresh. */
+function noSection(): void {}
 
 /** Shop photos for some of the preview's bakes; the others have none. */
 const PREVIEW_PHOTOS: ProductPhotoIndex = {

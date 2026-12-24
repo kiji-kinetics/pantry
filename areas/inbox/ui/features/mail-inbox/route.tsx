@@ -34,7 +34,8 @@ import {
   type MailProcessingState,
 } from "./processing-state";
 import { MailProcessingMenu } from "./processing-menu";
-import { formatMailCheckTime, MailStatusMenu } from "./status-menu";
+import { MailStatusMenu } from "./status-menu";
+import { formatClockTime } from "@kiji-kinetics/ui/formatting";
 import { MailboxTurnOnSheet } from "./turn-on-sheet";
 import type { MailOrganizationView } from "@kiji-kinetics/control-api";
 import {
@@ -1739,7 +1740,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
                 this.state.mailCheckAt === null
                   ? undefined
                   : this.words.readsNewMailAt(
-                      formatMailCheckTime(this.state.mailCheckAt),
+                      formatClockTime(this.state.mailCheckAt),
                     )
               }
             >
