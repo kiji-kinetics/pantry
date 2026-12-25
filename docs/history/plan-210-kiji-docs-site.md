@@ -1,12 +1,18 @@
 # Plan 210 — One docs site for Kiji, at docs.kiji.sh
 
-Status: approved by the owner on 25 December 2026, with the build and the release.
+Status: complete and live since 25 December 2026.
+
+- `docs.kiji.sh`: `pantry-docs` version `827363e7`, from `311c99b4e` of `dev`.
+- `kiji.sh`: Pages deployment `84e0e182`, from `5f546607` of `main` in `kiji-monorepo`.
+  Staging: `590acfd4`.
+- The live checks passed: 33 pages, 16 old addresses on both hosts, and 10 docs links
+  from 8 pages of `kiji.sh`.
 
 Owner: the docs site (`apps/docs`, the Worker `pantry-docs`). The menu and the footer of
 `kiji.sh` are in the repository `kiji-kinetics/kiji-monorepo` (`apps/seams-site`).
 
-Connects to: [ENG-03 — Names](specs/engineering/03-names.md) and
-[DEV-01 — Devices](specs/areas/devices/01-devices.md).
+Connects to: [ENG-03 — Names](../specs/engineering/03-names.md) and
+[DEV-01 — Devices](../specs/areas/devices/01-devices.md).
 
 ## Goal
 
