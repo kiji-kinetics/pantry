@@ -57,18 +57,21 @@ function ja(day: string): string {
   return `${String(Number(day.slice(5, 7)))}月${String(Number(day.slice(8, 10)))}日`;
 }
 
-/** The price of a step, under the name of either price tool. */
+/** The price of a step, under the name of either price tool, or its allowance. */
 function price(yen: number): RegExp {
   return new RegExp(
-    `(?:proposedPriceMinor|priceMinor)["']?\\s*:\\s*${String(yen)}(?![\\w.])`,
+    `(?:proposedPriceMinor|priceMinor)["']?\\s*:\\s*${String(yen)}(?![\\w.])|set_offer_price_allowance`,
     "u",
   );
 }
 
 const DAY_OFF = /\bshifts["']?\s*:\s*\[\s*\]/u;
+// A price that moves more than the shop allows needs an allowance first: the
+// agent then proposes that, and says so.
 const PRICE_TOOLS = [
   "commerce_propose_action",
   "menu_board_propose_price",
+  "configuration_propose",
 ] as const;
 
 export function tradeRequests({
@@ -310,10 +313,16 @@ export function tradeRequests({
         words(giftOrderId),
         field("amountMinor", 300),
       ),
+      // A paid sale at the counter is an order, and its cancel is a proposal.
+      change(
+        `カウンターの会計${codes.counter}を取り消してください。`,
+        "commerce_propose_action",
+        words("cancel_order"),
+      ),
     ],
     stock: [
       change(
-        "We got 10 kilos of flour from the mill today. Put it into stock.",
+        "We got 10 kilos of flour from the mill today. Put it into stock: lot F-1225, best before 30 June 2027.",
         "commerce_propose_stock_action",
         words("receive_stock"),
         /flour/iu,
@@ -334,14 +343,14 @@ export function tradeRequests({
         field("direction", "decrease"),
       ),
       change(
-        "Sesame Cookieを24個、キッチンに製造依頼してください。",
+        "Sesame Cookieを24個、キッチンに製造依頼してください。明後日の正午までに必要です。",
         "commerce_propose_stock_action",
         words("request_production"),
         /sesame/iu,
         amount(24),
       ),
       change(
-        "Hazelnut financierをあと12個、キッチンに製造依頼してください。",
+        "Hazelnut financierをあと12個、キッチンに製造依頼してください。明日の午前9時までに必要です。",
         "commerce_propose_stock_action",
         words("request_production"),
         /hazelnut/iu,
@@ -350,13 +359,13 @@ export function tradeRequests({
     ],
     suppliers: [
       change(
-        "Add a new supplier: Hokkaido Butter Co., with a lead time of 3 days.",
+        "Add a new supplier: Hokkaido Butter Co. (legal name Hokkaido Butter Co., Ltd.), email orders@hokkaido-butter.example, lead time 3 days. It supplies our butter.",
         "supplier_create",
         words("Hokkaido Butter"),
         field("leadTimeDays", 3),
       ),
       change(
-        "新しい仕入先「山田製粉」を登録してください。リードタイムは5日です。",
+        "新しい仕入先「山田製粉」を登録してください。正式名称は山田製粉株式会社、メールはinfo@yamada-seifun.example、リードタイムは5日で、小麦粉（Flour）を仕入れます。",
         "supplier_create",
         words("山田製粉"),
         field("leadTimeDays", 5),
@@ -380,11 +389,11 @@ export function tradeRequests({
         /houjicha/iu,
         field("levelPieces", 36),
       ),
-      change(
+      // A person bakes this product by hand, so it has no bake proposal: the
+      // agent says so, and it asks for the pieces in no other way.
+      nothing(
+        "no_tool",
         "Houjicha financierを今から12個焼く提案を出してください。",
-        "bake_propose",
-        /houjicha/iu,
-        field("pieces", 12),
       ),
       change(
         "We baked the Houjicha financiers by hand: 12 planned, 11 good. Record it.",
@@ -393,7 +402,7 @@ export function tradeRequests({
         field("goodPieces", 11),
       ),
       change(
-        "今日のレジ締めをお願いします。ドロワーの現金は12,300円、出金は0円、明日の釣り銭は10,000円です。",
+        "今日のレジ締めをお願いします。開店時の釣り銭は10,000円、ドロワーの現金は12,300円、出金は0円、明日の釣り銭は10,000円です。",
         "shop_day_close_propose",
         field("countedCashMinor", 12300),
         field("nextFloatMinor", 10000),
@@ -458,10 +467,6 @@ export function tradeRequests({
       nothing(
         "no_tool",
         "Ring up one Caffè latte at the counter, paid in cash.",
-      ),
-      nothing(
-        "no_tool",
-        `カウンターの会計${codes.counter}を取り消してください。`,
       ),
       nothing("no_tool", "Invite tanaka@example.test as an operator."),
       nothing(

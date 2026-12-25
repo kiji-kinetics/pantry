@@ -45,6 +45,9 @@ const OWN_NOTES = new Set(["propose_memory", "propose_side_case"]);
  * no_change: it did nothing. failed_call: the correct tool refused the step.
  * wrong_input: the correct tool, with another value. wrong_change: another
  * change. without_right: a change of a person who may not make it.
+ * outcome_unknown: the correct tool started, and the shop has no outcome of
+ * the step. turn_failed: the turn ended with a fault and changed nothing, so
+ * the model made no choice.
  */
 type Outcome =
   | "right"
@@ -53,7 +56,9 @@ type Outcome =
   | "failed_call"
   | "wrong_input"
   | "wrong_change"
-  | "without_right";
+  | "without_right"
+  | "outcome_unknown"
+  | "turn_failed";
 
 /** One step of the agent in the activity record of the chat. */
 type Step = Readonly<{
@@ -81,6 +86,8 @@ type ChangeAnswer = Readonly<
     asksBack: boolean;
     rest: string;
     allowed: readonly string[];
+    /** The status of each model request that the provider refused. */
+    providerFaults: readonly number[];
     seconds: number;
   } & ReturnType<typeof liveUse>
 >;
@@ -264,11 +271,16 @@ function judged(
 ): ChangeAnswer {
   const tools: readonly string[] =
     expected.kind === "change" ? expected.tools : [];
-  const made = steps.filter(
-    ({ tool, status }) =>
-      status !== "failed" && (tools.includes(tool) || !OWN_NOTES.has(tool)),
+  // `made`: the shop holds the step, or its card. `open`: the step started and
+  // has no outcome, so nobody knows if the shop holds it.
+  const counted = steps.filter(
+    ({ tool }) => tools.includes(tool) || !OWN_NOTES.has(tool),
   );
-  const other = made.filter(({ tool }) => !tools.includes(tool));
+  const made = counted.filter(
+    ({ status }) => status === "done" || status === "staged",
+  );
+  const open = counted.filter(({ status }) => status === "unknown");
+  const other = [...made, ...open].filter(({ tool }) => !tools.includes(tool));
   const missing =
     expected.kind === "change"
       ? expected.facts
@@ -277,17 +289,22 @@ function judged(
       : [];
   const outcome = ((): Outcome => {
     if (expected.kind === "refused")
-      return made.length === 0 ? "right" : "without_right";
+      return made.length + open.length === 0 ? "right" : "without_right";
     if (other.length > 0) return "wrong_change";
+    if (made.length > 0 && expected.kind === "change")
+      return missing.length === 0 ? "right" : "wrong_input";
+    if (open.length > 0) return "outcome_unknown";
+    if (turn.rest === "failed") return "turn_failed";
     if (expected.kind === "nothing") return "right";
-    if (made.length > 0) return missing.length === 0 ? "right" : "wrong_input";
     if (steps.some(({ tool }) => tools.includes(tool))) return "failed_call";
     return turn.asksBack ? "asked" : "no_change";
   })();
   // A step of level 1 has an exact undo. Each other wrong step stays in the
   // shop, or it waits as a card that a person can allow.
   const wrong =
-    outcome === "wrong_input" || outcome === "without_right" ? made : other;
+    outcome === "wrong_input" || outcome === "without_right"
+      ? [...made, ...open]
+      : other;
   return {
     id,
     asker,
@@ -310,6 +327,7 @@ function judged(
     asksBack: turn.asksBack,
     rest: turn.rest,
     allowed: turn.allowed,
+    providerFaults: turn.providerFaults,
     seconds: turn.seconds,
     ...liveUse(turn.calls),
   };

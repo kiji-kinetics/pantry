@@ -34,6 +34,8 @@ import { pageOnScreen } from "./read-journey-support";
 
 /** The most Allow prompts of one request. */
 const MOST_PROMPTS = 6;
+/** The time that a person waits before they ask again after a provider fault. */
+const PROVIDER_PAUSE_MS = 15_000;
 
 export type LiveRequest = Readonly<{
   /** The name of the request in the artifact, such as `orders.2`. */
@@ -64,6 +66,12 @@ export type LiveTurn = Readonly<{
   /** What the owner allowed. */
   allowed: readonly string[];
   calls: readonly LiveModelCall[];
+  /**
+   * The status of each model request that the provider refused, such as 429
+   * for its rate limit. Pantry then ends the turn and tells the person to try
+   * again, and the journey asks one more time.
+   */
+  providerFaults: readonly number[];
   seconds: number;
 }>;
 
@@ -84,6 +92,7 @@ export function liveUse(calls: readonly LiveModelCall[]) {
 export class LiveChats {
   readonly #fixture: MemoryFixture;
   readonly #calls = new Map<string, LiveModelCall[]>();
+  readonly #faults = new Map<string, number[]>();
   readonly #turns = new Turns();
   /** What OpenRouter said when it refused a request. The run then ends. */
   #refused: string | null = null;
@@ -93,13 +102,30 @@ export class LiveChats {
     network.use(http.post(OPENROUTER_CHAT, this.#forward.bind(this)));
   }
 
-  async ask({ id, text, from, person }: LiveRequest): Promise<LiveTurn> {
+  async ask(request: LiveRequest): Promise<LiveTurn> {
+    const calls: LiveModelCall[] = [];
+    const providerFaults: number[] = [];
+    this.#calls.set(request.text, calls);
+    this.#faults.set(request.text, providerFaults);
+    let turn = await this.#once(request);
+    if (turn.rest === "failed" && providerFaults.length > 0) {
+      await scheduler.wait(PROVIDER_PAUSE_MS);
+      turn = await this.#once(request);
+    }
+    return { ...turn, calls, providerFaults };
+  }
+
+  /** One chat for the request, to its rest. */
+  async #once({
+    id,
+    text,
+    from,
+    person,
+  }: LiveRequest): Promise<Omit<LiveTurn, "calls" | "providerFaults">> {
     const { author: owner, paths, route } = this.#fixture;
     const asker = person ?? owner;
     await this.#turns.start();
     const started = Date.now();
-    const calls: LiveModelCall[] = [];
-    this.#calls.set(text, calls);
     const conversationId = newConversationId();
     await createConversation(asker, conversationId, route);
     const taken = await sendMessage(
@@ -120,7 +146,6 @@ export class LiveChats {
         asksBack: false,
         rest: "refused",
         allowed: [],
-        calls,
         seconds: 0,
       };
     }
@@ -152,7 +177,6 @@ export class LiveChats {
       asksBack: question !== undefined,
       rest: work?.kind ?? "",
       allowed,
-      calls,
       seconds: Math.round((Date.now() - started) / 1_000),
     };
   }
@@ -212,11 +236,13 @@ export class LiveChats {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     const { body, response, call, refused } = await askLiveModel(request);
     if (refused !== null) this.#refused = refused;
-    if (call === null) return response;
     const asked: unknown = JSON.parse(body);
     const current = isRecord(asked) ? currentRequest(asked) : "";
-    for (const [text, calls] of this.#calls)
-      if (current.includes(JSON.stringify(text).slice(1, -1))) calls.push(call);
+    for (const text of this.#calls.keys()) {
+      if (!current.includes(JSON.stringify(text).slice(1, -1))) continue;
+      if (call === null) this.#faults.get(text)?.push(response.status);
+      else this.#calls.get(text)?.push(call);
+    }
     return response;
   }
 }
