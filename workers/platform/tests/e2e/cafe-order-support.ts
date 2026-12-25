@@ -1,16 +1,25 @@
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
+import { expect } from "vitest";
 import {
   CommerceStorefrontClient,
   DEFAULT_CHECKOUT_DESIGN,
   type GiftOption,
   type OrderDetails,
 } from "@kiji-kinetics/commerce-client";
+import {
+  parseOrderQueueEntries,
+  type OrderQueueAction,
+  type OrderQueueEntry,
+} from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import {
   CAFE_STOREFRONT_ID,
   planCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { commerceHeaders } from "./commerce-support";
+import type { Member } from "./memory-support";
 import { providerClient } from "./pi-sdk-effect-support";
 
 type CafeMenuValidity = Extract<
@@ -453,4 +462,71 @@ export async function required<T>(
   const answered = await result;
   if (!answered.ok) throw new Error(JSON.stringify(answered.error));
   return answered.value;
+}
+
+/** Staff take every pickup of one order from the queue to the hand-over. */
+export async function handOverOrder(
+  owner: Member,
+  organisationPath: string,
+  orderId: string,
+): Promise<void> {
+  const queuePath = `${organisationPath}/commerce/order-queue`;
+  let entries: readonly OrderQueueEntry[] = [];
+  await expect
+    .poll(
+      async () => {
+        entries = (await orderQueue(owner, queuePath)).filter(
+          (entry) => entry.orderId === orderId,
+        );
+        return entries.length;
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(0);
+  for (const entry of entries) {
+    const actions: readonly OrderQueueAction[] =
+      entry.preparation === "not_needed" ? ["ready"] : ["start", "ready"];
+    for (const action of [...actions, "hand_over" as const]) {
+      const moved = await advanceOrder(
+        owner,
+        queuePath,
+        entry.fulfillmentId,
+        action,
+      );
+      expect(moved.status, `${action}: ${await moved.clone().text()}`).toBe(
+        200,
+      );
+    }
+  }
+}
+
+async function orderQueue(
+  owner: Member,
+  queuePath: string,
+): Promise<readonly OrderQueueEntry[]> {
+  const response = await exports.default.fetch(
+    `https://localhost${queuePath}`,
+    {
+      headers: commerceHeaders(owner.session),
+    },
+  );
+  const body: unknown = await response.json();
+  const entries = parseOrderQueueEntries(isRecord(body) ? body.entries : null);
+  if (entries === null) throw new Error(`No queue: ${JSON.stringify(body)}`);
+  return entries;
+}
+
+function advanceOrder(
+  owner: Member,
+  queuePath: string,
+  fulfillmentId: string,
+  action: OrderQueueAction,
+): Promise<Response> {
+  const headers = commerceHeaders(owner.session);
+  headers.set("idempotency-key", crypto.randomUUID());
+  headers.set("x-pantry-configuration-version", "1");
+  return exports.default.fetch(
+    `https://localhost${queuePath}/${encodeURIComponent(fulfillmentId)}/advance`,
+    { method: "POST", headers, body: JSON.stringify({ action }) },
+  );
 }

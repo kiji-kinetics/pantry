@@ -228,7 +228,8 @@ and the description draft). `inventory_read` gives the products and the stock le
 the Products and Stock pages show them (`areas/commerce/server/reads/inventory.ts`,
 FND-12). It is the read `inventory.read`, for each member. Each line also gives the
 unit of the item, if the shop keeps it in lots (`lotTracking`) and the codes of its
-lots: one read is enough for a stock operation.
+lots: one read is enough for a stock operation. `orders_read` finds an order from the
+code that staff say, with its lines and what a refund can give back (COM-01).
 
 ## Contracts
 

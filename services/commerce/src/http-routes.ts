@@ -290,6 +290,7 @@ export type CommerceRoute =
       resourceId: string;
     }>
   | Readonly<{ kind: "read_changes"; merchantId: string }>
+  | Readonly<{ kind: "list_orders"; merchantId: string }>
   | Readonly<{ kind: "read_order_record"; merchantId: string; orderId: string }>
   | Readonly<{ kind: "run_archive"; merchantId: string }>
   | Readonly<{
@@ -1169,6 +1170,7 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/app-installations/:appId/revocation",
     "uninstall_app",
   ),
+  route("GET", "/v1/admin/merchants/:merchantId/orders", "list_orders"),
   route(
     "GET",
     "/v1/admin/merchants/:merchantId/orders/:orderId",

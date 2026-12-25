@@ -1,7 +1,7 @@
 // A person asks an agent in a chat, and the agent answers from a read
 // (FND-12). Only the model answers from a script: it searches for a tool with
 // the person's own words, calls the read, and answers with what it got.
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import {
@@ -53,7 +53,7 @@ export type AskedRead = Readonly<{
    * The page that the agent reads before it searches, as its instructions
    * say. It then searches for the tool with the name that the page gives.
    */
-  page?: Readonly<{ page: PortalPage; tab?: string }>;
+  page?: Readonly<{ page: PortalPage; tab?: string; filter?: string }>;
   /** The page on the person's screen when they ask. */
   onScreen?: SurfaceObservationV2;
 }>;
@@ -306,4 +306,16 @@ export async function askInSlack(
     ),
   );
   expect(response.status).toBe(200);
+}
+
+/** Keeps what a journey read, as the artifact of the run. */
+export async function keepAnswers(
+  name: string,
+  answers: object,
+): Promise<void> {
+  const written = await env.JOURNEY_ARTIFACTS.fetch(
+    `http://artifacts/plan-200/${name}.json`,
+    { method: "PUT", body: JSON.stringify(answers) },
+  );
+  expect(written.status).toBe(200);
 }

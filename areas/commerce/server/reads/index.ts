@@ -3,6 +3,7 @@ import { commerceActionRead } from "./commerce-action";
 import { commerceSystemRead } from "./commerce-system";
 import { discountsRead } from "./discounts";
 import { inventoryRead } from "./inventory";
+import { ordersRead } from "./orders";
 import { packingSlipRead } from "./packing-slip";
 import { stockDeliveriesRead } from "./stock-deliveries";
 import { supplierPayoutRead, supplierPayoutsRead } from "./supplier-payouts";
@@ -18,4 +19,5 @@ export const COMMERCE_READS = [
   bankPayoutsRead,
   discountsRead,
   inventoryRead,
+  ordersRead,
 ] as const;

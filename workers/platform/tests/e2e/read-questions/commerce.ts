@@ -108,4 +108,16 @@ export const COMMERCE_QUESTIONS = {
       "カヌレはあと何個残っていますか？",
     ],
   },
+  "orders.read": {
+    en: [
+      "A customer came back with ticket E-857. What did they buy?",
+      "I must give money back for K-204. Which order is that?",
+      "Was B-031 collected already?",
+    ],
+    ja: [
+      "E-857のお客様が戻ってきました。何を買われましたか？",
+      "K-204を返金したいのですが、どの注文ですか？",
+      "B-031はもう受け取られましたか？",
+    ],
+  },
 } as const;

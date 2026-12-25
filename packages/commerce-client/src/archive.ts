@@ -11,7 +11,11 @@ import {
 } from "./commerce-resources.ts";
 import { type CommerceOrderChangeV1 } from "./order-edits.ts";
 import { type CommerceReturnV1 } from "./returns.ts";
-import { parseCommerceArchiveRunV1 as parseCommerceArchiveRunV1Record, parseCommerceOrderRecordV1 as parseCommerceOrderRecordV1Record } from "@kiji-kinetics/commerce-contracts/records/api-archive";
+import {
+  parseCommerceArchiveRunV1 as parseCommerceArchiveRunV1Record,
+  parseCommerceOrderListV1 as parseCommerceOrderListV1Record,
+  parseCommerceOrderRecordV1 as parseCommerceOrderRecordV1Record,
+} from "@kiji-kinetics/commerce-contracts/records/api-archive";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommerceArchiveLocationV1 = Readonly<{
@@ -34,6 +38,15 @@ export type CommerceOrderRecordV1 = Readonly<{
   changes: readonly CommerceOrderChangeV1[];
 }>;
 
+/** The live orders of one code, or the newest live orders, newest first. */
+export type CommerceOrderListV1 = Readonly<{
+  schemaVersion: "commerce.order-list.v1";
+  merchantId: string;
+  /** True when the merchant has more such orders than this read returns. */
+  truncated: boolean;
+  records: readonly CommerceOrderRecordV1[];
+}>;
+
 export type CommerceArchiveFileV1 = Readonly<{
   fileKey: string;
   kind: "orders" | "events";
@@ -54,6 +67,10 @@ export type CommerceArchiveRunV1 = Readonly<{
 
 export function parseOrderRecord(value: unknown): CommerceOrderRecordV1 {
   return decodeRecord(parseCommerceOrderRecordV1Record, value);
+}
+
+export function parseOrderList(value: unknown): CommerceOrderListV1 {
+  return decodeRecord(parseCommerceOrderListV1Record, value);
 }
 
 export function parseArchiveRun(value: unknown): CommerceArchiveRunV1 {

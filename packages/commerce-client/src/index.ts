@@ -561,6 +561,7 @@ export {
 export {
   type CommerceArchiveFileV1,
   type CommerceArchiveRunV1,
+  type CommerceOrderListV1,
   type CommerceOrderRecordV1,
 } from "./archive.ts";
 export {
@@ -641,6 +642,7 @@ export {
 export {
   commercePickupCode,
   commercePickupTicketId,
+  normalizeCommercePickupCode,
   type CommercePickupQueueEntryV2,
   type CommercePickupQueueV2,
 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";

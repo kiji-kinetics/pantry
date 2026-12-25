@@ -1265,6 +1265,19 @@ from the same order revision).
   it, and neither field after the shop removes it. The view of a parcel
   order never has them.
 
+- Orders by their code: `GET …/orders?code=&limit=` (`orders:read`) answers
+  `commerce.order-list.v1`: the live orders that staff call by one code, such
+  as `F-062`, newest first, each as the record of `GET …/orders/:orderId`.
+  The code comes from the order's ID alone (`commercePickupCode`), so two
+  orders can share one, and the answer then holds both. `code` takes the code
+  as a person writes it (`f-062`, `F062`, full-width characters); another
+  text answers 422. Without `code` the answer is the newest live orders.
+  `limit` is from 1 to 20, and 10 when absent. `truncated` says that the
+  merchant has more such orders. The search reads the IDs of the 20,000
+  newest live orders and parses only the orders that it returns, so its cost
+  does not grow with the lines of an order. An archived order is not in the
+  answer (section 19).
+
 Gaps (Planned): edits of shipping orders and food-service lines; custom
 lines; balance collection in person; partial pickups and split shipments (the
 order machine has `partially_fulfilled`, which no flow reaches yet); the
@@ -1272,7 +1285,8 @@ buyer's view of an order with a balance payment (it answers 404).
 
 Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`,
 `gift-journey.test.ts` (the gift of an order),
-`shop-location-journey.test.ts` (the shop on the page of a pickup order).
+`shop-location-journey.test.ts` (the shop on the page of a pickup order),
+and Platform's `tests/e2e/reads-orders.test.ts` (the orders of one code).
 
 ## 14. Fulfillment and shipping
 
@@ -2088,6 +2102,7 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/app-installations/:appId`                                                   | `install_app`                              | operator           |                                                  | §3      |
 | `GET`    | `/v1/admin/merchants/:merchantId/app-installations/:appId`                                                   | `read_app_installation`                    | operator           |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/app-installations/:appId/revocation`                                        | `uninstall_app`                            | operator           |                                                  | §3      |
+| `GET`    | `/v1/admin/merchants/:merchantId/orders`                                                                     | `list_orders`                              | orders:read        |                                                  | §13     |
 | `GET`    | `/v1/admin/merchants/:merchantId/orders/:orderId`                                                            | `read_order_record`                        | orders:read        |                                                  | §13     |
 | `POST`   | `/v1/admin/merchants/:merchantId/archive-runs`                                                               | `run_archive`                              | operator           |                                                  | §19     |
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions`                                                      | `create_webhook_subscription`              | webhooks:write     | `commerce.create-webhook-subscription.v1`        | §18     |

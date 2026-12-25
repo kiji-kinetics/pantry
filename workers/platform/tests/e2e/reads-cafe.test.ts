@@ -11,7 +11,6 @@
 //
 // Only the model answers from a script. The artifacts are
 // `output/plan-200/reads-cafe-counter.json` and `reads-cafe-menu.json`.
-import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { parseCounterSaleReceipt } from "@kiji-kinetics/control-api";
 import { parseOperationsEnvelope } from "@kiji-kinetics/control-api/portal/terminals";
@@ -49,6 +48,7 @@ import {
 import { grantToRoles } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import {
+  keepAnswers,
   openReadShop,
   ReadAgent,
   readOnPage,
@@ -258,7 +258,7 @@ it(
     }
     await relay.gateway.close();
 
-    await keep("reads-cafe-counter", {
+    await keepAnswers("reads-cafe-counter", {
       beforeSquare: before.body,
       terminals: cards.answer,
       receipt: receipt.answer,
@@ -474,7 +474,7 @@ it(
       }),
     ).toEqual({ ok: true, value: [] });
 
-    await keep("reads-cafe-menu", {
+    await keepAnswers("reads-cafe-menu", {
       planned: planned.answer,
       live: live.answer,
       screens: shown.answer,
@@ -494,13 +494,4 @@ async function registerOnPage(person: Member) {
 
 function viewOf(body: unknown): unknown {
   return isRecord(body) ? body.view : null;
-}
-
-/** Keeps what the journey read, as the artifact of the run. */
-async function keep(name: string, answers: object): Promise<void> {
-  const written = await env.JOURNEY_ARTIFACTS.fetch(
-    `http://artifacts/plan-200/${name}.json`,
-    { method: "PUT", body: JSON.stringify(answers) },
-  );
-  expect(written.status).toBe(200);
 }

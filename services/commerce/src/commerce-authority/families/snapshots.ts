@@ -13,6 +13,7 @@ import {
   type CommerceSellOutReportV1,
   type CommerceFailedPaymentsV1,
   type CommercePaymentsV1,
+  type CommerceOrderListV1,
   type CommerceOrderTimesV1,
   type CommerceSalesTimelineV1,
   type CommerceSkuDemandTimelineV1,
@@ -41,6 +42,7 @@ import {
   type ArchiveStore,
 } from "../../archive.ts";
 import { requireIdentity } from "../command-guards.ts";
+import { findLiveOrderIds, type OrderListQuery } from "../order-list.ts";
 import {
   readChanges,
   readResourceEvents,
@@ -171,6 +173,29 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     store: ArchiveStore | undefined,
   ): ReturnType<ArchiveAuthority["readOrderRecord"]> {
     return this.archive.readOrderRecord(merchantId, orderId, store);
+  }
+
+  /**
+   * The live orders of one code, or the newest live orders, newest first. An
+   * archived order is not in the answer: nobody acts on it by its code.
+   */
+  async listOrders(
+    merchantId: string,
+    query: OrderListQuery,
+  ): Promise<CommerceOrderListV1> {
+    const merchant = requireIdentity(merchantId, "merchantId");
+    const found = findLiveOrderIds(this.database, merchant, query);
+    const records = await Promise.all(
+      found.orderIds.map((orderId) =>
+        this.archive.readOrderRecord(merchant, orderId, undefined),
+      ),
+    );
+    return {
+      schemaVersion: "commerce.order-list.v1",
+      merchantId: merchant,
+      truncated: found.truncated,
+      records: records.filter((record) => record !== undefined),
+    };
   }
 
   /** Moves finished orders and old events to the archive store. */

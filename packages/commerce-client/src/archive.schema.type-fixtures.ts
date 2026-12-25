@@ -9,6 +9,7 @@ import type {
   CommerceArchiveFileV1,
   CommerceArchiveLocationV1,
   CommerceArchiveRunV1,
+  CommerceOrderListV1,
   CommerceOrderRecordV1,
 } from "./archive.ts";
 export type CommerceArchiveFileV1Parity = Assert<
@@ -22,4 +23,7 @@ export type CommerceArchiveRunV1Parity = Assert<
 >;
 export type CommerceOrderRecordV1Parity = Assert<
   Equal<CommerceOrderRecordV1, apiArchive.CommerceOrderRecordV1>
+>;
+export type CommerceOrderListV1Parity = Assert<
+  Equal<CommerceOrderListV1, apiArchive.CommerceOrderListV1>
 >;

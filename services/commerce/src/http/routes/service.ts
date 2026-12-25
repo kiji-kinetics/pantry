@@ -97,6 +97,7 @@ import {
   readMerchantCatalogRoute,
   readMerchantRevisionRoute,
   readMigrationInventoryRoute,
+  listOrdersRoute,
   readOrderRecordRoute,
   readOrderTimesRoute,
   readSalesTimelineRoute,
@@ -379,6 +380,8 @@ export async function handleServiceRoute(
       return readResourceEventsRoute(ctx, url, route);
     case "read_changes":
       return readChangesRoute(ctx, url, route);
+    case "list_orders":
+      return listOrdersRoute(ctx, url, route);
     case "read_order_record":
       return readOrderRecordRoute(ctx, route);
     case "read_feed_consumer":

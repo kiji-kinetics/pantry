@@ -128,6 +128,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   record_checkout_payment_capture: "payments:record",
   observe_payment_dispute: "payments:record",
   resolve_checkout_payment: "payments:record",
+  list_orders: "orders:read",
   read_order_record: "orders:read",
   read_order_changes: "orders:read",
   read_product_sales: "orders:read",

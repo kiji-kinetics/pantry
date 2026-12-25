@@ -14,7 +14,6 @@
 // Only the model answers from a script. The artifact is
 // `output/plan-200/reads-commerce.json` and `reads-commerce-money.json`.
 import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   parseOrderPackingSlip,
@@ -50,6 +49,7 @@ import {
 } from "./pi-sdk-effect-support";
 import { type PlanJourney } from "./production-plan-support";
 import {
+  keepAnswers,
   openReadShop,
   ReadAgent,
   readOnPage,
@@ -243,7 +243,7 @@ it(
         .status,
     ).toBe(404);
 
-    await keep("reads-commerce", {
+    await keepAnswers("reads-commerce", {
       system: system.answer,
       low: low.answer,
       stocked: stocked.answer,
@@ -444,7 +444,7 @@ it(
       ).status,
     ).toBe(422);
 
-    await keep("reads-commerce-money", {
+    await keepAnswers("reads-commerce-money", {
       waiting: waiting.answer,
       done: done.answer,
       expired: expired.body,
@@ -625,13 +625,4 @@ function flourOf(view: unknown, name: string) {
 /** The number of a quantity in words, such as "8,000 g". */
 function amountOf(quantity: unknown): number {
   return Number.parseFloat(String(quantity).replaceAll(",", ""));
-}
-
-/** Keeps what the journey read, as the artifact of the run. */
-async function keep(name: string, answers: object): Promise<void> {
-  const written = await env.JOURNEY_ARTIFACTS.fetch(
-    `http://artifacts/plan-200/${name}.json`,
-    { method: "PUT", body: JSON.stringify(answers) },
-  );
-  expect(written.status).toBe(200);
 }

@@ -4,18 +4,16 @@
 // (Plan 87, 7 November 2026). The read still gives each order the lifecycle
 // state that the Orders page shows. An administrator who holds no order read
 // gets no order and no state.
-import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import {
-  newConversationId,
-  parseOrderQueueEntries,
-  type OrderQueueAction,
-  type OrderQueueEntry,
-} from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
+import {
+  handOverOrder,
+  placeCafeOrder,
+  publishCafeMenu,
+} from "./cafe-order-support";
 import {
   answers,
   ask,
@@ -23,7 +21,7 @@ import {
   pausedRequest,
   resumeChat,
 } from "./chat-permission-support";
-import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
+import { connectCommerceFixture } from "./commerce-support";
 import {
   createConversation,
   installMemoryFixture,
@@ -94,7 +92,7 @@ it(
     // One order is handed over and fulfilled; the other waits in the queue.
     const handed = await placeCafeOrder(MERCHANT_ID, ["item_cookie"]);
     const waiting = await placeCafeOrder(MERCHANT_ID);
-    await handOver(author, paths.organisation, handed);
+    await handOverOrder(author, paths.organisation, handed);
 
     // What the owner's Orders page shows.
     const page = await portalOrders(author, paths.organisation);
@@ -216,73 +214,6 @@ it(
     };
   },
 );
-
-/** Staff take every pickup of one order from the queue to the hand-over. */
-async function handOver(
-  owner: Member,
-  organisationPath: string,
-  orderId: string,
-): Promise<void> {
-  const queuePath = `${organisationPath}/commerce/order-queue`;
-  let entries: readonly OrderQueueEntry[] = [];
-  await expect
-    .poll(
-      async () => {
-        entries = (await queue(owner, queuePath)).filter(
-          (entry) => entry.orderId === orderId,
-        );
-        return entries.length;
-      },
-      { timeout: 30_000 },
-    )
-    .toBeGreaterThan(0);
-  for (const entry of entries) {
-    const actions: readonly OrderQueueAction[] =
-      entry.preparation === "not_needed" ? ["ready"] : ["start", "ready"];
-    for (const action of [...actions, "hand_over" as const]) {
-      const moved = await advance(
-        owner,
-        queuePath,
-        entry.fulfillmentId,
-        action,
-      );
-      expect(moved.status, `${action}: ${await moved.clone().text()}`).toBe(
-        200,
-      );
-    }
-  }
-}
-
-async function queue(
-  owner: Member,
-  queuePath: string,
-): Promise<readonly OrderQueueEntry[]> {
-  const response = await exports.default.fetch(
-    `https://localhost${queuePath}`,
-    {
-      headers: commerceHeaders(owner.session),
-    },
-  );
-  const body: unknown = await response.json();
-  const entries = parseOrderQueueEntries(isRecord(body) ? body.entries : null);
-  if (entries === null) throw new Error(`No queue: ${JSON.stringify(body)}`);
-  return entries;
-}
-
-function advance(
-  owner: Member,
-  queuePath: string,
-  fulfillmentId: string,
-  action: OrderQueueAction,
-): Promise<Response> {
-  const headers = commerceHeaders(owner.session);
-  headers.set("idempotency-key", crypto.randomUUID());
-  headers.set("x-pantry-configuration-version", "1");
-  return exports.default.fetch(
-    `https://localhost${queuePath}/${encodeURIComponent(fulfillmentId)}/advance`,
-    { method: "POST", headers, body: JSON.stringify({ action }) },
-  );
-}
 
 async function settledWork(
   person: Member,

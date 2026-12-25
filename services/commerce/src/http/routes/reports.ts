@@ -1,8 +1,10 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
+import { ORDER_LIST_LIMIT } from "../../commerce-authority/order-list.ts";
 import { parseProductSalesWindow } from "../../commerce-authority/product-sales.ts";
 import { parseSkuDemandTimelineQuery } from "../../commerce-authority/sku-demand-timeline.ts";
 import { parseSellOutQuery } from "../../plugins/food-service/index.ts";
 import { parseBankPayoutWindow } from "../../payments/bank-payouts.ts";
+import { normalizeCommercePickupCode } from "@kiji-kinetics/commerce-client";
 import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
 import { jsonResponse } from "../responses.ts";
@@ -374,4 +376,27 @@ export async function readOrderRecordRoute(
   return record === undefined
     ? jsonResponse(404, { message: "Order not found" })
     : jsonResponse(200, record);
+}
+
+/** The live orders of one code, or the newest live orders. */
+export async function listOrdersRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_orders">,
+): Promise<Response> {
+  const limit = Number(url.searchParams.get("limit") ?? "10");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > ORDER_LIST_LIMIT)
+    return jsonResponse(422, {
+      message: `limit must be an integer from 1 to ${String(ORDER_LIST_LIMIT)}`,
+    });
+  const asked = url.searchParams.get("code");
+  const code = asked === null ? null : normalizeCommercePickupCode(asked);
+  if (asked !== null && code === null)
+    return jsonResponse(422, {
+      message: "code must be the code of an order, such as F-062",
+    });
+  return jsonResponse(
+    200,
+    await ctx.authority.listOrders(route.merchantId, { code, limit }),
+  );
 }

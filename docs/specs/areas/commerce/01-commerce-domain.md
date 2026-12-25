@@ -205,7 +205,7 @@ kind. The action kinds are:
 
 The reads are in `areas/commerce/server/reads/` (FND-12). Each one uses the function and
 the checks of its page, and it writes nothing. A viewer may use each read, except the
-packing slip, which needs an operator.
+packing slip and the orders, which need an operator.
 
 - `supplier_payouts_read` gives the payouts whose outcome is open, or the payouts of one
   supplier or of a window of at most 32 days, with the reports of the bank service that
@@ -224,6 +224,18 @@ packing slip, which needs an operator.
 - `packing_slip_read` gives what goes into the box of one order. The slip of a gift has no
   price. The gift message and the noshi name are the words of a buyer, and the answer
   marks them as text from outside.
+- `orders_read` finds an order from what staff say: the code of the order (`E-857`, also
+  as `e857` or in full-width characters), its id, or nothing for the 10 newest orders. It
+  finds an order in each state, also one that was collected, shipped or cancelled. The
+  engine searches the live orders by the code (COM-02, engine spec section 13), so the
+  read makes one call. Each order has its id and revision, its state, the channel, the
+  time that the buyer placed it, the parts of its handover, its totals, its payments with
+  the money that a refund can still give back, and its lines. A line has its id and the
+  most that a refund of it gives back, with the tax that was added to it, as the refund
+  proposal counts it (COM-05). Two orders can share a code: the answer then holds both,
+  the newest first, and the agent asks the person which one it is. A code or an id that
+  no order has answers `missing`. The answer names no buyer. The Orders page shows the
+  read for the open order, for a code in its search field, and for no search.
 - The answers with a payout, an action or an order belong to the person who asked, so a
   shared channel does not show them without a decision.
 

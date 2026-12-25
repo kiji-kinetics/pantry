@@ -35,6 +35,20 @@ export function commercePickupCode(orderId: string): string {
   return `${letter}-${digits}`;
 }
 
+/**
+ * The code as `commercePickupCode` writes it, from what a person typed or
+ * said: `e-857`, `E857` and `Ｅ－８５７` are all `E-857`. Null when the text
+ * is no code.
+ */
+export function normalizeCommercePickupCode(text: string): string | null {
+  const match = /^\s*([a-z])[\s\p{Pd}ー]*(\d{3})\s*$/iu.exec(
+    text.normalize("NFKC"),
+  );
+  return match === null
+    ? null
+    : `${(match[1] as string).toUpperCase()}-${match[2] as string}`;
+}
+
 /** The ticket of a pickup's made-to-order lines. A pickup has one ticket. */
 export function commercePickupTicketId(
   orderId: string,

@@ -220,8 +220,10 @@ import {
 } from "./collections.ts";
 import {
   parseArchiveRun,
+  parseOrderList,
   parseOrderRecord,
   type CommerceArchiveRunV1,
+  type CommerceOrderListV1,
   type CommerceOrderRecordV1,
 } from "./archive.ts";
 import {
@@ -1395,6 +1397,23 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/orders/${encodeURIComponent(orderId)}`,
       parseOrderRecord,
+    );
+  }
+
+  /**
+   * The live orders that staff call by `code` (such as `F-062`), or the newest
+   * live orders when `code` is null: newest first, at most `limit` (1 to 20).
+   * Two orders can share a code, so a code can give more than one order.
+   */
+  async listOrders(
+    merchantId: string,
+    query: Readonly<{ code: string | null; limit: number }>,
+  ): Promise<CommerceClientResult<CommerceOrderListV1>> {
+    const params = new URLSearchParams({ limit: String(query.limit) });
+    if (query.code !== null) params.set("code", query.code);
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/orders?${params.toString()}`,
+      parseOrderList,
     );
   }
 

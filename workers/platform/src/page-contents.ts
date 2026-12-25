@@ -36,6 +36,10 @@ import { commerceActionRead } from "@kiji-kinetics/area-commerce/server/reads/co
 import { commerceSystemRead } from "@kiji-kinetics/area-commerce/server/reads/commerce-system";
 import { discountsRead } from "@kiji-kinetics/area-commerce/server/reads/discounts";
 import { inventoryRead } from "@kiji-kinetics/area-commerce/server/reads/inventory";
+import {
+  ordersPageInput,
+  ordersRead,
+} from "@kiji-kinetics/area-commerce/server/reads/orders";
 import { packingSlipRead } from "@kiji-kinetics/area-commerce/server/reads/packing-slip";
 import { stockDeliveriesRead } from "@kiji-kinetics/area-commerce/server/reads/stock-deliveries";
 import {
@@ -368,6 +372,7 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   },
   orders: {
     reads: [
+      shownBy(ordersRead, ordersPageInput),
       shownBy(
         packingSlipRead,
         ofRecord((orderId) => ({ orderId })),
