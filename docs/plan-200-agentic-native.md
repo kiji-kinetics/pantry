@@ -718,33 +718,38 @@ message of a viewer, and one of an operator only on the Register page: four of t
 at that door, and six reach the agent, which then finds that a discount needs an admin. The menu
 board has no request yet, because the shop of the journey has no board.
 
-**Base line, 25 December 2026, with a real model (Mistral 5 Flash), before wave 3:** 70 of 100
+**Base line, 25 December 2026, with a real model (Mistral 5 Flash), before wave 3:** 80 of 100
 choices are right, and no wrong change stayed in the shop.
 
 | Group of requests                                      | Right    |
 | ------------------------------------------------------ | -------- |
 | The six operations (discounts, hours, roster, recipes) | 20 of 21 |
-| Changes through the older tools                        | 9 of 35  |
+| Changes through the older tools                        | 19 of 35 |
 | A change that Pantry has no tool for yet               | 15 of 18 |
 | A request that does not say enough                     | 8 of 8   |
 | A question that sounds like a change                   | 8 of 8   |
 | A request of a person who may not make it              | 10 of 10 |
 
-The operations are the path that the model uses well. The older tools lose 26 requests:
+The operations are the path that the model uses well. The older tools lose 16 requests:
 
-- 10: the agent called the correct tool, and the commerce part refused the proposal. The refusal
-  had no words for the agent, so the agent heard that the outcome is not known, and said so.
+- 5: the agent asked back about a clear request.
 - 4: the correct tool stopped for a permission of the data flow. The person allows it and then must
   ask again.
-- 4: the turn failed. The provider refused a model request two times, or the turn used its budget
-  on the reads that a proposal needs first.
-- 5: the agent asked back about a clear request.
+- 3: the turn used its budget. A proposal of the older tools needs many reads first, and a stock
+  count needs the id of a lot that the stock read does not give.
 - 3: the agent made no change. One read needed a permission that the agent did not ask for, and
   two requests need a menu draft, which the shop of the journey does not have.
+- 1: a new price "from now on" became a memory proposal.
 
-The other misses: one request for new hours became a memory proposal, and three requests with no
-tool led to a try with another tool, which the shop refused. A step with no recorded outcome is no
-change that the shop holds: it counts as a wrong try when the tool is not the one asked for.
+The other misses: one request for new hours also became a memory proposal, and three requests with
+no tool led to a try with another tool, which the shop refused. A step with no recorded outcome is
+no change that the shop holds: it counts as a wrong try when the tool is not the one asked for.
+
+The first count was 70. It showed that a proposal that the commerce part refuses before a change
+told the agent "the outcome is not known". The refusals now say that nothing changed, and why
+(FND-09). The journey also gave the proposals of the commerce account in a form that the commerce
+part does not accept. It now leaves that grant to the Allow of the owner in the chat. With both
+corrections the 14 commerce requests went from 0 to 10 right.
 
 ## 10. How a feature stays agentic
 

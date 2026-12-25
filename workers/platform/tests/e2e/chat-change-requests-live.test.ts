@@ -69,8 +69,9 @@ live(
       codes: await orderCodes(fixture),
       giftOrderId: trade.giftOrderId,
     });
-    // The shop allows each tool of the requests, as a shop that uses them
+    // The shop allows the tools of the requests, as a shop that uses them
     // does. The operator has the same tools, so only the role holds a step.
+    // The agent asks for the proposals of the commerce account in the chat.
     await grantToRoles(owner, capabilitiesOf(requests), [
       "owner",
       "admin",

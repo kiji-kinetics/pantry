@@ -9,6 +9,7 @@ import {
   REGISTER_SURFACE,
   type PortalPage,
 } from "@kiji-kinetics/control-api";
+import { CAPABILITY_CATALOGUE } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   conversationCaseId,
   initialConversationCaseIdentity,
@@ -104,8 +105,18 @@ type Asked = ChangeRequest &
     from: PortalPage;
   }>;
 
-/** The capabilities of the tools that the requests name. */
+/**
+ * The capabilities of the tools that the requests name, when a role can hold
+ * them as they are. The proposals of the commerce account are not in the
+ * list: their grant names the account, and the Allow of the owner in the chat
+ * gives it, as in a shop that uses them for the first time.
+ */
 export function capabilitiesOf(requests: RequestsOfGroups): readonly string[] {
+  const platform = new Set<string>(
+    CAPABILITY_CATALOGUE.filter(({ target }) => target === "platform").map(
+      ({ capabilityId }) => capabilityId,
+    ),
+  );
   return [
     ...new Set(
       Object.values(requests)
@@ -113,7 +124,8 @@ export function capabilitiesOf(requests: RequestsOfGroups): readonly string[] {
         .flatMap(({ expected }) =>
           expected.kind === "change" ? expected.tools : [],
         )
-        .flatMap((tool) => toolPermission(tool) ?? []),
+        .flatMap((tool) => toolPermission(tool) ?? [])
+        .filter((capability) => platform.has(capability)),
     ),
   ];
 }
