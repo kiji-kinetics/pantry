@@ -75,15 +75,34 @@ export function toolNamesCalledIn(message: unknown): string[] {
 }
 
 export function calledToolName(call: unknown): string | null {
+  return calledTool(call)?.name ?? null;
+}
+
+/** One call of the model: the tool, and what the model gave it, as text. */
+export type CalledTool = Readonly<{ name: string; input: string }>;
+
+/** The tool of a call under its own name, also when it went through `use_tool`. */
+export function calledTool(call: unknown): CalledTool | null {
   if (
     !isRecord(call) ||
     !isRecord(call.function) ||
     typeof call.function.name !== "string"
   )
     return null;
-  if (call.function.name !== USE_TOOL) return call.function.name;
-  const given = toolAnswer(String(call.function.arguments));
-  return isRecord(given) && typeof given.name === "string" ? given.name : null;
+  const given = String(call.function.arguments);
+  if (call.function.name !== USE_TOOL)
+    return { name: call.function.name, input: given };
+  const wrapped = toolAnswer(given);
+  if (!isRecord(wrapped) || typeof wrapped.name !== "string") return null;
+  // Some models send the parameters as JSON text.
+  const { parameters } = wrapped;
+  return {
+    name: wrapped.name,
+    input:
+      typeof parameters === "string"
+        ? parameters
+        : JSON.stringify(parameters ?? {}),
+  };
 }
 
 function requestMessages(body: unknown): Record<string, unknown>[] {

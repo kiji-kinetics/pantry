@@ -18,7 +18,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import type { PortalPage } from "@kiji-kinetics/control-api";
-import { isRecord } from "@kiji-kinetics/std";
 
 import { commerceClient } from "./commerce-support";
 import {
@@ -33,7 +32,6 @@ import {
 } from "./page-questions/connections";
 import { askAboutPages, expectAgreement } from "./page-questions/live-pages";
 import { tradeQuestions } from "./page-questions/trade";
-import { readOnPage, rowsOf } from "./read-journey-support";
 import { openBackOffice } from "./read-shops/back-office";
 import { CHAT_TEXT, openMailbox } from "./read-shops/inbox";
 import {
@@ -42,7 +40,7 @@ import {
   LOGIN,
   openSlackWorkspace,
 } from "./read-shops/integrations";
-import { openTradeShop } from "./read-shops/trade";
+import { openTradeShop, orderCodes } from "./read-shops/trade";
 import {
   installSlackActorFixture,
   ORGANISATION_ID,
@@ -126,38 +124,6 @@ live(
 
 async function slackFixture(): Promise<MemoryFixture> {
   return chatFixture(ORGANISATION_ID, await commerceClient("e2e-slack-owner"));
-}
-
-/** The codes that the Order queue shows. */
-async function orderCodes({ author: owner }: MemoryFixture) {
-  const now = Date.now();
-  const read = await readOnPage(owner, "order_times.read", {
-    start: new Date(now - 3_600_000).toISOString(),
-    end: new Date(now + 60_000).toISOString(),
-  });
-  const orders = isRecord(read.body)
-    ? rowsOf(read.body.view, "orders").filter(isRecord)
-    : [];
-  const code = (title: string, quantity: number): string => {
-    const order = orders.find(
-      ({ lines }) =>
-        Array.isArray(lines) &&
-        lines.some(
-          (line: unknown) =>
-            isRecord(line) &&
-            line.title === title &&
-            line.quantity === quantity,
-        ),
-    );
-    if (typeof order?.code !== "string")
-      throw new Error(`No order of ${title}: ${JSON.stringify(read)}`);
-    return order.code;
-  };
-  return {
-    gift: code("Houjicha financier", 3),
-    four: code("Hotcake financier", 4),
-    counter: code("Matcha financier", 1),
-  };
 }
 
 /** The day of the shop in Tokyo at that time. */

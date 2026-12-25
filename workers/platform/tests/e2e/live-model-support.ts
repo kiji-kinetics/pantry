@@ -4,7 +4,11 @@ import { env } from "cloudflare:workers";
 import { bypass, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { calledToolName, offeredToolNames } from "./model-request-support";
+import {
+  calledTool,
+  offeredToolNames,
+  type CalledTool,
+} from "./model-request-support";
 
 export const OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -14,6 +18,8 @@ export type LiveModelCall = Readonly<{
   tools: readonly string[];
   /** The tools that the answer called. */
   called: readonly string[];
+  /** The same calls with what the model gave each one. */
+  inputs: readonly CalledTool[];
   /** The words of the answer. */
   text: string;
   tokens: Readonly<{ input: number; cached: number; output: number }>;
@@ -74,7 +80,7 @@ export async function askLiveModel(
 /** What a streamed answer says, calls and costs. */
 function readStream(
   stream: string,
-): Pick<LiveModelCall, "called" | "text" | "tokens" | "costUsd"> {
+): Pick<LiveModelCall, "called" | "inputs" | "text" | "tokens" | "costUsd"> {
   // A call arrives in parts: its name first, then its arguments.
   const calls: { function: { name: string; arguments: string } }[] = [];
   let text = "";
@@ -102,8 +108,10 @@ function readStream(
     }
   }
   const details = usage.prompt_tokens_details;
+  const inputs = calls.flatMap((call) => calledTool(call) ?? []);
   return {
-    called: calls.flatMap((call) => calledToolName(call) ?? []),
+    called: inputs.map(({ name }) => name),
+    inputs,
     text,
     tokens: {
       input: number(usage.prompt_tokens),

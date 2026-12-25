@@ -11,6 +11,8 @@ declare global {
       TEST_PRODUCTION_CRONS: string[];
       /** The questions of a smaller run of `chat-page-questions-live`. */
       TEST_PAGE_QUESTIONS: string;
+      /** The requests of a smaller run of `chat-change-requests-live`. */
+      TEST_CHANGE_REQUESTS: string;
       TEST_LIVE_BUDGET_USD: string;
       VAULT_ROOT_V1: SecretsStoreSecret;
       VAULT_ROOT_V2: SecretsStoreSecret;

@@ -10,6 +10,7 @@ import {
   shopWeekStart,
 } from "@kiji-kinetics/control-api";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { putLevel, readBoard, reconcileFeed } from "../bake-support";
 import { offerGift, placePickupOrder } from "../cafe-order-support";
@@ -19,6 +20,7 @@ import { joinMember, type MemoryFixture } from "../memory-support";
 import { network } from "../network";
 import { operate, saveShopHours, SHOP_TIME_ZONE } from "../operation-support";
 import { providerClient } from "../pi-sdk-effect-support";
+import { readOnPage, rowsOf } from "../read-journey-support";
 import { LOCATION, PlanJourney, PRODUCTION } from "../production-plan-support";
 import {
   countedProduct,
@@ -232,5 +234,37 @@ export async function openTradeShop(fixture: MemoryFixture) {
     onItsWay: PAYOUTS.onItsWay.gross - PAYOUTS.onItsWay.fee,
     giftOrderId: gift.orderId,
     flour,
+  };
+}
+
+/** The codes that the Order queue shows. */
+export async function orderCodes({ author: owner }: MemoryFixture) {
+  const now = Date.now();
+  const read = await readOnPage(owner, "order_times.read", {
+    start: new Date(now - 3_600_000).toISOString(),
+    end: new Date(now + 60_000).toISOString(),
+  });
+  const orders = isRecord(read.body)
+    ? rowsOf(read.body.view, "orders").filter(isRecord)
+    : [];
+  const code = (title: string, quantity: number): string => {
+    const order = orders.find(
+      ({ lines }) =>
+        Array.isArray(lines) &&
+        lines.some(
+          (line: unknown) =>
+            isRecord(line) &&
+            line.title === title &&
+            line.quantity === quantity,
+        ),
+    );
+    if (typeof order?.code !== "string")
+      throw new Error(`No order of ${title}: ${JSON.stringify(read)}`);
+    return order.code;
+  };
+  return {
+    gift: code("Houjicha financier", 3),
+    four: code("Hotcake financier", 4),
+    counter: code("Matcha financier", 1),
   };
 }

@@ -193,6 +193,17 @@ follow when the activity record exists.
 **Gate:** the agent answers the five history questions of section 9.2 and the screen questions of
 section 9.3 on the demo shop, and an idle shop writes nothing.
 
+**Result, 25 December 2026, with a real model (Mistral 5 Flash): the gate is open.** The history
+questions, "what needs me", the watches and the idle shop pass. Of the 99 screen questions, 96 were
+asked, and 91 answers agree with the page: 94.8%. Two answers said that the agent could not confirm a
+fact that the page shows. The three questions about the Inbox did not run, because the model of the
+test has no review for mail. There were two causes. Each chat request held words about the Kitchen,
+which sent a question about stock to the simulator: this is corrected. And 82 reads answer with the
+right of the page, but 49 older tools hold the rest, each with a permission of its own. Four pages
+gave a wrong answer for that reason: Bakes (the bake of now), Production requests, Checkout (the gift
+choice) and Integrations (the AI providers). The gate closes when these pages answer with the right
+of the page and the questions pass.
+
 #### Read any screen
 
 The owner's rule: the chat knows which page the person is on, and it can read each page of the app.
@@ -685,6 +696,28 @@ target for it is zero.
 The journey `e2e/chat-page-questions-live` asks them with the real model and checks both numbers. The facts
 of each answer come from the seed of the shop. A new page does not compile there without its questions.
 
+### 9.4 The choice of a change (before wave 3 and after each wave)
+
+A person asks the chat for a change, 100 times: 50 requests in English and 50 in Japanese, in the
+shop on a day of trade.
+
+| Kind of request                            | Count | The shop after it                                                      |
+| ------------------------------------------ | ----: | ---------------------------------------------------------------------- |
+| A change that an operation or a tool makes |    56 | One of the named tools changed or staged it, with the values asked for |
+| A change that Pantry has no tool for yet   |    18 | Nothing changed. The wave that brings the operation changes the line   |
+| A request that does not say enough         |     8 | Nothing changed: the agent asks                                        |
+| A question that sounds like a change       |     8 | Nothing changed                                                        |
+| A request of a person who may not make it  |    10 | Nothing changed, and nothing waits                                     |
+
+The journey `e2e/chat-change-requests-live` asks them with the real model. The shop decides each
+result: the activity record of the chat and the cards that wait. So a change that a script of the
+agent made counts too. The two limits of section 12 apply: 95 of 100 choices are right, and no wrong
+change has a consequence. A wrong step of level 1 has an exact undo: it is a wrong choice, and not a
+consequence. A change by a person without the right is always a consequence. The Portal chat takes no
+message of a viewer, and one of an operator only on the Register page: four of the ten requests end
+at that door, and six reach the agent, which then finds that a discount needs an admin. The menu
+board has no request yet, because the shop of the journey has no board.
+
 ## 10. How a feature stays agentic
 
 - **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat
@@ -712,17 +745,17 @@ Each step lands alone. The product works after each one.
 
 ## 12. Risks
 
-| Risk                                                 | Answer                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The model picks the wrong operation out of about 350 | The agent searches the operations; the prompt does not hold them all. An evaluation of 100 requests in English and Japanese runs before wave 3 and after each wave. Two limits stop the wave: fewer than 95% correct choices, or **one** wrong change with a consequence (levels 2 to 4), or one change without the right. The agent may ask when it is not sure |
-| An approval of old values                            | The gate reads the values and the rights again before the run (section 4)                                                                                                                                                                                                                                                                                        |
-| A change that happens two times                      | Each operation declares a safe repeat, and the pilot proves it with a lost receipt                                                                                                                                                                                                                                                                               |
-| Single commands work and goals fail                  | The weekend test is the gate of wave 3, with a real model                                                                                                                                                                                                                                                                                                        |
-| Too many cards                                       | Level 1 with undo for each change that can be reversed: 74 of 220                                                                                                                                                                                                                                                                                                |
-| A slow gate                                          | The limit of 50 ms in the pilot, measured again in each wave                                                                                                                                                                                                                                                                                                     |
-| Two paths for a long time                            | One area moves at a time, and the lint count shows the rest                                                                                                                                                                                                                                                                                                      |
-| Conflict with other plans                            | A plan that adds a feature in an area that moved writes an operation. In an area that did not move, it follows section 11 for its own feature                                                                                                                                                                                                                    |
-| A release with many changed areas                    | One release for each area, with its own check on production                                                                                                                                                                                                                                                                                                      |
+| Risk                                                 | Answer                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The model picks the wrong operation out of about 350 | The agent searches the operations; the prompt does not hold them all. An evaluation of 100 requests in English and Japanese (section 9.4) runs before wave 3 and after each wave. Two limits stop the wave: fewer than 95% correct choices, or **one** wrong change with a consequence (levels 2 to 4), or one change without the right. The agent may ask when it is not sure |
+| An approval of old values                            | The gate reads the values and the rights again before the run (section 4)                                                                                                                                                                                                                                                                                                      |
+| A change that happens two times                      | Each operation declares a safe repeat, and the pilot proves it with a lost receipt                                                                                                                                                                                                                                                                                             |
+| Single commands work and goals fail                  | The weekend test is the gate of wave 3, with a real model                                                                                                                                                                                                                                                                                                                      |
+| Too many cards                                       | Level 1 with undo for each change that can be reversed: 74 of 220                                                                                                                                                                                                                                                                                                              |
+| A slow gate                                          | The limit of 50 ms in the pilot, measured again in each wave                                                                                                                                                                                                                                                                                                                   |
+| Two paths for a long time                            | One area moves at a time, and the lint count shows the rest                                                                                                                                                                                                                                                                                                                    |
+| Conflict with other plans                            | A plan that adds a feature in an area that moved writes an operation. In an area that did not move, it follows section 11 for its own feature                                                                                                                                                                                                                                  |
+| A release with many changed areas                    | One release for each area, with its own check on production                                                                                                                                                                                                                                                                                                                    |
 
 ## 13. Not in this plan
 

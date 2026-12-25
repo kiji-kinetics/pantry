@@ -265,6 +265,7 @@ async function cloudflareOptions() {
         TEST_REGIONAL_MIGRATIONS: regionalMigrations,
         TEST_PRODUCTION_CRONS: productionCrons(),
         TEST_PAGE_QUESTIONS: process.env.PANTRY_PAGE_QUESTIONS ?? "",
+        TEST_CHANGE_REQUESTS: process.env.PANTRY_CHANGE_REQUESTS ?? "",
         TEST_LIVE_BUDGET_USD: process.env.PANTRY_LIVE_BUDGET_USD ?? "1",
         PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({
           kind: "affinity",

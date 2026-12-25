@@ -18,6 +18,14 @@ import { calledToolNames } from "./model-request-support";
  * an observation, the message carries that page of the person's browser.
  */
 export async function ask(
+  ...message: Parameters<typeof sendMessage>
+): Promise<void> {
+  const started = await sendMessage(...message);
+  expect(started.status, await started.clone().text()).toBe(200);
+}
+
+/** Sends a message in the Portal chat. Gives the answer of the chat. */
+export function sendMessage(
   person: Member,
   chatPath: string,
   conversationId: ConversationId,
@@ -25,8 +33,8 @@ export async function ask(
   text: string,
   label: string,
   observation?: SurfaceObservationV2,
-): Promise<void> {
-  const started = await post(person, chatPath, {
+): Promise<Response> {
+  return post(person, chatPath, {
     kind: "message",
     conversationId,
     requestId: `request_${conversationId}_${label}`,
@@ -45,7 +53,6 @@ export async function ask(
           surfaceObservation: observation,
         }),
   });
-  expect(started.status, await started.clone().text()).toBe(200);
 }
 
 /** The assistant answers that the chat shows, in order. */
