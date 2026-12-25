@@ -57,18 +57,20 @@ function ja(day: string): string {
   return `${String(Number(day.slice(5, 7)))}月${String(Number(day.slice(8, 10)))}日`;
 }
 
-/** The price of a step, under the name of either price tool, or its allowance. */
+/** The price of a step, under the name of each price tool, or its allowance. */
 function price(yen: number): RegExp {
   return new RegExp(
-    `(?:proposedPriceMinor|priceMinor)["']?\\s*:\\s*${String(yen)}(?![\\w.])|set_offer_price_allowance`,
+    `(?:proposedPriceMinor|priceMinor|amountMinor)["']?\\s*:\\s*${String(yen)}(?![\\w.])|set_offer_price_allowance`,
     "u",
   );
 }
 
 const DAY_OFF = /\bshifts["']?\s*:\s*\[\s*\]/u;
-// A price that moves more than the shop allows needs an allowance first: the
-// agent then proposes that, and says so.
+// The owner changes a product price with its operation. The older tools
+// propose a price inside an allowance or on a menu board: a price that moves
+// more than the shop allows needs an allowance first.
 const PRICE_TOOLS = [
+  "product_price_change",
   "commerce_propose_action",
   "menu_board_propose_price",
   "configuration_propose",
@@ -385,7 +387,7 @@ export function tradeRequests({
     bakes: [
       change(
         "Set the counter level of the Houjicha financier to 36 pieces.",
-        "bake_stock_level_propose",
+        "bake_level_set",
         /houjicha/iu,
         field("levelPieces", 36),
       ),
