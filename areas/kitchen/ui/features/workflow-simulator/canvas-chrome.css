@@ -4,7 +4,7 @@
 .workflow-simulator:has(> .workflow-canvas-menu) {
   --workflow-canvas-menu: 168px;
   --workflow-canvas-start: calc(var(--workflow-canvas-menu) + 8px);
-  --workflow-header-clearance: calc(var(--workflow-canvas-start) + 236px);
+  --workflow-header-clearance: calc(var(--workflow-canvas-start) + 284px);
 }
 .workflow-simulator > :is(.workflow-canvas-menu, .workflow-canvas-console) {
   position: absolute;

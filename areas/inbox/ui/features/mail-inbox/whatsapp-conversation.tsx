@@ -287,6 +287,13 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
     (humanOwned ||
       conversation.state === "no_reply_yet" ||
       conversation.state === "handoff_requested");
+  // An answered chat has nothing to write or decide, so it has no box.
+  const hasReplyBox =
+    showComposer ||
+    preview?.kind === "current" ||
+    preview?.kind === "send_indeterminate" ||
+    !windowOpen ||
+    problem !== null;
 
   return (
     <section className="mail-case" aria-label={words.conversation}>
@@ -435,7 +442,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
               <p className="mail-inbox-note">{text.retention}</p>
             )}
           </div>
-          {closed || view === null ? null : (
+          {closed || view === null || !hasReplyBox ? null : (
             <div className="mail-composer">
               {preview?.kind === "current" ? (
                 <section

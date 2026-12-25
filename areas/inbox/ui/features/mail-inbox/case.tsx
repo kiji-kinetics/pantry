@@ -74,6 +74,8 @@ type Props = Readonly<{
   mailboxAddresses: readonly string[];
   /** The Inbox already knows that a draft waits in this thread. */
   draftExpected: boolean;
+  /** It opened by itself, after the person decided the draft before it. */
+  openedByDecision: boolean;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
   orderHref: (orderId: string) => string;
@@ -162,6 +164,7 @@ export function MailCase(props: Props): React.ReactNode {
             messages={thread.messages}
             mailboxAddresses={props.mailboxAddresses}
             draftExpected={props.draftExpected}
+            openedByDecision={props.openedByDecision}
             canManage={props.canManage}
             supplierHref={props.supplierHref}
             orderHref={props.orderHref}

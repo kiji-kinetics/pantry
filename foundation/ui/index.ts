@@ -63,6 +63,7 @@ export { SearchField } from "./search-field";
 export { Popover } from "./popover";
 export { Select } from "./select";
 export { SelectField } from "./select-field";
+export { DotCloud } from "./dot-cloud";
 export { GrainField } from "./grain-field";
 export { type GrainFieldName } from "./grain-field-data";
 export { GrainFieldSelect } from "./grain-field-select";
@@ -110,7 +111,7 @@ export {
 } from "./time-lanes-frame";
 export { useLatestRead } from "./use-latest-read";
 export { useMutation, type Mutation } from "./use-mutation";
-export { useNow } from "./use-now";
+export { useDayStart, useNow } from "./use-now";
 export {
   DecisionButtons,
   type DecisionButton,

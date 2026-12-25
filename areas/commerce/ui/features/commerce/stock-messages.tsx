@@ -48,8 +48,31 @@ export const STOCK_MESSAGES = defineMessages({
     category: (category: Category): string => spaced(category),
     status: STATUS_EN,
     /** The status of a lot as the stock read writes it: "available". */
-    lotStatus: (status: string): string => status,
-    movementReason: (reason: string): string => spaced(reason),
+    lotCode: (code: string): string => `Lot ${code}`,
+    lotStatus: (status: string): string =>
+      labelOf(
+        {
+          available: "Ready to use",
+          depleted: "Used up",
+          quarantined: "On hold",
+          expired: "Expired",
+        },
+        status,
+      ),
+    movementReason: (reason: string): string =>
+      labelOf(
+        {
+          stock_count: "Stock count",
+          correction: "Correction",
+          receipt: "Delivery",
+          production: "Production",
+          waste: "Waste",
+          damage: "Damage",
+          sale: "Sale",
+          preparation: "Preparation",
+        },
+        reason,
+      ),
     reservationState: (state: ReservationState): string => spaced(state),
     archived: "Archived",
     productLinkMissing: "Product link missing",
@@ -196,29 +219,30 @@ export const STOCK_MESSAGES = defineMessages({
       refreshingStock: "Refreshing stock…",
     },
     receipt: {
-      notRecorded:
-        "The delivery could not be recorded. Retry with the same receipt reference.",
-      resultUnavailable:
-        "The receipt result is unavailable. Retry with the same receipt reference.",
-      rejected: "The delivery could not be recorded.",
+      notRecorded: "The delivery could not be recorded.",
+      /** No answer came, or an answer that says nothing about the delivery. */
+      unknownOutcome:
+        "No answer came, so the delivery is not confirmed. Press Record delivery again. Pantry records it one time only.",
+      lotCodeUsed:
+        "Another delivery already has this lot code. Leave the field empty, or add a letter to the code.",
       recorded: "Delivery recorded. Stock has been updated.",
       quantityReceived: "Quantity received",
-      receiptReference: "Receipt reference *",
-      receiptLine: "Receipt line *",
+      slipNumber: "Delivery slip number (optional)",
       footnote:
-        "* Required. Record only the quantity delivered. The receipt reference and line protect against duplicate deliveries.",
+        "* Required. Check the amount: record only what arrived. With a slip number, Pantry refuses the same delivery a second time.",
       recordDelivery: "Record delivery",
-      lotCode: "Lot code *",
+      /** Without a code, the lot takes the number that the field shows. */
+      lotCode: "Lot code (optional)",
       expiry: (required: boolean) =>
-        `Expiry date and time${required ? " *" : " (optional)"}`,
+        `Expiry date${required ? " *" : " (optional)"}`,
       enterExpiry: "Enter the lot expiry.",
-      completeFields: "Complete the required receipt fields.",
       purchasesUnavailable:
         "Purchase requests could not be loaded. This delivery will be recorded without a purchase link.",
       purchaseRequest: "Purchase request",
-      unlinked: "Unlinked delivery",
-      purchase: (supplier: string, received: string, required: string) =>
-        `${supplier} · ${received} received / ${required} requested`,
+      unlinked: "No purchase request",
+      /** A supplier, and the amount that has not arrived yet. */
+      purchase: (supplier: string, left: string) =>
+        `${supplier} · ${left} to come`,
       refreshPurchases:
         "Refresh purchase requests before receiving this delivery.",
     },
@@ -235,12 +259,15 @@ export const STOCK_MESSAGES = defineMessages({
       updated: "Stock updated.",
       lot: "Lot *",
       change: "Change *",
-      observedQuantity: "Observed physical quantity",
+      observedQuantity: "Amount you counted",
       quantityToChange: "Quantity to change",
       reason: "Reason *",
       explanation: "Explanation *",
+      countNote: "Note (optional)",
+      /** What the record says of a count with no note. */
+      countExplanation: "Stock count",
       footnote:
-        "* Required. Stock is rechecked before saving. Counts below reservations require resolving the shortage first.",
+        "* Required. A count below the reserved amount is refused: resolve that shortage first.",
       checkUpdate: "Check stock update",
       recordCount: "Record count",
       saveAdjustment: "Save adjustment",
@@ -383,6 +410,7 @@ export const STOCK_MESSAGES = defineMessages({
       healthy: "在庫あり",
       unconfigured: "在庫あり",
     },
+    lotCode: (code) => `ロット ${code}`,
     lotStatus: (status) =>
       labelOf(
         {
@@ -542,28 +570,25 @@ export const STOCK_MESSAGES = defineMessages({
       refreshingStock: "在庫を更新中…",
     },
     receipt: {
-      notRecorded:
-        "入荷を記録できませんでした。同じ受領番号でもう一度お試しください。",
-      resultUnavailable:
-        "入荷の結果を確認できません。同じ受領番号でもう一度お試しください。",
-      rejected: "入荷を記録できませんでした。",
+      notRecorded: "入荷を記録できませんでした。",
+      unknownOutcome:
+        "応答がないため、入荷の記録を確認できません。もう一度「入荷を記録」を押してください。二重に記録されることはありません。",
+      lotCodeUsed:
+        "このロット番号は別の入荷で使われています。空欄にするか、番号に文字を加えてください。",
       recorded: "入荷を記録し、在庫を更新しました。",
       quantityReceived: "入荷数",
-      receiptReference: "受領番号 *",
-      receiptLine: "受領明細の行 *",
+      slipNumber: "納品書の番号（任意）",
       footnote:
-        "* 必須。届いた数量だけを記録してください。受領番号と明細の行で、同じ入荷の二重記録を防ぎます。",
+        "* 必須。数量を確かめ、届いた分だけを記録してください。納品書の番号を入力すると、同じ入荷の二重記録を防げます。",
       recordDelivery: "入荷を記録",
-      lotCode: "ロット番号 *",
-      expiry: (required) => `期限の日時${required ? " *" : "（任意）"}`,
+      lotCode: "ロット番号（任意）",
+      expiry: (required) => `期限${required ? " *" : "（任意）"}`,
       enterExpiry: "ロットの期限を入力してください。",
-      completeFields: "入荷の必須項目を入力してください。",
       purchasesUnavailable:
         "発注依頼を読み込めませんでした。この入荷は発注依頼にリンクせずに記録します。",
       purchaseRequest: "発注依頼",
-      unlinked: "リンクなしの入荷",
-      purchase: (supplier, received, required) =>
-        `${supplier} · 入荷 ${received} / 依頼 ${required}`,
+      unlinked: "発注依頼なし",
+      purchase: (supplier, left) => `${supplier} · 未入荷 ${left}`,
       refreshPurchases: "この入荷を記録する前に、発注依頼を更新してください。",
     },
     reconciliation: {
@@ -583,8 +608,10 @@ export const STOCK_MESSAGES = defineMessages({
       quantityToChange: "増減する数量",
       reason: "理由 *",
       explanation: "説明 *",
+      countNote: "メモ（任意）",
+      countExplanation: "棚卸し",
       footnote:
-        "* 必須。保存の前に在庫をもう一度確認します。取り置き数を下回る数を記録するには、先に不足を解消してください。",
+        "* 必須。取り置きの数を下回る数は記録できません。先に不足を解消してください。",
       checkUpdate: "在庫の更新を確認",
       recordCount: "数を記録",
       saveAdjustment: "調整を保存",

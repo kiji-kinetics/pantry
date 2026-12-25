@@ -7,9 +7,8 @@ import {
   type MenuScreenSummary,
 } from "@kiji-kinetics/cafe-control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Select } from "@kiji-kinetics/ui/select";
-import { Button, EmptyState } from "@kiji-kinetics/ui/index";
+import { Button, CenterDialog, EmptyState } from "@kiji-kinetics/ui/index";
 import { MonitorPlay, Plus } from "lucide-react";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
@@ -268,13 +267,12 @@ function PairDialog(props: Readonly<{
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
-  const dialog = React.useRef<HTMLDialogElement>(null);
+  const formId = React.useId();
   const [code, setCode] = React.useState("");
   const [name, setName] = React.useState(messages.defaultName);
   const [boardId, setBoardId] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => syncDialog(dialog, props.open), [props.open]);
   React.useEffect(() => {
     if (props.open) {
       setCode("");
@@ -298,14 +296,24 @@ function PairDialog(props: Readonly<{
     }
     setError(messages.pairFailure[pairFailure(isRecord(raw) ? raw.error : undefined)]);
   };
-  return <dialog
-    ref={dialog}
+  return <CenterDialog
+    open={props.open}
+    title={messages.addScreen}
+    close={props.onClose}
     className="menu-screens-dialog"
-    aria-labelledby="menu-screens-pair-title"
-    onCancel={cancelDialog.bind(null, props.onClose)}
+    footer={<>
+      <Button variant="secondary" onClick={props.onClose}>{common.cancel}</Button>
+      <Button
+        type="submit"
+        form={formId}
+        variant="primary"
+        disabled={busy || !isMenuScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
+      >
+        {busy ? messages.pairing : messages.pair}
+      </Button>
+    </>}
   >
-    <DialogHeading id="menu-screens-pair-title" title={messages.addScreen} close={props.onClose} />
-    <form onSubmit={(event) => void submit(event)}>
+    <form id={formId} className="side-drawer-body" onSubmit={(event) => void submit(event)}>
       <p>{messages.openAddress(`${window.location.origin}/tv`)}</p>
       <label>
         <span>{messages.code}</span>
@@ -332,18 +340,8 @@ function PairDialog(props: Readonly<{
         </Select.Root>
       </label>
       {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
-      <div className="menu-screens-dialog-actions">
-        <Button variant="secondary" onClick={props.onClose}>{common.cancel}</Button>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy || !isMenuScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
-        >
-          {busy ? messages.pairing : messages.pair}
-        </Button>
-      </div>
     </form>
-  </dialog>;
+  </CenterDialog>;
 }
 
 function pairFailure(code: unknown): keyof Messages["pairFailure"] {

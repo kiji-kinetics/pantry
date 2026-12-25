@@ -40,7 +40,8 @@ import {
   type MailProcessingState,
 } from "./processing-state";
 import { MailProcessingMenu } from "./processing-menu";
-import { formatMailCheckTime, MailStatusMenu } from "./status-menu";
+import { MailStatusMenu } from "./status-menu";
+import { formatClockTime } from "@kiji-kinetics/ui/formatting";
 import { MailboxTurnOnSheet } from "./turn-on-sheet";
 import type { MailOrganizationView } from "@kiji-kinetics/control-api";
 import {
@@ -57,7 +58,12 @@ import { InboxAgentSheet } from "./agent-sheet";
 import { WhatsAppConversation } from "./whatsapp-conversation";
 import { PermissionRequiredPrompt } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { Select } from "@kiji-kinetics/ui/select";
-import { Button, ButtonLink, EmptyState } from "@kiji-kinetics/ui/index";
+import {
+  Button,
+  ButtonLink,
+  DotCloud,
+  EmptyState,
+} from "@kiji-kinetics/ui/index";
 import {
   formatWaited,
   handledMailDrafts,
@@ -164,6 +170,8 @@ type InboxState = Readonly<{
   mailCheckAt: number | null;
   /** The drafts that the person decided here, until the queue shows it. */
   decided: ReadonlySet<string>;
+  /** The conversation that opened by itself after the last decision. */
+  openedByDecision: string | null;
   /** The sender of each draft that the page named, by proposal. */
   names: ReadonlyMap<string, string>;
   /** Mail of mailboxes with no agent, with no reply yet. */
@@ -242,6 +250,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     turnOn: false,
     mailCheckAt: null,
     decided: new Set(),
+    openedByDecision: null,
     names: new Map(),
     unanswered: [],
     emailFailed: false,
@@ -946,7 +955,11 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     next ??= waiting.find((item) => !decided.has(item.draft.proposalId));
     this.setState({ decided });
     if (next === undefined) this.closeThread();
-    else void this.openThread(next.draft.gmailThreadId);
+    else {
+      const threadId = next.draft.gmailThreadId;
+      this.setState({ openedByDecision: threadId });
+      void this.openThread(threadId);
+    }
   };
 
   /** The drafts of the open mailbox that wait for a decision, as rows. */
@@ -1592,6 +1605,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
             <MailConsoleDock shared={caseOpen && !jevOpen} />
             {drawerOpen ? null : (
               <div className="mail-column-empty">
+                <DotCloud placement="panel" strength={0.5} />
                 <Mails size={28} aria-hidden="true" />
                 <p>
                   {this.state.whatsapp.kind === "read"
@@ -1796,7 +1810,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
                 this.state.mailCheckAt === null
                   ? undefined
                   : this.words.readsNewMailAt(
-                      formatMailCheckTime(this.state.mailCheckAt),
+                      formatClockTime(this.state.mailCheckAt),
                     )
               }
             >
@@ -1887,7 +1901,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
               value={this.state.searchInput}
               maxLength={256}
               onChange={this.changeSearch}
-              placeholder={this.text.searchMail}
+              placeholder={this.text.search}
               disabled={accountId === null || this.state.filter.kind !== "all"}
             />
           </form>
@@ -2293,6 +2307,7 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
           this.state.agent,
         )}
         draftExpected={mailThreadHasDraft(drafts, thread.threadId)}
+        openedByDecision={this.state.openedByDecision === thread.threadId}
         canManage={this.props.canManage}
         supplierHref={this.props.supplierHref}
         orderHref={this.props.orderHref}

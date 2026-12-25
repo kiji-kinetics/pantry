@@ -14,7 +14,7 @@ import "./claim-trace.css";
  */
 const SOURCE_TEXT = defineMessages({
   en: {
-    citesNone: "The draft cites no records.",
+    citesNone: "This draft uses none of your records.",
     sources: "Sources",
     kind: {
       order: "Order",

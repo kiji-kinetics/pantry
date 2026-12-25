@@ -37,7 +37,6 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -57,7 +56,7 @@
 }
 
 .payout-row + .payout-row {
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--border);
 }
 
 .payout-row-detail a {
@@ -70,9 +69,8 @@
 .payout-exceptions {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--pantry-warning-text);
-  border-radius: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
   background: var(--pantry-warning-surface);
 }
 
@@ -104,7 +102,8 @@
   display: grid;
   gap: 4px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid
+    color-mix(in srgb, var(--pantry-warning-text) 24%, transparent);
 }
 
 .payout-row-identity {
@@ -153,11 +152,12 @@
   padding: 2px 10px;
   font-size: 12px;
   font-weight: 500;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .payout-badge-settled {
+  border-color: transparent;
   color: var(--pantry-success-text);
   background: var(--pantry-success-surface);
 }
@@ -168,6 +168,7 @@
 }
 
 .payout-badge-attention {
+  border-color: transparent;
   color: var(--pantry-warning-text);
   background: var(--pantry-warning-surface);
 }

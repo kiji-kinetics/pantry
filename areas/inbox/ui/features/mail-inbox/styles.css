@@ -818,6 +818,8 @@
 }
 /* The column with no email open. */
 .mail-column-empty {
+  position: relative;
+  isolation: isolate;
   display: grid;
   flex: 1;
   place-content: center;

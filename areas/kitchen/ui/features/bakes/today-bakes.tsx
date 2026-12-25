@@ -1,4 +1,7 @@
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import {
+  usePagePhotos,
+  type ProductPhotoIndex,
+} from "@kiji-kinetics/ui/product-photos";
 import React from "react";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
@@ -24,6 +27,7 @@ import {
   GlanceTile,
   Ring,
   StateDots,
+  StatePhotos,
   type StateTone,
 } from "@kiji-kinetics/ui/charts";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
@@ -90,10 +94,9 @@ const MESSAGES = defineMessages({
       noLevel: "No bake level yet",
       /** The pieces baked today, and the products in the oven now. */
       note: (pieces: number, baking: number) =>
-        [
-          ...(baking > 0 ? [`${baking} baking`] : []),
-          `${pieces} baked today`,
-        ].join(" · "),
+        [...(baking > 0 ? [`${baking} baking`] : []), `${pieces} baked`].join(
+          " · ",
+        ),
     },
     state: {
       notCounted: "Not counted",
@@ -147,7 +150,7 @@ const MESSAGES = defineMessages({
       note: (pieces, baking) =>
         [
           ...(baking > 0 ? [`焼成中 ${baking}`] : []),
-          `今日の焼成 ${pieces}個`,
+          `焼成済み ${pieces}個`,
         ].join("・"),
     },
     state: {
@@ -235,13 +238,21 @@ export function TodayBakes(
   props: Readonly<{ bakesHref: string }>,
 ): React.ReactNode {
   const { loaded, approval } = useTodayBoard();
+  const photos = usePagePhotos();
   const text = useMessages(MESSAGES);
   const language = useLanguage();
   return (
     <WorkRows
       kind={text.kind}
       name={text.name}
-      content={bakeContent(loaded, props.bakesHref, approval, text, language)}
+      content={bakeContent(
+        loaded,
+        props.bakesHref,
+        approval,
+        photos,
+        text,
+        language,
+      )}
     />
   );
 }
@@ -305,13 +316,14 @@ function counterState(
 const MARK_ORDER: readonly StateTone[] = ["bad", "warn", "busy", "muted", "ok"];
 
 /**
- * The Counter tile of the strip: how many products wait for a bake, and one
- * dot for each product with a level.
+ * The Counter tile of the strip: how many products wait for a bake, and their
+ * photos. With no product to bake it is one dot for each product with a level.
  */
 export function TodayCounterTile(
   props: Readonly<{ bakesHref: string }>,
 ): React.ReactNode {
   const { loaded } = useTodayBoard();
+  const photos = usePagePhotos();
   const text = useMessages(MESSAGES);
   if (loaded.kind !== "ready")
     return (
@@ -326,29 +338,40 @@ export function TodayCounterTile(
     );
   const board = loaded.value;
   const active = activeProposals(board);
-  const marks = board.levels
-    .map(
-      (level) =>
-        counterState(level, active.get(level.inventoryItemId), text.state).mark,
-    )
+  const products = board.levels
+    .map((level) => ({
+      id: level.inventoryItemId,
+      title: level.productName,
+      imageUrl: photos.byInventoryItem.get(level.inventoryItemId),
+      tone: counterState(level, active.get(level.inventoryItemId), text.state)
+        .mark,
+    }))
     .sort(
-      (left, right) => MARK_ORDER.indexOf(left) - MARK_ORDER.indexOf(right),
+      (left, right) =>
+        MARK_ORDER.indexOf(left.tone) - MARK_ORDER.indexOf(right.tone),
     );
-  const toBake = marks.filter((mark) => mark === "warn" || mark === "bad");
-  const baking = marks.filter((mark) => mark === "busy").length;
+  const toBake = products.filter(
+    ({ tone }) => tone === "warn" || tone === "bad",
+  );
+  const baking = products.filter(({ tone }) => tone === "busy").length;
   return (
     <GlanceTile
       title={text.title}
       to={props.bakesHref}
-      value={marks.length === 0 ? null : String(toBake.length)}
+      value={products.length === 0 ? null : String(toBake.length)}
       unit={text.tile.unit}
       note={
-        marks.length === 0
+        products.length === 0
           ? text.tile.noLevel
           : text.tile.note(bakedToday(board), baking)
       }
+      oldSince={loaded.oldSince}
     >
-      <StateDots marks={marks} empty={8} />
+      {toBake.length > 0 ? (
+        <StatePhotos photos={toBake} />
+      ) : (
+        <StateDots marks={products.map(({ tone }) => tone)} empty={8} />
+      )}
     </GlanceTile>
   );
 }
@@ -422,6 +445,7 @@ export function TodayCounter(
           ) : null}
         </>
       }
+      oldSince={loaded.oldSince}
       wide
     >
       <ul className="today-counter">
@@ -462,6 +486,7 @@ function bakeContent(
   loaded: TodayBoard["loaded"],
   bakesHref: string,
   approval: Approval,
+  photos: ProductPhotoIndex,
   text: Text,
   language: Language,
 ): WorkListContent {
@@ -469,15 +494,16 @@ function bakeContent(
   if (loaded.kind === "failed") return { kind: "unavailable" };
   return {
     kind: "ready",
-    rows: bakeRows(loaded.value, bakesHref, approval, text, language),
+    rows: bakeRows(loaded.value, bakesHref, approval, photos, text, language),
   };
 }
 
-/** One row for each level, in the order of the levels. */
+/** One row for each level, in the order of the levels, with its photo. */
 function bakeRows(
   board: BakeBoard,
   bakesHref: string,
   approval: Approval,
+  photos: ProductPhotoIndex,
   text: Text,
   language: Language,
 ): readonly WorkListRow[] {
@@ -490,9 +516,17 @@ function bakeRows(
         ? levelRow(level, bakesHref, text)
         : proposalRow(proposal, board, bakesHref, approval, text, language);
     const deadline = deadlineToday(level, now);
-    return deadline === null
-      ? row
-      : { ...row, note: text.withDeadline(row.note, deadline) };
+    return {
+      ...row,
+      note:
+        deadline === null ? row.note : text.withDeadline(row.note, deadline),
+      picture: (
+        <ProductThumb
+          title={level.productName}
+          imageUrl={photos.byInventoryItem.get(level.inventoryItemId)}
+        />
+      ),
+    };
   });
 }
 

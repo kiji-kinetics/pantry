@@ -384,6 +384,17 @@ the Integrations area does this for "Remove this Slack workspace…").
 />
 ```
 
+### Dot clouds
+
+`DotCloud` (`dot-cloud.tsx` + `dot-cloud.css`) draws the dot texture of the
+theme (`--pantry-texture`) behind the content of its positioned parent. The
+parent sets `position` and `isolation: isolate`. The dots stay on their grid,
+and a slow wave darkens them in turn. Reduced motion holds the wave still. Only
+Paper has a texture. Use it on a page or a panel that has nothing to show: the
+sign-in page, the full-page error, the not-found page, a new chat and the Inbox
+with no open conversation. Do not put it behind data. `strength` makes it
+fainter.
+
 ### Grain fields
 
 `GrainField` (`grain-field.tsx` + `grain-field.css`) is a moving, grainy
@@ -492,13 +503,19 @@ const chrome = useCanvasChrome();
 
 ### Side drawer
 
+The style guide says which panel a task gets (`docs/style-guide.md`, "Drawers and
+modals"): a drawer for a record or a long form, a modal for one short task or a
+question. A form about the record in a drawer opens in that drawer.
+
 `SideDrawer` (`side-drawer.tsx` + `side-drawer.css`) is the one Portal drawer.
 It is a modal `<dialog>` that opens from the inline end and fills the screen on
 a phone. Escape and a click on the backdrop call `close`, and focus goes back
 to the control that opened it. The children render only while the drawer is
 open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
-needs a swipe or drag gesture, add it to `SideDrawer`.
+needs a swipe or drag gesture, add it to `SideDrawer`. Render the panel that takes the
+place of another one after it: then the focus goes back to the control that opened the
+first one.
 
 `CenterDialog` (the same file and props) is the same panel in the middle of the
 window, for a short task with a clear end: a form of a few fields. It fades and
@@ -774,9 +791,8 @@ foot of the page and takes no pointer. Its `state` sets the motion: while
 light under the band shimmers; while `working`, the light travels faster
 (1.1 s a pass); `off` fades it out and stops its frames. The owner chose this quiet
 geometry on 7 December 2026, after a brighter one was "too obvious, and
-distracting". The voice button at the foot of a page
-(`surfaces/voice/ui/features/voice/page-button.tsx`) shows it while voice
-control is on.
+distracting". `VoicePageMark` shows it on each page while voice control is on
+and the chat is closed.
 
 The chat composer does not use this engine. Its glow,
 `surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS. The
@@ -1308,7 +1324,10 @@ queue, Payments, Payouts and the order timeline use the hooks.
 
 `useLatestRead(read, options)` reads when the page opens and on `reload()`.
 Its `read` is `loading`, `failed` (no answer yet) or `ready` with the value,
-the time of the answer, and `stale` when a later read failed. An answer that
+the time of the answer, and `stale` when a later read failed. A timed read also
+gives `oldSince`: the time of the answer once the page must say that it is old,
+else null. That is after a failed read and a minute at least, so one lost
+request shows no warning, or after two timed reads with no answer. An answer that
 arrives out of order is dropped, so the page never shows an older answer after
 a newer one. The answer of `reload()` also replaces each read that started
 before it. Call `reload()` after a write: a poll that started before the write
@@ -1320,8 +1339,9 @@ until the answer, for a "Try again" button.
   `controlRead`, and the request stops then. A read that the Portal starts
   early (`early-reads.ts`) passes no signal, because a read with a signal is
   not shared.
-- `everyMs` reads again on a timer, and `pauseWhenHidden` starts no timed read
-  while the tab is hidden.
+- `everyMs` reads again on a timer, and at once when the connection comes back
+  after a failed read. `pauseWhenHidden` starts no timed read while the tab is
+  hidden; a tab that comes back reads at once when it missed one.
 - `reloadOn` reads again when its value changes, and keeps the answer on
   screen meanwhile. A new `read` function starts again from `loading`.
 

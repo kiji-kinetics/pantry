@@ -27,6 +27,8 @@
 }
 
 .portal-workspace-header {
+  /* The height of a tool of this row, for a tool that has its own styles. */
+  --console-tool-size: 34px;
   position: relative;
   z-index: 30;
   min-width: 0;
@@ -106,7 +108,7 @@
   stroke-width: 1.7;
 }
 
-/* The top bar holds Ask alone: the sidebar holds the search, the account
+/* The top bar holds the voice button and Ask: the sidebar holds the search, the account
    and the appearance. Ask has its own edge, as it does in the Inbox row. */
 .portal-workspace-header .portal-nav .portal-nav-actions {
   gap: 8px;
@@ -223,6 +225,9 @@
 }
 
 @media (pointer: coarse) {
+  .portal-workspace-header {
+    --console-tool-size: 44px;
+  }
   .portal-workspace-header
     .portal-nav
     :is(.portal-command-trigger, .portal-theme-toggle, .portal-chat-link) {

@@ -1,5 +1,5 @@
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
-import { EmptyState, ProductThumb } from "@kiji-kinetics/ui/index";
+import { Button, EmptyState, ProductThumb } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Link } from "react-router";
@@ -27,12 +27,6 @@ import {
   readProductionRequests,
 } from "./requests";
 import {
-  cancelDialog,
-  closeDialogThen,
-  DialogHeading,
-  syncDialog,
-} from "@kiji-kinetics/ui/dialog";
-import {
   readProductionSubmission,
   storeProductionSubmission,
   clearProductionSubmission,
@@ -42,11 +36,12 @@ import {
   type ProductionSubmissionScope,
 } from "./inventory-production-submission";
 import {
-  StockDialogCancel,
-  StockDialogContext,
-  StockDialogDone,
-  StockDialogRetry,
-} from "./stock-dialog";
+  StockFormCancel,
+  StockFormContext,
+  StockFormDone,
+  StockFormNotice,
+  StockFormRetry,
+} from "./stock-form";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ProductionPlanPanel } from "./production-plan";
 import {
@@ -69,6 +64,8 @@ type Props = Readonly<{
   requestsHref: string;
   mutate: CommerceMutationTransport;
   close: () => void;
+  /** The item has a recipe now, so the drawer names its next action. */
+  linked: () => void;
 }>;
 
 type Draft = Readonly<{ recipe: string; quantity: string; neededBy: string }>;
@@ -90,20 +87,17 @@ type State =
     }>
   | Readonly<{ kind: "requested" }>;
 
-export class InventoryProductionDialog extends React.Component<Props, State> {
+export class InventoryProductionForm extends React.Component<Props, State> {
   state: State = { kind: "loading" };
-  private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly requestedAt = new Date().toISOString();
   private readonly intent = `inventory.production:${crypto.randomUUID()}`;
   private active = true;
   private dirty = false;
   componentDidMount() {
-    syncDialog(this.dialog, true);
     void this.restore();
   }
   componentWillUnmount() {
     this.active = false;
-    syncDialog(this.dialog, false);
   }
   private scope(): ProductionSubmissionScope & { kind: "create" } {
     return {
@@ -242,11 +236,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
       });
       return;
     }
-    this.leave();
-  }
-  /** Plays the exit, then the caller removes the dialog. */
-  leave() {
-    closeDialogThen(this.dialog, this.props.close)();
+    this.props.close();
   }
   async setup() {
     if (this.state.kind !== "editing") {
@@ -311,6 +301,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         },
         `${this.intent}:recipe`,
       );
+      this.props.linked();
       await this.load();
     } catch (error) {
       if (this.active) {
@@ -454,26 +445,15 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
     const text = STOCK_MESSAGES[language];
     const words = text.production;
     const commerce = COMMERCE_MESSAGES[language];
-    const title = linking ? text.linkRecipe : text.requestProduction;
     return (
-      <dialog
-        ref={this.dialog}
-        className="stock-dialog"
-        aria-labelledby="production-request-heading"
-        onCancel={cancelDialog.bind(null, this.close.bind(this))}
-      >
-        <DialogHeading
-          id="production-request-heading"
-          title={title}
-          close={this.close.bind(this)}
-        />
+      <>
         {state.kind === "loading" && (
-          <div className="stock-dialog-body" role="status">
+          <div className="side-drawer-body" role="status">
             {words.loading}
           </div>
         )}
         {state.kind === "failed" && (
-          <StockDialogRetry
+          <StockFormRetry
             message={state.message}
             close={this.close.bind(this)}
             retry={this.restore.bind(this)}
@@ -481,51 +461,54 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         )}
         {(state.kind === "uncertain" || state.kind === "submitting") && (
           <>
-            <div className="stock-dialog-body">
-              <p role={state.kind === "uncertain" ? "alert" : "status"}>
+            <div className="side-drawer-body">
+              <p
+                className="stock-form-message"
+                role={state.kind === "uncertain" ? "alert" : "status"}
+              >
                 {state.message}
               </p>
-              <p>{words.savedInTab}</p>
+              <p className="stock-form-message">{words.savedInTab}</p>
             </div>
-            <footer className="stock-dialog-actions">
-              <button
-                type="button"
+            <footer className="side-drawer-footer">
+              <Button
                 disabled={state.kind === "submitting"}
                 onClick={this.close.bind(this)}
               >
                 {COMMON_MESSAGES[language].close}
-              </button>
-              <button
-                type="button"
-                className="connection-primary-action"
+              </Button>
+              <Button
+                variant="primary"
                 disabled={state.kind === "submitting"}
                 onClick={this.retrySubmission.bind(this)}
               >
                 {state.kind === "submitting"
                   ? words.checkingShort
                   : words.checkResult}
-              </button>
+              </Button>
             </footer>
           </>
         )}
         {state.kind === "requested" && (
-          <StockDialogDone close={this.close.bind(this)}>
-            <p role="status">{words.requested}</p>
+          <StockFormDone close={this.close.bind(this)}>
+            <p className="stock-form-message" role="status">
+              {words.requested}
+            </p>
             <Link to={this.props.requestsHref}>
               {words.openKitchenRequests}
             </Link>
-          </StockDialogDone>
+          </StockFormDone>
         )}
         {(state.kind === "editing" ||
           state.kind === "refreshing" ||
           state.kind === "saving") && (
           <form
-            className="stock-dialog-form"
+            className="stock-form"
             onSubmit={this.submit.bind(this)}
             aria-busy={state.kind !== "editing"}
           >
-            <div className="stock-dialog-body">
-              <StockDialogContext
+            <div className="side-drawer-body">
+              <StockFormContext
                 label={words.productionItem}
                 name={state.context.itemName}
                 detail={words.finishedProduct}
@@ -544,9 +527,9 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                     </div>
                   </dl>
                 )}
-              </StockDialogContext>
+              </StockFormContext>
               {state.context.demand.kind === "inactive" && (
-                <div className="stock-dialog-notice stock-dialog-setup">
+                <div className="stock-form-notice stock-form-setup">
                   <div>
                     <strong>{words.enableRequests}</strong>
                     <p>
@@ -556,29 +539,28 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                     </p>
                   </div>
                   {this.props.canManage && (
-                    <button
-                      type="button"
+                    <Button
                       onClick={this.setup.bind(this)}
                       disabled={state.kind !== "editing"}
                     >
                       {words.setUpRequests}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
               {state.context.demand.kind === "unavailable" && (
-                <p className="stock-dialog-notice" role="alert">
+                <p className="stock-form-notice" role="alert">
                   {words.notLoadedRefresh}
                 </p>
               )}
               {state.context.recipes.length === 0 ? (
-                <div className="stock-dialog-link-recipe">
+                <div className="stock-form-link-recipe">
                   <p>{words.chooseStocked}</p>
                   {state.context.linkableRecipes.length === 0 ? (
                     <p>{words.noCompatible}</p>
                   ) : (
                     <>
-                      <label>
+                      <label className="shop-form-field">
                         {words.recipeToLink}
                         <Select.Root
                           name="recipe"
@@ -605,10 +587,10 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
               ) : (
                 <>
                   <fieldset
-                    className="stock-dialog-fields"
+                    className="stock-form-fields"
                     disabled={state.kind !== "editing"}
                   >
-                    <label className="stock-dialog-full-width">
+                    <label className="shop-form-field">
                       {words.recipe}
                       <Select.Root
                         name="recipe"
@@ -629,7 +611,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                         </Select.Popup>
                       </Select.Root>
                     </label>
-                    <label>
+                    <label className="shop-form-field">
                       {commerce.withUnit(
                         words.quantityToProduce,
                         recipe === undefined
@@ -648,7 +630,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                         onChange={this.edit.bind(this)}
                       />
                     </label>
-                    <label>
+                    <label className="shop-form-field">
                       {words.neededBy}
                       <input
                         name="neededBy"
@@ -661,7 +643,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                     </label>
                   </fieldset>
                   {recipe !== undefined && (
-                    <table className="stock-dialog-ingredients">
+                    <table className="stock-form-ingredients">
                       <caption>{words.ingredientsCaption}</caption>
                       <thead>
                         <tr>
@@ -687,24 +669,28 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                 </>
               )}
               {state.message !== null && (
-                <div className="stock-dialog-notice">
-                  <p role="alert">{state.message}</p>
-                  <button type="button" onClick={this.load.bind(this)}>
-                    {words.refreshAndReview}
-                  </button>
-                </div>
+                <StockFormNotice
+                  message={state.message}
+                  refresh={
+                    state.discard
+                      ? null
+                      : {
+                          label: words.refreshAndReview,
+                          read: this.load.bind(this),
+                        }
+                  }
+                />
               )}
             </div>
-            <footer className="stock-dialog-actions">
-              <StockDialogCancel
+            <footer className="side-drawer-footer">
+              <StockFormCancel
                 discard={state.discard}
-                discardChanges={this.leave.bind(this)}
+                discardChanges={this.props.close}
                 close={this.close.bind(this)}
               />
               {linking ? (
-                <button
-                  type="button"
-                  className="connection-primary-action"
+                <Button
+                  variant="primary"
                   disabled={
                     state.kind !== "editing" ||
                     state.context.linkableRecipes.length === 0
@@ -713,11 +699,11 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                 >
                   {words.linkRecipe}
                   {state.kind === "saving" ? "…" : ""}
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
+                  variant="primary"
                   type="submit"
-                  className="connection-primary-action"
                   disabled={
                     state.kind !== "editing" ||
                     state.context.demand.kind !== "ready"
@@ -725,12 +711,12 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                 >
                   {words.createRequest}
                   {state.kind === "saving" ? "…" : ""}
-                </button>
+                </Button>
               )}
             </footer>
           </form>
         )}
-      </dialog>
+      </>
     );
   }
 }
@@ -1429,7 +1415,7 @@ function ingredientReview(
           : "—"}
       </td>
       <td>
-        <span className="stock-dialog-availability" data-shortage={shortage}>
+        <span className="stock-form-availability" data-shortage={shortage}>
           {input.available === null
             ? words.unknown
             : formatProductionQuantity(

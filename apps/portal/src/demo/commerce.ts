@@ -22,7 +22,12 @@ import {
 import { localText } from "./language";
 import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
-import { collection, publishedResources, supplierPayouts } from "./purchasing";
+import {
+  collection,
+  publishedResources,
+  supplierEntities,
+  supplierPayouts,
+} from "./purchasing";
 import type { Sale } from "./generate/orders";
 import { demoText } from "./language";
 import { salesBetween, salesTimeline } from "./sales";
@@ -364,9 +369,11 @@ function graph(request: DemoRequest): object {
   const type = isRecord(query.entityTypeId) ? query.entityTypeId.typeId : null;
   const entities =
     query.kind === "relationship_traversal"
-      ? [...orderEntities(request.shop), ...productEntities()].filter((found) =>
-          namedIn(found, query.seeds),
-        )
+      ? [
+          ...orderEntities(request.shop),
+          ...productEntities(),
+          ...supplierEntities(),
+        ].filter((found) => namedIn(found, query.seeds))
       : type === "order"
         ? JSON.stringify(query.filter ?? null).includes("fulfilled")
           ? openOrderEntities(request.shop)

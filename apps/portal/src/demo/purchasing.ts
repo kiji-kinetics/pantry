@@ -291,7 +291,7 @@ const timestamp = (at: number) => ({ kind: "timestamp", value: iso(at) });
 
 const LEAD_DAYS = [2, 4, 7, 3, 1, 6];
 
-function supplierEntities(): object[] {
+export function supplierEntities(): object[] {
   return SUPPLIERS.map(({ id, name }) => ({
     reference: { origin: "custom", typeId: "trade_partner", entityId: id },
     revision: 1,

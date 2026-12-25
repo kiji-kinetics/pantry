@@ -6,6 +6,7 @@ import {
   Button,
   ConfirmInPlace,
   EmptyState,
+  CenterDialog,
   SideDrawer,
 } from "@kiji-kinetics/ui/index";
 import {
@@ -543,16 +544,17 @@ type AddCounterControls = Readonly<{
   setBusy: (busy: boolean) => void;
   setFailure: (failure: string | null) => void;
   setProgress: (progress: PairingInProgress | null) => void;
-  /** Closes the drawer, which starts again on a free counter next time. */
+  /** Closes the panel, which starts again on a free counter next time. */
   close: () => void;
 }>;
 
 /**
  * The drawer that gives a counter its card payments, or replaces what it has.
  * Production pairs a Square Terminal or uses the Square app on an iPad;
- * development uses a Square Sandbox test device. A pairing stays open while
- * the drawer is closed: Pantry checks the code every five seconds, and once
- * Square names the device, the counter takes it.
+ * development uses a Square Sandbox test device. While a pairing waits, a
+ * modal with its code takes the place of the drawer. The pairing stays open
+ * while the modal is closed: Pantry checks the code every five seconds, and
+ * once Square names the device, the counter takes it.
  */
 function AddCounter(props: AddCounterProps): React.ReactNode {
   const production = props.configuration.environment === "production";
@@ -588,44 +590,175 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
   const existing = activeCounter(props.counters, chosenId);
   const locations = squareLocationOptions(props.configuration);
   const messages = useMessages(MESSAGES);
-  const common = useMessages(COMMON_MESSAGES);
   const cafe = useMessages(CAFE_MESSAGES);
 
-  if (progress !== null) {
-    const expired = progress.pairing.status === "expired";
-    return (
+  return (
+    <>
       <SideDrawer
-        open={props.open}
-        title={messages.pairTitle}
+        open={props.open && progress === null}
+        title={messages.addACounter}
         close={close}
         className="terminal-drawer"
         footer={
-          <>
-            {expired ? (
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={requestPairingCode.bind(
-                  null,
-                  props,
-                  controls,
-                  progress.request,
-                  progress.replacing,
-                )}
-              >
-                {busy ? messages.askingSquare : messages.newCode}
-              </Button>
-            ) : null}
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={setProgress.bind(null, null)}
-            >
-              {common.cancel}
-            </Button>
-          </>
+          <Button variant="primary" type="submit" form={formId} disabled={busy}>
+            {busy
+              ? kind === "terminal"
+                ? messages.askingSquare
+                : cafe.saving
+              : kind === "terminal"
+                ? messages.pairingCode
+                : existing === null
+                  ? messages.addCounter
+                  : messages.replace}
+          </Button>
         }
       >
+        <form
+          id={formId}
+          className="side-drawer-body terminal-drawer-form"
+          onSubmit={submitAddCounter.bind(
+            null,
+            props,
+            controls,
+            kind,
+            existing !== null,
+          )}
+        >
+          {production ? (
+            <fieldset className="terminal-choices">
+              <legend>{messages.takesPaymentsWith}</legend>
+              {COUNTER_KINDS.map(
+                renderCounterKind.bind(null, messages, kind, setKind, busy),
+              )}
+            </fieldset>
+          ) : null}
+          <label className="terminal-field">
+            <span>{messages.counter}</span>
+            <TerminalSelect
+              name="pantryLocationId"
+              items={props.configuration.pantryLocations.map(
+                pantryLocationItem,
+              )}
+              value={chosenId}
+              onValueChange={setCounterId}
+              disabled={busy}
+            />
+          </label>
+          {locations.length > 1 ? (
+            <label className="terminal-field">
+              <span>{messages.squareLocation}</span>
+              <TerminalSelect
+                name="squareLocation"
+                items={locations}
+                disabled={busy}
+              />
+            </label>
+          ) : (
+            <input
+              type="hidden"
+              name="squareLocation"
+              value={locations[0]?.value ?? ""}
+            />
+          )}
+          {kind === "terminal" ? (
+            <label className="terminal-field">
+              <span>{messages.terminalName}</span>
+              <input
+                key={chosenId}
+                name="deviceName"
+                defaultValue={chosenId}
+                maxLength={128}
+                disabled={busy}
+                required
+              />
+            </label>
+          ) : null}
+          {kind === "sandbox" ? (
+            <label className="terminal-field">
+              <span>{messages.testDevice}</span>
+              <TerminalSelect
+                name="testDeviceId"
+                items={props.configuration.testDevices.map(testDeviceItem)}
+                disabled={busy}
+              />
+            </label>
+          ) : null}
+          {existing === null ? null : (
+            <p className="terminal-drawer-note">
+              {messages.replaces(
+                messages.target[existing.assignment.targetKind],
+                chosenId,
+              )}
+            </p>
+          )}
+          {failure === null ? null : (
+            <p className="error-text" role="alert">
+              {failure}
+            </p>
+          )}
+        </form>
+      </SideDrawer>
+      <PairingDialog
+        open={props.open}
+        progress={progress}
+        busy={busy}
+        failure={failure}
+        close={close}
+        cancel={setProgress.bind(null, null)}
+        renew={requestPairingCode.bind(null, props, controls)}
+      />
+    </>
+  );
+}
+
+/** The code that a Square Terminal waits for: one short step, so a modal. */
+function PairingDialog(
+  props: Readonly<{
+    open: boolean;
+    progress: PairingInProgress | null;
+    busy: boolean;
+    failure: string | null;
+    close: () => void;
+    /** Stops the wait and goes back to the form. */
+    cancel: () => void;
+    renew: (request: TerminalPairingRequest, replacing: boolean) => void;
+  }>,
+): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
+  const { progress } = props;
+  const expired = progress?.pairing.status === "expired";
+  return (
+    <CenterDialog
+      open={props.open && progress !== null}
+      title={messages.pairTitle}
+      close={props.close}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            disabled={props.busy}
+            onClick={props.cancel}
+          >
+            {common.cancel}
+          </Button>
+          {progress !== null && expired ? (
+            <Button
+              variant="primary"
+              disabled={props.busy}
+              onClick={props.renew.bind(
+                null,
+                progress.request,
+                progress.replacing,
+              )}
+            >
+              {props.busy ? messages.askingSquare : messages.newCode}
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      {progress === null ? null : (
         <div className="side-drawer-body">
           {expired ? (
             <p className="terminal-drawer-note">{messages.codeExpired}</p>
@@ -643,119 +776,14 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
               <p className="terminal-pairing-code">{progress.pairing.code}</p>
             </>
           )}
-          {failure === null ? null : (
+          {props.failure === null ? null : (
             <p className="error-text" role="alert">
-              {failure}
+              {props.failure}
             </p>
           )}
         </div>
-      </SideDrawer>
-    );
-  }
-
-  return (
-    <SideDrawer
-      open={props.open}
-      title={messages.addACounter}
-      close={close}
-      className="terminal-drawer"
-      footer={
-        <Button variant="primary" type="submit" form={formId} disabled={busy}>
-          {busy
-            ? kind === "terminal"
-              ? messages.askingSquare
-              : cafe.saving
-            : kind === "terminal"
-              ? messages.pairingCode
-              : existing === null
-                ? messages.addCounter
-                : messages.replace}
-        </Button>
-      }
-    >
-      <form
-        id={formId}
-        className="side-drawer-body terminal-drawer-form"
-        onSubmit={submitAddCounter.bind(
-          null,
-          props,
-          controls,
-          kind,
-          existing !== null,
-        )}
-      >
-        {production ? (
-          <fieldset className="terminal-choices">
-            <legend>{messages.takesPaymentsWith}</legend>
-            {COUNTER_KINDS.map(
-              renderCounterKind.bind(null, messages, kind, setKind, busy),
-            )}
-          </fieldset>
-        ) : null}
-        <label className="terminal-field">
-          <span>{messages.counter}</span>
-          <TerminalSelect
-            name="pantryLocationId"
-            items={props.configuration.pantryLocations.map(pantryLocationItem)}
-            value={chosenId}
-            onValueChange={setCounterId}
-            disabled={busy}
-          />
-        </label>
-        {locations.length > 1 ? (
-          <label className="terminal-field">
-            <span>{messages.squareLocation}</span>
-            <TerminalSelect
-              name="squareLocation"
-              items={locations}
-              disabled={busy}
-            />
-          </label>
-        ) : (
-          <input
-            type="hidden"
-            name="squareLocation"
-            value={locations[0]?.value ?? ""}
-          />
-        )}
-        {kind === "terminal" ? (
-          <label className="terminal-field">
-            <span>{messages.terminalName}</span>
-            <input
-              key={chosenId}
-              name="deviceName"
-              defaultValue={chosenId}
-              maxLength={128}
-              disabled={busy}
-              required
-            />
-          </label>
-        ) : null}
-        {kind === "sandbox" ? (
-          <label className="terminal-field">
-            <span>{messages.testDevice}</span>
-            <TerminalSelect
-              name="testDeviceId"
-              items={props.configuration.testDevices.map(testDeviceItem)}
-              disabled={busy}
-            />
-          </label>
-        ) : null}
-        {existing === null ? null : (
-          <p className="terminal-drawer-note">
-            {messages.replaces(
-              messages.target[existing.assignment.targetKind],
-              chosenId,
-            )}
-          </p>
-        )}
-        {failure === null ? null : (
-          <p className="error-text" role="alert">
-            {failure}
-          </p>
-        )}
-      </form>
-    </SideDrawer>
+      )}
+    </CenterDialog>
   );
 }
 

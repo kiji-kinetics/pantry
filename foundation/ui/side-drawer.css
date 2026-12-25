@@ -10,7 +10,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-inline-start: 1px solid var(--hairline);
+  border-inline-start: 1px solid var(--border);
   border-radius: 0;
   color: var(--ink);
   background: var(--ground);
@@ -18,6 +18,13 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* A field or a message that comes into view stays clear of the header and the
+   footer, which cover the edges. */
+.side-drawer[open],
+.center-dialog[open] {
+  scroll-padding-block: 64px 84px;
 }
 
 .side-drawer::backdrop {
@@ -116,7 +123,7 @@
   gap: 8px;
   margin-block-start: auto;
   padding: 16px 24px max(16px, env(safe-area-inset-bottom));
-  border-block-start: 1px solid var(--hairline);
+  border-block-start: 1px solid var(--border);
   background: var(--ground);
 }
 
@@ -129,7 +136,7 @@
   max-inline-size: calc(100vw - 24px);
   max-block-size: min(760px, calc(100dvh - 48px));
   padding: 0;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--border);
   border-radius: 18px;
   color: var(--ink);
   background: var(--ground);

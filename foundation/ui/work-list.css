@@ -54,6 +54,15 @@
   font-size: 13px;
 }
 
+/* The photo of a product fills the height of its row. */
+.work-list-picture {
+  flex: none;
+}
+
+.work-list-picture .product-thumb {
+  --product-thumb-size: 34px;
+}
+
 .work-list-main {
   display: flex;
   flex: 1;

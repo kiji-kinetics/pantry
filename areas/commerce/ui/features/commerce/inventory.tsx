@@ -25,22 +25,26 @@ import {
   CrmIdentity,
   CrmTable,
   CrmTag,
+  Button,
   DetailLinks,
   SideDrawer,
+  ViewSwitch,
   type CrmColumn,
   type DetailLink,
   type CrmRowAction,
 } from "@kiji-kinetics/ui/index";
 import { assertNever } from "@kiji-kinetics/std";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import {
+  formatAbsoluteTime,
+  formatMoneyMinor,
+} from "@kiji-kinetics/ui/formatting";
 import "./inventory.css";
 import { FilterCount } from "./filter-bar";
 import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
-import { InventoryProductionDialog } from "./inventory-production";
-import { InventoryReconciliationDialog } from "./inventory-reconciliation";
-import { InventoryReceiptDialog } from "./inventory-receipt";
+import { InventoryProductionForm } from "./inventory-production";
+import { InventoryReconciliationForm } from "./inventory-reconciliation";
+import { InventoryReceiptForm } from "./inventory-receipt";
 import { InventoryPurchases } from "./inventory-purchases";
-import { ViewSwitch } from "@kiji-kinetics/ui/index";
 import { StockTimeline } from "./stock-timeline";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
@@ -117,15 +121,16 @@ type State = {
   filter: Filter;
   selected: string | null;
   display: "list" | "timeline";
-  operation: Readonly<{
-    kind: "receipt" | "count" | "adjustment" | "production";
-    positionId: string;
-  }> | null;
+  /** The form that the drawer shows in place of the item. */
+  operation: Readonly<{ kind: StockOperation; positionId: string }> | null;
   productAction: Readonly<{
     action: ProductAction;
     product: ProductRecord;
   }> | null;
 };
+type StockOperation = "receipt" | "count" | "adjustment" | "production";
+/** A form asks before it loses changes, so the drawer closes it by its own way. */
+type StockForm = Readonly<{ close: () => void }>;
 type InventoryTableRow =
   | Readonly<{ kind: "tracked"; stock: StockRow; product?: never }>
   | Readonly<{
@@ -142,19 +147,23 @@ function belongsToView(view: Props["view"], row: StockRow): boolean {
 function renderStockLot(text: StockText, lot: StockLot) {
   return (
     <li key={lot.id}>
-      <strong>{lot.code}</strong>
-      <span>
-        {stockAmount(lot.remaining)} · {text.lotStatus(lot.status)}
-      </span>
+      <strong>{stockAmount(lot.remaining)}</strong>
+      <span>{text.lotCode(lot.code)}</span>
       <small>
+        {/* A lot that a person can use needs no word for it. */}
+        {lot.status === "available" ? null : `${text.lotStatus(lot.status)} · `}
         {lot.expiresAt === null
           ? text.expiryNotTracked
-          : text.expires(
-              new Date(lot.expiresAt).toLocaleDateString(portalLocale()),
-            )}
+          : text.expires(stockDate(lot.expiresAt))}
       </small>
     </li>
   );
+}
+/** "3 Jan 2027" in the Portal's language. */
+function stockDate(value: string): string {
+  return new Date(value).toLocaleDateString(portalLocale(), {
+    dateStyle: "medium",
+  });
 }
 function matchesUntracked(
   search: string,
@@ -323,7 +332,7 @@ function inventoryQuantityColumn(
   return {
     id,
     label,
-    width: 110,
+    width: 124,
     align: "end",
     kind: "display",
     render: renderInventoryQuantity.bind(null, id),
@@ -377,6 +386,11 @@ export class InventoryPage extends React.Component<Props, State> {
     productAction: null,
   };
   private controller: AbortController | null = null;
+  private readonly drawer = React.createRef<HTMLDialogElement>();
+  private form: StockForm | null = null;
+  private readonly holdForm = (form: StockForm | null): void => {
+    this.form = form;
+  };
   componentDidMount() {
     void this.load();
   }
@@ -463,54 +477,93 @@ export class InventoryPage extends React.Component<Props, State> {
   }
   renderStockActions(row: StockRow): React.ReactNode {
     if (row.positionId === null) return null;
-    const positionId = row.positionId;
-    const text = stockText();
-    return (
-      <>
-        <button
-          type="button"
-          className="secondary"
-          onClick={this.openOperation.bind(this, "count", positionId)}
-        >
-          {text.countStock}
-        </button>
-        {this.props.view === "products" ? (
-          <>
-            <button
-              type="button"
-              className="secondary"
-              onClick={this.openOperation.bind(this, "adjustment", positionId)}
-            >
-              {text.adjustStock}
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={this.openOperation.bind(this, "production", positionId)}
-            >
-              {row.recipeCount === 0 ? text.linkRecipe : text.requestProduction}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="connection-primary-action"
-            onClick={this.openOperation.bind(this, "receipt", positionId)}
-          >
-            {text.receiveSupplies}
-          </button>
-        )}
-      </>
+    const operations: readonly StockOperation[] =
+      this.props.view === "products"
+        ? ["count", "adjustment", "production"]
+        : ["count", "receipt"];
+    return operations.map(
+      this.renderStockAction.bind(this, row, row.positionId),
     );
   }
-  openOperation(
-    kind: "receipt" | "count" | "adjustment" | "production",
+  private renderStockAction(
+    row: StockRow,
     positionId: string,
-  ) {
-    this.setState({ operation: { kind, positionId } });
+    kind: StockOperation,
+  ): React.ReactNode {
+    return (
+      <Button
+        key={kind}
+        variant={kind === "receipt" ? "primary" : "secondary"}
+        data-operation={kind}
+        onClick={this.openOperation.bind(this, kind, positionId)}
+      >
+        {operationTitle(kind, row)}
+      </Button>
+    );
+  }
+  openOperation(kind: StockOperation, positionId: string) {
+    this.setState({ operation: { kind, positionId } }, () => {
+      // The button that had the focus is gone: read the new title, from the top.
+      this.drawer.current?.scrollTo({ top: 0 });
+      this.drawer.current?.focus({ preventScroll: true });
+    });
   }
   closeOperation() {
-    this.setState({ operation: null });
+    const closed = this.state.operation?.kind;
+    this.setState({ operation: null }, () => {
+      this.drawer.current
+        ?.querySelector<HTMLElement>(`[data-operation="${closed}"]`)
+        ?.focus();
+    });
+  }
+  /** One step back: a form goes back to its item, and the item to the list. */
+  closeDrawer() {
+    if (this.form === null) this.select(null);
+    else this.form.close();
+  }
+  private renderOperation(
+    operation: NonNullable<State["operation"]>,
+    selected: StockRow,
+  ): React.ReactNode {
+    const key = `${this.props.organisationId}:${operation.kind}:${operation.positionId}`;
+    const shared = {
+      ref: this.holdForm,
+      userId: this.props.userId,
+      organisationId: this.props.organisationId,
+      positionId: operation.positionId,
+      mutate: this.props.mutate,
+      close: this.closeOperation.bind(this),
+    };
+    switch (operation.kind) {
+      case "production":
+        return (
+          <InventoryProductionForm
+            key={key}
+            {...shared}
+            canManage={this.props.canManage}
+            requestsHref={`${this.props.productionHref}?inventoryItem=${encodeURIComponent(selected.inventoryItemId)}`}
+            linked={this.received.bind(this)}
+          />
+        );
+      case "receipt":
+        return (
+          <InventoryReceiptForm
+            key={key}
+            {...shared}
+            received={this.received.bind(this)}
+          />
+        );
+      case "count":
+      case "adjustment":
+        return (
+          <InventoryReconciliationForm
+            key={key}
+            {...shared}
+            kind={operation.kind}
+            changed={this.received.bind(this)}
+          />
+        );
+    }
   }
   openProductAction(action: ProductAction, row: InventoryTableRow) {
     const product = productRecord(row);
@@ -672,14 +725,6 @@ export class InventoryPage extends React.Component<Props, State> {
             } satisfies CrmColumn<InventoryTableRow>,
           ]
         : []),
-      {
-        id: "location",
-        label: labels.location,
-        width: 160,
-        kind: "text",
-        value: inventoryRowLocation,
-        render: renderInventoryLocation,
-      },
       inventoryQuantityColumn("onHand", labels.onHand),
       inventoryQuantityColumn(
         "allocated",
@@ -693,6 +738,15 @@ export class InventoryPage extends React.Component<Props, State> {
         kind: "text",
         value: inventoryStatusLabel,
         render: renderInventoryStatus,
+      },
+      // A phone shows the first columns: the amounts matter before the place.
+      {
+        id: "location",
+        label: labels.location,
+        width: 160,
+        kind: "text",
+        value: inventoryRowLocation,
+        render: renderInventoryLocation,
       },
     ];
   }
@@ -740,6 +794,7 @@ export class InventoryPage extends React.Component<Props, State> {
         : [];
     let selected: StockRow | null = null;
     for (const row of rows) if (row.id === this.state.selected) selected = row;
+    const { operation } = this.state;
     // Both views show each count once, on its filter, and no count cards.
     const counts = {
       all: products
@@ -917,13 +972,24 @@ export class InventoryPage extends React.Component<Props, State> {
         </section>
         <SideDrawer
           open={selected !== null}
-          title={selected?.name ?? ""}
-          close={this.select.bind(this, null)}
-          {...(selected === null || !this.canOperate(selected)
+          title={
+            selected === null
+              ? ""
+              : operation === null
+                ? selected.name
+                : operationTitle(operation.kind, selected)
+          }
+          dialogRef={this.drawer}
+          close={this.closeDrawer.bind(this)}
+          {...(selected === null ||
+          operation !== null ||
+          !this.canOperate(selected)
             ? {}
             : { footer: this.renderStockActions(selected) })}
         >
-          {selected === null ? null : (
+          {selected === null ? null : operation !== null ? (
+            this.renderOperation(operation, selected)
+          ) : (
             <div className="side-drawer-body stock-detail">
               {selected.product?.image ? (
                 <img
@@ -1069,43 +1135,23 @@ export class InventoryPage extends React.Component<Props, State> {
             switchAction={this.switchProductAction.bind(this)}
           />
         )}
-        {this.state.operation?.kind === "production" && (
-          <InventoryProductionDialog
-            userId={this.props.userId}
-            canManage={this.props.canManage}
-            key={`${this.props.userId}:${this.props.organisationId}:${this.state.operation.positionId}`}
-            organisationId={this.props.organisationId}
-            positionId={this.state.operation.positionId}
-            requestsHref={`${this.props.productionHref}?inventoryItem=${encodeURIComponent(selected?.inventoryItemId ?? "")}`}
-            mutate={this.props.mutate}
-            close={this.closeOperation.bind(this)}
-          />
-        )}
-        {this.state.operation?.kind === "receipt" && (
-          <InventoryReceiptDialog
-            key={`${this.props.organisationId}:${this.state.operation.positionId}`}
-            organisationId={this.props.organisationId}
-            positionId={this.state.operation.positionId}
-            mutate={this.props.mutate}
-            close={this.closeOperation.bind(this)}
-            received={this.received.bind(this)}
-          />
-        )}
-        {(this.state.operation?.kind === "count" ||
-          this.state.operation?.kind === "adjustment") && (
-          <InventoryReconciliationDialog
-            userId={this.props.userId}
-            key={`${this.props.organisationId}:${this.state.operation.kind}:${this.state.operation.positionId}`}
-            organisationId={this.props.organisationId}
-            positionId={this.state.operation.positionId}
-            kind={this.state.operation.kind}
-            mutate={this.props.mutate}
-            close={this.closeOperation.bind(this)}
-            changed={this.received.bind(this)}
-          />
-        )}
       </div>
     );
+  }
+}
+
+/** The name of a stock form, on its button and as the title of the drawer. */
+function operationTitle(kind: StockOperation, row: StockRow): string {
+  const text = stockText();
+  switch (kind) {
+    case "receipt":
+      return text.receiveSupplies;
+    case "count":
+      return text.countStock;
+    case "adjustment":
+      return text.adjustStock;
+    case "production":
+      return row.recipeCount === 0 ? text.linkRecipe : text.requestProduction;
   }
 }
 
@@ -1149,9 +1195,7 @@ function renderStockMovement(
         {stockAmount(movement.quantity)}
       </strong>
       <span>{text.movementReason(movement.reason)}</span>
-      <small>
-        {new Date(movement.occurredAt).toLocaleString(portalLocale())}
-      </small>
+      <small>{formatAbsoluteTime(Date.parse(movement.occurredAt))}</small>
     </li>
   );
 }

@@ -5,6 +5,7 @@
  */
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "./language-state";
+import { calendarDay } from "./local-day";
 
 const MESSAGES = defineMessages({
   en: {
@@ -91,6 +92,26 @@ export function formatAbsoluteTime(value: number): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+/** The time of day: "2:20 PM", "14:20". */
+export function formatClockTime(at: number): string {
+  return new Intl.DateTimeFormat(portalLocale(), { timeStyle: "short" }).format(
+    new Date(at),
+  );
+}
+
+/**
+ * The time since which something is so: the time of day, with the weekday
+ * before it when that was not today: "2:20 PM", "Tue 2:20 PM".
+ */
+export function formatSince(at: number): string {
+  if (calendarDay(at) === calendarDay(Date.now())) return formatClockTime(at);
+  return new Intl.DateTimeFormat(portalLocale(), {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(at));
 }
 
 /** A date with the month as a word: "Oct 10, 2026", not "10/10/2026". */

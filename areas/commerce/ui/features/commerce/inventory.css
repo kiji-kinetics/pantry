@@ -1,16 +1,40 @@
 .stock-page {
   margin-top: 28px;
 }
+/* Lots, movements and reservations: the amount and what it is on one line,
+   and the date at its end. */
 .stock-linked-records {
-  list-style: none;
-  padding: 0;
   display: grid;
-  gap: 14px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
   font-size: 13px;
+  list-style: none;
 }
 .stock-linked-records li {
-  display: grid;
-  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  line-height: 1.4;
+}
+.stock-linked-records li + li {
+  border-top: 1px solid var(--border);
+}
+.stock-linked-records strong {
+  min-width: 5.5em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.stock-linked-records li > :last-child:not(strong) {
+  margin-inline-start: auto;
+}
+.stock-linked-records small {
+  font-size: 13px;
 }
 .stock-linked-records a {
   color: var(--ink);
@@ -126,7 +150,7 @@
   gap: 12px;
   margin: 0;
   padding-block: 16px;
-  border-block: 1px solid var(--hairline);
+  border-block: 1px solid var(--border);
   font-size: 13px;
 }
 .stock-detail dl > div {
@@ -153,109 +177,33 @@
   font-size: 14px;
   font-weight: 500;
 }
-.stock-detail .stock-linked-records {
-  margin: 0;
-}
 .stock-empty {
   padding: 40px 24px;
   text-align: center;
   color: var(--ink-2);
 }
-.stock-dialog {
-  width: min(40rem, calc(100vw - 32px));
-  max-height: min(48rem, calc(100dvh - 32px));
+/* A stock form in the drawer of its item, or the edit form of a product in a
+   modal. The panel gives the header, the body and the footer; the fields have
+   the style of the other shop forms (shop-form.css). */
+.stock-form {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin: 0;
+}
+.stock-form-fields {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 20px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-  overscroll-behavior: contain;
 }
-.stock-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-.stock-dialog::backdrop {
-  background: color-mix(in oklch, var(--pantry-shadow-color) 14%, transparent);
-  backdrop-filter: blur(2.5px);
-}
-.stock-dialog .access35-dialog-heading {
-  flex: 0 0 auto;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--hairline);
-}
-.stock-dialog h2 {
-  margin: 0;
-  color: var(--ink-strong);
-  font-family: var(--display);
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1.25;
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)) {
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--ring);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.3;
-  cursor: pointer;
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
-  background: var(--surface);
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)):disabled {
-  cursor: default;
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)).connection-primary-action {
-  background: var(--pantry-primary);
-  color: var(--pantry-on-primary);
-  box-shadow: var(--pantry-primary-ring);
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)).connection-primary-action:hover:not(:disabled) {
-  background: var(--pantry-primary-hover);
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)).danger {
-  color: var(--danger-text);
-  background: var(--danger-bg);
-  box-shadow: var(--pantry-danger-ring);
-}
-.stock-dialog button:not(:where(.pantry-select-trigger)).icon-button {
-  display: grid;
-  flex: 0 0 40px;
-  place-items: center;
-  width: 40px;
-  padding: 0;
-  border-radius: 10px;
-  box-shadow: none;
-  color: var(--ink-2);
-}
-.stock-dialog-form {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  margin: 0;
-  overflow: hidden;
-}
-.stock-dialog-body {
-  display: grid;
-  gap: 20px;
-  min-height: 0;
-  padding: 24px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.stock-dialog-body > p {
+.stock-form-message {
   margin: 0;
   line-height: 1.5;
 }
-.stock-dialog-context {
+.stock-form-context {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -265,229 +213,143 @@
   border-radius: 12px;
   background: var(--surface);
 }
-.stock-dialog-context > div,
-.stock-dialog-context dl > div {
+.stock-form-context > div,
+.stock-form-context dl > div {
   display: grid;
   gap: 4px;
 }
-.stock-dialog-context strong {
+.stock-form-context strong {
   font-size: 16px;
 }
-.stock-dialog-context span,
-.stock-dialog-context dt {
+.stock-form-context span,
+.stock-form-context dt {
   color: var(--ink-2);
   font-size: 12px;
 }
-.stock-dialog-context dl {
+.stock-form-context dl {
   display: flex;
   gap: 24px;
   margin: 0;
 }
-.stock-dialog-context dd {
+.stock-form-context dd {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.stock-dialog-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 16px;
-  min-width: 0;
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.stock-dialog-full-width {
-  grid-column: 1 / -1;
-}
-.stock-dialog label {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.4;
-}
-.stock-dialog :is(input, button:where(.pantry-select-trigger), textarea) {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-.stock-dialog textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-.stock-dialog-preview {
+.stock-form-preview {
   padding: 16px;
   border-radius: 12px;
   background: var(--surface);
   font-size: 13px;
   line-height: 1.5;
 }
-.stock-dialog-preview dl {
+.stock-form-preview dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
 }
-.stock-dialog-preview dt {
+.stock-form-preview dt {
   margin-bottom: 4px;
   color: var(--ink-2);
   font-size: 12px;
 }
-.stock-dialog-preview dd {
+.stock-form-preview dd {
   margin: 0;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.stock-dialog-notice {
+.stock-form-notice {
   padding: 14px 16px;
   border-radius: 12px;
   background: var(--surface);
   font-size: 13px;
   line-height: 1.5;
 }
-.stock-dialog-notice p {
+.stock-form-notice p {
   margin: 0;
 }
-.stock-dialog-notice > button:not(:where(.pantry-select-trigger)) {
+.stock-form-notice > button.pantry-button {
   margin-top: 12px;
 }
-.stock-dialog-setup {
+.stock-form-setup {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
 }
-.stock-dialog-setup strong {
+.stock-form-setup strong {
   display: block;
   margin-bottom: 3px;
 }
-.stock-dialog-setup p {
+.stock-form-setup p {
   color: var(--ink-2);
 }
-.stock-dialog-setup > button:not(:where(.pantry-select-trigger)) {
+.stock-form-setup > button.pantry-button {
   margin: 0;
 }
-.stock-dialog-link-recipe {
+.stock-form-link-recipe {
   display: grid;
   gap: 16px;
 }
-.stock-dialog-link-recipe p {
+.stock-form-link-recipe p {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
 }
-.stock-dialog-ingredients {
+.stock-form-ingredients {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 1.4;
 }
-.stock-dialog-ingredients caption {
+.stock-form-ingredients caption {
   padding-bottom: 12px;
   text-align: start;
   font-size: 14px;
   font-weight: 500;
 }
-.stock-dialog-ingredients :is(th, td) {
+.stock-form-ingredients :is(th, td) {
   padding: 10px 8px;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--border);
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-.stock-dialog-ingredients th {
+.stock-form-ingredients td {
+  white-space: nowrap;
+}
+.stock-form-ingredients th {
   font-weight: 500;
 }
-.stock-dialog-ingredients thead th {
+.stock-form-ingredients thead th {
   padding-top: 0;
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 400;
 }
-.stock-dialog-ingredients th:first-child {
+.stock-form-ingredients th:first-child {
   padding-inline-start: 0;
   text-align: start;
 }
-.stock-dialog-ingredients :is(th, td):last-child {
+.stock-form-ingredients :is(th, td):last-child {
   padding-inline-end: 0;
 }
-.stock-dialog-availability {
+.stock-form-availability {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
 }
-.stock-dialog-availability small {
+.stock-form-availability small {
   padding: 3px 6px;
   border-radius: 5px;
   background: var(--warn-bg);
   color: var(--warn-text);
   font-size: 11px;
-}
-.stock-dialog a {
-  color: var(--ink);
-  font-size: 14px;
-  text-underline-offset: 3px;
-}
-.stock-dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 16px 24px;
-  border-top: 1px solid var(--hairline);
-}
-@media (max-width: 540px) {
-  .stock-dialog {
-    width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px);
-    border-radius: 16px;
-  }
-  .stock-dialog .access35-dialog-heading {
-    padding: 12px 16px;
-  }
-  .stock-dialog h2 {
-    font-size: 20px;
-  }
-  .stock-dialog button:not(:where(.pantry-select-trigger)) {
-    min-height: 44px;
-  }
-  .stock-dialog-body {
-    padding: 20px 16px;
-  }
-  .stock-dialog-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .stock-dialog :is(input, button:where(.pantry-select-trigger), textarea) {
-    font-size: 16px;
-  }
-  .stock-dialog-context {
-    align-items: start;
-  }
-  .stock-dialog-context dl {
-    flex-wrap: wrap;
-    gap: 12px 24px;
-  }
-  .stock-dialog-actions {
-    padding: 16px;
-  }
-  .stock-dialog-actions > button:not(:where(.pantry-select-trigger)) {
-    flex: 1;
-    padding-inline: 12px;
-  }
 }
 @media (max-width: 650px) {
   .stock-tools,

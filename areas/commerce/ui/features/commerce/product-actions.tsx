@@ -1,16 +1,13 @@
 import React from "react";
-import {
-  cancelDialog,
-  closeDialogThen,
-  DialogHeading,
-  syncDialog,
-} from "@kiji-kinetics/ui/dialog";
+import { closeDialogThen } from "@kiji-kinetics/ui/dialog";
+import { Button, CenterDialog } from "@kiji-kinetics/ui/index";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
+import "../shop-form.css";
 
 /** What the Products page knows about one product when a person acts on it. */
 export type ProductRecord = Readonly<{
@@ -233,10 +230,6 @@ export function ProductActionDialog(props: Props): React.ReactNode {
   );
   const [saving, setSaving] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    syncDialog(dialog, true);
-    return () => syncDialog(dialog, false);
-  }, []);
   React.useEffect(() => setMessage(null), [action]);
 
   async function send(
@@ -324,158 +317,118 @@ export function ProductActionDialog(props: Props): React.ReactNode {
 
   const notice =
     message === null ? null : (
-      <p className="stock-dialog-notice" role="alert">
+      <p className="stock-form-notice" role="alert">
         {message}
       </p>
     );
   const cancel = (
-    <button type="button" onClick={close} disabled={saving}>
+    <Button onClick={close} disabled={saving}>
       {common.cancel}
-    </button>
+    </Button>
   );
+  const name = <strong>{product.title}</strong>;
+  const blocked = action === "delete" ? product.deleteBlock : null;
   return (
-    <dialog
-      ref={dialog}
-      className="stock-dialog"
-      aria-labelledby="product-action-heading"
-      onCancel={cancelDialog.bind(null, close)}
+    <CenterDialog
+      open
+      dialogRef={dialog}
+      title={text.titles[action]}
+      close={close}
     >
-      <DialogHeading
-        id="product-action-heading"
-        title={text.titles[action]}
-        close={close}
-      />
-      {action === "edit" && sale !== null ? (
-        <form className="stock-dialog-form" onSubmit={submitEdit}>
-          <div className="stock-dialog-body">
-            {notice}
-            <fieldset className="stock-dialog-fields" disabled={saving}>
-              <label className="stock-dialog-full-width">
-                {text.name}
-                <input
-                  value={title}
-                  maxLength={255}
-                  required
-                  autoFocus
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              </label>
-              <label className="stock-dialog-full-width">
-                {text.description}
-                <textarea
-                  rows={4}
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              </label>
-              <label className="stock-dialog-full-width">
-                {text.price(sale.price.currency)}
-                <input
-                  value={price}
-                  inputMode={digits === 0 ? "numeric" : "decimal"}
-                  required
-                  onChange={(event) => setPrice(event.target.value)}
-                />
-              </label>
-            </fieldset>
-          </div>
-          <footer className="stock-dialog-actions">
-            {cancel}
-            <button
-              type="submit"
-              className="connection-primary-action"
-              disabled={saving}
-            >
-              {saving ? COMMERCE_MESSAGES[language].saving : text.saveChanges}
-            </button>
-          </footer>
-        </form>
-      ) : null}
-      {action === "archive" ? (
+      {action === "edit" ? (
+        sale === null ? null : (
+          <form className="stock-form" onSubmit={submitEdit}>
+            <div className="side-drawer-body">
+              {notice}
+              <fieldset className="stock-form-fields" disabled={saving}>
+                <label className="shop-form-field">
+                  {text.name}
+                  <input
+                    value={title}
+                    maxLength={255}
+                    required
+                    autoFocus
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
+                </label>
+                <label className="shop-form-field">
+                  {text.description}
+                  <textarea
+                    rows={4}
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
+                </label>
+                <label className="shop-form-field">
+                  {text.price(sale.price.currency)}
+                  <input
+                    value={price}
+                    inputMode={digits === 0 ? "numeric" : "decimal"}
+                    required
+                    onChange={(event) => setPrice(event.target.value)}
+                  />
+                </label>
+              </fieldset>
+            </div>
+            <footer className="side-drawer-footer">
+              {cancel}
+              <Button variant="primary" type="submit" disabled={saving}>
+                {saving ? COMMERCE_MESSAGES[language].saving : text.saveChanges}
+              </Button>
+            </footer>
+          </form>
+        )
+      ) : (
         <>
-          <div className="stock-dialog-body">
+          <div className="side-drawer-body">
             {notice}
-            <p>{text.archiveNote(<strong>{product.title}</strong>)}</p>
+            <p className="stock-form-message">
+              {action === "archive"
+                ? text.archiveNote(name)
+                : action === "restore"
+                  ? text.restoreNote(name)
+                  : blocked === null
+                    ? text.deleteNote(name)
+                    : text.blocked(name, blocked)}
+            </p>
           </div>
-          <footer className="stock-dialog-actions">
-            {cancel}
-            <button
-              type="button"
-              className="connection-primary-action"
-              disabled={saving}
-              onClick={() => submitStatus("archived")}
-            >
-              {saving ? text.archiving : text.titles.archive}
-            </button>
-          </footer>
-        </>
-      ) : null}
-      {action === "restore" ? (
-        <>
-          <div className="stock-dialog-body">
-            {notice}
-            <p>{text.restoreNote(<strong>{product.title}</strong>)}</p>
-          </div>
-          <footer className="stock-dialog-actions">
-            {cancel}
-            <button
-              type="button"
-              className="connection-primary-action"
-              disabled={saving}
-              onClick={() => submitStatus("active")}
-            >
-              {saving ? text.restoring : text.titles.restore}
-            </button>
-          </footer>
-        </>
-      ) : null}
-      {action === "delete" ? (
-        <>
-          <div className="stock-dialog-body">
-            {notice}
-            {product.deleteBlock === null ? (
-              <p>{text.deleteNote(<strong>{product.title}</strong>)}</p>
+          <footer className="side-drawer-footer">
+            {blocked === null ? (
+              cancel
             ) : (
-              <p>
-                {text.blocked(
-                  <strong>{product.title}</strong>,
-                  product.deleteBlock,
-                )}
-              </p>
+              <Button onClick={close}>{common.close}</Button>
             )}
-          </div>
-          <footer className="stock-dialog-actions">
-            {product.deleteBlock === null ? (
-              <>
-                {cancel}
-                <button
-                  type="button"
-                  className="danger"
-                  disabled={saving}
-                  onClick={submitDelete}
-                >
-                  {saving ? text.deleting : text.titles.delete}
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={close}>
-                  {common.close}
-                </button>
-                {product.status === "active" ? (
-                  <button
-                    type="button"
-                    className="connection-primary-action"
-                    onClick={() => props.switchAction("archive")}
-                  >
-                    {text.titles.archive}
-                  </button>
-                ) : null}
-              </>
-            )}
+            {action === "archive" ? (
+              <Button
+                variant="primary"
+                disabled={saving}
+                onClick={() => submitStatus("archived")}
+              >
+                {saving ? text.archiving : text.titles.archive}
+              </Button>
+            ) : action === "restore" ? (
+              <Button
+                variant="primary"
+                disabled={saving}
+                onClick={() => submitStatus("active")}
+              >
+                {saving ? text.restoring : text.titles.restore}
+              </Button>
+            ) : blocked === null ? (
+              <Button variant="danger" disabled={saving} onClick={submitDelete}>
+                {saving ? text.deleting : text.titles.delete}
+              </Button>
+            ) : product.status === "active" ? (
+              <Button
+                variant="primary"
+                onClick={() => props.switchAction("archive")}
+              >
+                {text.titles.archive}
+              </Button>
+            ) : null}
           </footer>
         </>
-      ) : null}
-    </dialog>
+      )}
+    </CenterDialog>
   );
 }

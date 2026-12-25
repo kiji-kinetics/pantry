@@ -44,9 +44,9 @@
 
 .portal-shell-workspace[data-sidebar-mode="rail"][data-sidebar-state="collapsed"],
 .portal-chat-stage:has(
-    > .portal-chat-foreground
-      > .portal-shell-workspace[data-sidebar-mode="rail"][data-sidebar-state="collapsed"]
-  ) {
+  > .portal-chat-foreground
+    > .portal-shell-workspace[data-sidebar-mode="rail"][data-sidebar-state="collapsed"]
+) {
   --portal-sidebar-width: 57px;
 }
 
@@ -809,10 +809,10 @@
 /* ---------- bench timers ---------- */
 
 /* The strip of the bench timers floats at the foot of the page column, at its
-   start: the voice button has the centre and the toasts have the end. It is
-   one row, so it stands in the band that each page keeps free at its foot,
-   and it covers nothing when the page is scrolled to its end. The chat stage
-   holds fixed parts of the workspace on the page beside the chat. */
+   start: the toasts have the end. It is one row, so it stands in the band
+   that each page keeps free at its foot, and it covers nothing when the page
+   is scrolled to its end. The chat stage holds fixed parts of the workspace
+   on the page beside the chat. */
 .portal-shell-workspace .bench-timers {
   position: fixed;
   z-index: 35;
@@ -821,18 +821,7 @@
   max-inline-size: calc(100% - var(--portal-sidebar-width) - 24px);
 }
 
-/* With the voice button on the page, the strip stands above it, and the page
-   keeps a taller band free. */
-.portal-shell-workspace:has(.voice-page-dock) .bench-timers {
-  bottom: 68px;
-}
-
-.portal-shell-workspace:has(.voice-page-dock):has(.bench-timer)
-  .portal-main-inner {
-  padding-bottom: 140px;
-}
-
-/* The phone drawer covers the page: the strip waits, as the voice button does. */
+/* The phone drawer covers the page: the strip waits. */
 :root:has(.console-sidebar[data-mode="drawer"][data-state="open"])
   .bench-timers {
   display: none;
@@ -1847,12 +1836,25 @@ a.agent-work-row:hover .agent-work-title {
   min-width: 0;
 }
 
-.agents-page :is(button:not(:where(.pantry-select-trigger)), input, button:where(.pantry-select-trigger), textarea),
-.agent-modal :is(button:not(:where(.pantry-select-trigger)), input, button:where(.pantry-select-trigger), textarea) {
+.agents-page
+  :is(
+    button:not(:where(.pantry-select-trigger)),
+    input,
+    button:where(.pantry-select-trigger),
+    textarea
+  ),
+.agent-modal
+  :is(
+    button:not(:where(.pantry-select-trigger)),
+    input,
+    button:where(.pantry-select-trigger),
+    textarea
+  ) {
   max-width: 100%;
 }
 
-.agents-page :is(button:not(:where(.pantry-select-trigger)), h2, h3, h4, p, summary, code),
+.agents-page
+  :is(button:not(:where(.pantry-select-trigger)), h2, h3, h4, p, summary, code),
 .agent-modal button:not(:where(.pantry-select-trigger)) {
   overflow-wrap: anywhere;
   white-space: normal;
@@ -2256,7 +2258,8 @@ a.agent-work-row:hover .agent-work-title {
   background: var(--ground);
 }
 
-.agent-modal-footer > :first-child:not(button:not(:where(.pantry-select-trigger))) {
+.agent-modal-footer
+  > :first-child:not(button:not(:where(.pantry-select-trigger))) {
   margin-right: auto;
 }
 

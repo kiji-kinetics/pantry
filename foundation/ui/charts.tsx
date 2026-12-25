@@ -11,6 +11,10 @@ import { Threshold } from "@visx/threshold";
 import React from "react";
 import { Link } from "react-router";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { formatSince } from "./formatting";
+import { useMessages } from "./language";
+import { ProductThumb } from "./product-thumb";
 import "./charts.css";
 
 /*
@@ -26,6 +30,20 @@ const ACCENT_LINE = "var(--pantry-chart-accent-line)";
 const OK = "var(--pantry-chart-ok)";
 const BAD = "var(--pantry-state-bad-line)";
 
+const MESSAGES = defineMessages({
+  en: { lastUpdate: (at: string) => `Last update ${at}` },
+  ja: { lastUpdate: (at) => `最終更新 ${at}` },
+});
+
+/** The line of a chart or a tile whose numbers are old. */
+function OldNote(props: Readonly<{ since: number }>): React.ReactNode {
+  return (
+    <span data-tone="old">
+      {useMessages(MESSAGES).lastUpdate(formatSince(props.since))}
+    </span>
+  );
+}
+
 /** One frame for a chart: its title, its facts in one line, and the chart. */
 export function ChartCard(
   props: Readonly<{
@@ -33,6 +51,11 @@ export function ChartCard(
     /** The facts of the chart in words. */
     line?: React.ReactNode;
     legend?: React.ReactNode;
+    /**
+     * When the numbers came, once they are old (`oldSince` of
+     * `useLatestRead`): the card says so below its facts.
+     */
+    oldSince?: number | null;
     /** The card takes the full width of a board of cards. */
     wide?: boolean;
     children?: React.ReactNode;
@@ -49,6 +72,11 @@ export function ChartCard(
         <div>
           <h3 id={titleId}>{props.title}</h3>
           {props.line === undefined ? null : <p>{props.line}</p>}
+          {props.oldSince == null ? null : (
+            <p>
+              <OldNote since={props.oldSince} />
+            </p>
+          )}
         </div>
         {props.legend}
       </header>
@@ -107,6 +135,10 @@ export function GlanceStrip(
  * the one place of the Portal with a large number: a person reads it from a
  * distance. `value` is null while the read runs and after it failed; the
  * line then says which.
+ *
+ * `tone` "bad" turns the whole tile red, for a thing that is late now. A tile
+ * with old numbers (`oldSince` of `useLatestRead`) is pale, never red, and
+ * its line says when they came.
  */
 export function GlanceTile(
   props: Readonly<{
@@ -117,12 +149,18 @@ export function GlanceTile(
     unit?: string;
     /** The facts of the picture in a few words. */
     note: React.ReactNode;
+    tone?: "bad";
+    oldSince?: number | null;
     /** The picture. It is decoration: the figure and the line say the facts. */
     children?: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const oldSince = props.oldSince ?? null;
   return (
-    <li className="pantry-glance-tile">
+    <li
+      className="pantry-glance-tile"
+      data-tone={oldSince === null ? props.tone : "old"}
+    >
       <Link to={props.to}>
         <span className="pantry-glance-title">{props.title}</span>
         <span className="pantry-glance-figure">
@@ -134,7 +172,9 @@ export function GlanceTile(
         <div className="pantry-glance-picture" aria-hidden="true">
           {props.children}
         </div>
-        <span className="pantry-glance-note">{props.note}</span>
+        <span className="pantry-glance-note">
+          {oldSince === null ? props.note : <OldNote since={oldSince} />}
+        </span>
       </Link>
     </li>
   );
@@ -570,17 +610,21 @@ export function StateStrip(
   );
 }
 
-/** A dot and the gap after it, in CSS pixels. */
-const DOT_STEP = 14;
-/** The dots take two rows at most. */
-const DOT_ROWS = 2;
+/** The height of the picture of a tile, in CSS pixels. */
+const PICTURE_HEIGHT = 38;
+
+/** The two sizes of the dots: a few things are large, many are small. */
+const DOTS = [
+  { size: 16, gap: 5, rows: 2 },
+  { size: 10, gap: 4, rows: 3 },
+] as const;
 
 /**
  * One dot for each thing, in the color of its state: the open orders, the
- * ingredients, the products on the counter. The dots take two rows at most;
- * a list with more things than the rows hold ends in the number of the
- * rest. With no thing, `empty` dots of the track color keep the shape of the
- * picture.
+ * ingredients, the products on the counter. The dots are large while two rows
+ * hold them, and small in three rows after that; a list with still more
+ * things ends in the number of the rest. With no thing, `empty` dots of the
+ * track color keep the shape of the picture.
  */
 export function StateDots(
   props: Readonly<{ marks: readonly StateTone[]; empty?: number }>,
@@ -590,19 +634,73 @@ export function StateDots(
       ? Array.from({ length: props.empty ?? 0 }, (): StateTone => "none")
       : props.marks;
   return (
-    <Sized height={DOT_ROWS * DOT_STEP - 4}>
+    <Sized height={PICTURE_HEIGHT}>
       {(width) => {
-        const room = Math.max(3, Math.floor((width + 4) / DOT_STEP)) * DOT_ROWS;
+        const roomOf = ({ size, gap, rows }: (typeof DOTS)[number]): number =>
+          Math.max(3, Math.floor((width + gap) / (size + gap))) * rows;
+        const dots = marks.length <= roomOf(DOTS[0]) ? DOTS[0] : DOTS[1];
+        const room = roomOf(dots);
         // The number of the rest takes the room of two dots.
         const shown = marks.length > room ? marks.slice(0, room - 2) : marks;
         return (
-          <span className="pantry-state-dots">
+          <span
+            className="pantry-state-dots"
+            data-large={dots === DOTS[0]}
+            style={{ gap: dots.gap }}
+          >
             {shown.map((tone, index) => (
               // The dots have no identity: the place is the key.
               <i key={index} data-tone={tone} />
             ))}
             {shown.length < marks.length ? (
               <b>+{marks.length - shown.length}</b>
+            ) : null}
+          </span>
+        );
+      }}
+    </Sized>
+  );
+}
+
+/** One product of a `StatePhotos`: its picture, in a frame of its state. */
+type StatePhoto = Readonly<{
+  id: string;
+  title: string;
+  imageUrl: string | undefined;
+  tone: StateTone;
+}>;
+
+const PHOTO_SIZE = 36;
+const PHOTO_GAP = 6;
+/** The room of the number of the rest. */
+const PHOTO_REST = 26;
+
+/**
+ * The photos of the products that a tile is about: what to bake now. The
+ * photos take one row, and the number of the rest stands at its end.
+ */
+export function StatePhotos(
+  props: Readonly<{ photos: readonly StatePhoto[] }>,
+): React.ReactNode {
+  const { photos } = props;
+  const fits = (width: number): number =>
+    Math.max(1, Math.floor((width + PHOTO_GAP) / (PHOTO_SIZE + PHOTO_GAP)));
+  return (
+    <Sized height={PICTURE_HEIGHT}>
+      {(width) => {
+        const shown =
+          photos.length <= fits(width)
+            ? photos
+            : photos.slice(0, fits(width - PHOTO_REST));
+        return (
+          <span className="pantry-state-photos">
+            {shown.map((photo) => (
+              <span key={photo.id} data-tone={photo.tone}>
+                <ProductThumb title={photo.title} imageUrl={photo.imageUrl} />
+              </span>
+            ))}
+            {shown.length < photos.length ? (
+              <b>+{photos.length - shown.length}</b>
             ) : null}
           </span>
         );
@@ -618,14 +716,14 @@ export function StateDots(
  */
 export function PaceSpark(
   props: Readonly<{
-    height: number;
     start: number;
     end: number;
     current: readonly PacePoint[];
     before: readonly PacePoint[];
   }>,
 ): React.ReactNode {
-  const { current, before, height } = props;
+  const { current, before } = props;
+  const height = PICTURE_HEIGHT;
   const top = Math.max(
     1,
     ...current.map((point) => point.value),
@@ -667,14 +765,14 @@ export function PaceSpark(
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
               stroke={ACCENT_LINE}
-              strokeWidth={2}
+              strokeWidth={2.5}
               strokeLinecap="round"
             />
             {last === undefined ? null : (
               <circle
                 cx={x(last.at)}
                 cy={y(last.value)}
-                r={3}
+                r={4}
                 fill={ACCENT_LINE}
               />
             )}

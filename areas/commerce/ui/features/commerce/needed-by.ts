@@ -5,6 +5,7 @@ import { STOCK_MESSAGES } from "./stock-messages";
  * A production request is needed by a date in the operator's local zone. The
  * request stores the start of that day (00:00 local), so the batch is ready
  * when the shop opens on that date. Older requests can hold another time.
+ * A lot expires by a date too, and the record stores the end of that day.
  */
 
 /** The local `YYYY-MM-DD` value of a date input for an instant. */
@@ -24,16 +25,31 @@ export function defaultNeededByDate(now: Date): string {
 
 /** The ISO timestamp for the start of a local `YYYY-MM-DD` date. */
 export function neededByTimestamp(date: string): string {
+  const day = localDay(date);
+  if (day === null)
+    throw new Error(STOCK_MESSAGES[portalLanguage()].production.chooseDate);
+  return day.start.toISOString();
+}
+
+/** The last moment of a local `YYYY-MM-DD` date: stock is good on its day. */
+export function expiryTimestamp(date: string): string {
+  const day = localDay(date);
+  if (day === null)
+    throw new Error(STOCK_MESSAGES[portalLanguage()].receipt.enterExpiry);
+  return new Date(day.end.getTime() - 1).toISOString();
+}
+
+/** The start of a local date and of the date after it, or null for no date. */
+function localDay(date: string): Readonly<{ start: Date; end: Date }> | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const message = STOCK_MESSAGES[portalLanguage()].production.chooseDate;
-  if (match === null) throw new Error(message);
-  const start = new Date(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-  );
-  if (neededByDateInput(start) !== date) throw new Error(message);
-  return start.toISOString();
+  if (match === null) return null;
+  const [year, month, day] = [match[1], match[2], match[3]].map(Number);
+  if (year === undefined || month === undefined || day === undefined)
+    return null;
+  const start = new Date(year, month - 1, day);
+  return neededByDateInput(start) === date
+    ? { start, end: new Date(year, month - 1, day + 1) }
+    : null;
 }
 
 /** The date alone at the start of a local day; else the date and time. */

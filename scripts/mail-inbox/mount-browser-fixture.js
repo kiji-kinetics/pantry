@@ -3,6 +3,9 @@ async function mountMailInbox(page) {
   await page.goto(new URL("/theme-preview.html", page.url()).href);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async function mount() {
+    // The Portal loads more files than the 250 that a browser lists by default,
+    // and the router below comes from that list.
+    performance.setResourceTimingBufferSize(5_000);
     const { sourceUrl } = await import("/source-url.js");
     let reactUrl = null;
     let reactDomUrl = null;

@@ -795,7 +795,7 @@
 
 .checkout-sites-storefront + .checkout-sites-storefront {
   padding-block-start: 16px;
-  border-block-start: 1px solid var(--hairline);
+  border-block-start: 1px solid var(--border);
 }
 
 .checkout-sites ul {

@@ -5,16 +5,11 @@ import type {
   CommerceListEntry,
 } from "@kiji-kinetics/commerce-contracts";
 
-import { Button, EmptyState } from "@kiji-kinetics/ui/index";
+import { Button, EmptyState, SideDrawer } from "@kiji-kinetics/ui/index";
 import { Notice } from "@kiji-kinetics/ui/page-components";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
-import {
-  cancelDialog,
-  DialogHeading,
-  syncDialog,
-} from "@kiji-kinetics/ui/dialog";
 import {
   activatePurchasing,
   createSupplier,
@@ -35,6 +30,7 @@ import {
   type CommerceBoardListColumn,
   type CommerceBoardListFact,
 } from "./board-list";
+import "../../shop-form.css";
 import "./purchasing-controls.css";
 import {
   normalizeInvoiceRegistrationNumber,
@@ -101,8 +97,10 @@ export function PurchasingControls(
   });
   const [itemsRevision, setItemsRevision] = React.useState(0);
   const error = React.useRef<HTMLParagraphElement>(null);
-  const dialog = React.useRef<HTMLDialogElement>(null);
-  React.useEffect(syncDialog.bind(null, dialog, open), [open]);
+  const formId = React.useId();
+  // The drawer forgets its fields when it closes. A supplier has many, so what
+  // a person typed stays until the supplier is saved.
+  const draft = React.useRef<FormData | null>(null);
   React.useEffect(focusSupplierError.bind(null, error, open, intent), [
     open,
     intent,
@@ -173,135 +171,94 @@ export function PurchasingControls(
         </button>
       </div>
       {open ? null : renderPurchasingIntent(intent)}
-      <dialog
-        className="access35-dialog"
-        ref={dialog}
-        aria-labelledby="supplier-creation-title"
-        onCancel={cancelDialog.bind(null, close)}
+      <SideDrawer
+        open={open}
+        title={words.addSupplier}
+        close={close}
+        footer={
+          <>
+            <Button onClick={close}>{common.cancel}</Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form={formId}
+              disabled={
+                saving || items.kind !== "ready" || items.items.length === 0
+              }
+            >
+              {saving ? words.addingSupplier : words.addSupplier}
+            </Button>
+          </>
+        }
       >
         <form
+          id={formId}
+          className="side-drawer-body shop-form"
+          onChange={keepSupplierDraft.bind(null, draft)}
           onSubmit={submitSupplierFromPanel.bind(
             null,
             props,
             setIntent,
             setOpen,
+            draft,
           )}
         >
-          <DialogHeading
-            id="supplier-creation-title"
-            title={words.addSupplier}
-            close={close}
-          />
-          <p>{words.dialogIntro}</p>
-          <div className="commerce-dialog-fields">
-            <label>
-              <span>{words.supplierName}</span>
+          <p className="shop-form-note">{words.dialogIntro}</p>
+          {supplierFields(text).map(renderSupplierField.bind(null, draft))}
+          {/* The label names the amount; the unit beside it has its own name. */}
+          <label className="shop-form-field">
+            <span>{words.minimumOrder}</span>
+            <span className="commerce-supplier-minimum">
               <input
-                name="displayName"
-                required
+                name="minimumOrderQuantity"
+                inputMode="decimal"
+                placeholder="10"
+                defaultValue={draftText(draft, "minimumOrderQuantity")}
+              />
+              <input
+                name="minimumOrderUnit"
+                aria-label={words.minimumOrderUnit}
+                placeholder={words.unitExample}
                 autoComplete="off"
-                placeholder={words.supplierNameExample}
+                defaultValue={draftText(draft, "minimumOrderUnit")}
               />
-            </label>
-            <label>
-              <span>{words.legalName}</span>
-              <input
-                name="legalName"
-                required
-                autoComplete="off"
-                placeholder={words.legalNameExample}
-              />
-            </label>
-            <label>
-              <span>{words.contact}</span>
-              <input name="contactName" autoComplete="off" />
-            </label>
-            <label>
-              <span>{words.email}</span>
-              <input name="email" type="email" autoComplete="off" />
-            </label>
-            <label>
-              <span>{words.phone}</span>
-              <input name="phone" type="tel" autoComplete="off" />
-            </label>
-            <label>
-              <span>{text.country}</span>
-              <input
-                name="countryCode"
-                maxLength={2}
-                placeholder="JP"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              <span>{text.supplier.invoiceRegistrationNumber}</span>
-              <input
-                name="invoiceRegistrationNumber"
-                maxLength={64}
-                placeholder="T1234567890123"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              <span>{words.leadTimeDays}</span>
-              <input
-                name="leadTimeDays"
-                type="number"
-                min={0}
-                max={365}
-                required
-                placeholder="5"
-              />
-            </label>
-            {/* The label names the amount; the unit beside it has its own name. */}
-            <label>
-              <span>{words.minimumOrder}</span>
-              <span className="commerce-supplier-minimum">
-                <input
-                  name="minimumOrderQuantity"
-                  inputMode="decimal"
-                  placeholder="10"
-                />
-                <input
-                  name="minimumOrderUnit"
-                  aria-label={words.minimumOrderUnit}
-                  placeholder={words.unitExample}
-                  autoComplete="off"
-                />
-              </span>
-            </label>
-          </div>
+            </span>
+          </label>
           <fieldset className="commerce-supplier-items">
             <legend>{text.itemsTheySupply}</legend>
             {items.kind === "loading" ? (
-              <p role="status">{words.loadingItems}</p>
+              <p className="shop-form-note" role="status">
+                {words.loadingItems}
+              </p>
             ) : null}
             {items.kind === "failed" ? (
               <>
-                <p role="alert">{words.itemsNotLoaded}</p>
-                <button
-                  type="button"
+                <p className="shop-form-note" role="alert">
+                  {words.itemsNotLoaded}
+                </p>
+                <Button
                   onClick={setItemsRevision.bind(null, incrementRevision)}
                 >
                   {common.tryAgain}
-                </button>
+                </Button>
               </>
             ) : null}
             {items.kind === "ready" && items.items.length === 0 ? (
-              <p>{words.addItemsFirst}</p>
+              <p className="shop-form-note">{words.addItemsFirst}</p>
             ) : null}
             {items.kind === "ready" && items.items.length > 0 ? (
               <div className="commerce-supplier-item-rows">
-                {items.items.map(renderInventoryItemChoice)}
+                {items.items.map(renderInventoryItemChoice.bind(null, draft))}
               </div>
             ) : null}
           </fieldset>
-          <label>
+          <label className="shop-form-field">
             <span>{words.purchasingNotes}</span>
             <textarea
               name="purchasingNotes"
               rows={3}
               placeholder={words.notesExample}
+              defaultValue={draftText(draft, "purchasingNotes")}
             />
           </label>
           {intent.kind === "failed" ? (
@@ -309,27 +266,103 @@ export function PurchasingControls(
               {intent.message}
             </p>
           ) : null}
-          <div className="access35-dialog-actions">
-            <button type="button" className="secondary" onClick={close}>
-              {common.cancel}
-            </button>
-            <button
-              type="submit"
-              className="connection-primary-action"
-              disabled={
-                saving || items.kind !== "ready" || items.items.length === 0
-              }
-            >
-              {saving ? words.addingSupplier : words.addSupplier}
-            </button>
-          </div>
         </form>
-      </dialog>
+      </SideDrawer>
     </section>
   );
 }
 
-function renderInventoryItemChoice(entity: CommerceEntity): React.ReactNode {
+type SupplierDraft = React.RefObject<FormData | null>;
+
+type SupplierField = Readonly<{
+  label: string;
+  input: React.InputHTMLAttributes<HTMLInputElement> &
+    Readonly<{ name: string }>;
+}>;
+
+/** The fields of one line each, in the order of the form. */
+function supplierFields(
+  text: ReturnType<typeof entityPlaneText>,
+): readonly SupplierField[] {
+  const words = text.purchasing;
+  return [
+    {
+      label: words.supplierName,
+      input: {
+        name: "displayName",
+        required: true,
+        placeholder: words.supplierNameExample,
+      },
+    },
+    {
+      label: words.legalName,
+      input: {
+        name: "legalName",
+        required: true,
+        placeholder: words.legalNameExample,
+      },
+    },
+    { label: words.contact, input: { name: "contactName" } },
+    { label: words.email, input: { name: "email", type: "email" } },
+    { label: words.phone, input: { name: "phone", type: "tel" } },
+    {
+      label: text.country,
+      input: { name: "countryCode", maxLength: 2, placeholder: "JP" },
+    },
+    {
+      label: text.supplier.invoiceRegistrationNumber,
+      input: {
+        name: "invoiceRegistrationNumber",
+        maxLength: 64,
+        placeholder: "T1234567890123",
+      },
+    },
+    {
+      label: words.leadTimeDays,
+      input: {
+        name: "leadTimeDays",
+        type: "number",
+        min: 0,
+        max: 365,
+        required: true,
+        placeholder: "5",
+      },
+    },
+  ];
+}
+
+function renderSupplierField(
+  draft: SupplierDraft,
+  field: SupplierField,
+): React.ReactNode {
+  return (
+    <label key={field.input.name} className="shop-form-field">
+      <span>{field.label}</span>
+      <input
+        autoComplete="off"
+        defaultValue={draftText(draft, field.input.name)}
+        {...field.input}
+      />
+    </label>
+  );
+}
+
+function keepSupplierDraft(
+  draft: SupplierDraft,
+  event: React.FormEvent<HTMLFormElement>,
+): void {
+  draft.current = new FormData(event.currentTarget);
+}
+
+function draftText(draft: SupplierDraft, name: string): string {
+  const value = draft.current?.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function renderInventoryItemChoice(
+  draft: SupplierDraft,
+  entity: CommerceEntity,
+): React.ReactNode {
   const id = String(entity.reference.entityId);
   return (
     <label key={id}>
@@ -338,8 +371,11 @@ function renderInventoryItemChoice(entity: CommerceEntity): React.ReactNode {
         name="inventoryItemIds"
         value={id}
         defaultChecked={
-          new URLSearchParams(window.location.search).get("inventoryItem") ===
-          id
+          draft.current === null
+            ? new URLSearchParams(window.location.search).get(
+                "inventoryItem",
+              ) === id
+            : draft.current.getAll("inventoryItemIds").includes(id)
         }
       />
       <span>{entity.displayName}</span>
@@ -614,14 +650,14 @@ async function submitSupplierFromPanel(
   props: PurchasingControlsProps,
   setIntent: React.Dispatch<React.SetStateAction<PurchasingControlIntent>>,
   setOpen: React.Dispatch<React.SetStateAction<boolean>>,
+  draft: SupplierDraft,
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   event.preventDefault();
   if (props.mutate === undefined) return;
-  const form = event.currentTarget;
   let supplier: SupplierCreation;
   try {
-    supplier = supplierCreationFromForm(new FormData(form));
+    supplier = supplierCreationFromForm(new FormData(event.currentTarget));
   } catch (error) {
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
     return;
@@ -629,13 +665,13 @@ async function submitSupplierFromPanel(
   setIntent({ kind: "saving", action: "create" });
   try {
     await createSupplier(props.organisationId, supplier, props.mutate);
-    form.reset();
+    draft.current = null;
     setIntent({ kind: "idle" });
     setOpen(false);
     toast.success(entityPlaneText().purchasing.added(supplier.displayName));
     props.refresh(incrementRevision);
   } catch (error) {
-    // The dialog stays open so the operator keeps everything they typed.
+    // The drawer stays open so the operator keeps everything they typed.
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
   }
 }
