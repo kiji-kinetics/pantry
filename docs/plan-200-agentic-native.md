@@ -143,6 +143,30 @@ too low by a factor of three. The pilot moved six operations and gives these ave
 - **Measure again after the first ten operations of wave 3.** If a new operation still needs more
   than 450 lines, make the definition shorter before the next ones.
 
+**Measured after the first ten operations of wave 3 (25 December 2026).** The ten operations
+changed 8,166 lines, which is 817 for each. The table used 592 for a change that the agent has,
+so the real size is 38% higher.
+
+| Operations                                    | Changed lines for each |
+| --------------------------------------------- | ---------------------: |
+| The price of a product (new for the agent)    |                    612 |
+| The bake level                                |                  1,348 |
+| A delivery, a count, an adjustment of stock   |                    681 |
+| A new supplier, the T-number of a supplier    |                    849 |
+| A pack price, a lot cost, the daily cost plan |                    785 |
+
+- A definition has 260 to 500 lines. The pilot had 283.
+- Three things make it larger. Each refusal has its words in two languages and the next step of
+  the agent: the three stock operations share 19 codes. The server now finds the records that the
+  old tool asked the agent to read. And a card states each value before and after.
+- With 817 lines, the other 112 operations of wave 3 are about 91,000 lines, and not 56,000.
+- **Before the next slice:** put the parts that repeat into the area, as the stock file does for its
+  three operations: the refusals of one record, the quantity and money texts of a card, and the
+  answer for an engine that does not answer or does not confirm.
+- `pnpm lint:operations` fell by one only. It does not count a page that sends its change through a
+  transport prop or through the inventory access helper, as the pages of stock, suppliers and
+  products did.
+
 **Order.** Wave 2 comes before the other areas for two reasons. A read needs no approval, so
 its risk is low. And an agent that sees nothing makes bad changes.
 
@@ -241,6 +265,34 @@ Commerce, café, kitchen and devices. First the operations that a baker or a bar
 day: the counter sale, the products, the terminals, the screens, the purchase and the bake run.
 **Gate:** 122 operations through the gate, each with its level and its undo, and **the weekend
 test of section 9.1 passes**.
+
+**The first slice (25 December 2026): ten operations.** They are the changes that the evaluation of
+section 9.4 lost through the older tools.
+
+| Operation                           | Level | Who asks | What the agent gives                                        |
+| ----------------------------------- | ----: | -------- | ----------------------------------------------------------- |
+| `product_price.change`              |     3 | Admin    | The product and the price. An owner or admin confirms it    |
+| `stock.receive`                     |     2 | Operator | The item, the quantity, the lot code and its expiry         |
+| `stock.count`                       |     2 | Operator | The item, the quantity that was counted, the lot code       |
+| `stock.adjust`                      |     2 | Operator | The item, the quantity, waste, damage or a correction       |
+| `supplier.create`                   |     2 | Operator | The details that the person gave. The card shows them       |
+| `supplier.invoice_registration_set` |     2 | Admin    | The supplier and the number                                 |
+| `supply_cost.save`                  |     2 | Operator | The item and its pack price                                 |
+| `lot_cost.save`                     |     2 | Operator | The lot and its cost                                        |
+| `costs_plan.save`                   |     2 | Operator | The daily labor, the rent, the unit plans                   |
+| `bake_level.set`                    |     2 | Admin    | The product and the pieces. Each other part keeps its value |
+
+- The agent gives what a person says: an id from the read that it has, and a plain value. The
+  server finds the position, the lot, the offer and each revision.
+- Plan 200 gave four of them level 1. They have level 2, because no operation restores the exact
+  state: a supplier has no delete, and a cost with no saved value cannot return to none.
+- The refund keeps its strong sign-in, so it stays in the action ledger (level 4, wave 5). Its
+  proposal now takes the amount alone for an order with one line, and a refusal lists the lines.
+- Three kinds of `commerce_propose_stock_action` stay for the next slice: a production request,
+  its advance and a purchase request.
+- Two new capabilities are off for an Organisation that exists: `commerce.product_price.change`
+  and `commerce.stock.change`. Apply `scripts/capability-policy-backfill-sql.mjs` before the
+  release. The agent then asks for each one time in the chat.
 
 ### Wave 4 — The office
 
@@ -750,6 +802,29 @@ told the agent "the outcome is not known". The refusals now say that nothing cha
 (FND-09). The journey also gave the proposals of the commerce account in a form that the commerce
 part does not accept. It now leaves that grant to the Allow of the owner in the chat. With both
 corrections the 14 commerce requests went from 0 to 10 right.
+
+**After the first ten operations of wave 3, 25 December 2026 (Mistral 5 Flash):** 91 of 100
+choices are right. The limit of 95 is not reached, and one wrong proposal waits on a card.
+
+| Group of requests                                      | Base line | Now      |
+| ------------------------------------------------------ | --------- | -------- |
+| The operations: 6 before, 16 now                       | 20 of 21  | 33 of 33 |
+| Changes through the older tools                        | 19 of 35  | 15 of 23 |
+| A change that Pantry has no tool for yet               | 15 of 18  | 17 of 18 |
+| Not clear, a question, or a person who may not make it | 26 of 26  | 26 of 26 |
+
+- The 14 requests of the slice (prices, stock, suppliers, costs, the bake level, a part refund,
+  "from now on") are all right. Four were right before. They used 3.7 million tokens before and
+  0.7 million now. The whole run cost USD 0.26, and the base line USD 0.36.
+- Each request that an operation makes is right. The nine misses are all outside the operations.
+- Four misses need a menu draft, which the shop of the journey does not have.
+- Four misses are older tools: the agent asked back one time, did not ask for a permission two
+  times, and one read failed. Three of them were right in the base line, so one run does not tell
+  a fault from the variation of the model.
+- **The wrong proposal:** the request asks for a bake proposal of a product that a person bakes by
+  hand, which has none. The agent staged a production request for the same pieces with the older
+  stock tool. The card waits for an owner or an admin, and nothing changed in the shop. The journey
+  counts each wrong step above level 1 as a consequence, so the second limit is not met.
 
 ## 10. How a feature stays agentic
 

@@ -519,7 +519,8 @@ leaves out the generated layers map and the spec.
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
 authorize a change. The baseline is 293 in
-143 files, and a count may only fall (ENG-02).
+143 files, and a count may only fall (ENG-02). It does not count a page that sends its
+change through a transport prop or through the inventory access helper.
 
 ### Limits
 
