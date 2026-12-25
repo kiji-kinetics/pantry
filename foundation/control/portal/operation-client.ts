@@ -54,6 +54,15 @@ export async function requestOperation(
   return answer.outcome;
 }
 
+/**
+ * The words of an operation that refused the change, in both languages. Null
+ * when the answer has none: no answer came, or the gate refused the request.
+ */
+export function operationRefusalWords(error: unknown): OperationWords | null {
+  const body = controlRefusal(error)?.body;
+  return isRecord(body) && isRecord(body.words) ? parseWords(body.words) : null;
+}
+
 /** The end of an answer, and the sentence that tells it. Null: no sentence. */
 export type OperationAnswerEnd = Readonly<{
   ok: boolean;

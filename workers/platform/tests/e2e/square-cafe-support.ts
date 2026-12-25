@@ -12,6 +12,7 @@ import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/serv
 
 import { commerceClient } from "./commerce-support";
 import { configurationHeaders } from "./commerce-journey-support";
+import { operate } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { PlanJourney } from "./production-plan-support";
 
@@ -424,42 +425,19 @@ export async function receiveCookies(
       candidate.locationId === COUNTER,
   );
   if (position === undefined) throw new Error("No cookie position");
-  const read = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/commerce/inventory/receipts?position=${position.id}`,
+  const received = await operate(
+    { organisationId },
+    { session },
+    "stock.receive",
     {
-      headers: {
-        cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-        origin: PUBLIC_ORIGIN,
-      },
-    },
-  );
-  const answer = record(await read.json());
-  expect(read.status, JSON.stringify(answer)).toBe(200);
-  const context = record(answer.context);
-  const received = await post(
-    `/v1/control/organisations/${organisationId}/commerce/inventory/receipts`,
-    session,
-    {
-      merchantRevision: context.merchantRevision,
-      inventoryItemId: context.inventoryItemId,
-      inventoryItemRevision: context.inventoryItemRevision,
-      inventoryPositionId: context.inventoryPositionId,
-      inventoryPositionRevision: context.inventoryPositionRevision,
-      locationId: context.locationId,
-      receivedQuantity: { amount: 12, scale: 0, unit: context.unit },
-      purchase: { kind: "unlinked" },
-      lot: {
-        kind: "tracked",
-        lotId: "lot_morning_cookies",
-        lotCode: "morning-cookies",
-        expiry: {
-          kind: "expires",
-          expiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-        },
-      },
-      receiptId: "receipt_morning_cookies",
-      receiptLineId: "1",
-      receivedAt: new Date().toISOString(),
+      inventoryItemId: position.inventoryItemId,
+      locationId: COUNTER,
+      quantity: "12",
+      lotCode: "morning-cookies",
+      lotExpiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      deliveryNumber: "receipt_morning_cookies",
+      purchaseRequestEntryId: null,
+      receivedAt: null,
     },
   );
   expect(received.status, JSON.stringify(received.body)).toBe(200);

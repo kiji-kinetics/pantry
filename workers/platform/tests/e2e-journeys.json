@@ -181,6 +181,7 @@
         "chat-agent-recipes-suppliers",
         "chat-agent-stock-report",
         "pi-stock-actions",
+        "stock-operations",
         "sell-outs",
         "analytics-scenario-replay",
         "custom-scenario-floor-sweep",

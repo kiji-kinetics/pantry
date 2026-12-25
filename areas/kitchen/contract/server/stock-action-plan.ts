@@ -1,6 +1,8 @@
-// What an agent's stock proposal becomes: the current records, read now, and
-// the exact change for the approval card. Each refusal is in words that the
-// agent can act on. No stock moves here.
+// What an agent's proposal for a production request or a purchase request
+// becomes: the current records, read now, and the exact change for the
+// approval card. Each refusal is in words that the agent can act on. Nothing
+// changes here. A delivery, a count and an adjustment are operations
+// (`areas/kitchen/server/operations/stock.ts`).
 import { parseInventoryQuantityText } from "@kiji-kinetics/kitchen-control-api";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import {
@@ -20,9 +22,6 @@ import type {
 
 export type StockProposalRequest = Readonly<{
   kind:
-    | "receive_stock"
-    | "count_stock"
-    | "adjust_stock"
     | "request_production"
     | "advance_production_request"
     | "update_purchase_request";
@@ -32,13 +31,6 @@ export type StockProposalRequest = Readonly<{
   inventoryPositionId: string | null;
   entryId: string | null;
   quantity: string | null;
-  lotId: string | null;
-  lotCode: string | null;
-  lotExpiresAt: string | null;
-  receivedAt: string | null;
-  purchaseRequestEntryId: string | null;
-  direction: "increase" | "decrease" | null;
-  adjustmentReason: "correction" | "waste" | "damage" | null;
   recipeId: string | null;
   neededBy: string | null;
   status: "accepted" | "scheduled" | null;
@@ -164,132 +156,6 @@ function attributeText(entry: CommerceListEntry, id: string): string | null {
     (attribute) => attribute.attributeId === id,
   )?.value;
   return value?.kind === "short_text" ? String(value.value) : null;
-}
-
-function planReceive(
-  input: PlanInput,
-  request: StockProposalRequest,
-): Promise<StockOperation> | StockOperation {
-  const { position, item, location } = positionContext(input, request);
-  if (item.lifecycle !== "active") refuse(`${item.name} is not active.`);
-  const lot = () => {
-    if (item.tracking.kind !== "lot_tracked") {
-      if (request.lotCode !== null)
-        refuse(`${item.name} does not track lots. Set lotCode to null.`);
-      return { kind: "not_tracked" } as const;
-    }
-    const lotCode = requireField(request.lotCode, "lotCode", request.kind);
-    const expiresAt =
-      request.lotExpiresAt === null
-        ? null
-        : timestamp(request.lotExpiresAt, "lotExpiresAt");
-    if (item.tracking.expiry === "required" && expiresAt === null)
-      refuse(
-        `${item.name} tracks expiry. Give lotExpiresAt from the delivery.`,
-      );
-    return { kind: "tracked", lotCode, expiresAt } as const;
-  };
-  const operation = (): StockOperation => ({
-    kind: "receive_stock",
-    inventoryItemId: item.id,
-    inventoryPositionId: position.id,
-    locationId: location.id,
-    itemName: item.name,
-    locationName: location.name,
-    quantity: quantityOf(request.quantity, item, request.kind),
-    lot: lot(),
-    purchaseRequestEntryId: request.purchaseRequestEntryId,
-    receivedAt:
-      request.receivedAt === null
-        ? null
-        : timestamp(request.receivedAt, "receivedAt"),
-  });
-  if (request.purchaseRequestEntryId === null) return operation();
-  return listEntry(
-    input,
-    "replenishment_queue",
-    request.purchaseRequestEntryId,
-  ).then(({ entry }) => {
-    if (attributeText(entry, "inventory_item_id") !== item.id)
-      refuse("That purchase request is for another item.");
-    return operation();
-  });
-}
-
-function planCount(
-  input: PlanInput,
-  request: StockProposalRequest,
-): StockOperation {
-  const { position, item, location } = positionContext(input, request);
-  const lots = input.snapshot.lots.filter(
-    (lot) =>
-      lot.inventoryItemId === position.inventoryItemId &&
-      lot.locationId === position.locationId,
-  );
-  const lot =
-    request.lotId === null
-      ? null
-      : lots.find((candidate) => candidate.id === request.lotId);
-  if (lot === undefined)
-    refuse(`Lot ${request.lotId} is not at this stock position.`);
-  if (item.tracking.kind === "lot_tracked" && lot === null)
-    refuse(
-      `${item.name} tracks lots. Name the lot that the person counted in lotId.`,
-    );
-  if (item.tracking.kind !== "lot_tracked" && lot !== null)
-    refuse(`${item.name} does not track lots. Set lotId to null.`);
-  const onHandAtProposal =
-    lot !== null
-      ? lot.remainingQuantity
-      : position.balance.kind === "accounted"
-        ? position.balance.onHand
-        : null;
-  return {
-    kind: "count_stock",
-    inventoryPositionId: position.id,
-    expectedPositionRevision: position.revision,
-    itemName: item.name,
-    locationName: location.name,
-    onHandAtProposal,
-    target:
-      lot === null
-        ? { kind: "aggregate" }
-        : {
-            kind: "lot",
-            lotId: lot.id,
-            lotRevision: lot.revision,
-            lotCode: lot.lotCode,
-          },
-    change:
-      request.kind === "count_stock"
-        ? {
-            kind: "count",
-            observedQuantity: quantityOf(
-              request.quantity,
-              item,
-              request.kind,
-              true,
-            ),
-          }
-        : adjustment(request, item),
-  };
-}
-
-function adjustment(request: StockProposalRequest, item: Item) {
-  const direction = requireField(request.direction, "direction", request.kind);
-  const reason = requireField(
-    request.adjustmentReason,
-    "adjustmentReason",
-    request.kind,
-  );
-  if (direction === "increase" && reason !== "correction")
-    refuse("An increase can only be a correction.");
-  return {
-    kind: "adjustment" as const,
-    direction,
-    quantity: quantityOf(request.quantity, item, request.kind),
-    reason,
-  };
 }
 
 async function publishedList(input: PlanInput, listId: string) {
@@ -468,11 +334,6 @@ export async function planStockOperation(
 ): Promise<StockOperationAction> {
   const plan = (): Promise<StockOperation> | StockOperation => {
     switch (request.kind) {
-      case "receive_stock":
-        return planReceive(input, request);
-      case "count_stock":
-      case "adjust_stock":
-        return planCount(input, request);
       case "request_production":
         return planProductionRequest(input, request);
       case "advance_production_request":

@@ -123,6 +123,9 @@ export {
   type InventoryDeliveries,
   type InventoryDelivery,
   type InventoryReceiptContext,
+  type StockAdjustInput,
+  type StockCountInput,
+  type StockReceiveInput,
 } from "./inventory-receipt.ts";
 export * from "./inventory-production.ts";
 export * from "./recipes.ts";

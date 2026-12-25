@@ -1,14 +1,6 @@
-import {
-  isNormalizedText,
-  isPositiveInteger,
-  isRecord,
-} from "@kiji-kinetics/std";
-import {
-  parseInventoryReconciliationChange,
-  parseInventoryReconciliationTarget,
-  type ReconcileCommerceInventoryV1,
-} from "@kiji-kinetics/commerce-client";
+import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import type { StockReconciliation } from "./requests";
 import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 export type ReconciliationScope = Readonly<{
@@ -17,18 +9,17 @@ export type ReconciliationScope = Readonly<{
   positionId: string;
   kind: "count" | "adjustment";
 }>;
-type ReconciliationBody = Readonly<{
-  merchantRevision: number;
-  inventoryPositionId: string;
-  inventoryPositionRevision: number;
-  requestedAt: string;
-  target: ReconcileCommerceInventoryV1["target"];
-  change: ReconcileCommerceInventoryV1["change"];
-}>;
+
+/** A count or an adjustment that this tab sent, with the key of its request. */
 export type ReconciliationSubmission = Readonly<{
   idempotencyKey: string;
-  body: ReconciliationBody;
+  change: StockReconciliation;
 }>;
+
+const OPERATIONS = {
+  count: "stock.count",
+  adjustment: "stock.adjust",
+} as const;
 
 export function readReconciliationSubmission(
   scope: ReconciliationScope,
@@ -39,31 +30,25 @@ export function readReconciliationSubmission(
   if (
     !isRecord(raw) ||
     !isNormalizedText(raw.idempotencyKey) ||
-    !isRecord(raw.body)
+    !isRecord(raw.change)
   )
     throw new Error(reconciliationText().notRestored);
-  const value = raw.body;
+  const { operation, input } = raw.change;
+  if (operation !== OPERATIONS[scope.kind])
+    throw new Error(reconciliationText().mismatch);
   if (
-    !isPositiveInteger(value.merchantRevision) ||
-    !isPositiveInteger(value.inventoryPositionRevision) ||
-    value.inventoryPositionId !== scope.positionId ||
-    !isNormalizedText(value.requestedAt) ||
-    !Number.isFinite(Date.parse(value.requestedAt))
+    !isRecord(input) ||
+    !isNormalizedText(input.inventoryItemId) ||
+    typeof input.quantity !== "string" ||
+    !(input.locationId === null || typeof input.locationId === "string") ||
+    !(input.lotCode === null || typeof input.lotCode === "string") ||
+    !(input.note === null || typeof input.note === "string")
   )
     throw new Error(reconciliationText().invalid);
-  const change = parseInventoryReconciliationChange(value.change);
-  if (change.kind !== scope.kind)
-    throw new Error(reconciliationText().mismatch);
+  // The tab wrote this record itself, and the operation checks it again.
   return {
     idempotencyKey: raw.idempotencyKey,
-    body: {
-      merchantRevision: value.merchantRevision,
-      inventoryPositionId: scope.positionId,
-      inventoryPositionRevision: value.inventoryPositionRevision,
-      requestedAt: value.requestedAt,
-      target: parseInventoryReconciliationTarget(value.target),
-      change,
-    },
+    change: raw.change as StockReconciliation,
   };
 }
 
@@ -89,5 +74,5 @@ function reconciliationText(): StockText["reconciliation"] {
 }
 
 function storageKey(scope: ReconciliationScope): string {
-  return `pantry:inventory-reconciliation:${JSON.stringify([scope.userId, scope.organisationId, scope.positionId, scope.kind])}`;
+  return `pantry:stock-reconciliation:${JSON.stringify([scope.userId, scope.organisationId, scope.positionId, scope.kind])}`;
 }

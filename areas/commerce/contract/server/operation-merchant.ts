@@ -1,8 +1,15 @@
-import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import type {
+  CommerceAdminClient,
+  CommerceEntityPlaneClient,
+} from "@kiji-kinetics/commerce-client";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { OperationCardContext } from "@kiji-kinetics/operations/operation";
-import { createCommerceClient } from "./client";
+import {
+  createCommerceClient,
+  createCommerceEntityPlaneClient,
+  type CommerceCaller,
+} from "./client";
 import { readMerchantBinding } from "./merchant-binding";
 
 /**
@@ -31,14 +38,7 @@ export async function operationMerchant({
   const client = createCommerceClient(
     env,
     guard(env.COMMERCE.fetch.bind(env.COMMERCE)),
-    {
-      kind: "organisation",
-      organisationId: String(scope.organisationId),
-      actor:
-        actor.kind === "person"
-          ? String(actor.member.personId)
-          : actor.workflowId,
-    },
+    callerOf({ scope, actor }),
   );
   return client === null
     ? null
@@ -47,4 +47,39 @@ export async function operationMerchant({
         merchantId: binding.value.merchantId,
         integrationAccountId: binding.value.integrationAccountId,
       };
+}
+
+/**
+ * The lists of the shop (purchase requests, production requests) for one step
+ * of an operation, reached for the one who acts. Null: Commerce is not
+ * configured.
+ */
+export function operationListClient({
+  env,
+  scope,
+  actor,
+  guard,
+}: Pick<
+  OperationCardContext<Env>,
+  "env" | "scope" | "actor" | "guard"
+>): CommerceEntityPlaneClient | null {
+  return createCommerceEntityPlaneClient(
+    env,
+    guard(env.COMMERCE.fetch.bind(env.COMMERCE)),
+    callerOf({ scope, actor }),
+  );
+}
+
+function callerOf({
+  scope,
+  actor,
+}: Pick<OperationCardContext<Env>, "scope" | "actor">): CommerceCaller {
+  return {
+    kind: "organisation",
+    organisationId: String(scope.organisationId),
+    actor:
+      actor.kind === "person"
+        ? String(actor.member.personId)
+        : actor.workflowId,
+  };
 }

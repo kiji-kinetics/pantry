@@ -5,154 +5,56 @@ import type {
   InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
-  parseReceiveInventoryCommand,
-  parseReconcileInventoryCommand,
-  commerceCommandInput,
   parseCommerceGraphQuery,
   CommerceEntityPlaneClient,
-  type ReconcileCommerceInventoryV1,
-  type ReceiveCommerceInventoryV3,
   type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import { inventoryQuantity } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@kiji-kinetics/control/worker/http";
-import {
-  resolveInventoryAccess,
-  resolveInventoryMutation,
-  finishInventoryOperation,
-} from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { resolveInventoryAccess } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
+/**
+ * What the receive and the count dialogs of the Stock page read of one
+ * position. The changes themselves are the operations `stock.receive`,
+ * `stock.count` and `stock.adjust` (FND-12).
+ */
 export async function handleInventoryReceipt(
   request: Request,
   env: Env,
   organisationIdRaw: string,
   operation: "receipt" | "reconciliation",
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "POST")
-    return controlError("method_not_allowed", 405);
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const access = await resolveInventoryAccess(
     request,
     env,
     organisationIdRaw,
-    request.method === "GET" ? "viewer" : "operator",
+    "viewer",
   );
   if (!access.ok) return access.response;
   const { authorized, binding, client } = access.value;
-
-  if (request.method === "GET") {
-    const positionId = new URL(request.url).searchParams.get("position");
-    if (positionId === null || positionId.length === 0)
-      return controlError("inventory_position_missing", 422);
-    const snapshot = await client.readStockSnapshot(binding.merchantId);
-    if (!snapshot.ok) return controlError("commerce_unavailable", 503);
-    if (snapshot.value.commerce.merchantId !== binding.merchantId)
-      return controlError("commerce_scope_mismatch", 502);
-    const context = receiptContext(snapshot.value, positionId);
-    if (context !== null && operation === "receipt") {
-      const purchases = await readPurchases(
-        env,
-        String(authorized.organisationId),
-        binding.merchantId,
-        context.inventoryItemId,
-        context.locationId,
-      );
-      return controlJson({ ok: true, context: { ...context, purchases } });
-    }
-    return context === null
-      ? controlError("inventory_position_missing", 404)
-      : controlJson({ ok: true, context });
-  }
-
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("inventory_receipt_invalid", 422);
-  const mutation = await resolveInventoryMutation(
-    request,
-    env,
-    access.value,
-    body.value,
-    operation === "receipt" ? "inventory.receive" : "inventory.reconcile",
-  );
-  if (!mutation.ok) return mutation.response;
-  const boundary = mutation.value.boundary;
-  let command: ReceiveCommerceInventoryV3 | ReconcileCommerceInventoryV1;
-  try {
-    command =
-      operation === "receipt"
-        ? parseReceiveInventoryCommand({
-            schemaVersion: "commerce.receive-inventory.v3",
-            purchase: body.value.purchase,
-            organisationId: authorized.organisationId,
-            merchantId: binding.merchantId,
-            expectedMerchantRevision: body.value.merchantRevision,
-            inventoryItemId: body.value.inventoryItemId,
-            inventoryItemRevision: body.value.inventoryItemRevision,
-            inventoryPositionId: body.value.inventoryPositionId,
-            inventoryPositionRevision: body.value.inventoryPositionRevision,
-            locationId: body.value.locationId,
-            receivedQuantity: body.value.receivedQuantity,
-            lot: body.value.lot,
-            receiptId: body.value.receiptId,
-            receiptLineId: body.value.receiptLineId,
-            receivedAt: body.value.receivedAt,
-            requestedAt: body.value.receivedAt,
-            idempotencyKey: boundary.idempotencyKey,
-            actionNonce: `inventory_receipt:${boundary.idempotencyKey}`,
-          })
-        : parseReconcileInventoryCommand({
-            schemaVersion: "commerce.reconcile-inventory.v1",
-            organisationId: authorized.organisationId,
-            merchantId: binding.merchantId,
-            expectedMerchantRevision: body.value.merchantRevision,
-            inventoryPositionId: body.value.inventoryPositionId,
-            inventoryPositionRevision: body.value.inventoryPositionRevision,
-            target: body.value.target,
-            change: body.value.change,
-            requestedAt: body.value.requestedAt,
-            idempotencyKey: boundary.idempotencyKey,
-            actionNonce: `inventory_reconciliation:${boundary.idempotencyKey}`,
-          });
-  } catch {
-    return controlError("inventory_receipt_invalid", 422);
-  }
-  const received =
-    command.schemaVersion === "commerce.receive-inventory.v3"
-      ? await client.receiveInventory(commerceCommandInput(command))
-      : await client.reconcileInventory(commerceCommandInput(command));
-  if (!received.ok) return controlError("commerce_unavailable", 503);
-  if (
-    received.value.outcome === "rejected" &&
-    received.value.error.code === "inventory_count_shortage"
-  )
-    return controlJson(
-      {
-        ok: false,
-        error: "inventory_count_shortage",
-        shortage: received.value.error,
-        result: received.value,
-      },
-      409,
-    );
-  if (received.value.outcome === "rejected")
-    return controlJson(
-      {
-        ok: false,
-        error:
-          received.value.error.code === "invalid_command"
-            ? "inventory_receipt_invalid"
-            : received.value.error.code,
-        result: received.value,
-      },
-      409,
-    );
-  if (received.value.receipt.merchantId !== binding.merchantId)
+  const positionId = new URL(request.url).searchParams.get("position");
+  if (positionId === null || positionId.length === 0)
+    return controlError("inventory_position_missing", 422);
+  const snapshot = await client.readStockSnapshot(binding.merchantId);
+  if (!snapshot.ok) return controlError("commerce_unavailable", 503);
+  if (snapshot.value.commerce.merchantId !== binding.merchantId)
     return controlError("commerce_scope_mismatch", 502);
-  const responseBody = { ok: true, result: received.value };
-  return finishInventoryOperation(request, env, mutation.value, responseBody);
+  const context = receiptContext(snapshot.value, positionId);
+  if (context !== null && operation === "receipt") {
+    const purchases = await readPurchases(
+      env,
+      String(authorized.organisationId),
+      binding.merchantId,
+      context.inventoryItemId,
+      context.locationId,
+    );
+    return controlJson({ ok: true, context: { ...context, purchases } });
+  }
+  return context === null
+    ? controlError("inventory_position_missing", 404)
+    : controlJson({ ok: true, context });
 }
 
 function receiptContext(

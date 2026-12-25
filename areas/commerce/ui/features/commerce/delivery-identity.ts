@@ -2,12 +2,14 @@ import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import { neededByDateInput } from "./needed-by";
 
 /**
- * What makes a delivery one delivery for the engine, which refuses a second
- * record of the same pair.
+ * A delivery that this tab sent and that has no answer yet: its number, the
+ * key of its request and the change that the request held. The engine
+ * records one line of one delivery number one time.
  */
-export type DeliveryIdentity = Readonly<{
-  receiptId: string;
-  receiptLineId: string;
+export type SentDelivery = Readonly<{
+  number: string;
+  key: string;
+  change: string;
 }>;
 
 export type DeliveryScope = Readonly<{
@@ -23,40 +25,24 @@ export function newDeliveryNumber(now: Date): string {
 }
 
 /**
- * The identity of a delivery. The line is the stock item, and its lot when
- * the person typed one: one slip can bring many items, and two lots of one.
- */
-export function deliveryIdentity(
-  positionId: string,
-  number: string,
-  lotCode: string,
-): DeliveryIdentity {
-  return {
-    receiptId: number,
-    receiptLineId: lotCode === "" ? positionId : `${positionId}:${lotCode}`,
-  };
-}
-
-/**
  * The delivery that this tab sent and that has no answer yet. A form that
- * opens again sends the same identity, so the engine records it one time.
+ * opens again sends the same number, so the engine records it one time.
  */
-export function unansweredDelivery(
-  scope: DeliveryScope,
-): DeliveryIdentity | null {
+export function unansweredDelivery(scope: DeliveryScope): SentDelivery | null {
   const stored = sessionStorage.getItem(storageKey(scope));
   if (stored === null) return null;
   const raw: unknown = JSON.parse(stored);
   return isRecord(raw) &&
-    isNormalizedText(raw.receiptId) &&
-    isNormalizedText(raw.receiptLineId)
-    ? { receiptId: raw.receiptId, receiptLineId: raw.receiptLineId }
+    isNormalizedText(raw.number) &&
+    isNormalizedText(raw.key) &&
+    typeof raw.change === "string"
+    ? { number: raw.number, key: raw.key, change: raw.change }
     : null;
 }
 
 export function keepDelivery(
   scope: DeliveryScope,
-  delivery: DeliveryIdentity,
+  delivery: SentDelivery,
 ): void {
   sessionStorage.setItem(storageKey(scope), JSON.stringify(delivery));
 }

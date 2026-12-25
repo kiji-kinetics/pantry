@@ -543,8 +543,6 @@ export type OpenCommerceInventoryPositionV1 =
 
 export type ReceiveCommerceInventoryV3 = WireAdmin.ReceiveCommerceInventoryV3;
 
-export type CommerceInventoryLotInputV1 = WireAdmin.CommerceInventoryLotInputV1;
-
 export type ReconcileCommerceInventoryV1 =
   WireAdmin.ReconcileCommerceInventoryV1;
 

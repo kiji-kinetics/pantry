@@ -8,7 +8,9 @@ import {
   markPayoutEvent,
 } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-event-inbox";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { expect } from "vitest";
 import { drainCommerceFeed } from "../commerce-support";
+import { operate } from "../operation-support";
 import { organisationDatabase } from "../organisation-database";
 import { LOCATION, type PlanJourney } from "../production-plan-support";
 import { AMOUNT_MINOR, PAYOUT_ID } from "../supplier-payout-support";
@@ -94,36 +96,20 @@ export async function orderFlour(shop: PlanJourney) {
     /** One of the two parts arrives, and staff book it in. */
     receive: async (key: string): Promise<void> => {
       const now = await context();
-      const { id, revision } = await purchase();
-      await shop.write("/inventory/receipts", {
-        merchantRevision: now.merchantRevision,
+      const lots = now.tracking.kind !== "aggregate";
+      const received = await operate(shop, shop, "stock.receive", {
         inventoryItemId: now.inventoryItemId,
-        inventoryItemRevision: now.inventoryItemRevision,
-        inventoryPositionId: now.inventoryPositionId,
-        inventoryPositionRevision: now.inventoryPositionRevision,
         locationId: now.locationId,
-        receivedQuantity: { amount: half * 10, scale: 1, unit: now.unit },
-        purchase: {
-          kind: "replenishment",
-          entryId: id,
-          entryRevision: revision,
-        },
-        lot:
-          now.tracking.kind === "aggregate"
-            ? { kind: "untracked" }
-            : {
-                kind: "tracked",
-                lotId: `lot_${key}`,
-                lotCode: key,
-                expiry: {
-                  kind: "expires",
-                  expiresAt: new Date(Date.now() + 30 * DAY).toISOString(),
-                },
-              },
-        receiptId: `receipt_${key}`,
-        receiptLineId: "1",
-        receivedAt: new Date().toISOString(),
+        quantity: String(half),
+        lotCode: lots ? key : null,
+        lotExpiresAt: lots
+          ? new Date(Date.now() + 30 * DAY).toISOString()
+          : null,
+        deliveryNumber: `receipt_${key}`,
+        purchaseRequestEntryId: (await purchase()).id,
+        receivedAt: null,
       });
+      expect(received.status, JSON.stringify(received.body)).toBe(200);
       await drainCommerceFeed(shop.organisationId);
     },
   };

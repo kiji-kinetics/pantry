@@ -14,9 +14,8 @@ flavored cookie boxes, on the shipping storefront.
 
 ### Governed actions
 
-Each change names the exact record and the revision that it expects. A delivery
-(`receive_stock`) and a new production request expect revision 0
-(`kitchen/contract/stock-action.ts`). The action ledger of `OrganisationActor` holds
+Each change names the exact record and the revision that it expects. A new production
+request expects revision 0 (`kitchen/contract/stock-action.ts`). The action ledger of `OrganisationActor` holds
 the change (FND-06). The kinds are in `CommerceActionRequest`
 (`areas/commerce/server/action-model.ts`):
 
@@ -43,9 +42,13 @@ from the engine and never from the read copy (COM-03).
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
 `commerce_action_path_invalid`, so only an agent proposes them. No agent tool proposes
-a payout. "Engine" is the commerce engine of Kiji Checkout. A `stock_operation` is a delivery, a count, a new production request,
-the advance of a production request or a purchase request update. The tool kind
-`adjust_stock` becomes a count (`kitchen/contract/stock-action-plan.ts`).
+a payout. "Engine" is the commerce engine of Kiji Checkout. A `stock_operation` that an
+agent proposes is a new production request, the advance of a production request or a
+purchase request update (`kitchen/contract/stock-action-plan.ts`). A delivery, a count
+and an adjustment are the operations `stock.receive`, `stock.count` and `stock.adjust`
+(FND-12, COM-03): nobody proposes them to the ledger. The ledger still shows and runs
+an entry of these kinds from before the operations, and a bake run still counts the
+counter stock with the same engine command (COM-01).
 
 "Slack approval" is `SLACK_APPROVABLE_ACTION_KINDS`. A Slack Approve makes approval
 evidence of kind `slack_verified_link`, and the ledger refuses that evidence for a kind

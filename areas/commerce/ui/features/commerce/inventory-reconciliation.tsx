@@ -6,12 +6,10 @@ import {
   type InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
-  parseMutationResult,
-  type ReconcileCommerceInventoryV1,
-} from "@kiji-kinetics/commerce-client";
-import { isRecord } from "@kiji-kinetics/std";
-import { readReconciliationContext, reconciliationPath } from "./requests";
-import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+  readReconciliationContext,
+  reconcileStock,
+  type StockReconciliation,
+} from "./requests";
 import {
   StockFormCancel,
   StockFormContext,
@@ -20,7 +18,7 @@ import {
   StockFormRetry,
   stockSelectItem,
 } from "./stock-form";
-import { stockFailure, stockRefusal } from "./stock-change";
+import { stockFailure, stockRefused } from "./stock-change";
 
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -39,7 +37,6 @@ type Props = Readonly<{
   organisationId: string;
   positionId: string;
   kind: "count" | "adjustment";
-  mutate: CommerceMutationTransport;
   close: () => void;
   changed: () => void;
 }>;
@@ -76,7 +73,6 @@ export class InventoryReconciliationForm extends React.Component<
   ReconciliationState
 > {
   state: ReconciliationState = { kind: "loading" };
-  private readonly requestedAt = new Date().toISOString();
   private active = true;
   private dirty = false;
   private discard = false;
@@ -117,7 +113,7 @@ export class InventoryReconciliationForm extends React.Component<
         this.setState({
           kind: "uncertain",
           context,
-          draft: submittedDraft(submission),
+          draft: submittedDraft(context, submission),
           submission,
           message: reconciliationText().previousUnknown,
         });
@@ -209,12 +205,7 @@ export class InventoryReconciliationForm extends React.Component<
     try {
       submission = {
         idempotencyKey: `portal-${crypto.randomUUID()}`,
-        body: reconciliationBody(
-          this.props.kind,
-          context,
-          draft,
-          this.requestedAt,
-        ),
+        change: reconciliationChange(this.props.kind, context, draft),
       };
       storeReconciliationSubmission(this.scope(), submission);
     } catch (error) {
@@ -251,18 +242,11 @@ export class InventoryReconciliationForm extends React.Component<
       message: null,
     });
     try {
-      const response = await this.props.mutate(
-        reconciliationPath(this.props.organisationId),
-        submission.body,
-        { kind: "prepared", idempotencyKey: submission.idempotencyKey },
+      await reconcileStock(
+        this.props.organisationId,
+        submission.change,
+        submission.idempotencyKey,
       );
-      if (!isRecord(response) || response.ok !== true) {
-        throw new Error(reconciliationText().unknownOutcome);
-      }
-      const result = parseMutationResult(response.result);
-      if (result.outcome === "rejected") {
-        throw new Error(reconciliationText().notConfirmed);
-      }
       clearReconciliationSubmission(this.scope());
       this.dirty = false;
       this.props.changed();
@@ -270,7 +254,7 @@ export class InventoryReconciliationForm extends React.Component<
         this.setState({ kind: "saved" });
       }
     } catch (error) {
-      if (stockRefusal(error) !== null) {
+      if (stockRefused(error)) {
         try {
           clearReconciliationSubmission(this.scope());
           if (this.active) {
@@ -535,16 +519,16 @@ function contextAmount(
   return value === null ? null : commerce.stockQuantity(value);
 }
 
-function submittedDraft(submission: ReconciliationSubmission): Draft {
-  const { change, target } = submission.body;
-  const quantity =
-    change.kind === "count" ? change.observedQuantity : change.quantity;
+function submittedDraft(
+  context: InventoryReceiptContext,
+  { change: { input } }: ReconciliationSubmission,
+): Draft {
   return {
-    quantity: String(quantity.amount / 10 ** quantity.scale),
-    lot: target.kind === "lot" ? target.lotId : "",
-    explanation: change.explanation,
-    direction: change.kind === "adjustment" ? change.direction : "decrease",
-    reason: change.kind === "adjustment" ? change.reason : "correction",
+    quantity: input.quantity,
+    lot: context.lots.find((lot) => lot.code === input.lotCode)?.id ?? "",
+    explanation: input.note ?? "",
+    direction: "direction" in input ? input.direction : "decrease",
+    reason: "reason" in input ? input.reason : "correction",
   };
 }
 
@@ -605,65 +589,59 @@ function reconciliationLotOption(
   );
 }
 
-function reconciliationBody(
+/**
+ * What the form sends: the change in the words of the person. The revision
+ * says which stock the person saw, so a change by someone else refuses it.
+ */
+function reconciliationChange(
   kind: Props["kind"],
   context: InventoryReceiptContext,
   draft: Draft,
-  requestedAt: string,
-) {
-  const quantity = inventoryQuantityInput(
-    draft.quantity,
-    context.unit,
-    kind === "count",
-  );
-  // A count explains itself. An adjustment needs the person's own words.
-  const explanation =
-    draft.explanation.trim() ||
-    (kind === "count" ? reconciliationText().countExplanation : "");
-  if (explanation.length === 0) {
-    throw new Error(reconciliationText().explain);
-  }
-  let change: ReconcileCommerceInventoryV1["change"];
-  if (kind === "count") {
-    change = { kind: "count", observedQuantity: quantity, explanation };
-  } else if (draft.direction === "increase") {
-    change = {
-      kind: "adjustment",
-      direction: "increase",
-      quantity,
-      reason: "correction",
-      explanation,
-    };
-  } else if (
-    draft.reason === "correction" ||
-    draft.reason === "waste" ||
-    draft.reason === "damage"
-  ) {
-    change = {
-      kind: "adjustment",
-      direction: "decrease",
-      quantity,
-      reason: draft.reason,
-      explanation,
-    };
-  } else {
-    throw new Error(reconciliationText().selectReason);
-  }
-  let target: ReconcileCommerceInventoryV1["target"] = { kind: "aggregate" };
+): StockReconciliation {
+  const quantity = draft.quantity.trim();
+  inventoryQuantityInput(quantity, context.unit, kind === "count");
+  let lotCode: string | null = null;
   if (context.tracking.kind === "lot_tracked") {
     const lot = context.lots.find(lotIdMatches.bind(null, draft.lot));
     if (lot === undefined) {
       throw new Error(reconciliationText().selectLot);
     }
-    target = { kind: "lot", lotId: lot.id, lotRevision: lot.revision };
+    lotCode = lot.code;
+  }
+  const place = {
+    inventoryItemId: context.inventoryItemId,
+    locationId: context.locationId,
+    quantity,
+    lotCode,
+    expectedRevision: context.inventoryPositionRevision,
+  };
+  const note = draft.explanation.trim();
+  // A count explains itself. An adjustment needs the person's own words.
+  if (kind === "count") {
+    return {
+      operation: "stock.count",
+      input: { ...place, note: note || reconciliationText().countExplanation },
+    };
+  }
+  if (note.length === 0) {
+    throw new Error(reconciliationText().explain);
+  }
+  if (draft.direction === "increase") {
+    return {
+      operation: "stock.adjust",
+      input: { ...place, direction: "increase", reason: "correction", note },
+    };
+  }
+  if (
+    draft.reason !== "correction" &&
+    draft.reason !== "waste" &&
+    draft.reason !== "damage"
+  ) {
+    throw new Error(reconciliationText().selectReason);
   }
   return {
-    merchantRevision: context.merchantRevision,
-    inventoryPositionId: context.inventoryPositionId,
-    inventoryPositionRevision: context.inventoryPositionRevision,
-    requestedAt,
-    target,
-    change,
+    operation: "stock.adjust",
+    input: { ...place, direction: "decrease", reason: draft.reason, note },
   };
 }
 

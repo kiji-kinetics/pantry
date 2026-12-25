@@ -40,6 +40,48 @@ export type InventoryReceiptContext = Readonly<{
       };
 }>;
 
+/**
+ * The inputs of the stock operations (FND-12): `stock.receive`, `stock.count`
+ * and `stock.adjust`. A quantity is a decimal number as text, in the base unit
+ * of the item. A lot is named by its code.
+ */
+type StockPlace = Readonly<{
+  inventoryItemId: string;
+  /** Null: the one location that holds the item. */
+  locationId: string | null;
+}>;
+
+export type StockReceiveInput = StockPlace &
+  Readonly<{
+    quantity: string;
+    /** Null: the item has no lots, or the delivery number names the lot. */
+    lotCode: string | null;
+    /** A time with its offset, or null. */
+    lotExpiresAt: string | null;
+    /** The number on the delivery slip. Null: Pantry gives one. */
+    deliveryNumber: string | null;
+    purchaseRequestEntryId: string | null;
+    /** Null: now. */
+    receivedAt: string | null;
+  }>;
+
+export type StockCountInput = StockPlace &
+  Readonly<{
+    quantity: string;
+    lotCode: string | null;
+    note: string | null;
+    /** The revision of the position that a page showed. Null: that of now. */
+    expectedRevision: number | null;
+  }>;
+
+export type StockAdjustInput = Omit<StockCountInput, "note"> &
+  Readonly<{
+    direction: "increase" | "decrease";
+    reason: "correction" | "waste" | "damage";
+    /** Why, in the words of the person. */
+    note: string;
+  }>;
+
 /** One purchase that has not fully arrived, with its delivery date if any. */
 export type InventoryDelivery = Readonly<{
   id: string;

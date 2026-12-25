@@ -94,6 +94,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Add suppliers": "仕入れ先を追加する",
   "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
     "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加するか、仕入れ先の適格請求書発行事業者登録番号（T番号）を設定します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Receive, count and adjust stock": "在庫の入荷、数、調整を記録する",
+  "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.":
+    "スタッフが「在庫」のページで行うように、入荷、数えた数量、廃棄・破損・修正による在庫の変更を記録します。依頼した人が、変更ごとにカードで確認します。お金は動きません。このページでこの操作ができる人だけが使えます。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。エージェントは制限または再開を提案することもでき、人がそれを確定します。",

@@ -77,6 +77,9 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
     when: "When the work adds a supplier",
   },
+  [CAPABILITY_KEYS.commerceStockChange]: {
+    when: "When the work records a delivery, a count, waste, damage or a correction of stock",
+  },
   [CAPABILITY_KEYS.deviceRead]: {
     when: "When the work reads the shop's devices or proposes a change to one",
   },

@@ -223,8 +223,6 @@ export const STOCK_MESSAGES = defineMessages({
       /** No answer came, or an answer that says nothing about the delivery. */
       unknownOutcome:
         "No answer came, so the delivery is not confirmed. Press Record delivery again. Pantry records it one time only.",
-      lotCodeUsed:
-        "Another delivery already has this lot code. Leave the field empty, or add a letter to the code.",
       recorded: "Delivery recorded. Stock has been updated.",
       quantityReceived: "Quantity received",
       slipNumber: "Delivery slip number (optional)",
@@ -251,9 +249,6 @@ export const STOCK_MESSAGES = defineMessages({
         "On-hand stock has not been reported. Configure an accounted stock position before recording a count.",
       previousUnknown:
         "A previous stock update has an unknown outcome. Check it before making another change.",
-      unknownOutcome:
-        "The stock update has an unknown outcome. Check the update to recover its result.",
-      notConfirmed: "The stock update could not be confirmed.",
       notSettled:
         "The stock update could not be settled. Check it before making another change.",
       updated: "Stock updated.",
@@ -573,8 +568,6 @@ export const STOCK_MESSAGES = defineMessages({
       notRecorded: "入荷を記録できませんでした。",
       unknownOutcome:
         "応答がないため、入荷の記録を確認できません。もう一度「入荷を記録」を押してください。二重に記録されることはありません。",
-      lotCodeUsed:
-        "このロット番号は別の入荷で使われています。空欄にするか、番号に文字を加えてください。",
       recorded: "入荷を記録し、在庫を更新しました。",
       quantityReceived: "入荷数",
       slipNumber: "納品書の番号（任意）",
@@ -596,9 +589,6 @@ export const STOCK_MESSAGES = defineMessages({
         "現在庫が報告されていません。数を記録する前に、在庫を管理する場所を設定してください。",
       previousUnknown:
         "前回の在庫の更新は結果が不明です。次の変更の前に確認してください。",
-      unknownOutcome:
-        "在庫の更新は結果が不明です。更新を確認して、結果を取得してください。",
-      notConfirmed: "在庫の更新を確定できませんでした。",
       notSettled:
         "在庫の更新が完了しませんでした。次の変更の前に確認してください。",
       updated: "在庫を更新しました。",

@@ -4,16 +4,10 @@ import React from "react";
 import {
   parseInventoryQuantityText,
   type InventoryReceiptContext,
+  type StockReceiveInput,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  parseMutationResult,
-  type CommerceInventoryLotInputV1,
-} from "@kiji-kinetics/commerce-client";
-import { controlRefusal } from "@kiji-kinetics/control/portal/control-client";
-import { isRecord } from "@kiji-kinetics/std";
 import { stockQuantity } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
-import { readReceiptContext, receiptPath } from "./requests";
-import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { readReceiptContext, receiveStock } from "./requests";
 import {
   StockFormCancel,
   StockFormContext,
@@ -22,9 +16,8 @@ import {
   StockFormRetry,
   stockSelectItem,
 } from "./stock-form";
-import { stockFailure, stockRefusal } from "./stock-change";
+import { stockFailure, stockRefused } from "./stock-change";
 import {
-  deliveryIdentity,
   forgetDelivery,
   keepDelivery,
   newDeliveryNumber,
@@ -40,7 +33,6 @@ type Props = Readonly<{
   userId: string;
   organisationId: string;
   positionId: string;
-  mutate: CommerceMutationTransport;
   close: () => void;
   received: () => void;
 }>;
@@ -67,7 +59,6 @@ type State =
 export class InventoryReceiptForm extends React.Component<Props, State> {
   state: State = { kind: "loading" };
   private readonly receivedAt = new Date().toISOString();
-  private readonly lotId = `inventory_lot_${crypto.randomUUID()}`;
   /** Names the delivery and its lot when the person types no number. */
   private readonly deliveryNumber = newDeliveryNumber(new Date());
   private active = true;
@@ -176,38 +167,23 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
       organisationId: this.props.organisationId,
       positionId: this.props.positionId,
     };
-    let body;
+    let input: StockReceiveInput;
+    let key: string;
     try {
-      const lotCode = draft.lotCode.trim();
-      const delivery =
-        unansweredDelivery(scope) ??
-        deliveryIdentity(
-          context.inventoryPositionId,
-          draft.slipNumber.trim() || this.deliveryNumber,
-          lotCode,
-        );
-      body = {
-        merchantRevision: context.merchantRevision,
-        inventoryItemId: context.inventoryItemId,
-        inventoryItemRevision: context.inventoryItemRevision,
-        inventoryPositionId: context.inventoryPositionId,
-        inventoryPositionRevision: context.inventoryPositionRevision,
-        locationId: context.locationId,
-        receivedQuantity: parseInventoryQuantityText(
-          draft.quantity.trim(),
-          context.unit,
-        ),
-        lot: receiptLot(
-          context,
-          draft.expiry,
-          this.lotId,
-          lotCode || this.deliveryNumber,
-        ),
-        ...delivery,
-        receivedAt: this.receivedAt,
-        purchase: receiptPurchase(context, draft.purchase),
-      };
-      keepDelivery(scope, delivery);
+      const unanswered = unansweredDelivery(scope);
+      input = receiptInput(
+        context,
+        draft,
+        this.receivedAt,
+        unanswered?.number ?? (draft.slipNumber.trim() || this.deliveryNumber),
+      );
+      // The same change again keeps its key, so Pantry makes it one time.
+      const change = JSON.stringify(input);
+      key =
+        unanswered?.change === change
+          ? unanswered.key
+          : `portal-${crypto.randomUUID()}`;
+      keepDelivery(scope, { number: input.deliveryNumber ?? "", key, change });
     } catch (error) {
       this.setState({
         kind: "editing",
@@ -219,32 +195,23 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
     }
     this.setState({ kind: "saving", context, draft, message: null });
     try {
-      const response = await this.props.mutate(
-        receiptPath(this.props.organisationId),
-        body,
-        `inventory.receive:${body.receiptId}:${body.receiptLineId}`,
-      );
-      if (
-        !isRecord(response) ||
-        response.ok !== true ||
-        parseMutationResult(response.result).outcome === "rejected"
-      ) {
-        throw new Error(stockText().receipt.unknownOutcome);
-      }
+      await receiveStock(this.props.organisationId, input, key);
       forgetDelivery(scope);
       this.props.received();
       if (this.active) {
         this.setState({ kind: "received" });
       }
     } catch (error) {
-      const refusal = stockRefusal(error);
-      if (refusal !== null) forgetDelivery(scope);
+      const refused = stockRefused(error);
+      if (refused) forgetDelivery(scope);
       if (this.active) {
         this.setState({
           kind: "editing",
           context,
           draft,
-          message: receiptProblem(error, refusal),
+          message: refused
+            ? stockFailure(error, stockText().receipt.notRecorded)
+            : stockText().receipt.unknownOutcome,
         });
       }
     }
@@ -443,23 +410,6 @@ function selectAmount(event: React.FocusEvent<HTMLInputElement>): void {
   event.currentTarget.select();
 }
 
-/** Why a delivery was not recorded, or that nobody knows if it was. */
-function receiptProblem(
-  error: unknown,
-  refusal: ReturnType<typeof stockRefusal>,
-): string {
-  const words = stockText().receipt;
-  if (
-    refusal?.code === "resource_relationship_invalid" &&
-    refusal.field === "lot.lotCode"
-  )
-    return words.lotCodeUsed;
-  const status = controlRefusal(error)?.status ?? null;
-  return refusal !== null || (status !== null && status < 500)
-    ? stockFailure(error, words.notRecorded)
-    : words.unknownOutcome;
-}
-
 function lotFields(
   words: ReceiptText,
   context: InventoryReceiptContext,
@@ -498,26 +448,42 @@ function lotFields(
   );
 }
 
-function receiptLot(
+/**
+ * What the form sends: the delivery in the words of the person. Pantry reads
+ * the position, the lot and each revision from the stock of that moment.
+ */
+function receiptInput(
   context: InventoryReceiptContext,
-  expiry: string,
-  lotId: string,
-  lotCode: string,
-): CommerceInventoryLotInputV1 {
-  if (context.tracking.kind === "aggregate") {
-    return { kind: "not_tracked" };
-  }
-  if (context.tracking.expiry === "required" && expiry === "") {
+  draft: Draft,
+  receivedAt: string,
+  deliveryNumber: string,
+): StockReceiveInput {
+  const quantity = draft.quantity.trim();
+  parseInventoryQuantityText(quantity, context.unit);
+  const lots =
+    context.tracking.kind === "lot_tracked" ? context.tracking : null;
+  if (lots?.expiry === "required" && draft.expiry === "") {
     throw new Error(stockText().receipt.enterExpiry);
   }
+  if (
+    draft.purchase !== "" &&
+    purchaseEntry(context, draft.purchase) === undefined
+  ) {
+    throw new Error(stockText().receipt.refreshPurchases);
+  }
   return {
-    kind: "tracked",
-    lotId,
-    lotCode,
-    expiry:
-      expiry === ""
-        ? { kind: "not_tracked" }
-        : { kind: "expires", expiresAt: expiryTimestamp(expiry) },
+    inventoryItemId: context.inventoryItemId,
+    locationId: context.locationId,
+    quantity,
+    // With no code, the delivery number names the lot.
+    lotCode: lots === null ? null : draft.lotCode.trim() || null,
+    lotExpiresAt:
+      lots === null || draft.expiry === ""
+        ? null
+        : expiryTimestamp(draft.expiry),
+    deliveryNumber,
+    purchaseRequestEntryId: draft.purchase === "" ? null : draft.purchase,
+    receivedAt,
   };
 }
 
@@ -574,21 +540,3 @@ type PurchaseEntry = Variant<
   InventoryReceiptContext["purchases"],
   "ready"
 >["entries"][number];
-
-function receiptPurchase(
-  context: InventoryReceiptContext,
-  id: string,
-): import("@kiji-kinetics/commerce-client").CommerceInventoryReceiptPurchase {
-  if (id === "") {
-    return { kind: "unlinked" };
-  }
-  const entry = purchaseEntry(context, id);
-  if (entry === undefined) {
-    throw new Error(stockText().receipt.refreshPurchases);
-  }
-  return {
-    kind: "replenishment",
-    entryId: entry.id,
-    entryRevision: entry.revision,
-  };
-}
