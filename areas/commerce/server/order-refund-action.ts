@@ -48,6 +48,63 @@ export type OrderRefundLineRequest = Readonly<{
   amountMinor: number | null;
 }>;
 
+/** What an agent asks to refund: the whole order, named lines, or an amount. */
+export type OrderRefundRequest = Readonly<{
+  refundLines: readonly OrderRefundLineRequest[] | null;
+  /** A part of an order that has one line. Null with `refundLines`. */
+  amountMinor: number | null;
+}>;
+
+/** The most that one line can give back, with the tax that was added to it. */
+function lineWholeMinor(
+  order: CommerceOrderV1,
+  line: CommerceOrderV1["lineItems"][number],
+): number {
+  return (
+    line.lineTotal.amountMinor +
+    (order.totals.taxIncluded === true ? 0 : line.tax.amountMinor)
+  );
+}
+
+/**
+ * The lines that an agent's request names, for `planOrderRefund`. No read
+ * gives the agent the id of an order line, so a part of a one-line order
+ * needs only its amount, and each refusal lists the lines with their ids.
+ */
+export function agentRefundLines(
+  order: CommerceOrderV1,
+  request: OrderRefundRequest,
+): readonly OrderRefundLineRequest[] | null {
+  const listed = () =>
+    order.lineItems
+      .map(
+        (line, index) =>
+          `${String(index + 1)}. "${line.title}" x${String(line.quantity)}: orderLineId ${line.id}, up to ${String(lineWholeMinor(order, line))}`,
+      )
+      .join("; ");
+  if (request.amountMinor === null) {
+    const unknown = request.refundLines?.find(
+      ({ orderLineId }) =>
+        !order.lineItems.some((line) => line.id === orderLineId),
+    );
+    if (unknown !== undefined)
+      throw new OrderRefundRequestError(
+        `Nothing was proposed. Order line ${unknown.orderLineId} is not on this order. Its lines, with the most that each can give back in minor units, are: ${listed()}. Name a line by its orderLineId.`,
+      );
+    return request.refundLines;
+  }
+  if (request.refundLines !== null)
+    throw new OrderRefundRequestError(
+      "Nothing was proposed. Give amountMinor or refundLines, and set the other to null.",
+    );
+  const [line, ...others] = order.lineItems;
+  if (line === undefined || others.length > 0)
+    throw new OrderRefundRequestError(
+      `Nothing was proposed. This order has more than one line, so name each line to refund in refundLines and set amountMinor to null. Its lines, with the most that each can give back in minor units, are: ${listed()}. If the person did not say which line, ask.`,
+    );
+  return [{ orderLineId: line.id, amountMinor: request.amountMinor }];
+}
+
 type OrderRefundPlan = Pick<
   OrderRefundAction,
   | "paymentId"
@@ -111,7 +168,7 @@ export function planOrderRefund(
       );
     seen.add(request.orderLineId);
     const lineTax = addedTax ? line.tax.amountMinor : 0;
-    const whole = line.lineTotal.amountMinor + lineTax;
+    const whole = lineWholeMinor(order, line);
     const amount = request.amountMinor ?? whole;
     if (amount < 1 || amount > whole)
       throw new OrderRefundRequestError(

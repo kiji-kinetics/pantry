@@ -44,7 +44,7 @@ const MAX_FOLLOW_UP_MINUTES = 10_080;
 export const memoryProposal = defineTurnTool({
   name: "propose_memory",
   description:
-    "Propose one memory from a rule, a fact or a preference that the person stated in their current message and wants you to keep for later chats. The memory cites that message. It waits for a person's review in Brain and is not in use until someone accepts it, so tell the person that it waits for review. Do not call it for a question, a one-time request or your own inference. Call it directly after tool discovery, outside Code Mode. Use one call for each separate rule.",
+    "Propose one memory from a rule, a fact or a preference that the person stated in their current message and wants you to keep for later chats. The memory cites that message. It waits for a person's review in Brain and is not in use until someone accepts it, so tell the person that it waits for review. Do not call it for a question, a one-time request or your own inference. A memory changes no record of the shop. When the message gives a new value for a record, such as the opening hours, a price, a shift or a stock level, the person wants that record changed, also when they say 'from now on': find the tool that changes it with tool_search and call it, and propose no memory in its place. Call it directly after tool discovery, outside Code Mode. Use one call for each separate rule.",
   input: jsonSchema({
     type: "object",
     properties: {

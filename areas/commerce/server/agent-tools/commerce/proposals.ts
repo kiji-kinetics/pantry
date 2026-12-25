@@ -237,8 +237,10 @@ export const orderRefundProposal = defineCommerceTool({
   name: "commerce_propose_refund",
   description:
     "Propose a refund of a customer's order, for the whole order or for named lines. " +
-    "Read the order with commerce_entity_context first. orderId and expectedRevision come from that read. " +
-    "To refund the whole order, set refundLines to null. To refund part, name each line; amountMinor is the money back for that line, tax included, or null for the whole line. " +
+    "Read the order with commerce_entity_context first. orderId and expectedRevision come from that read. For an open pickup order, order_queue_read gives the orderId of a code such as E-857. " +
+    "To refund the whole order, set refundLines and amountMinor to null. " +
+    "To refund a part of an order that has one line, set refundLines to null and give amountMinor: the money back in minor units, tax included, so 300 for ¥300. " +
+    "For an order with more lines, set amountMinor to null and name each line in refundLines; the amountMinor of a line is the money back for that line, tax included, or null for the whole line. No read gives the id of an order line: call this tool with amountMinor alone, and its refusal lists the lines with their ids. " +
     "reason is a short sentence that the approver reads. " +
     "This records a proposal for approval and moves no money. An owner or admin approves the exact amount on its card, with a step-up sign-in. " +
     "Never say that the money went back before the approval.",
@@ -262,8 +264,15 @@ export const orderRefundProposal = defineCommerceTool({
           additionalProperties: false,
         },
       },
+      amountMinor: { type: ["integer", "null"], minimum: 1 },
     },
-    required: ["orderId", "expectedRevision", "reason", "refundLines"],
+    required: [
+      "orderId",
+      "expectedRevision",
+      "reason",
+      "refundLines",
+      "amountMinor",
+    ],
     additionalProperties: false,
   }),
   decodeOnly: true,
@@ -520,7 +529,12 @@ function parseOrderRefundProposalArgs(args: readonly unknown[]) {
       "expectedRevision",
       "reason",
       "refundLines",
+      "amountMinor",
     ]) ||
+    (raw.amountMinor !== null &&
+      (typeof raw.amountMinor !== "number" ||
+        !Number.isSafeInteger(raw.amountMinor) ||
+        raw.amountMinor < 1)) ||
     typeof raw.orderId !== "string" ||
     raw.orderId.length === 0 ||
     typeof raw.expectedRevision !== "number" ||
@@ -532,14 +546,13 @@ function parseOrderRefundProposalArgs(args: readonly unknown[]) {
   ) {
     throw new TypeError("commerce_propose_refund arguments are invalid");
   }
-  if (raw.refundLines === null) {
-    return {
-      orderId: raw.orderId,
-      expectedRevision: raw.expectedRevision,
-      reason: raw.reason,
-      refundLines: null,
-    };
-  }
+  const order = {
+    orderId: raw.orderId,
+    expectedRevision: raw.expectedRevision,
+    reason: raw.reason,
+    amountMinor: raw.amountMinor,
+  };
+  if (raw.refundLines === null) return { ...order, refundLines: null };
   if (
     !Array.isArray(raw.refundLines) ||
     raw.refundLines.length === 0 ||
@@ -566,12 +579,7 @@ function parseOrderRefundProposalArgs(args: readonly unknown[]) {
       amountMinor: line.amountMinor as number | null,
     });
   }
-  return {
-    orderId: raw.orderId,
-    expectedRevision: raw.expectedRevision,
-    reason: raw.reason,
-    refundLines,
-  };
+  return { ...order, refundLines };
 }
 
 /** The single `{ request }` wrapper every commerce tool takes. */

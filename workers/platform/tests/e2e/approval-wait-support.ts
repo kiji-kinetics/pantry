@@ -101,6 +101,7 @@ export function refundStep(
           expectedRevision: order.revision,
           reason: "The cookie was burnt.",
           refundLines: [{ orderLineId: order.cookieLineId, amountMinor: null }],
+          amountMinor: null,
         },
         `${id}_refund`,
       );

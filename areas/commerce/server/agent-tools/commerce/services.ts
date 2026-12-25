@@ -8,7 +8,7 @@ import type {
   MerchantReportName,
   MerchantReportResult,
 } from "../../entity-plane/merchant-reports";
-import type { OrderRefundLineRequest } from "../../order-refund-action";
+import type { OrderRefundRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
 import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
@@ -54,12 +54,8 @@ type CafeMenuPublicationProposal = (
 ) => Promise<unknown>;
 
 type OrderRefundProposal = (
-  request: Readonly<{
-    orderId: string;
-    expectedRevision: number;
-    reason: string;
-    refundLines: readonly OrderRefundLineRequest[] | null;
-  }>,
+  request: OrderRefundRequest &
+    Readonly<{ orderId: string; expectedRevision: number; reason: string }>,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 

@@ -106,7 +106,10 @@ the Case that it came from.
    with a statement and a kind (`fact` or `preference`). The platform cites the message
    that started the turn (`proposeMemoryForHarness`, `proposeMemoryFromInstruction`).
    That message must be in the agent's own Case (else `memory_evidence_invalid`). The
-   candidate has the scope `portal_chat`, shown as "Chats in the Portal".
+   candidate has the scope `portal_chat`, shown as "Chats in the Portal". A message that
+   gives a new value for a record of the shop, such as the opening hours or a price, asks
+   for a change of that record, also with the words "from now on". The tool says so, and
+   the agent then finds the tool of that record and proposes no Memory.
 3. **A person in the Portal.** A Memory command `propose` with `own_input` (private to
    the author) or `shared_review` (an edit of the candidate, or a replacement for the
    accepted revision, for the audience of that revision).

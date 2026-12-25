@@ -1021,11 +1021,16 @@ async function respond(
   if (!isRecord(body)) throw new Error("Invalid refund model request");
   requests.push(body);
   const last = toolOutput(body);
-  const refund = (refundLines: unknown, expectedRevision: number) => ({
+  const refund = (
+    refundLines: unknown,
+    expectedRevision: number,
+    amountMinor: number | null = null,
+  ) => ({
     orderId: script.orderId,
     expectedRevision,
     reason: "The cookie was burnt.",
     refundLines,
+    amountMinor,
   });
   switch (requests.length) {
     case 1:
@@ -1051,6 +1056,15 @@ async function respond(
       );
     case 5:
       expect(last).toContain("Read this order");
+      // No read gives the id of an order line: an amount alone gets the lines.
+      return openRouterToolCall(
+        "commerce_propose_refund",
+        refund(null, script.orderRevision, 100),
+        "pi_refund_amount_alone",
+      );
+    case 6:
+      expect(last).toContain("more than one line");
+      expect(last).toContain(`orderLineId ${script.cookieLineId}`);
       return openRouterToolCall(
         "commerce_propose_refund",
         refund(
@@ -1059,8 +1073,9 @@ async function respond(
         ),
         "pi_refund_wrong_line",
       );
-    case 6:
+    case 7:
       expect(last).toContain("is not on this order");
+      expect(last).toContain(`orderLineId ${script.cookieLineId}`);
       return openRouterToolCall(
         "commerce_propose_refund",
         refund(
@@ -1069,31 +1084,31 @@ async function respond(
         ),
         "pi_refund_cookie",
       );
-    case 7:
+    case 8:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PI_REFUND_WAITING", "pi_refund_waiting");
-    case 8:
+    case 9:
       return openRouterToolCall(
         "tool_search",
         { query: "commerce_entity_context", limit: 1 },
         "pi_rest_discover_read",
       );
-    case 9:
+    case 10:
       return openRouterToolCall(
         "tool_search",
         { query: TOOLS, limit: 3 },
         "pi_rest_discover",
       );
-    case 10:
-      return readEntities([["order", script.orderId]], "pi_rest_read");
     case 11:
+      return readEntities([["order", script.orderId]], "pi_rest_read");
+    case 12:
       expect(last).toContain("entities=1");
       return openRouterToolCall(
         "commerce_propose_refund",
         refund(null, script.orderRevision),
         "pi_rest_whole",
       );
-    case 12:
+    case 13:
       expect(last).toContain("cannot take a whole refund");
       return openRouterText("PI_REFUND_REFUSED", "pi_rest_refused");
     default:
@@ -1141,6 +1156,7 @@ async function respondTwoRefunds(
           expectedRevision: lines.orderRevision,
           reason: `The ${thread} was spoilt.`,
           refundLines: [{ orderLineId: lines[thread], amountMinor: null }],
+          amountMinor: null,
         },
         `pi_${thread}_refund`,
       );

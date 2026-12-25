@@ -82,8 +82,9 @@ import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/
 import {
   OrderRefundRequestError,
   orderRefundPolicyId,
+  agentRefundLines,
   planOrderRefund,
-  type OrderRefundLineRequest,
+  type OrderRefundRequest,
 } from "../order-refund-action";
 import {
   planStockOperation,
@@ -578,12 +579,8 @@ export async function proposeMenuPriceForHarness(
  */
 export async function proposeOrderRefundForHarness(
   input: AgentProposalInput,
-  request: Readonly<{
-    orderId: string;
-    expectedRevision: number;
-    reason: string;
-    refundLines: readonly OrderRefundLineRequest[] | null;
-  }>,
+  request: OrderRefundRequest &
+    Readonly<{ orderId: string; expectedRevision: number; reason: string }>,
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
   await requireSessionExecution(input.execution, input.lease);
@@ -629,7 +626,7 @@ export async function proposeOrderRefundForHarness(
     ...planOrderRefund(
       order,
       snapshot.value.resources.payments,
-      request.refundLines,
+      agentRefundLines(order, request),
     ),
   };
   return recordCommerceProposal(input, origin, {
