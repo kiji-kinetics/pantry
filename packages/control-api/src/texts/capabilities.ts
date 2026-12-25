@@ -75,6 +75,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Make and turn off discounts": "割引を作成・停止する",
   "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.":
     "管理者が「割引」のページで行うように、割引コードまたは自動の割引を作成し、または停止します。このページでこの操作ができる人だけが使えます。",
+  "Change the price of a product": "商品の価格を変更する",
+  "Change the price that buyers pay for one product, as an owner or admin does on the Products page. An owner or admin confirms each price on a card. It changes no cost, no discount and no order that exists. Only for a person who may do this on the page.":
+    "オーナーまたは管理者が「商品」のページで行うように、1つの商品の販売価格を変更します。価格ごとに、オーナーまたは管理者がカードで確認します。原価、割引、既存の注文は変わりません。このページでこの操作ができる人だけが使えます。",
   "Change the days that the shop ships": "発送日の設定を変更する",
   "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.":
     "管理者が「注文」のページで行うように、お届け日指定のオンとオフを切り替え、準備日数、締め切り、発送する曜日、上限を変更します。このページでこの操作ができる人だけが使えます。",

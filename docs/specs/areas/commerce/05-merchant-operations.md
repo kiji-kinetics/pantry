@@ -52,6 +52,24 @@ evidence of kind `slack_verified_link`, and the ledger refuses that evidence for
 with "No". For such a kind, the Slack card has only **Review in Portal**, and a Slack
 Decline is refused too.
 
+### The price of a product
+
+`product_price.change` is the operation of a product price (FND-12). It is no governed
+action: the Products page and the agent tool `product_price_change` pass the same gate.
+
+- An owner or an admin asks for it. The page changes the price at once, because the
+  press of that person is the decision.
+- For an agent, the change waits on a card with the price of today and the new price. An
+  owner or an admin confirms it, and it can be another person than the one who asked. If
+  the price changed in between, nothing runs and the card shows the price of now.
+- The input names the product, and the variant when the product has more than one on
+  sale. The refusal of a product with more variants lists them.
+- A product that has the price already gets no write.
+- The edit route of the Products page (`POST …/commerce/products/edit`) changes the name
+  and the description. It refuses a body that holds a price.
+- An operator's agent still proposes `adjust_offer_price`, inside the allowance that an
+  owner or an admin gave.
+
 One more kind, `patch_commerce_list_entry` (verb `commerce.list_entry.patch`), is not
 in `CommerceActionRequest`. `POST …/commerce/list-entries/:id/patch` makes it when the
 Organisation policy requires approval for that verb, and answers 202. It goes through

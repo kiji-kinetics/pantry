@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /** The inventory pages' reads of the Platform, and the paths they change. */
 
@@ -116,5 +117,24 @@ export async function readReconciliationContext(
     await controlRead(
       `${reconciliationPath(organisationId)}?position=${encodeURIComponent(positionId)}`,
     ),
+  );
+}
+
+/** Changes the price of one product, through its operation (FND-12). */
+export async function changeProductPrice(
+  organisationId: string,
+  price: Readonly<{
+    productId: string;
+    variantId: string;
+    amountMinor: number;
+    expectedOfferRevision: number;
+  }>,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "product_price.change",
+    price,
+    idempotencyKey,
   );
 }

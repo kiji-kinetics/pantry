@@ -7,6 +7,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { changeProductPrice } from "./requests";
 import "../shop-form.css";
 
 /** What the Products page knows about one product when a person acts on it. */
@@ -199,7 +200,11 @@ function failureMessage(text: ProductText, error: unknown): string {
     }> | null;
     if (typeof details?.reason === "string")
       return text.refusals[details.reason] ?? text.notDeletable;
-    if (details?.error === "stale_resource_revision") return text.stale;
+    if (
+      details?.error === "stale_resource_revision" ||
+      details?.error === "price_changed"
+    )
+      return text.stale;
     if (details?.error === "resource_already_exists") return text.nameTaken;
   }
   return text.notSaved;
@@ -221,6 +226,8 @@ export function ProductActionDialog(props: Props): React.ReactNode {
   // The caller removes the dialog when it closes: play the exit first.
   const close = closeDialogThen(dialog, props.close);
   const attempt = React.useRef<Attempt | null>(null);
+  /** The price that this dialog saved, when a later part of the edit failed. */
+  const priced = React.useRef<number | null>(null);
   const sale = product.sale;
   const digits = sale === null ? 0 : currencyDigits(sale.price.currency);
   const [title, setTitle] = React.useState(product.title);
@@ -232,12 +239,12 @@ export function ProductActionDialog(props: Props): React.ReactNode {
   const [message, setMessage] = React.useState<string | null>(null);
   React.useEffect(() => setMessage(null), [action]);
 
-  async function send(
-    path: "edit" | "status" | "delete",
-    body: Readonly<Record<string, unknown>>,
+  /** One change of the dialog: `run` sends it under the key of the attempt. */
+  async function change(
+    fingerprint: string,
+    run: (key: string) => Promise<void>,
   ): Promise<void> {
     // The same request under one key, so a retry after a lost answer replays.
-    const fingerprint = JSON.stringify([path, body]);
     if (attempt.current?.fingerprint !== fingerprint)
       attempt.current = {
         key: `portal-${crypto.randomUUID()}`,
@@ -246,16 +253,29 @@ export function ProductActionDialog(props: Props): React.ReactNode {
     setSaving(true);
     setMessage(null);
     try {
-      await props.mutate(productCatalogPath(props.organisationId, path), body, {
-        kind: "prepared",
-        idempotencyKey: attempt.current.key,
-      });
+      await run(attempt.current.key);
       props.changed();
       close();
     } catch (error) {
       setMessage(failureMessage(text, error));
       setSaving(false);
     }
+  }
+  async function sendTo(
+    path: "edit" | "status" | "delete",
+    body: Readonly<Record<string, unknown>>,
+    key: string,
+  ): Promise<void> {
+    await props.mutate(productCatalogPath(props.organisationId, path), body, {
+      kind: "prepared",
+      idempotencyKey: key,
+    });
+  }
+  function send(
+    path: "status" | "delete",
+    body: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    return change(JSON.stringify([path, body]), sendTo.bind(null, path, body));
   }
   function submitEdit(event: React.FormEvent): void {
     event.preventDefault();
@@ -277,29 +297,46 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       close();
       return;
     }
-    void send("edit", {
-      productId: product.productId,
-      expectedProductRevision: product.revision,
-      title: renamed ? name : null,
-      description: redescribed ? description : null,
-      // A single-variant product shows the variant's name as its own.
-      variant:
-        renamed && sale.variantTitle === product.title
-          ? {
-              variantId: sale.variantId,
-              expectedRevision: sale.variantRevision,
-              title: name,
-            }
-          : null,
-      offer: repriced
+    const texts =
+      renamed || redescribed
         ? {
-            offerId: sale.offerId,
-            expectedRevision: sale.offerRevision,
-            amountMinor: minor,
-            currency: sale.price.currency,
+            productId: product.productId,
+            expectedProductRevision: product.revision,
+            title: renamed ? name : null,
+            description: redescribed ? description : null,
+            // A single-variant product shows the variant's name as its own.
+            variant:
+              renamed && sale.variantTitle === product.title
+                ? {
+                    variantId: sale.variantId,
+                    expectedRevision: sale.variantRevision,
+                    title: name,
+                  }
+                : null,
           }
-        : null,
-    });
+        : null;
+    void change(
+      JSON.stringify(["edit", texts, repriced ? minor : null]),
+      async (key) => {
+        // The price has its own operation (FND-12). A second try does not
+        // send a price that this dialog saved already.
+        if (repriced && priced.current !== minor) {
+          await changeProductPrice(
+            props.organisationId,
+            {
+              productId: product.productId,
+              variantId: sale.variantId,
+              amountMinor: minor,
+              expectedOfferRevision: sale.offerRevision,
+            },
+            `${key}-price`,
+          );
+          priced.current = minor;
+          props.changed();
+        }
+        if (texts !== null) await sendTo("edit", texts, key);
+      },
+    );
   }
   function submitStatus(status: "active" | "archived"): void {
     void send("status", {

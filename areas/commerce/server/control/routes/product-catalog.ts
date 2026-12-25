@@ -35,12 +35,6 @@ type ProductEdit = Readonly<{
     expectedRevision: number;
     title: string;
   }> | null;
-  offer: Readonly<{
-    offerId: string;
-    expectedRevision: number;
-    amountMinor: number;
-    currency: string;
-  }> | null;
 }>;
 
 /**
@@ -180,25 +174,7 @@ async function runProductAction(
           }),
         );
         outcomes.push(variant);
-        if (!settled(variant)) return outcomes;
       }
-      if (edit.offer !== null)
-        outcomes.push(
-          await client.updateOffer(
-            commerceCommandInput({
-              merchantId,
-              idempotencyKey: `${key}:offer`,
-              offerId: edit.offer.offerId,
-              expectedOfferRevision: edit.offer.expectedRevision,
-              changes: {
-                price: {
-                  amountMinor: edit.offer.amountMinor,
-                  currency: edit.offer.currency,
-                },
-              },
-            }),
-          ),
-        );
       return outcomes;
     }
   }
@@ -221,17 +197,17 @@ function parseProductEdit(
   )
     return null;
   const variant = parseVariantEdit(body.variant);
-  const offer = parseOfferEdit(body.offer);
-  if (variant === undefined || offer === undefined) return null;
-  if (body.title === null && body.description === null && offer === null)
-    return null;
+  // The price is the operation `product_price.change` (FND-12). A page from
+  // before that still sends it here: refuse the whole edit, so that no part
+  // of it is lost without a word.
+  if (variant === undefined || (body.offer ?? null) !== null) return null;
+  if (body.title === null && body.description === null) return null;
   return {
     productId: body.productId,
     expectedProductRevision: body.expectedProductRevision,
     title: body.title,
     description: body.description,
     variant,
-    offer,
   };
 }
 
@@ -245,23 +221,6 @@ function parseVariantEdit(value: unknown): ProductEdit["variant"] | undefined {
         variantId: value.variantId,
         expectedRevision: value.expectedRevision,
         title: value.title,
-      }
-    : undefined;
-}
-
-function parseOfferEdit(value: unknown): ProductEdit["offer"] | undefined {
-  if (value === null) return null;
-  return isRecord(value) &&
-    isNormalizedText(value.offerId) &&
-    isPositiveInteger(value.expectedRevision) &&
-    Number.isSafeInteger(value.amountMinor) &&
-    Number(value.amountMinor) >= 0 &&
-    isNormalizedText(value.currency)
-    ? {
-        offerId: value.offerId,
-        expectedRevision: value.expectedRevision,
-        amountMinor: Number(value.amountMinor),
-        currency: value.currency,
       }
     : undefined;
 }

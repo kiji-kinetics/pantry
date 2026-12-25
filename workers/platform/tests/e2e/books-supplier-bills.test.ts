@@ -275,26 +275,20 @@ it(
     // The owner raises a product's price on the Products page: one frame,
     // and the second admin's read shows the new price.
     const product = afterRecipe.products[0];
-    const catalog = await native.readStockSnapshot(MERCHANT_ID);
-    if (!catalog.ok) throw new Error("No stock snapshot");
-    const productRevision = catalog.value.commerce.resources.products.find(
-      (each) => each.id === product?.productId,
-    )?.revision;
-    if (product === undefined || productRevision === undefined)
+    if (product === undefined)
       throw new Error("The demo has no product with a price");
-    const repriced = await commercePost(fixture, "commerce/products/edit", {
-      productId: product.productId,
-      expectedProductRevision: productRevision,
-      title: null,
-      description: null,
-      variant: null,
-      offer: {
-        offerId: product.offerId,
-        expectedRevision: product.offerRevision,
-        amountMinor: product.priceMinor + 10,
-        currency: product.currency,
+    const repriced = await commercePost(
+      fixture,
+      "operations/product_price.change",
+      {
+        input: {
+          productId: product.productId,
+          variantId: product.variantId,
+          amountMinor: product.priceMinor + 10,
+          expectedOfferRevision: product.offerRevision,
+        },
       },
-    });
+    );
     expect(repriced.status, JSON.stringify(repriced.body)).toBe(200);
     await costsPage.sync();
     expect(costsPage.changes).toBe(2);

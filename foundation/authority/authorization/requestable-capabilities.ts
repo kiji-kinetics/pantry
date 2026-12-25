@@ -57,6 +57,10 @@ const REQUESTABLE = {
     when: "When the work makes a discount or turns one off",
     note: ' and name "product"',
   },
+  [CAPABILITY_KEYS.commerceProductPriceChange]: {
+    when: "When the work changes the price of a product",
+    note: "; an owner or admin still confirms each price",
+  },
   [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
     when: "When the work changes the days that the shop ships or the delivery dates",
   },

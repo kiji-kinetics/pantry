@@ -70,16 +70,13 @@ it(
         title: null,
         description: null,
         variant: null,
-        offer: null,
         ...fields,
       });
-    const priced = await edit(admin, {
-      offer: {
-        offerId: tart.offerId,
-        expectedRevision: tart.offerRevision,
-        amountMinor: tart.priceMinor + 50,
-        currency: "JPY",
-      },
+    const priced = await operate(fixture, admin, "product_price.change", {
+      productId: tart.productId,
+      variantId: tart.variantId,
+      amountMinor: tart.priceMinor + 50,
+      expectedOfferRevision: tart.offerRevision,
     });
     expect(priced.status, JSON.stringify(priced.body)).toBe(200);
     const renamed = await edit(owner, { title: "Lemon tart" });
@@ -244,6 +241,7 @@ it(
     expect(linesIn(own.text).filter(({ by }) => by === "agent")).toEqual([]);
 
     // One person: the other administrator changed one price and the setting.
+    // The price is there one time, as the line of its operation.
     const ofAdmin = await agent.ask(fixture, owner, {
       question: "What did the other administrator change?",
       tool: TOOL,
@@ -251,7 +249,7 @@ it(
     });
     expect(linesIn(ofAdmin.text).map(({ operation }) => operation)).toEqual([
       SLACK_EFFORT,
-      "offer.updated",
+      "product_price.change",
     ]);
 
     // 5. What needs me today? The declined payment of the same record.
@@ -304,10 +302,11 @@ async function firstProduct(shop: Awaited<ReturnType<typeof openReadShop>>) {
   for (const product of products) {
     const variant = variants.find(({ productId }) => productId === product.id);
     const offer = offers.find(({ variantId }) => variantId === variant?.id);
-    if (offer !== undefined)
+    if (variant !== undefined && offer !== undefined)
       return {
         productId: product.id,
         productRevision: product.revision,
+        variantId: variant.id,
         offerId: offer.id,
         offerRevision: offer.revision,
         priceMinor: offer.price.amountMinor,

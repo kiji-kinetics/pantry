@@ -33,6 +33,7 @@ export const CAPABILITY_KEYS = {
   commerceSoldOutMark: "commerce.sold_out.mark",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
+  commerceProductPriceChange: "commerce.product_price.change",
   commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceShopLocationManage: "commerce.shop_location.manage",
   commerceRecipeSave: "commerce.recipe.save",
@@ -355,6 +356,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Make and turn off discounts"),
     description: capabilityText(
       "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceProductPriceChange]: {
+    label: capabilityText("Change the price of a product"),
+    description: capabilityText(
+      "Change the price that buyers pay for one product, as an owner or admin does on the Products page. An owner or admin confirms each price on a card. It changes no cost, no discount and no order that exists. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
