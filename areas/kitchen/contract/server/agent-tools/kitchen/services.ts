@@ -42,11 +42,8 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
-  CostsPlanSaveTool,
   CostsSheetEditTool,
-  LotCostSaveTool,
   MarketIndicatorsSearchTool,
-  SupplyCostSaveTool,
 } from "../../costs-tools";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
@@ -198,44 +195,6 @@ export type SupplierToolRead = Readonly<{
 }>;
 
 type SupplierReadTool = () => Promise<SupplierToolRead>;
-
-/** One field of the Add supplier form. */
-export type SupplierCreateField =
-  | "displayName"
-  | "legalName"
-  | "countryCode"
-  | "contactName"
-  | "email"
-  | "phone"
-  | "leadTimeDays"
-  | "minimumOrderQuantity"
-  | "minimumOrderUnit"
-  | "purchasingNotes"
-  | "inventoryItemIds";
-
-/**
- * The fields of the Add supplier form. The name gives the supplier's id. The
- * T-number is the one field that a call may leave out.
- */
-export type SupplierCreateRequest = Readonly<
-  Record<SupplierCreateField, unknown> & { invoiceRegistrationNumber?: unknown }
->;
-
-type SupplierCreateTool = (
-  request: SupplierCreateRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
-
-/** A supplier of supplier_read, and its T-number in any form, or null. */
-export type SupplierInvoiceRegistrationRequest = Readonly<{
-  supplierId: string;
-  invoiceRegistrationNumber: string | null;
-}>;
-
-type SupplierInvoiceRegistrationTool = (
-  request: SupplierInvoiceRegistrationRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
 
 export type RecipeWorkflowReadRequest = Readonly<{ workflowId: string | null }>;
 
@@ -494,15 +453,10 @@ export type KitchenToolServices = {
   /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
-  readonly saveSupplyCost: SupplyCostSaveTool;
-  readonly saveLotCost?: LotCostSaveTool;
-  readonly saveCostsPlan: CostsPlanSaveTool;
   readonly editCostsSheet: CostsSheetEditTool;
   readonly pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   readonly pullCostsGoogleSheet: CostsGoogleSheetPullTool;
   readonly readSuppliers: SupplierReadTool;
-  readonly createSupplier: SupplierCreateTool;
-  readonly setSupplierInvoiceRegistration: SupplierInvoiceRegistrationTool;
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;
   readonly proposeRecipeWorkflow: RecipeWorkflowProposeTool;
   readonly readProductionPlan?: ProductionPlanReadTool;

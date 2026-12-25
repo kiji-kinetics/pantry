@@ -24,3 +24,9 @@ const UNIT_SYMBOLS: Readonly<Record<Quantity["unit"], string>> = {
 export function quantityWithUnit(quantity: Quantity): string {
   return `${quantityText(quantity)}${UNIT_SYMBOLS[quantity.unit]}`;
 }
+
+/** A plain amount with its unit, such as `1,000 g`: the text of a pack on a card. */
+export function amountWithUnit(amount: number, unit: Quantity["unit"]): string {
+  const number = amount.toLocaleString("en", { maximumFractionDigits: 6 });
+  return `${number}${UNIT_SYMBOLS[unit]}`;
+}

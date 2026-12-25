@@ -32,6 +32,26 @@ export async function fetchCosts(
   );
 }
 
+/** A single save of Costs & margins: each one is an operation (FND-12). */
+export type CostOperation =
+  "supply_cost.save" | "lot_cost.save" | "costs_plan.save";
+
+/** One single save for a person, as a page sends an operation. */
+export async function saveCost(
+  person: Member,
+  organisationPath: string,
+  operation: CostOperation,
+  input: unknown,
+  idempotencyKey?: string,
+): Promise<Response> {
+  const headers = commerceHeaders(person.session);
+  headers.set("idempotency-key", idempotencyKey ?? crypto.randomUUID());
+  return exports.default.fetch(
+    `https://localhost${organisationPath}/operations/${operation}`,
+    { method: "POST", headers, body: JSON.stringify({ input }) },
+  );
+}
+
 /** The overview that the page reads. */
 export async function readPortalCosts(
   person: Member,
@@ -50,22 +70,21 @@ export async function standingPrice(
   packQuantity: number,
   packPriceMinor: number,
 ): Promise<void> {
-  const costs: CostsOverview = await readPortalCosts(
+  const priced = await saveCost(
     owner,
     fixture.paths.organisation,
+    "supply_cost.save",
+    {
+      inventoryItemId,
+      expectedEntryRevision: null,
+      currency: "JPY",
+      packQuantity,
+      packUnit: "gram",
+      packPriceMinor,
+      supplierId: null,
+      bulkTier: null,
+      notes: "Standing price",
+    },
   );
-  const priced = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-    merchantRevision: costs.merchantRevision,
-    requestedAt: new Date().toISOString(),
-    inventoryItemId,
-    expectedEntryRevision: null,
-    currency: "JPY",
-    packQuantity,
-    packUnit: "gram",
-    packPriceMinor,
-    supplierId: null,
-    bulkTier: null,
-    notes: "Standing price",
-  });
   expect(priced.status, await priced.clone().text()).toBe(200);
 }

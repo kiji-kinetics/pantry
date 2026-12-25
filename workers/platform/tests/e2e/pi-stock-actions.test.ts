@@ -750,22 +750,25 @@ async function openPurchase(
     {},
     "stock-purchasing-activate",
   );
+  // A supplier is an operation (FND-12): its name gives its id.
   await postPerson(
     session,
-    "commerce/suppliers",
+    "operations/supplier.create",
     {
-      supplierId: "supplier_flour",
-      displayName: "Acceptance mill",
-      legalName: "Acceptance mill",
-      countryCode: "JP",
-      contactName: null,
-      email: "mill@example.test",
-      phone: null,
-      leadTimeDays: 3,
-      minimumOrderQuantity: "1",
-      minimumOrderUnit: "bag",
-      purchasingNotes: null,
-      inventoryItemIds: [context.inventoryItemId],
+      input: {
+        displayName: "Acceptance mill",
+        legalName: "Acceptance mill",
+        countryCode: "JP",
+        contactName: null,
+        email: "mill@example.test",
+        phone: null,
+        leadTimeDays: 3,
+        minimumOrderQuantity: "1",
+        minimumOrderUnit: "bag",
+        purchasingNotes: null,
+        invoiceRegistrationNumber: null,
+        inventoryItemIds: [context.inventoryItemId],
+      },
     },
     "stock-supplier",
   );

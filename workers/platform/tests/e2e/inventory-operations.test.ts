@@ -35,6 +35,7 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { placePickupOrder } from "./cafe-order-support";
+import { operate } from "./operation-support";
 
 // About 80 s on a laptop. A CI runner drains one queue message a second and
 // passed 180 s (2026-11-21), so the limit leaves about five times the local time.
@@ -148,8 +149,9 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     }),
   );
   await journey.write("/purchasing/activate", {});
-  await journey.write("/suppliers", {
-    supplierId: "supplier_flour",
+  // A supplier is an operation (FND-12): its name gives its id.
+  const supplier = await operate(journey, journey, "supplier.create", {
+    invoiceRegistrationNumber: null,
     displayName: "Acceptance mill",
     legalName: "Acceptance mill",
     countryCode: "JP",
@@ -162,6 +164,7 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     purchasingNotes: null,
     inventoryItemIds: [flour.inventoryItemId],
   });
+  expect(supplier.status, JSON.stringify(supplier.body)).toBe(200);
   let purchasing = await journey.context(flour.inventoryItemId);
   if (
     purchasing.purchases.kind !== "ready" ||

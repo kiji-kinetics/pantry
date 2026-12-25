@@ -398,8 +398,10 @@ the optional attribute `invoice_registration_number` of revision 2 of the
   `areas/kitchen/server/purchasing/supplier-invoice-registration.ts`.
 
 1. An admin activates Purchasing. An operator adds a supplier, or an agent uses
-   `supplier_create`. A supplier email becomes an operational contact, so Sous Chef
-   can draft an email to it that a person approves (`email_operational_propose`).
+   `supplier_create`: both are the operation `supplier.create` (see "The two
+   operations of the directory" below). A supplier email becomes an operational
+   contact, so Sous Chef can draft an email to it that a person approves
+   (`email_operational_propose`).
 2. A reconcile runs after activation, after a new supplier, on **Recheck stock** and
    after a delivery that changes stock. It opens an entry in `replenishment_queue` when
    an active `threshold` policy is below its reorder point and exactly one active
@@ -492,8 +494,9 @@ admits an owner.
 | `POST operations`                                                 | Admin    | One of 17 agent operation commands                                          |
 | `GET operations/(definitions\|skills)/:id/revisions`              | Viewer   | At most 50 revisions, newest first                                          |
 | `POST commerce/purchasing/activate`                               | Admin    | Publish the purchasing preset                                               |
-| `POST commerce/purchasing/reconcile`, `POST commerce/suppliers`   | Operator | Recheck stock, add a supplier                                               |
-| `POST commerce/suppliers/:id/invoice-registration-number`         | Admin    | Set or clear the T-number: `{ invoiceRegistrationNumber }`                  |
+| `POST commerce/purchasing/reconcile`                              | Operator | Recheck stock                                                               |
+| `POST operations/supplier.create`                                 | Operator | Add a supplier (FND-12)                                                     |
+| `POST operations/supplier.invoice_registration_set`               | Admin    | Set or clear the T-number: `{ supplierId, invoiceRegistrationNumber }`      |
 | `POST commerce/list-entries/:id/patch`                            | Operator | Change a purchase request (COM-03)                                          |
 
 A mutation route needs an `Idempotency-Key`. A replay gives the stored answer, and the
@@ -503,24 +506,40 @@ commands are in
 
 The proposal tools are in `areas/commerce/server/agent-tools/commerce/proposals.ts`,
 except `menu_board_propose_price` (`agent-tools/drafts/`). `commerce_merchant_report` is
-in `agent-tools/commerce/reports.ts`. `supplier_read`, `supplier_create` and
-`supplier_invoice_registration_set` are in `agent-tools/kitchen/suppliers.ts`. Each
-proposal tool needs `commerce.action.propose` and has the effect `proposal`.
-`supplier_create` and `supplier_invoice_registration_set` need
-`commerce.supplier.create`. `supplier_invoice_registration_set` also needs the admin
-role, as the route does.
+in `agent-tools/commerce/reports.ts`. `supplier_read` is in
+`agent-tools/kitchen/suppliers.ts`. Each proposal tool needs `commerce.action.propose`
+and has the effect `proposal`.
+
+**The two operations of the directory** (FND-12,
+`areas/kitchen/server/operations/suppliers.ts`). The Suppliers page and the agent
+tools `supplier_create` and `supplier_invoice_registration_set` are callers of the
+same two operations, with the capability `commerce.supplier.create`.
+
+- `supplier.create`: the role operator, level 2, no undo. The name gives the supplier
+  its id (`supplierIdFromName`): a name in Latin letters is its own words, such as
+  `kyoto-mill`, and a name with letters of another script, such as 山田製粉, gets
+  eight characters that stand for the whole name. The card shows the name, the legal
+  name, the email, the contact, the delivery time and the items, so the agent does
+  not ask the person first. The step is refused with no card when Purchasing is off
+  (`purchasing_inactive`), when the directory has that supplier (`supplier_exists`)
+  or when an item is not a stock item of the shop (`supplier_item_unknown`).
+- `supplier.invoice_registration_set`: the role admin, level 2. The same number again
+  writes nothing, and the undo is the same operation with the number before. A number
+  of another form is refused before a card (`invoice_registration_number_invalid`).
+- An answer that the engine did not give leaves the outcome unknown: a repeat of the
+  step finishes a supplier with its first key, and writes no second T-number.
 
 ## Rules and limits
 
-| Action                                                   | Viewer | Operator | Admin and owner | Agent                                         |
-| -------------------------------------------------------- | ------ | -------- | --------------- | --------------------------------------------- |
-| See approvals, activity and the configuration            | Yes    | Yes      | Yes             | No tool                                       |
-| Propose a commerce change                                | No     | No       | Yes             | Proposal tools                                |
-| Approve, reject or run a change                          | No     | No       | Yes             | No                                            |
-| Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                       |
-| Activate Purchasing                                      | No     | No       | Yes             | No                                            |
-| Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create`; a proposal for the request |
-| Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`           |
+| Action                                                   | Viewer | Operator | Admin and owner | Agent                                                                               |
+| -------------------------------------------------------- | ------ | -------- | --------------- | ----------------------------------------------------------------------------------- |
+| See approvals, activity and the configuration            | Yes    | Yes      | Yes             | No tool                                                                             |
+| Propose a commerce change                                | No     | No       | Yes             | Proposal tools                                                                      |
+| Approve, reject or run a change                          | No     | No       | Yes             | No                                                                                  |
+| Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                                                             |
+| Activate Purchasing                                      | No     | No       | Yes             | No                                                                                  |
+| Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create`, with a card for the person who asked; a proposal for the request |
+| Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`, with a card for the admin who asked            |
 
 | Limit                               | Value                                       | Constant                                                                            |
 | ----------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |

@@ -72,15 +72,8 @@ export type SupplierCreation = Readonly<{
   inventoryItemIds: readonly string[];
   /**
    * The qualified-invoice registration number in its plain form, "T" and 13
-   * digits (`normalizeInvoiceRegistrationNumber`), or null. A request may
-   * leave it out.
+   * digits (`normalizeInvoiceRegistrationNumber`), or null.
    */
-  invoiceRegistrationNumber: string | null;
-}>;
-
-/** The body of a change of a supplier's invoice registration number. */
-export type SupplierInvoiceRegistrationChange = Readonly<{
-  /** Any form that `normalizeInvoiceRegistrationNumber` takes; null clears. */
   invoiceRegistrationNumber: string | null;
 }>;
 

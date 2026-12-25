@@ -1,8 +1,10 @@
 // The Portal chat agent reads and changes recipes and suppliers as staff do on
 // the pages (Plan 81). A real shop on the production Worker and Commerce; only
 // the model answers from a script. A missing read and capability each raise the
-// Allow prompt, a change from a private chat asks once for each change, a stale
-// edit and a wrong unit are refused, and the person's own pages show the result.
+// Allow prompt, each change waits on a card with its values, a stale edit and a
+// wrong unit are refused, and the person's own pages show the result. A recipe,
+// a supplier and a T-number are operations (FND-12): the page and the agent
+// pass one gate.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -24,13 +26,15 @@ import {
   resumeChat,
 } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
+import { readPortalCosts } from "./costs-support";
 import {
   installMemoryFixture,
+  joinMember,
   postJson,
   type MemoryFixture,
 } from "./memory-support";
 import { raiseLabel } from "./held-exit-support";
-import { toolValue } from "./bake-support";
+import { writeArtifact } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { answeringApprovalFollowUps } from "./pi-sdk-effect-support";
@@ -41,8 +45,6 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 import {
-  agentReceipts,
-  allowHeldStep,
   chatDirect,
   finished,
   messageWord,
@@ -51,7 +53,9 @@ import {
 import {
   activityCounts,
   allowWaitingOperation,
+  grantToRoles,
   openDemoShop,
+  operate,
   waitingOperations,
 } from "./operation-support";
 
@@ -62,8 +66,6 @@ declare module "vitest" {
 }
 
 const MERCHANT_ID = "merchant_chat_recipes";
-/** The sentence of the exit check: the step stopped, and a person was asked. */
-const STOPPED = "Kiji Pantry stopped this step";
 
 /** What the model does for one chat message, found by a word in the message. */
 type Script = Readonly<{
@@ -109,6 +111,8 @@ type Journey = {
   added: RecipeArgs | null;
   wrongUnit: RecipeArgs | null;
   afterOutsideText: RecipeArgs | null;
+  /** The pack price that the chat with the outside text saves. */
+  cost: Record<string, unknown> | null;
   /** Adds the read of an outside person's text to the turn that runs. */
   readOutsideText: () => Promise<void>;
   itemId: string;
@@ -182,8 +186,15 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       tool: "supplier_create",
       args: () => supplier(`K${"\u0301".repeat(400)}`, journey.itemId),
     },
-    // The later message's prompt also holds the first message of its chat,
-    // so its word comes first here.
+    // A later message's prompt also holds the earlier messages of its chat,
+    // so the word of the last message comes first here.
+    LATERCOST: {
+      tool: "supply_cost_save",
+      args: () => {
+        if (journey.cost === null) throw new Error("The script has no cost");
+        return journey.cost;
+      },
+    },
     LATERRECIPE: {
       tool: "recipe_save",
       args: save(() => journey.afterOutsideText),
@@ -207,6 +218,7 @@ it(
       added: null,
       wrongUnit: null,
       afterOutsideText: null,
+      cost: null,
       readOutsideText: () =>
         raiseLabel(
           {
@@ -430,60 +442,110 @@ it(
     ]);
 
     // 6. Suppliers: one Allow gives the capability and the read that it needs.
-    //    With purchasing off, the shop has no directory, and the words say who
-    //    can turn it on.
+    //    With purchasing off, the shop has no directory. The step gets no
+    //    card, and the words say who can turn purchasing on.
     const supplierAsk = await chatThrough(fixture, "NOPURCHASING", {
       action: "Read suppliers and add suppliers",
     });
     evidence.supplierAskAction = supplierAsk.action;
-    expect(lastOutput("NOPURCHASING")).toContain(STOPPED);
-    await allowHeldStep(fixture);
-    await chatDirect(fixture, fixture.author, "NOPURCHASING");
     expect(lastOutput("NOPURCHASING")).toContain("Activate purchasing");
+    expect(lastOutput("NOPURCHASING")).toContain("Nothing changed");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
     // 7. A person turns purchasing on and adds a supplier on the page. The agent
     //    reads it, with its contact.
     await personPosts(fixture, "commerce/purchasing/activate", {});
-    await personPosts(fixture, "commerce/suppliers", {
-      supplierId: "acceptance-mill",
-      displayName: "Acceptance Mill",
-      legalName: "Acceptance Mill KK",
-      countryCode: "JP",
+    const acceptanceMill = {
+      ...supplier("Acceptance Mill", item.id),
       contactName: "Ito",
       email: "mill@example.test",
-      phone: null,
       leadTimeDays: 3,
       minimumOrderQuantity: "1",
-      minimumOrderUnit: "bag",
-      purchasingNotes: null,
-      inventoryItemIds: [item.id],
+      invoiceRegistrationNumber: null,
+    };
+    const pageKey = crypto.randomUUID();
+    const onPage = await operate(
+      fixture,
+      author,
+      "supplier.create",
+      acceptanceMill,
+      pageKey,
+    );
+    expect(onPage.status, JSON.stringify(onPage.body)).toBe(200);
+    expect(onPage.body).toMatchObject({
+      outcome: { supplierId: "acceptance-mill" },
     });
-    // An admin gives the supplier its T-number on the page. A number without
-    // its T is refused; a number with spaces is stored in its plain form.
-    const tNumberPath =
-      "commerce/suppliers/acceptance-mill/invoice-registration-number";
+    // The same press again gets the first answer, and the same name with a new
+    // press is refused: the directory holds one Acceptance Mill.
     expect(
-      await personPosts(
-        fixture,
-        tNumberPath,
-        { invoiceRegistrationNumber: "1234567890123" },
-        422,
-      ),
-    ).toMatchObject({
+      (
+        await operate(
+          fixture,
+          author,
+          "supplier.create",
+          acceptanceMill,
+          pageKey,
+        )
+      ).body,
+    ).toEqual(onPage.body);
+    const secondPress = await operate(
+      fixture,
+      author,
+      "supplier.create",
+      acceptanceMill,
+    );
+    expect(secondPress.status, JSON.stringify(secondPress.body)).toBe(409);
+    // A name in Japanese gets an id of its own, and a viewer adds no supplier.
+    const japanese = await operate(fixture, author, "supplier.create", {
+      ...acceptanceMill,
+      displayName: "山田製粉",
+      legalName: "山田製粉株式会社",
+      email: null,
+    });
+    expect(japanese.status, JSON.stringify(japanese.body)).toBe(200);
+    expect(japanese.body).toMatchObject({
+      outcome: { supplierId: expect.stringMatching(/^supplier-[0-9a-f]{8}$/u) },
+    });
+    const viewerAdds = await operate(
+      fixture,
+      fixture.viewer,
+      "supplier.create",
+      { ...acceptanceMill, displayName: "Viewer Mill" },
+    );
+    expect(viewerAdds.status).toBeGreaterThanOrEqual(403);
+    expect(viewerAdds.status).toBeLessThanOrEqual(404);
+    // An admin gives the supplier its T-number on the page. A number without
+    // its T is refused; a number with spaces is stored in its plain form. An
+    // operator, who may add a supplier, may not set the number.
+    const setOnPage = (
+      person: Pick<MemoryFixture["author"], "session">,
+      invoiceRegistrationNumber: string | null,
+    ) =>
+      operate(fixture, person, "supplier.invoice_registration_set", {
+        supplierId: "acceptance-mill",
+        invoiceRegistrationNumber,
+      });
+    const withoutT = await setOnPage(author, "1234567890123");
+    expect(withoutT.status).toBe(422);
+    expect(withoutT.body).toMatchObject({
       ok: false,
       error: "invoice_registration_number_invalid",
     });
-    expect(
-      await personPosts(fixture, tNumberPath, {
-        invoiceRegistrationNumber: "T 1234 5678 90123",
-      }),
-    ).toMatchObject({
-      ok: true,
-      supplier: {
+    const operator = await joinMember(
+      fixture.organisationId,
+      "suppliers-operator",
+      "operator",
+    );
+    const operatorSets = await setOnPage(operator, "T1234567890123");
+    expect(operatorSets.status).toBeGreaterThanOrEqual(403);
+    expect(operatorSets.status).toBeLessThanOrEqual(404);
+    expect((await setOnPage(author, "T 1234 5678 90123")).body).toMatchObject({
+      outcome: {
         supplierId: "acceptance-mill",
         invoiceRegistrationNumber: "T1234567890123",
+        replaced: null,
+        changed: true,
       },
-      changed: true,
     });
     await chatDirect(fixture, fixture.author, "READSUPPLIERS");
     const suppliers = lastOutput("READSUPPLIERS");
@@ -491,12 +553,54 @@ it(
     expect(suppliers).toContain("Acceptance Mill");
     expect(suppliers).toContain("mill@example.test");
     expect(suppliers).toContain("T1234567890123");
+    // The admin clears the number, and the answer names the one that it had.
+    expect((await setOnPage(author, null)).body).toMatchObject({
+      outcome: {
+        invoiceRegistrationNumber: null,
+        replaced: "T1234567890123",
+        changed: true,
+      },
+    });
+    expect(tNumberOf(await directoryEntry("supplier:acceptance-mill"))).toBe(
+      null,
+    );
 
-    // 8. The agent adds a supplier. The directory holds it, as the page reads
-    //    it, with one receipt of the person's route.
-    await chatApproved(fixture, "ADDSUPPLIER");
-    expect(toolValue(lastOutput("ADDSUPPLIER")).changed).toEqual({
-      supplierId: "kyoto-mill",
+    // 8. The agent adds a supplier. The step waits on a card that shows the
+    //    person the name and the email, and the agent's answer holds no text
+    //    of the card. The directory holds the supplier after the allow.
+    const supplierChat = await chatDirect(
+      fixture,
+      fixture.author,
+      "ADDSUPPLIER",
+    );
+    expect(lastOutput("ADDSUPPLIER")).toContain("operation_staged");
+    const [supplierCard] = await waitingOperations(fixture, author);
+    evidence.supplierCard = supplierCard?.facts;
+    expect(supplierCard).toMatchObject({
+      operation: "supplier.create",
+      level: 2,
+    });
+    expect(supplierCard?.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ after: "Kyoto Mill", written: true }),
+        expect.objectContaining({
+          after: "orders@kyoto-mill.example.test",
+          written: true,
+        }),
+        expect.objectContaining({ after: { en: "4 days", ja: "4日" } }),
+        expect.objectContaining({ after: item.name, written: true }),
+        expect.objectContaining({ after: "T1111222233334" }),
+      ]),
+    );
+    expect(await directoryHas("supplier:kyoto-mill")).toBe(false);
+    const addedSupplier = await allowWaitingOperation(
+      fixture,
+      author,
+      supplierChat,
+    );
+    expect(addedSupplier.status, JSON.stringify(addedSupplier.body)).toBe(200);
+    expect(addedSupplier.body).toMatchObject({
+      outcome: { supplierId: "kyoto-mill" },
     });
     const entry = await directoryEntry("supplier:kyoto-mill");
     expect(
@@ -505,58 +609,85 @@ it(
       )?.value,
     ).toMatchObject({ value: "orders@kyoto-mill.example.test" });
     expect(tNumberOf(entry)).toBe("T1111222233334");
-    evidence.supplierReceipts = await agentReceipts(
-      fixture,
-      `${paths.organisation}/commerce/suppliers`,
-    );
-    expect(evidence.supplierReceipts).toEqual([
-      { operation: "commerce.supplier.create", n: 1 },
-    ]);
 
     // 8b. The agent changes the supplier's T-number, typed full-width. The
-    //     directory holds the plain form, with one receipt of the admin's
-    //     route. A number without its T is refused before any approval.
-    await chatApproved(fixture, "SETTNUMBER");
-    expect(toolValue(lastOutput("SETTNUMBER")).changed).toEqual({
-      supplierId: "kyoto-mill",
-      invoiceRegistrationNumber: "T9876543210987",
+    //     card shows the number of today and the plain form of the new one. A
+    //     number without its T is refused, and nobody gets a card for it.
+    const numberChat = await chatDirect(fixture, fixture.author, "SETTNUMBER");
+    expect(lastOutput("SETTNUMBER")).toContain("operation_staged");
+    expect((await waitingOperations(fixture, author))[0]?.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          before: "T1111222233334",
+          after: "T9876543210987",
+        }),
+      ]),
+    );
+    const numberSet = await allowWaitingOperation(fixture, author, numberChat);
+    expect(numberSet.body).toMatchObject({
+      outcome: {
+        supplierId: "kyoto-mill",
+        invoiceRegistrationNumber: "T9876543210987",
+        replaced: "T1111222233334",
+        changed: true,
+      },
     });
     expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
       "T9876543210987",
     );
-    evidence.tNumberReceipts = await agentReceipts(
-      fixture,
-      `${paths.organisation}/commerce/suppliers/kyoto-mill/invoice-registration-number`,
-    );
-    expect(evidence.tNumberReceipts).toEqual([
-      { operation: "commerce.supplier.invoice_registration.set", n: 1 },
-    ]);
     await chatDirect(fixture, fixture.author, "BADTNUMBER");
     expect(lastOutput("BADTNUMBER")).toContain("T and 13 digits");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
       "T9876543210987",
     );
 
-    // 9. The same name again is refused, and the agent sees why.
-    await chatApproved(fixture, "SUPPLIERAGAIN");
-    expect(lastOutput("SUPPLIERAGAIN")).toContain("may exist");
-    expect(
-      await agentReceipts(fixture, `${paths.organisation}/commerce/suppliers`),
-    ).toEqual([{ operation: "commerce.supplier.create", n: 1 }]);
+    // 9. The same name again is refused before a card, and the agent sees why.
+    await chatDirect(fixture, fixture.author, "SUPPLIERAGAIN");
+    expect(lastOutput("SUPPLIERAGAIN")).toContain(
+      "already has a supplier with this name",
+    );
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
     // 9b. A name of one letter and 400 combining marks is one grapheme
     //     cluster but 401 characters, over the 200 of the tool's schema. The
-    //     tool refuses the call before any approval, and the directory and
-    //     the receipts stay as they were.
+    //     tool refuses the call, and the directory stays as it was.
     await chatDirect(fixture, fixture.author, "STACKEDNAME");
     evidence.stackedNameOutput = lastOutput("STACKEDNAME");
     expect(lastOutput("STACKEDNAME")).toContain("Validation failed for tool");
     expect(lastOutput("STACKEDNAME")).toContain(
       "displayName: expected at most 200 characters",
     );
-    expect(
-      await agentReceipts(fixture, `${paths.organisation}/commerce/suppliers`),
-    ).toEqual([{ operation: "commerce.supplier.create", n: 1 }]);
+    expect(await waitingOperations(fixture, author)).toEqual([]);
+
+    // Each change of the directory has one line in the activity: the page and
+    // the agent made the same changes through one gate.
+    evidence.supplierActivity = {
+      page: await activityCounts(fixture, "page"),
+      agent: await activityCounts(fixture, "agent"),
+    };
+    expect(evidence.supplierActivity).toEqual({
+      page: [
+        { operation: "supplier.create", status: "done", n: 2 },
+        { operation: "supplier.create", status: "failed", n: 1 },
+        {
+          operation: "supplier.invoice_registration_set",
+          status: "done",
+          n: 2,
+        },
+      ],
+      agent: [
+        { operation: "recipe.save", status: "done", n: 2 },
+        { operation: "recipe.save", status: "failed", n: 2 },
+        { operation: "supplier.create", status: "done", n: 1 },
+        { operation: "supplier.create", status: "failed", n: 2 },
+        {
+          operation: "supplier.invoice_registration_set",
+          status: "done",
+          n: 1,
+        },
+      ],
+    });
 
     // 10. A chat reads a text of a person outside the Organisation. A later
     //     message of that chat saves a recipe. The private chat and the
@@ -590,9 +721,65 @@ it(
     expect(await hasLaterRecipe()).toBe(true);
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
+    // 11. The same chat then saves the pack price of an ingredient. The
+    //     outside text makes this step ask too. The person answers one time
+    //     on the card, Pantry saves the price, and the agent calls the tool
+    //     no second time.
+    const priced = async () =>
+      (await readPortalCosts(author, paths.organisation)).items.find(
+        (candidate) => candidate.id === item.id,
+      );
+    // An admin gave the agents the right to save costs, on the Access page.
+    await grantToRoles(author, ["commerce.supply_cost.save"]);
+    const termsBefore = (await priced())?.costTerms ?? null;
+    journey.cost = {
+      inventoryItemId: item.id,
+      expectedEntryRevision: termsBefore?.entryRevision ?? null,
+      currency: "JPY",
+      packQuantity: 1,
+      packUnit: firstInput.quantity.unit,
+      packPriceMinor: 4_200,
+      supplierId: null,
+      bulkTier: null,
+      notes: null,
+    };
+    await ask(
+      author,
+      paths.chat,
+      marked,
+      fixture.route.model,
+      "LATERCOST now.",
+      "LATERCOST_first",
+    );
+    await expect
+      .poll(() => journey.outputs.LATERCOST?.length ?? 0, { timeout: 60_000 })
+      .toBe(1);
+    await finished(author, marked);
+    expect(lastOutput("LATERCOST")).toContain("operation_staged");
+    expect(lastOutput("LATERCOST")).toContain(
+      "the person who asked must allow it",
+    );
+    expect((await priced())?.costTerms ?? null).toEqual(termsBefore);
+    const costSaved = await allowWaitingOperation(fixture, author, marked);
+    expect(costSaved.status, JSON.stringify(costSaved.body)).toBe(200);
+    expect((await priced())?.costTerms).toMatchObject({
+      packPriceMinor: 4_200,
+      entryRevision: (termsBefore?.entryRevision ?? 0) + 1,
+    });
+    expect(journey.outputs.LATERCOST).toHaveLength(1);
+    expect(await waitingOperations(fixture, author)).toEqual([]);
+
     for (const outputs of Object.values(journey.outputs))
       for (const text of outputs) expect(text).not.toContain("access controls");
 
+    await writeArtifact("operations/suppliers.json", {
+      status: "passed",
+      supplierCard: evidence.supplierCard,
+      activity: evidence.supplierActivity,
+      purchasingOffRefusal: lastOutput("NOPURCHASING"),
+      duplicateSupplierRefusal: lastOutput("SUPPLIERAGAIN"),
+      tNumberRefusal: lastOutput("BADTNUMBER"),
+    });
     task.meta.chatAgentRecipesSuppliers = {
       ...evidence,
       recipe: {
@@ -655,14 +842,14 @@ async function directoryEntry(entryId: string) {
   return read.value.entry;
 }
 
-/** One chat message that the exit check stops, and the same again once allowed. */
-async function chatApproved(
-  fixture: MemoryFixture,
-  word: string,
-): Promise<void> {
-  await chatDirect(fixture, fixture.author, word);
-  await allowHeldStep(fixture);
-  await chatDirect(fixture, fixture.author, word);
+/** True when the directory holds this entry. */
+async function directoryHas(entryId: string): Promise<boolean> {
+  try {
+    await directoryEntry(entryId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** One chat message that pauses on a request, which the owner allows in place. */

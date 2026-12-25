@@ -3,12 +3,9 @@ import type {
   CostsSheetCellChange,
 } from "@kiji-kinetics/costs-sheet-crdt";
 import type {
-  CostForecastPlan,
   CostUnit,
   MarketIndicatorCatalogResponse,
   MarketIndicatorCategory,
-  ProductCostPlanEntry,
-  SupplyCostBulkTier,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -25,53 +22,6 @@ export type MarketIndicatorsSearchRequest = Readonly<{
 export type MarketIndicatorsSearchTool = (
   request: MarketIndicatorsSearchRequest,
 ) => Promise<MarketIndicatorCatalogResponse>;
-
-export type SupplyCostSaveRequest = Readonly<{
-  inventoryItemId: string;
-  expectedEntryRevision: number | null;
-  currency: string;
-  packQuantity: number;
-  packUnit: CostUnit;
-  packPriceMinor: number;
-  supplierId: string | null;
-  bulkTier: SupplyCostBulkTier | null;
-  notes: string | null;
-}>;
-
-export type SupplyCostSaveTool = (
-  request: SupplyCostSaveRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
-
-export type LotCostSaveRequest = Readonly<{
-  lotId: string;
-  inventoryItemId: string;
-  expectedRevision: number | null;
-  currency: string;
-  invoicedQuantity: number;
-  invoicedUnit: CostUnit;
-  invoiceTotalMinor: number;
-  invoiceReference: string;
-  supplierId: string | null;
-}>;
-
-export type LotCostSaveTool = (
-  request: LotCostSaveRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
-
-export type CostsPlanSaveRequest = Readonly<{
-  expectedPlanRevision: number | null;
-  dailyLaborMinor: number | null;
-  dailyRentMinor: number | null;
-  products: readonly ProductCostPlanEntry[] | null;
-  forecast?: CostForecastPlan | null;
-}>;
-
-export type CostsPlanSaveTool = (
-  request: CostsPlanSaveRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
 
 export type CostsSheetEditRequest = Readonly<{
   changes: readonly CostsSheetCellChange[];

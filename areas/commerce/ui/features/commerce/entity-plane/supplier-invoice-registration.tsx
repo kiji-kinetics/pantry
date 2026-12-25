@@ -6,10 +6,7 @@ import { Button } from "@kiji-kinetics/ui/index";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { useMutation, type Mutation } from "@kiji-kinetics/ui/use-mutation";
-import {
-  setSupplierInvoiceRegistration,
-  type CommerceMutationTransport,
-} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { setSupplierInvoiceRegistration } from "../requests";
 import {
   ENTITY_PLANE_MESSAGES,
   entityPlaneText,
@@ -21,14 +18,13 @@ type EditorProps = Readonly<{
   supplierId: string;
   /** The number that the directory holds, or null. */
   current: string | null;
-  mutate: CommerceMutationTransport;
 }>;
 
 /**
  * A supplier's invoice registration number (T-number) on its record page, for
  * an admin: the number and Edit, or one field in place with Save and Cancel.
  * The field takes the number as it is on an invoice; the page shows the plain
- * form that the route stored.
+ * form that the operation stored.
  */
 export function SupplierInvoiceRegistrationEditor(
   props: EditorProps,
@@ -102,7 +98,6 @@ function saveNumber(
     props.supplierId,
     invoiceRegistrationNumber,
     idempotencyKey,
-    props.mutate,
   );
 }
 

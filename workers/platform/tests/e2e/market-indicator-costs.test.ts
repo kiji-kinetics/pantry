@@ -29,7 +29,7 @@ import {
   resumeChat,
 } from "./chat-permission-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { readPortalCosts, saveCost } from "./costs-support";
 import { installMemoryFixture } from "./memory-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
@@ -516,19 +516,22 @@ it(
     expect(chatButter?.costSource).toBe("market_indicator");
 
     // 10. Real shop pack price immediately overrides market_indicator while keeping benchmark.
-    const saveRealPack = await fetchCosts(author, paths.organisation, "POST", {
-      merchantRevision: linkedOverview.merchantRevision,
-      requestedAt: now.toISOString(),
-      inventoryItemId: butterItemId,
-      expectedEntryRevision: null,
-      currency: "JPY",
-      packQuantity: 1,
-      packUnit: "kilogram",
-      packPriceMinor: 2_180,
-      supplierId: null,
-      bulkTier: null,
-      notes: "Real supplier quote",
-    });
+    const saveRealPack = await saveCost(
+      author,
+      paths.organisation,
+      "supply_cost.save",
+      {
+        inventoryItemId: butterItemId,
+        expectedEntryRevision: null,
+        currency: "JPY",
+        packQuantity: 1,
+        packUnit: "kilogram",
+        packPriceMinor: 2_180,
+        supplierId: null,
+        bulkTier: null,
+        notes: "Real supplier quote",
+      },
+    );
     expect(saveRealPack.status, await saveRealPack.clone().text()).toBe(200);
 
     const afterRealOverview = await readPortalCosts(author, paths.organisation);

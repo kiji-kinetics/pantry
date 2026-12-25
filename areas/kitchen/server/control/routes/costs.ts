@@ -1,14 +1,8 @@
 import {
   parseCostsSheetWrite,
-  parseLotCostWrite,
-  parseSupplyCostWrite,
   type CostsSheetSaved,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  saveLotCost,
-  saveSupplyCost,
-  type CostsSaveRefusal,
-} from "../../costs-sheet-save";
+import type { CostsSaveRefusal } from "../../costs-sheet-save";
 import {
   readCostsPage,
   runCostsGoogleSheetAction,
@@ -149,64 +143,8 @@ export async function handleCosts(
     }
     return finishInventoryOperation(request, env, mutation.value, saved.value);
   }
-
-  if (body.value.kind === "save_lot_cost") {
-    let lotWrite;
-    try {
-      lotWrite = parseLotCostWrite(body.value);
-    } catch (error) {
-      return invalidBody("lot_cost_invalid", error, "The lot invoice cost payload is invalid.");
-    }
-    const mutation = await resolveInventoryMutation(
-      request,
-      env,
-      access.value,
-      body.value,
-      "lot_cost.save",
-    );
-    if (!mutation.ok) {
-      return mutation.response;
-    }
-    const saved = await saveLotCost({
-      ...saveContext(env, mutation.value, entityPlaneClient),
-      write: lotWrite,
-    });
-    if (!saved.ok) {
-      return refusalResponse(saved.error);
-    }
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      ...saved.value,
-    });
-  }
-
-  let write;
-  try {
-    write = parseSupplyCostWrite(body.value);
-  } catch {
-    return controlError("supply_cost_invalid", 422);
-  }
-  const mutation = await resolveInventoryMutation(
-    request,
-    env,
-    access.value,
-    body.value,
-    "supply_cost.save",
-  );
-  if (!mutation.ok) {
-    return mutation.response;
-  }
-  const saved = await saveSupplyCost({
-    ...saveContext(env, mutation.value, entityPlaneClient),
-    write,
-  });
-  if (!saved.ok) {
-    return refusalResponse(saved.error);
-  }
-  return finishInventoryOperation(request, env, mutation.value, {
-    ok: true,
-    ...saved.value,
-  });
+  // One pack price, one lot cost and the plan are operations (FND-12).
+  return controlError("cost_sheet_invalid", 422);
 }
 
 function sheetsErrorResponse(error: CostsGoogleSheetSyncError): Response {

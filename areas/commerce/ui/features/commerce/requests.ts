@@ -5,9 +5,54 @@ import {
   type InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 
+import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/** The inventory pages' reads of the Platform, and the paths they change. */
+/**
+ * The inventory pages' reads of the Platform, the paths they change, and the
+ * changes of the Supplier Directory.
+ */
+
+/** The fields of the Add supplier form. The name gives the supplier its id. */
+export type SupplierFields = Omit<SupplierCreation, "supplierId">;
+
+/** Adds one supplier to the directory. */
+export async function createSupplier(
+  organisationId: string,
+  supplier: SupplierFields,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "supplier.create",
+    supplier,
+    idempotencyKey,
+  );
+}
+
+/**
+ * Sets or clears a supplier's invoice registration number (T-number). The
+ * operation takes any form that `normalizeInvoiceRegistrationNumber` takes,
+ * and answers the plain form that it stored.
+ */
+export async function setSupplierInvoiceRegistration(
+  organisationId: string,
+  supplierId: string,
+  invoiceRegistrationNumber: string | null,
+  idempotencyKey: string,
+): Promise<string | null> {
+  const outcome = await requestOperation(
+    organisationId,
+    "supplier.invoice_registration_set",
+    { supplierId, invoiceRegistrationNumber },
+    idempotencyKey,
+  );
+  const stored = outcome.invoiceRegistrationNumber;
+  if (stored !== null && typeof stored !== "string")
+    throw new Error("The invoice registration number was not saved.");
+  return stored;
+}
 
 function inventoryPath(organisationId: string, resource = ""): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/inventory${resource}`;

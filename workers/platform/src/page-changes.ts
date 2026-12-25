@@ -137,8 +137,6 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce/offers/:offer/price-policy": "admin",
   "commerce/supplier-destinations/:supplier_destination/*": "admin",
   "commerce/supplier-payouts/:supplier_payout/*": "viewer",
-  "commerce/suppliers/:supplier/invoice-registration-number": "operator",
-  "commerce/suppliers": "operator",
   "commerce/purchasing/*": "operator",
   "commerce/costs/market-indicators/links/:inventory_item": "operator",
   "commerce/costs/*": "operator",

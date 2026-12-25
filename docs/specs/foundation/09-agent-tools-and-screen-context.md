@@ -226,8 +226,8 @@ approval and the receipt of the person's own action on that page.
 
 | Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                             |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                            |
-| An operation           | The gate checks the role of the person, the information flow and the level (FND-12). It runs the step at once, or it makes a decision for a person                                                      | `discount_create`, `discount_turn_off`, `recipe_save`, `roster_shifts_set`, `shop_hours_change`, `menu_board_publish`                                                                                                                                             |
+| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `costs_google_sheet_push`                                                                                                                                                                                                 |
+| An operation           | The gate checks the role of the person, the information flow and the level (FND-12). It runs the step at once, or it makes a decision for a person                                                      | `discount_create`, `discount_turn_off`, `recipe_save`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`, `roster_shifts_set`, `shop_hours_change`, `menu_board_publish`                             |
 | A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `commerce_payment_routes_read`, `supplier_read`, `commerce_entity_context`, `commerce_merchant_report`                                                           |
 | A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `configuration_propose` |
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                    |
@@ -273,11 +273,14 @@ approval and the receipt of the person's own action on that page.
   `change_checkout_design`, verb `commerce.checkout.change_design`. It refuses an accent
   that white text does not show on, and a change of nothing.
 - `supplier_invoice_registration_set` sets or clears a supplier's T-number (COM-05).
-  It needs an admin or owner at the call, as the route of the page does, and the
-  capability `commerce.supplier.create`. It refuses a number that is not "T" and 13
-  digits before any approval.
-- `supplier_create`, `supplier_invoice_registration_set` and the three costs saves carry words from the chat into a record that each member reads. So they
-  also pass the content check of a shared draft.
+  It is the operation `supplier.invoice_registration_set`: it needs an admin or owner
+  at the call, as the page does, and the capability `commerce.supplier.create`. It
+  refuses a number that is not "T" and 13 digits before a card.
+- `supplier_create`, `supplier_invoice_registration_set` and the three costs saves are
+  operations (FND-12, COM-05, KIT-04). Each one waits on a card for the person who
+  asked. Words from the chat that go into a record that each member reads pass the exit
+  check of the gate: private content or outside text makes the same card the question,
+  and the person does not ask a second time.
 - `commerce_propose_stock_action` covers deliveries, counts, production requests and
   purchase requests with one action kind, `stock_operation`.
 - `configuration_propose` works in a Portal chat: the draft shows as a card, and the

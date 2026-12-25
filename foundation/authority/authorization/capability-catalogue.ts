@@ -404,7 +404,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
     label: capabilityText("Add suppliers"),
@@ -415,7 +415,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.deviceRead]: {
     label: capabilityText("Read shop devices"),

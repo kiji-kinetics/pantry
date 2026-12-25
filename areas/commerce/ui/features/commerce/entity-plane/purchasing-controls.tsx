@@ -12,7 +12,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   activatePurchasing,
-  createSupplier,
   entityTypePageQuery,
   readCommerceGraph,
   reconcilePurchasing,
@@ -37,7 +36,7 @@ import {
   supplierIdFromName,
   type PermissionRequired,
 } from "@kiji-kinetics/control-api";
-import { type SupplierCreation } from "@kiji-kinetics/commerce-control-api";
+import { createSupplier, type SupplierFields } from "../requests";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
@@ -655,16 +654,16 @@ async function submitSupplierFromPanel(
 ): Promise<void> {
   event.preventDefault();
   if (props.mutate === undefined) return;
-  let supplier: SupplierCreation;
+  let supplier: SupplierFields;
   try {
-    supplier = supplierCreationFromForm(new FormData(event.currentTarget));
+    supplier = supplierFieldsFromForm(new FormData(event.currentTarget));
   } catch (error) {
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
     return;
   }
   setIntent({ kind: "saving", action: "create" });
   try {
-    await createSupplier(props.organisationId, supplier, props.mutate);
+    await createSupplier(props.organisationId, supplier, crypto.randomUUID());
     draft.current = null;
     setIntent({ kind: "idle" });
     setOpen(false);
@@ -752,9 +751,12 @@ function retryPurchaseRequest(
   void savePurchaseRequest(props, setIntent, update);
 }
 
-function supplierCreationFromForm(form: FormData): SupplierCreation {
+function supplierFieldsFromForm(form: FormData): SupplierFields {
   const words = entityPlaneText().purchasing;
   const displayName = requiredFormText(form, "displayName", words.enterName);
+  // The name gives the supplier its id, so it needs a letter or a digit.
+  if (supplierIdFromName(displayName) === null)
+    throw new Error(words.nameNeedsLetters);
   const inventoryItemIds = form
     .getAll("inventoryItemIds")
     .filter(isInventoryItemField)
@@ -788,7 +790,6 @@ function supplierCreationFromForm(form: FormData): SupplierCreation {
     throw new Error(entityPlaneText().supplier.invoiceRegistrationInvalid);
   }
   return {
-    supplierId: requiredSupplierId(displayName),
     displayName,
     legalName: requiredFormText(form, "legalName", words.enterLegalName),
     countryCode: optionalFormText(form, "countryCode"),
@@ -831,13 +832,6 @@ function requiredFormText(
   const value = optionalFormText(form, field);
   if (value === null) throw new Error(message);
   return value;
-}
-
-function requiredSupplierId(displayName: string): string {
-  const supplierId = supplierIdFromName(displayName);
-  if (supplierId === null)
-    throw new Error(entityPlaneText().purchasing.nameNeedsLetters);
-  return supplierId;
 }
 
 function isInventoryItemField(value: FormDataEntryValue): value is string {

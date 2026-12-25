@@ -64,7 +64,7 @@ import {
   view,
 } from "./books-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { readPortalCosts, saveCost } from "./costs-support";
 import {
   FakeGmailMailbox,
   acceptMailboxModel,
@@ -80,6 +80,7 @@ import {
 } from "./gmail-mailbox-support";
 import { installMemoryFixture, type MemoryFixture } from "./memory-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { providerClient } from "./pi-sdk-effect-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
@@ -159,8 +160,8 @@ it(
     expect(
       (await commercePost(fixture, "commerce/purchasing/activate", {})).status,
     ).toBe(200);
-    const created = await commercePost(fixture, "commerce/suppliers", {
-      supplierId: SUPPLIER,
+    const created = await operate(fixture, owner, "supplier.create", {
+      invoiceRegistrationNumber: null,
       displayName: SUPPLIER_NAME,
       legalName: `${SUPPLIER_NAME} KK`,
       countryCode: "JP",
@@ -174,6 +175,8 @@ it(
       inventoryItemIds: [lotId.itemId],
     });
     expect(created.status, JSON.stringify(created.body)).toBe(200);
+    // The name gives the supplier its id.
+    expect(created.body).toMatchObject({ outcome: { supplierId: SUPPLIER } });
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 10,
@@ -192,8 +195,8 @@ it(
     const flour = costs.items.find(
       (item) => item.category === "ingredient" && item.id !== lotId.itemId,
     )!;
-    const mill = await commercePost(fixture, "commerce/suppliers", {
-      supplierId: MILL,
+    const mill = await operate(fixture, owner, "supplier.create", {
+      invoiceRegistrationNumber: null,
       displayName: MILL_NAME,
       legalName: `${MILL_NAME} KK`,
       countryCode: "JP",
@@ -207,19 +210,23 @@ it(
       inventoryItemIds: [flour.id],
     });
     expect(mill.status, JSON.stringify(mill.body)).toBe(200);
-    const terms = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-      merchantRevision: costs.merchantRevision,
-      requestedAt: new Date().toISOString(),
-      inventoryItemId: ingredient.id,
-      expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
-      currency: "JPY",
-      packQuantity: 1_000,
-      packUnit: ingredient.baseUnit,
-      packPriceMinor: 1_200,
-      supplierId: SUPPLIER,
-      bulkTier: null,
-      notes: null,
-    });
+    expect(mill.body).toMatchObject({ outcome: { supplierId: MILL } });
+    const terms = await saveCost(
+      owner,
+      fixture.paths.organisation,
+      "supply_cost.save",
+      {
+        inventoryItemId: ingredient.id,
+        expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
+        currency: "JPY",
+        packQuantity: 1_000,
+        packUnit: ingredient.baseUnit,
+        packPriceMinor: 1_200,
+        supplierId: SUPPLIER,
+        bulkTier: null,
+        notes: null,
+      },
+    );
     expect(terms.status, await terms.clone().text()).toBe(200);
     const bank = await books(fixture, owner, "POST", "/statement-accounts", {
       kind: "bank",
