@@ -1,7 +1,4 @@
-import {
-  organisationPath,
-  organisationPathPair,
-} from "@kiji-kinetics/control/worker/path-match";
+import { organisationPath } from "@kiji-kinetics/control/worker/path-match";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { assertNever } from "@kiji-kinetics/std";
 import { handleBakeryControl, type BakeryAction } from "./bakery";
@@ -109,26 +106,6 @@ export function matchKitchenCommerceRoute(
       kind: "commercePurchasing",
       organisationIdRaw: purchasingReconciliation,
       action: { kind: "reconcile" },
-    };
-  const supplierCreation = organisationPath(pathname, "commerce/suppliers");
-  if (supplierCreation !== null)
-    return {
-      kind: "commercePurchasing",
-      organisationIdRaw: supplierCreation,
-      action: { kind: "create_supplier" },
-    };
-  const supplierInvoiceRegistration = organisationPathPair(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/suppliers\/([A-Za-z0-9_:.-]{1,128})\/invoice-registration-number$/u,
-  );
-  if (supplierInvoiceRegistration !== null)
-    return {
-      kind: "commercePurchasing",
-      organisationIdRaw: supplierInvoiceRegistration.organisationIdRaw,
-      action: {
-        kind: "set_supplier_invoice_registration",
-        supplierId: supplierInvoiceRegistration.valueRaw,
-      },
     };
   const recipeSocket = organisationPath(pathname, "commerce/recipes/socket");
   if (recipeSocket !== null)

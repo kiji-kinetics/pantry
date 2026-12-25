@@ -7,10 +7,7 @@ import type {
 } from "@kiji-kinetics/contracts";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  parseIntegrationAccountId,
-  type OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
@@ -21,7 +18,6 @@ import {
   recordCommerceObservationEntities,
   type CommerceObservationEntity,
 } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
-import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { productSalesGrantProbe } from "../../entity-plane/product-sales-report";
 import { isRequestableEntityTypeRead } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
@@ -293,24 +289,6 @@ async function liveStaffMember(
 
 function anyRole(): boolean {
   return true;
-}
-
-/** Queues a read of the engine feed after a save, as the page does. */
-export async function queueCommerceFeedRead(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  work: StaffPageWork,
-): Promise<void> {
-  const integrationAccountId = parseIntegrationAccountId(
-    work.prepared.integrationAccountId,
-  );
-  if (!integrationAccountId.ok) {
-    return;
-  }
-  await queueCommerceFeed(env, {
-    organisationId: execution.scope.organisationId,
-    integrationAccountId: integrationAccountId.value,
-  });
 }
 
 /**

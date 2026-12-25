@@ -19,16 +19,10 @@ import type {
   CostsGoogleSheetPullResult,
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
-  CostsPlanSaveRequest,
-  CostsPlanSaveTool,
   CostsSheetEditRequest,
   CostsSheetEditResult,
   CostsSheetEditTool,
-  LotCostSaveRequest,
-  LotCostSaveTool,
   MarketIndicatorsSearchTool,
-  SupplyCostSaveRequest,
-  SupplyCostSaveTool,
 } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 import {
   collaborationEditDeadline,
@@ -43,24 +37,8 @@ import {
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
-import {
-  saveSupplyCostTerms,
-  type SupplyCostSaveResult,
-} from "../../cost-commands";
 import { queryJapanMarketIndicators } from "../../market-indicators/domain";
 import type { MarketIndicatorStoreEnv } from "../../market-indicators/store";
-import {
-  knownLotsOfSnapshot,
-  saveOrganisationCostPlan,
-  saveOrganisationLotInvoiceCost,
-  type CostPlanSaveResult,
-  type LotCostSaveResult,
-} from "../../cost-plan-store";
-import {
-  costPlanCellKeys,
-  lotInvoiceCellKeys,
-  supplyItemCellKeys,
-} from "../../costs-sheet-cells";
 import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -85,9 +63,6 @@ import type {
   PreparedCommerceRead,
 } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
-const SUPPLY_COST_TERMS_SCOPE = "supply-cost-terms:shop";
-const LOT_INVOICE_COST_SCOPE = "bakery-lot-invoice-cost:shop";
-const BAKERY_COST_PLAN_SCOPE = "bakery-cost-plan:shop";
 const COSTS_SHEET_DRAFT_SCOPE = "costs-sheet:shop";
 const COSTS_GOOGLE_SHEET_SCOPE = "costs-google-sheet:shop";
 
@@ -155,10 +130,6 @@ type SessionCostsHost = Readonly<{
     userId: UserId,
     overview: CostsOverviewSource,
   ) => ReturnType<typeof runCostsGoogleSheetAction>;
-  settleSavedCells: (
-    cellKeys: readonly string[],
-    nowMs: number,
-  ) => Promise<void>;
   /** Checks that the turn may read each record of the sheet. */
   prepareCostsReads: () => Promise<
     Readonly<{ merchantId: string; personId: string }>
@@ -172,7 +143,6 @@ type SessionCostsHost = Readonly<{
       body: unknown;
       operationId: string;
       result: (changed: StaffPageChange) => string;
-      readFeedAfter: boolean;
       run: (
         work: SessionCostsStaffWork,
         idempotencyKey: string,
@@ -190,9 +160,6 @@ export function embeddedHarnessCostsTools(
   commerce: CostsCommerce,
 ): Readonly<{
   searchMarketIndicators: MarketIndicatorsSearchTool;
-  saveSupplyCost: SupplyCostSaveTool;
-  saveLotCost: LotCostSaveTool;
-  saveCostsPlan: CostsPlanSaveTool;
   editCostsSheet: CostsSheetEditTool;
   pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   pullCostsGoogleSheet: CostsGoogleSheetPullTool;
@@ -301,36 +268,6 @@ export function embeddedHarnessCostsTools(
         },
         action,
       ),
-    settleSavedCells: async (cellKeys, nowMs) => {
-      try {
-        const member = await liveDeviceMember(
-          execution.scope.database,
-          organisationId,
-          lease,
-        );
-        if (member === null) {
-          return;
-        }
-        const organisation =
-          await requireActiveOrganisationActorAtPlacement<KitchenOrganisationActor>(
-            {
-              env,
-              organisationId,
-              placement: execution.scope.placement,
-              now: nowMs,
-            },
-          );
-        await organisation.settleCostsSheetDraft({
-          organisationId,
-          cellKeys,
-          savedAtMs: nowMs,
-          userId: member.userId,
-          origin: await agentOrigin("settle", ...cellKeys),
-        });
-      } catch {
-        // Best-effort live room settlement after committed save.
-      }
-    },
     prepareCostsReads: async () => {
       await requireSessionExecution(execution, lease);
       const member = await liveDeviceMember(
@@ -425,9 +362,8 @@ export function embeddedHarnessCostsTools(
               },
               key,
             ),
-          settled: effect.readFeedAfter
-            ? commerce.queueCommerceFeedRead.bind(null, env, execution, work)
-            : () => Promise.resolve(),
+          // A push changes no record of the shop.
+          settled: () => Promise.resolve(),
         },
         content: {
           member: work.member,
@@ -445,9 +381,6 @@ export function embeddedHarnessCostsTools(
 
 function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
   searchMarketIndicators: MarketIndicatorsSearchTool;
-  saveSupplyCost: SupplyCostSaveTool;
-  saveLotCost: LotCostSaveTool;
-  saveCostsPlan: CostsPlanSaveTool;
   editCostsSheet: CostsSheetEditTool;
   pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   pullCostsGoogleSheet: CostsGoogleSheetPullTool;
@@ -460,12 +393,6 @@ function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
         compatibleBaseUnit: request.unit,
         nowMs: Date.now(),
       }),
-    saveSupplyCost: (request, operationId) =>
-      saveSupplyCostForSession(host, request, operationId),
-    saveLotCost: (request, operationId) =>
-      saveLotCostForSession(host, request, operationId),
-    saveCostsPlan: (request, operationId) =>
-      saveCostsPlanForSession(host, request, operationId),
     editCostsSheet: (request, operationId, boundary) =>
       host.changeSheetDraft(
         operationId,
@@ -477,121 +404,6 @@ function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
     pullCostsGoogleSheet: (operationId, boundary) =>
       pullGoogleSheetForSession(host, operationId, boundary),
   };
-}
-
-async function saveSupplyCostForSession(
-  host: SessionCostsHost,
-  request: SupplyCostSaveRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  return host.runStaffEffect({
-    label: "supply cost",
-    scope: SUPPLY_COST_TERMS_SCOPE,
-    draftName: "Supply cost",
-    operation: "supply_cost.save",
-    body: request,
-    operationId,
-    result: () =>
-      "The supplier pack price is saved. Stock counts and live menu prices did not change. The next save of this item needs entryRevision as its expectedEntryRevision. Call costs_read to see the updated costs and margins.",
-    readFeedAfter: true,
-    run: async (work, key) => {
-      const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
-      if (entityPlaneClient === null) {
-        throw new Error("supply cost Commerce unavailable");
-      }
-      const nowMs = Date.now();
-      const saved = await saveSupplyCostTerms({
-        adminClient: work.client,
-        entityPlaneClient,
-        organisationId: host.organisationId,
-        merchantId: work.merchantId,
-        principalId: work.userId,
-        idempotencyKey: key,
-        write: {
-          merchantRevision: 0,
-          requestedAt: new Date(nowMs).toISOString(),
-          inventoryItemId: request.inventoryItemId,
-          expectedEntryRevision: request.expectedEntryRevision,
-          currency: request.currency,
-          packQuantity: request.packQuantity,
-          packUnit: request.packUnit,
-          packPriceMinor: request.packPriceMinor,
-          supplierId: request.supplierId,
-          bulkTier: request.bulkTier,
-          notes: request.notes,
-        },
-        nowMs,
-      });
-      if (!saved.ok) return stepRefused(supplyCostSaveRefusal(saved));
-      await host.settleSavedCells(
-        supplyItemCellKeys(request.inventoryItemId),
-        nowMs,
-      );
-      return stepDone({
-        inventoryItemId: request.inventoryItemId,
-        entryRevision: saved.entryRevision,
-      });
-    },
-  });
-}
-
-async function saveCostsPlanForSession(
-  host: SessionCostsHost,
-  request: CostsPlanSaveRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  return host.runStaffEffect({
-    label: "cost plan",
-    scope: BAKERY_COST_PLAN_SCOPE,
-    draftName: "Bakery cost plan",
-    operation: "costs.plan.save",
-    body: request,
-    operationId,
-    result: () =>
-      "The bakery cost plan is saved. Live stock and buyer-facing menu prices did not change. The next save of the plan needs planRevision as its expectedPlanRevision. Call costs_read to see the updated daily profit and break-even units.",
-    readFeedAfter: false,
-    run: async (work) => {
-      const snapshot = await work.client.readStockSnapshot(work.merchantId);
-      if (!snapshot.ok) {
-        throw new Error("cost plan Commerce unavailable");
-      }
-      if (snapshot.value.commerce.merchantId !== work.merchantId) {
-        throw new Error("cost plan Commerce scope mismatch");
-      }
-      const knownProductIds = new Set(
-        snapshot.value.commerce.resources.products
-          .filter((product) => product.status === "active")
-          .map((product) => product.id),
-      );
-      const nowMs = Date.now();
-      const saved = await saveOrganisationCostPlan({
-        db: host.database,
-        organisationId: host.organisationId,
-        updatedBy: work.userId,
-        nowMs,
-        expectedPlanRevision: request.expectedPlanRevision,
-        dailyLaborMinor: request.dailyLaborMinor,
-        dailyRentMinor: request.dailyRentMinor,
-        products: request.products ?? [],
-        ...(request.forecast !== undefined
-          ? { forecast: request.forecast }
-          : {}),
-        replaceAllProducts: false,
-        knownProductIds,
-      });
-      if (!saved.ok) return stepRefused(costPlanSaveRefusal(saved));
-      await host.settleSavedCells(
-        costPlanCellKeys({
-          dailyLaborMinor: request.dailyLaborMinor,
-          dailyRentMinor: request.dailyRentMinor,
-          hasForecast: request.forecast !== undefined,
-          products: request.products ?? [],
-        }),
-        nowMs,
-      );
-      return stepDone({ planRevision: saved.revision });
-    },
-  });
 }
 
 /**
@@ -611,7 +423,6 @@ async function pushGoogleSheetForSession(
     operationId,
     result: () =>
       "The saved Costs & margins model is in the linked Google Sheet. The draft, stock and live menu prices did not change. The Sheets button on the Costs & margins page opens the Sheet.",
-    readFeedAfter: false,
     run: async (work) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
       if (entityPlaneClient === null) {
@@ -711,90 +522,5 @@ function googleSheetRefusal(error: CostsGoogleSheetSyncError): string {
       return "Costs & margins is unavailable now. Nothing changed. Try again in a moment.";
     default:
       return assertNever(error.code);
-  }
-}
-
-function supplyCostSaveRefusal(
-  saved: Extract<SupplyCostSaveResult, { ok: false }>,
-): string {
-  switch (saved.code) {
-    case "commerce_unavailable":
-    case "commerce_scope_mismatch":
-      throw new Error("supply costs unavailable");
-    case "supply_cost_changed":
-      return "That item's supplier pack price changed after you read it, so this save would lose the other change. Nothing changed. Call costs_read, and tell the person what you see before you save again.";
-    case "supply_cost_invalid":
-    case "supply_cost_unit_mismatch":
-      return `${saved.detail} Nothing changed. Check the item's baseUnit in costs_read, and correct the unit or ask the person.`;
-    case "supply_cost_busy":
-      return "The shop is too busy to take this save now. Try again in a moment.";
-    default:
-      return assertNever(saved);
-  }
-}
-
-function costPlanSaveRefusal(
-  saved: Extract<CostPlanSaveResult, { ok: false }>,
-): string {
-  switch (saved.code) {
-    case "cost_plan_changed":
-      return "The shop's cost plan changed after you read it, so this save would overwrite another member's update. Nothing changed. Call costs_read to inspect the latest costPlan.revision before saving again.";
-    case "cost_plan_invalid":
-      return `${saved.detail} Nothing changed. Check the active productId values in costs_read before saving again.`;
-    default:
-      return assertNever(saved);
-  }
-}
-
-async function saveLotCostForSession(
-  host: SessionCostsHost,
-  request: LotCostSaveRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  return host.runStaffEffect({
-    label: "lot invoice cost",
-    scope: LOT_INVOICE_COST_SCOPE,
-    draftName: "Lot invoice cost",
-    operation: "lot_cost.save",
-    body: request,
-    operationId,
-    result: () =>
-      "The received lot's purchase invoice cost is saved. Stock counts and live menu prices did not change. The next save of this lot needs revision as its expectedRevision. Call costs_read with lotCostBasis 'fifo_lot' or 'weighted_lot' to see the updated costs and margins.",
-    readFeedAfter: false,
-    run: async (work) => {
-      const snapshot = await work.client.readStockSnapshot(work.merchantId);
-      if (!snapshot.ok) {
-        throw new Error("lot cost Commerce unavailable");
-      }
-      if (snapshot.value.commerce.merchantId !== work.merchantId) {
-        throw new Error("lot cost Commerce scope mismatch");
-      }
-      const nowMs = Date.now();
-      const saved = await saveOrganisationLotInvoiceCost({
-        db: host.database,
-        organisationId: host.organisationId,
-        updatedBy: work.userId,
-        nowMs,
-        write: request,
-        knownLotsById: knownLotsOfSnapshot(snapshot.value),
-      });
-      if (!saved.ok) return stepRefused(lotCostSaveRefusal(saved));
-      await host.settleSavedCells(lotInvoiceCellKeys(request.lotId), nowMs);
-      return stepDone({ lotId: request.lotId, revision: saved.revision });
-    },
-  });
-}
-
-function lotCostSaveRefusal(
-  saved: Extract<LotCostSaveResult, { ok: false }>,
-): string {
-  switch (saved.code) {
-    case "lot_cost_changed":
-      return "That lot's purchase invoice cost changed after you read it, so this save would overwrite another member's update. Nothing changed. Call costs_read to inspect the latest lot invoice revision before saving again.";
-    case "lot_cost_invalid":
-    case "lot_cost_unit_mismatch":
-      return `${saved.detail} Nothing changed. Check costs_read.lots and the item's baseUnit before saving again.`;
-    default:
-      return assertNever(saved);
   }
 }

@@ -137,12 +137,6 @@ export type CommerceToolReads = Readonly<{
   requestableReportRead: (typeId: unknown, error: unknown) => never;
   /** The member, the read and the client of a tool that acts as a staff page. */
   prepareStaffPageWork: PrepareStaffPageWork;
-  /** Queues a read of the engine feed after a save, as the page does. */
-  queueCommerceFeedRead: (
-    env: Env,
-    execution: SessionExecutionAdmission,
-    work: StaffPageWork,
-  ) => Promise<void>;
   /** Selects the grant of a merchant report for one entity type. */
   selectMerchantReportSourceGrant: SelectMerchantReportSourceGrant;
   /** Selects the grant of the turn for one graph query, at the internal level. */

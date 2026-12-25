@@ -215,9 +215,9 @@ undone bake counts as nothing.
   `bakery_lot_invoice_cost`.
 - `lotCostLineProblem` (`kitchen-control-api`) holds the limits of that row
   (`LOT_INVOICE_LIMITS`): a reference of 1 to 120 characters, a supplier id of at most
-  128 and a lot or item id of at most 160. The save route and the sheet save refuse
-  another value with a reason, `lot_cost_save` refuses it as an argument the agent can
-  correct, and the lots drawer asks for the reference before it saves.
+  128 and a lot or item id of at most 160. The sheet save refuses another value with a
+  reason, `lot_cost.save` refuses it as an input that the caller can correct, and the
+  lots drawer asks for the reference before it saves.
 - A lot save refuses an unknown lot, a lot of another item and a lot of a finished good
   with `lot_cost_invalid`. It refuses an invoiced unit that does not convert to the
   base unit of the item with `lot_cost_unit_mismatch`.
@@ -355,12 +355,13 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.
-- **A cost saved outside the sheet.** Three kinds of save change what the page shows
+- **A cost saved outside the sheet.** Four kinds of save change what the page shows
   with no draft cell to settle: a confirmed bill of Books writes the invoice cost of its
   lots (`writeBillLotCosts`, the port `booksBillLots`); a recipe revision from the
   Recipes page or the agent's `recipe_save` (`recipeRevisionsSaved`, which also tells
-  the Recipes room); and a price or a product from the Products page, an approved menu
-  price change or an approved `adjust_offer_price` of Commerce. After the writes of one
+  the Recipes room); a price or a product from the Products page, an approved menu
+  price change or an approved `adjust_offer_price` of Commerce; and a single save of
+  one pack price, one lot cost or the plan (the three operations of "Agents"). After the writes of one
   request, also after a refusal between two lots or two product commands, the saver
   calls `costsSheetChanged` once (Commerce through the port `costsPagesChanged` of
   `@kiji-kinetics/area-kitchen-contract/server/costs-pages`): the Organisation actor's
@@ -381,8 +382,9 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   the refusal (`saved` in the answer). The page then reads the saved baseline again and
   says what saved. The other changes stay in the draft, so the next save sends only
   them.
-- An agent save settles its own cells as a best effort. It skips the settlement when
-  the person is no longer a live member, and it never removes the draft price cells.
+- A single save (`supply_cost.save`, `lot_cost.save`, `costs_plan.save`) settles no
+  draft cell and does not stamp `meta:savedAt`: it sends `changed`. A draft cell of the
+  same record stays in the draft until a person saves or resets the sheet.
 
 ### Agents
 
@@ -390,16 +392,16 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 `areas/kitchen/server/agent-tools/costs/view.ts`. `costs_read` is the read `costs.read`
 (`areas/kitchen/server/reads/costs.ts`, FND-12); `costs-read.ts` calculates its answer.
 
-| Tool                                                                             | Capability or selection     | Effect  | What it does                                                                                 |
-| -------------------------------------------------------------------------------- | --------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `costs_read`                                                                     | `portal.pages.read`         | Read    | The model, as the page shows it, with optional what-if values. It changes nothing            |
-| `supply_cost_save`                                                               | `commerce.supply_cost.save` | Receipt | Saves the pack price, unit and bulk tier of one stock item                                   |
-| `lot_cost_save`                                                                  | `commerce.supply_cost.save` | Receipt | Saves the invoice cost of one lot                                                            |
-| `costs_plan_save`                                                                | `commerce.supply_cost.save` | Receipt | Saves labor, rent, the weekday units, the spoilage and the forecast plan                     |
-| `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Draft   | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
-| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Receipt | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
-| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Draft   | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
-| `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface | Open a tab, filter by category or select a product on the person's screen. They save nothing |
+| Tool                                                                             | Capability or selection     | Effect    | What it does                                                                                 |
+| -------------------------------------------------------------------------------- | --------------------------- | --------- | -------------------------------------------------------------------------------------------- |
+| `costs_read`                                                                     | `portal.pages.read`         | Read      | The model, as the page shows it, with optional what-if values. It changes nothing            |
+| `supply_cost_save`                                                               | `commerce.supply_cost.save` | Operation | The operation `supply_cost.save`: the pack price, unit and bulk tier of one stock item       |
+| `lot_cost_save`                                                                  | `commerce.supply_cost.save` | Operation | The operation `lot_cost.save`: the invoice cost of one lot                                   |
+| `costs_plan_save`                                                                | `commerce.supply_cost.save` | Operation | The operation `costs_plan.save`: labor, rent, the weekday units, the spoilage, the forecast  |
+| `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Draft     | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
+| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Receipt   | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
+| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Draft     | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
+| `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface   | Open a tab, filter by category or select a product on the person's screen. They save nothing |
 
 - `costs_read` gives `actuals` when the call passes `actualsWindowDays` (7 or 30). It
   gives `forecast` when the call passes `forecast`. One to 8 `dailyTargets` focus the
@@ -410,8 +412,15 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   (Plan 109): the saved sales fall level, the best price, the units and the daily profit
   there, the change from the current price, and the prices within 2% of the best. It is
   opt-in because each product runs the cost model about 40 times.
-- `costs_plan_save` takes an optional `priceSensitivity` in each product entry. If an
-  entry leaves it out, the saved level stays. `costs_sheet_edit` writes the draft cell
+- **The three single saves are operations** (FND-12,
+  `areas/kitchen/server/operations/costs.ts`): level 2, the role operator, no undo. A
+  step of an agent waits on a card with the value of today and the new value, and the
+  server saves after the allow. No undo is exact, because an item, a lot or a product
+  with no saved value cannot get back to none. A person sends the same operation with
+  `POST …/operations/<id>`. The same values again write nothing and answer with the
+  saved revision.
+- `costs_plan_save` takes `priceSensitivity` in each product entry and `forecast`. Null
+  keeps the saved level or the saved forecast. `costs_sheet_edit` writes the draft cell
   `product:<id>:sensitivity`.
 - The agent pushes to and pulls from a Sheet that a person linked. It does not create,
   link or unlink a Sheet, and it does not change **Push on Save changes**: these choose
@@ -490,15 +499,13 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 (`control/routes/costs.ts`, `control/routes/costs-sheet.ts`,
 `control/admission/costs-sheet.ts`):
 
-| Route                           | Role                                       | Purpose                                                                            |
-| ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `GET`                           | Viewer                                     | The `CostsOverview`: recipes, items, products, measured waste, plan, lots, actuals |
-| `POST`, `kind: "save_sheet"`    | Operator; owner or admin for `priceWrites` | Saves the price, supply, recipe, lot and plan writes of **Save changes**           |
-| `POST`, `kind: "save_lot_cost"` | Operator                                   | Saves the invoice cost of one lot                                                  |
-| `POST`, no `kind`               | Operator                                   | Saves the pack terms of one stock item                                             |
-| `GET /sheet`                    | Viewer                                     | The draft snapshot                                                                 |
-| `GET /sheet/socket`             | Viewer; `edit` access from operator        | The WebSocket of the room, with an `Origin` check                                  |
-| `POST /sheet/reset`             | Operator                                   | Clears all draft cells                                                             |
+| Route                        | Role                                       | Purpose                                                                            |
+| ---------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `GET`                        | Viewer                                     | The `CostsOverview`: recipes, items, products, measured waste, plan, lots, actuals |
+| `POST`, `kind: "save_sheet"` | Operator; owner or admin for `priceWrites` | Saves the price, supply, recipe, lot and plan writes of **Save changes**           |
+| `GET /sheet`                 | Viewer                                     | The draft snapshot                                                                 |
+| `GET /sheet/socket`          | Viewer; `edit` access from operator        | The WebSocket of the room, with an `Origin` check                                  |
+| `POST /sheet/reset`          | Operator                                   | Clears all draft cells                                                             |
 
 - `POST`, `kind: "save_sheet"` saves the price, supply, lot and plan writes of **Save
   changes**. When a Google Sheet is linked with **Push on Save changes** on, it then
@@ -528,17 +535,21 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
   the draft. It reads the five editable tabs; `Income_Statement` and `BOM` are read-only
   outputs.
 
+One pack price, one lot cost and the plan have no route here: they are the operations
+`supply_cost.save`, `lot_cost.save` and `costs_plan.save` (`POST …/operations/<id>`,
+FND-12). A `POST` of this route with another body answers 422 `cost_sheet_invalid`.
+
 The `POST` routes of `control/routes/costs.ts` pass `admitUserMutation`, so the
 same `Idempotency-Key` replays the same receipt. Each route parses the body, admits the
-mutation and calls one domain function: `saveLotCost` or `saveSupplyCost` of
-`areas/kitchen/server/costs-sheet-save.ts`, `saveCostsSheetAndPushGoogleSheet` for
+mutation and calls one domain function: `saveCostsSheetAndPushGoogleSheet` for
 `save_sheet`, or `runCostsGoogleSheetAction` for a Sheets kind
 (`areas/kitchen/server/costs-google-sheets/sync.ts`). `GET` calls `readCostsPage`. `POST /sheet/reset` takes no key:
 it checks the operator role, and a repeat clears the draft again. A stale
 `expectedPlanRevision`, `expectedOfferRevision`, `expectedEntryRevision` or
-`expectedRevision` gives 409 `stale_resource_revision`. If a lot or plan save already
-applied the same values, a repeat with the old expected revision gives the saved result
-again. This is true for the save routes, `save_sheet` and the agent tools.
+`expectedRevision` gives 409 `stale_resource_revision` from `save_sheet`, and
+`supply_cost_changed`, `lot_cost_changed` or `cost_plan_changed` from an operation. If a
+save already applied the same values, a repeat with the old expected revision gives the
+saved result again. This is true for `save_sheet` and for the three operations.
 
 `save_sheet` replaces every product row of the plan. It refuses a product that is not
 active with 422 `cost_plan_invalid`. `costs_plan_save` merges its products with the

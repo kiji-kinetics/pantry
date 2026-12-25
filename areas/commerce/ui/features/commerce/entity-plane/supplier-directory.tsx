@@ -298,7 +298,6 @@ function invoiceRegistrationFact(
           organisationId={props.organisationId}
           supplierId={props.supplierId}
           current={stored.length === 0 ? null : stored}
-          mutate={props.mutate}
         />
       ) : (
         stored || COMMERCE_VALUE_ABSENT

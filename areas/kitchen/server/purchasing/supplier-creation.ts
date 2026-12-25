@@ -16,12 +16,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 
 import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import {
-  newRequestId,
-  type IntegrationAccountId,
-  type OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import {
@@ -40,7 +35,10 @@ export type SupplierCreationError = Readonly<{
     | typeof INVOICE_REGISTRATION_NUMBER_INVALID
     | "purchasing_inactive"
     | "command_rejected"
-    | "unavailable";
+    /** A read failed before the first command: nothing changed. */
+    | "unavailable"
+    /** The engine did not answer a command: the directory may hold a part. */
+    | "commerce_unconfirmed";
   detail: string | null;
 }>;
 
@@ -143,10 +141,8 @@ export function parseSupplierCreation(
 export type SupplierRegistrationError =
   | SupplierCreationError
   | Readonly<{
-      code:
-        | "email_operational_contact_sync_failed"
-        | "commerce_scope_mismatch"
-        | "commerce_projection_refresh_unavailable";
+      /** After the directory holds the supplier: a repeat finishes the rest. */
+      code: "email_operational_contact_sync_failed" | "commerce_scope_mismatch";
       detail?: never;
     }>;
 
@@ -156,19 +152,18 @@ type SupplierRegistration = Readonly<{
 }>;
 
 /**
- * Adds one supplier, as the Suppliers page does: the directory record, its
- * email contact, the purchasing work it opens and the projection refresh. The
- * person's route and the Portal chat agent (Plan 81) both run this.
+ * Adds one supplier: the directory record, its email contact and the
+ * purchasing work that it opens. The operation `supplier.create` runs it for
+ * the Suppliers page and for the agent (FND-12), and asks for the read of the
+ * engine's feed after it.
  */
 export async function registerSupplier(
   input: Readonly<{
     client: SupplierCreationClient &
       Pick<CommerceEntityPlaneClient, "reconcilePurchasing">;
     db: OrganisationDatabase;
-    queue: Pick<Queue, "send">;
     organisationId: OrganisationId;
     merchantId: string;
-    integrationAccountId: IntegrationAccountId;
     principalId: string;
     idempotencyKey: string;
     supplier: SupplierCreation;
@@ -207,28 +202,12 @@ export async function registerSupplier(
     organisationId: input.organisationId,
     merchantId: input.merchantId,
   });
-  if (!reconciled.ok) return unavailable();
+  if (!reconciled.ok) return unconfirmed();
   if (
     reconciled.value.organisationId !== input.organisationId ||
     reconciled.value.merchantId !== input.merchantId
   )
     return { ok: false, error: { code: "commerce_scope_mismatch" } };
-  try {
-    await input.queue.send(
-      createCommerceOutboxReconcileQueueMessage({
-        requestId: newRequestId(),
-        receivedAt: Date.now(),
-        organisationId: input.organisationId,
-        integrationAccountId: input.integrationAccountId,
-      }),
-      { contentType: "json" },
-    );
-  } catch {
-    return {
-      ok: false,
-      error: { code: "commerce_projection_refresh_unavailable" },
-    };
-  }
   return {
     ok: true,
     value: { supplier: created.value, reconciliation: reconciled.value },
@@ -355,9 +334,9 @@ async function executeSupplierCommand(
   try {
     response = await input.client.command(request);
   } catch {
-    return unavailable();
+    return unconfirmed();
   }
-  if (!response.ok) return unavailable();
+  if (!response.ok) return unconfirmed();
   return acceptedReceipt(response.value);
 }
 
@@ -702,4 +681,8 @@ function purchasingInactive(): { ok: false; error: SupplierCreationError } {
 
 function unavailable(): { ok: false; error: SupplierCreationError } {
   return { ok: false, error: { code: "unavailable", detail: null } };
+}
+
+function unconfirmed(): { ok: false; error: SupplierCreationError } {
+  return { ok: false, error: { code: "commerce_unconfirmed", detail: null } };
 }

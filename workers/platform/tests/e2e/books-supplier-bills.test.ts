@@ -35,7 +35,7 @@ import {
 } from "./books-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { readPortalCosts, saveCost } from "./costs-support";
 import { CostsSheetRoomClient } from "./costs-sheet-room-support";
 import { openSocket } from "./hibernatable-socket-support";
 import { installMemoryFixture, type MemoryFixture } from "./memory-support";
@@ -137,8 +137,8 @@ it(
       [MILL, "Takanashi Mill", [ingredient.id]],
       [DAIRY, "Corner Dairy", [ingredient.id]],
     ] as const) {
-      const created = await commercePost(fixture, "commerce/suppliers", {
-        supplierId,
+      const created = await operate(fixture, owner, "supplier.create", {
+        invoiceRegistrationNumber: null,
         displayName,
         legalName: `${displayName} KK`,
         countryCode: "JP",
@@ -152,6 +152,8 @@ it(
         inventoryItemIds: items,
       });
       expect(created.status, JSON.stringify(created.body)).toBe(200);
+      // The name gives the supplier its id.
+      expect(created.body).toMatchObject({ outcome: { supplierId } });
     }
     const badNumber = await setTNumber(fixture, MILL, "T12345");
     expect(badNumber.status).toBe(422);
@@ -178,20 +180,22 @@ it(
       ],
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-    const costs = await readPortalCosts(owner, fixture.paths.organisation);
-    const terms = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-      merchantRevision: costs.merchantRevision,
-      requestedAt: new Date().toISOString(),
-      inventoryItemId: ingredient.id,
-      expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
-      currency: "JPY",
-      packQuantity: 1_000,
-      packUnit: ingredient.baseUnit,
-      packPriceMinor: 1_200,
-      supplierId: MILL,
-      bulkTier: null,
-      notes: null,
-    });
+    const terms = await saveCost(
+      owner,
+      fixture.paths.organisation,
+      "supply_cost.save",
+      {
+        inventoryItemId: ingredient.id,
+        expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
+        currency: "JPY",
+        packQuantity: 1_000,
+        packUnit: ingredient.baseUnit,
+        packPriceMinor: 1_200,
+        supplierId: MILL,
+        bulkTier: null,
+        notes: null,
+      },
+    );
     expect(terms.status, await terms.clone().text()).toBe(200);
     const listed = await books(fixture, owner, "GET", "/suppliers");
     expect(listed.status, JSON.stringify(listed.body)).toBe(200);
@@ -721,11 +725,8 @@ function setTNumber(
   supplierId: string,
   invoiceRegistrationNumber: string,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
-  return commercePost(
-    fixture,
-    `commerce/suppliers/${supplierId}/invoice-registration-number`,
-    {
-      invoiceRegistrationNumber,
-    },
-  );
+  return operate(fixture, fixture.author, "supplier.invoice_registration_set", {
+    supplierId,
+    invoiceRegistrationNumber,
+  });
 }

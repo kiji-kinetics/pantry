@@ -1,4 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   areCostUnitsCompatible,
   convertCostQuantity,
@@ -75,8 +76,11 @@ export type SupplyCostSaveResult =
   | Readonly<{
       ok: false;
       code:
+        /** A read failed before the change: nothing changed. */
         | "commerce_unavailable"
         | "commerce_scope_mismatch"
+        /** The engine did not answer the change: nobody knows if it applied. */
+        | "commerce_unconfirmed"
         | "supply_cost_changed"
         | "supply_cost_busy";
     }>
@@ -513,7 +517,7 @@ export async function saveSupplyCostTerms(
 
     const executed = await input.entityPlaneClient.command(request);
     if (!executed.ok) {
-      return { ok: false, code: "commerce_unavailable" };
+      return { ok: false, code: "commerce_unconfirmed" };
     }
     if (executed.value.status === "accepted") {
       const receipt = executed.value.receipt;
@@ -540,6 +544,40 @@ export async function saveSupplyCostTerms(
     };
   }
   return { ok: false, code: "supply_cost_busy" };
+}
+
+/**
+ * The pack terms that a stock item has today, or null with none: what the
+ * card of a save shows. It writes nothing, also in a shop with no list yet.
+ */
+export async function readSupplyCostTermsToday(
+  input: Readonly<{
+    entityPlaneClient: CommerceEntityPlaneClient;
+    organisationId: string;
+    merchantId: string;
+    inventoryItemId: string;
+  }>,
+): Promise<Result<SupplyCostTerms | null, "commerce_unavailable">> {
+  const list = await ensurePurchasingList({
+    client: input.entityPlaneClient,
+    organisationId: input.organisationId,
+    merchantId: input.merchantId,
+    listId: SUPPLY_COST_TERMS_LIST_ID,
+    minimumRevision: 1,
+    missing: "refuse",
+  });
+  if (!list.ok)
+    return list.error === "purchasing_inactive"
+      ? { ok: true, value: null }
+      : { ok: false, error: "commerce_unavailable" };
+  const terms = await loadSupplyCostTermsMap(
+    input.entityPlaneClient,
+    input.merchantId,
+    list.value.listId,
+  );
+  return terms.ok
+    ? { ok: true, value: terms.value.get(input.inventoryItemId) ?? null }
+    : { ok: false, error: "commerce_unavailable" };
 }
 
 async function ensureSupplyCostList(

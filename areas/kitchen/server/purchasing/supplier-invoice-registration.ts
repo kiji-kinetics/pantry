@@ -1,8 +1,8 @@
 // A supplier's qualified-invoice registration number (the "T-number", Plan
 // 110 phase 3). The Supplier Directory of the commerce engine stores it on
-// the supplier's entry. A person sets it on the Suppliers page, the Portal
-// chat agent sets it with the person's checks, and the Books read it for a
-// supplier bill.
+// the supplier's entry. The operation `supplier.invoice_registration_set`
+// sets it for the Suppliers page and for the agent (FND-12), and the Books
+// read it for a supplier bill.
 import type { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import {
   SUPPLIER_DIRECTORY_LIST_ID,
@@ -10,21 +10,13 @@ import {
   SUPPLIER_ENTITY_TYPE_ID,
   SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
 } from "@kiji-kinetics/commerce-client";
-import {
-  INVOICE_REGISTRATION_NUMBER_INVALID,
-  normalizeInvoiceRegistrationNumber,
-} from "@kiji-kinetics/control-api";
+import { normalizeInvoiceRegistrationNumber } from "@kiji-kinetics/control-api";
 import { commerceListEntryPatchCommand } from "@kiji-kinetics/area-commerce-contract/server/list-entry-commands";
 import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  newRequestId,
-  type IntegrationAccountId,
-  type OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ListEntryAttributeValue } from "@kiji-kinetics/commerce-contracts";
 import { parseListEntryAttributeValues } from "@kiji-kinetics/commerce-contracts/list-records";
@@ -49,8 +41,11 @@ type SupplierDirectoryEnv = Pick<
   "COMMERCE" | "COMMERCE_BASE_URL" | "COMMERCE_SERVICE_TOKEN"
 >;
 
+/** Why a client could not read the directory. */
+type DirectoryReadError = "commerce_unavailable" | "purchasing_inactive";
+
 export type SupplierDirectoryReadError =
-  "commerce_unavailable" | "commerce_binding_missing" | "purchasing_inactive";
+  DirectoryReadError | "commerce_binding_missing";
 
 type SupplierDirectoryClient = Pick<
   CommerceEntityPlaneClient,
@@ -80,10 +75,26 @@ export async function readSupplierInvoiceIdentities(
     organisationId: String(input.organisationId),
   });
   if (client === null) return { ok: false, error: "commerce_unavailable" };
-  const directory = await readSupplierDirectory(
+  return readDirectorySuppliers(
     client,
     String(input.organisationId),
     binding.value.merchantId,
+  );
+}
+
+/**
+ * Each supplier of the directory as this client reads it. It writes nothing:
+ * the card of a supplier change shows the values of today from it.
+ */
+export async function readDirectorySuppliers(
+  client: SupplierDirectoryClient,
+  organisationId: string,
+  merchantId: string,
+): Promise<Result<readonly SupplierInvoiceIdentity[], DirectoryReadError>> {
+  const directory = await readSupplierDirectory(
+    client,
+    organisationId,
+    merchantId,
   );
   if (!directory.ok) return directory;
   return {
@@ -123,8 +134,10 @@ export type SupplierInvoiceRegistrationError =
       code:
         | "supplier_not_found"
         | "purchasing_inactive"
+        /** A read failed before the change: nothing changed. */
         | "commerce_unavailable"
-        | "commerce_projection_refresh_unavailable";
+        /** The engine did not answer the change: nobody knows if it applied. */
+        | "commerce_unconfirmed";
       detail?: never;
     }>
   | Readonly<{ code: "command_rejected"; detail: string }>;
@@ -132,52 +145,13 @@ export type SupplierInvoiceRegistrationError =
 export type SupplierInvoiceRegistration = Readonly<{
   supplierId: string;
   invoiceRegistrationNumber: string | null;
+  /** The number that the directory held before. */
+  replaced: string | null;
   /** False when the directory already held this number. */
   changed: boolean;
 }>;
 
 const SAVE_ATTEMPT_LIMIT = 3;
-
-/** The operation of the person's route, which the agent's change also names. */
-export const SUPPLIER_INVOICE_REGISTRATION_OPERATION =
-  "commerce.supplier.invoice_registration.set";
-
-/** The person's route that sets a supplier's T-number. */
-export function supplierInvoiceRegistrationRoute(
-  organisationId: OrganisationId | string,
-  supplierId: string,
-): string {
-  return `/v1/control/organisations/${String(organisationId)}/commerce/suppliers/${encodeURIComponent(supplierId)}/invoice-registration-number`;
-}
-
-/**
- * The body `{ invoiceRegistrationNumber }`: the plain T-number, or null to
- * clear it. Any other form is refused.
- */
-export function parseSupplierInvoiceRegistrationChange(
-  body: Readonly<Record<string, unknown>>,
-): Result<
-  string | null,
-  Readonly<{
-    code: typeof INVOICE_REGISTRATION_NUMBER_INVALID;
-    detail: string;
-  }>
-> {
-  const keys = Object.keys(body);
-  const parsed =
-    keys.length === 1 && keys[0] === "invoiceRegistrationNumber"
-      ? normalizeInvoiceRegistrationNumber(body.invoiceRegistrationNumber)
-      : null;
-  return parsed?.ok === true
-    ? { ok: true, value: parsed.value }
-    : {
-        ok: false,
-        error: {
-          code: INVOICE_REGISTRATION_NUMBER_INVALID,
-          detail: INVOICE_REGISTRATION_NUMBER_DETAIL,
-        },
-      };
-}
 
 /** The words of a refused T-number, for a person and for the agent. */
 export const INVOICE_REGISTRATION_NUMBER_DETAIL =
@@ -187,16 +161,15 @@ export const INVOICE_REGISTRATION_NUMBER_DETAIL =
  * Sets or clears a supplier's T-number. `invoiceRegistrationNumber` is the
  * plain form of `normalizeInvoiceRegistrationNumber`, or null. A shop with the
  * first Supplier Directory gets the current one first. The same number again
- * writes nothing.
+ * writes nothing. The caller asks for the read of the engine's feed after a
+ * change.
  */
 export async function setSupplierInvoiceRegistration(
   input: Readonly<{
     client: SupplierDirectoryClient &
       Pick<CommerceEntityPlaneClient, "command">;
-    queue: Pick<Queue, "send">;
     organisationId: OrganisationId;
     merchantId: string;
-    integrationAccountId: IntegrationAccountId;
     principalId: string;
     idempotencyKey: string;
     supplierId: string;
@@ -231,16 +204,17 @@ export async function setSupplierInvoiceRegistration(
       isSupplierEntry.bind(null, input.supplierId),
     );
     if (entry === undefined) return failure("supplier_not_found");
+    const replaced = storedNumber(entry);
     const unchanged = {
       ok: true as const,
       value: {
         supplierId: input.supplierId,
         invoiceRegistrationNumber: input.invoiceRegistrationNumber,
+        replaced,
         changed: false,
       },
     };
-    if (storedNumber(entry) === input.invoiceRegistrationNumber)
-      return unchanged;
+    if (replaced === input.invoiceRegistrationNumber) return unchanged;
     const command = commerceListEntryPatchCommand({
       organisationId,
       merchantId: input.merchantId,
@@ -264,9 +238,9 @@ export async function setSupplierInvoiceRegistration(
     try {
       response = await input.client.command(command);
     } catch {
-      return failure("commerce_unavailable");
+      return failure("commerce_unconfirmed");
     }
-    if (!response.ok) return failure("commerce_unavailable");
+    if (!response.ok) return failure("commerce_unconfirmed");
     if (response.value.status === "rejected") {
       // A sale or another edit moved the shop between the read and the
       // patch: read again.
@@ -275,19 +249,6 @@ export async function setSupplierInvoiceRegistration(
         ok: false,
         error: { code: "command_rejected", detail: response.value.error.code },
       };
-    }
-    try {
-      await input.queue.send(
-        createCommerceOutboxReconcileQueueMessage({
-          requestId: newRequestId(),
-          receivedAt: Date.now(),
-          organisationId: input.organisationId,
-          integrationAccountId: input.integrationAccountId,
-        }),
-        { contentType: "json" },
-      );
-    } catch {
-      return failure("commerce_projection_refresh_unavailable");
     }
     return { ok: true, value: { ...unchanged.value, changed: true } };
   }
@@ -299,7 +260,7 @@ async function readSupplierDirectory(
   client: SupplierDirectoryClient,
   organisationId: string,
   merchantId: string,
-): Promise<Result<PurchasingListEntries, SupplierDirectoryReadError>> {
+): Promise<Result<PurchasingListEntries, DirectoryReadError>> {
   const list = await ensurePurchasingList({
     client,
     organisationId,
@@ -391,7 +352,7 @@ function failure(
     | "supplier_not_found"
     | "purchasing_inactive"
     | "commerce_unavailable"
-    | "commerce_projection_refresh_unavailable",
+    | "commerce_unconfirmed",
 ): Readonly<{ ok: false; error: SupplierInvoiceRegistrationError }> {
   return { ok: false, error: { code } };
 }

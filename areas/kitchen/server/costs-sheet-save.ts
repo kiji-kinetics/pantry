@@ -1,6 +1,7 @@
 /**
- * The saves of the Costs & margins page: the whole sheet, one lot invoice
- * cost, and the pack terms of one stock item.
+ * The save of the whole sheet of the Costs & margins page. The single saves
+ * (one pack price, one lot cost, the plan) are operations
+ * (`operations/costs.ts`).
  *
  * A sheet save checks every refusal before its first write. Then it writes the
  * offer prices, the pack terms and the recipe quantities (Plan 109) to
@@ -21,11 +22,9 @@ import type {
   CostsSheetSaved,
   CostsSheetWrite,
   CostsSheetWriteResult,
-  LotCostLineWrite,
   OfferPriceWrite,
   SupplyCostLineWrite,
   SupplyCostWrite,
-  SupplyLotInvoiceCost,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
@@ -41,7 +40,6 @@ import {
   prepareOrganisationCostPlanSave,
   prepareOrganisationLotInvoiceCostSave,
   readOrganisationCostPlan,
-  saveOrganisationLotInvoiceCost,
   type CostPlanSaveResult,
   type LotCostSaveResult,
   type PreparedRowSave,
@@ -215,90 +213,6 @@ export async function saveCostsSheet(
       updatedSupplyCount: sheet.supplyWrites.length,
       updatedLotCount: (sheet.lotWrites ?? []).length,
       updatedRecipeCount: recipeWrites.length,
-    },
-  };
-}
-
-export async function saveLotCost(
-  input: Pick<
-    CommerceContext,
-    | "adminClient"
-    | "db"
-    | "organisationId"
-    | "merchantId"
-    | "userId"
-    | "nowMs"
-    | "settle"
-  > &
-    Readonly<{ write: LotCostLineWrite }>,
-): Promise<
-  Result<
-    Readonly<{
-      lotId: string;
-      revision: number;
-      invoiceCost: SupplyLotInvoiceCost;
-      merchantRevision: number;
-    }>,
-    CostsSaveRefusal
-  >
-> {
-  const snapshot = await readSnapshot(input);
-  if (!snapshot.ok) return snapshot;
-  const saved = await saveOrganisationLotInvoiceCost({
-    db: input.db,
-    organisationId: input.organisationId,
-    updatedBy: input.userId,
-    nowMs: input.nowMs,
-    write: input.write,
-    knownLotsById: knownLotsOfSnapshot(snapshot.value),
-  });
-  if (!saved.ok) return { ok: false, error: rowRefusal(saved) };
-  await input.settle(lotInvoiceCellKeys(input.write.lotId), false, input.nowMs);
-  return {
-    ok: true,
-    value: {
-      lotId: input.write.lotId,
-      revision: saved.revision,
-      invoiceCost: saved.invoiceCost,
-      merchantRevision: Number(snapshot.value.commerce.merchantRevision),
-    },
-  };
-}
-
-export async function saveSupplyCost(
-  input: Omit<CommerceContext, "db"> & Readonly<{ write: SupplyCostWrite }>,
-): Promise<
-  Result<
-    Readonly<{
-      entryId: string;
-      entryRevision: number;
-      merchantRevision: number;
-    }>,
-    CostsSaveRefusal
-  >
-> {
-  const saved = await saveSupplyCostTerms({
-    adminClient: input.adminClient,
-    entityPlaneClient: input.entityPlaneClient,
-    organisationId: input.organisationId,
-    merchantId: input.merchantId,
-    principalId: input.userId,
-    idempotencyKey: input.idempotencyKey,
-    write: input.write,
-    nowMs: input.nowMs,
-  });
-  if (!saved.ok) return { ok: false, error: supplyRefusal(saved) };
-  await input.settle(
-    supplyItemCellKeys(input.write.inventoryItemId),
-    false,
-    input.nowMs,
-  );
-  return {
-    ok: true,
-    value: {
-      entryId: saved.entryId,
-      entryRevision: saved.entryRevision,
-      merchantRevision: saved.merchantRevision,
     },
   };
 }
@@ -521,6 +435,9 @@ function supplyRefusal(
   switch (saved.code) {
     case "supply_cost_changed":
       return { code: "stale_resource_revision" };
+    // The sheet names the records that saved; a retry sends the rest.
+    case "commerce_unconfirmed":
+      return { code: "commerce_unavailable" };
     case "supply_cost_invalid":
     case "supply_cost_unit_mismatch":
       return { code: saved.code, detail: saved.detail };

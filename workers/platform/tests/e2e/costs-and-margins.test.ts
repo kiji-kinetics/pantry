@@ -42,7 +42,11 @@ import {
   type CostsSheetWrite,
   type ProductCostPlanEntry,
 } from "@kiji-kinetics/kitchen-control-api";
-import { newConversationId } from "@kiji-kinetics/control-api";
+import {
+  newConversationId,
+  type ConversationId,
+} from "@kiji-kinetics/control-api";
+import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   PATISSERIE_ITEMS,
@@ -62,7 +66,7 @@ import {
 } from "./chat-permission-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { CostsSheetRoomClient } from "./costs-sheet-room-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { fetchCosts, readPortalCosts, saveCost } from "./costs-support";
 import {
   controlReadHeaders,
   expectPong,
@@ -77,11 +81,19 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
-import { toolValue } from "./bake-support";
+import { writeArtifact } from "./bake-support";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  waitingOperations,
+} from "./operation-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { providerClient } from "./pi-sdk-effect-support";
+import {
+  answeringApprovalFollowUps,
+  providerClient,
+} from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -89,7 +101,6 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 import {
-  agentReceipts,
   allowHeldStep,
   chatDirect,
   finished,
@@ -510,8 +521,9 @@ it(
       withoutBulk.summary.dailyNetContributionMinor,
     );
 
-    // 3. Portal HTTP POST /commerce/costs: viewer refusal, unit check, idempotent
-    //    replay, live batch cost propagation, and stale revision 409.
+    // 3. One pack price as a person saves it, the operation supply_cost.save:
+    //    viewer refusal, unit check, idempotent replay, live batch cost
+    //    propagation, and stale revision 409.
     const butterBefore = initialOverview.items.find(
       (item) => item.id === "inventory_cultured_butter",
     );
@@ -520,9 +532,19 @@ it(
     }
     const plainUnitCostBefore = plainRow.allInUnitCostMinor;
 
-    const viewerSave = await fetchCosts(viewer, paths.organisation, "POST", {
-      merchantRevision: initialOverview.merchantRevision,
-      requestedAt: new Date().toISOString(),
+    const savePack = (
+      person: Member,
+      terms: SupplyCostArgs,
+      idempotencyKey?: string,
+    ) =>
+      saveCost(
+        person,
+        paths.organisation,
+        "supply_cost.save",
+        terms,
+        idempotencyKey,
+      );
+    const viewerSave = await savePack(viewer, {
       inventoryItemId: butterBefore.id,
       expectedEntryRevision: butterBefore.costTerms.entryRevision,
       currency: "JPY",
@@ -535,9 +557,7 @@ it(
     });
     expect(viewerSave.status).toBe(404);
 
-    const wrongUnitHttp = await fetchCosts(author, paths.organisation, "POST", {
-      merchantRevision: initialOverview.merchantRevision,
-      requestedAt: new Date().toISOString(),
+    const wrongUnitHttp = await savePack(author, {
       inventoryItemId: butterBefore.id,
       expectedEntryRevision: butterBefore.costTerms.entryRevision,
       currency: "JPY",
@@ -555,9 +575,7 @@ it(
     });
 
     const butterIdempotencyKey = crypto.randomUUID();
-    const butterBody = {
-      merchantRevision: initialOverview.merchantRevision,
-      requestedAt: new Date().toISOString(),
+    const butterBody: SupplyCostArgs = {
       inventoryItemId: butterBefore.id,
       expectedEntryRevision: butterBefore.costTerms.entryRevision,
       currency: "JPY",
@@ -572,37 +590,38 @@ it(
       },
       notes: "Autumn butter contract",
     };
-    const firstSave = await fetchCosts(
-      author,
-      paths.organisation,
-      "POST",
-      butterBody,
-      butterIdempotencyKey,
-    );
+    const firstSave = await savePack(author, butterBody, butterIdempotencyKey);
     expect(firstSave.status, await firstSave.clone().text()).toBe(200);
     const firstSaveJson: unknown = await firstSave.json();
     expect(firstSaveJson).toMatchObject({
       ok: true,
-      entryRevision: butterBefore.costTerms.entryRevision + 1,
+      outcome: {
+        inventoryItemId: butterBefore.id,
+        entryRevision: butterBefore.costTerms.entryRevision + 1,
+      },
     });
 
-    const replayedSave = await fetchCosts(
+    const replayedSave = await savePack(
       author,
-      paths.organisation,
-      "POST",
       butterBody,
       butterIdempotencyKey,
     );
     expect(replayedSave.status).toBe(200);
     expect(await replayedSave.json()).toEqual(firstSaveJson);
+    // The same terms with a new press write nothing: the item keeps its
+    // revision.
+    const sameAgain = await savePack(author, butterBody);
+    expect(await sameAgain.json()).toMatchObject({
+      outcome: { entryRevision: butterBefore.costTerms.entryRevision + 1 },
+    });
 
-    const staleHttp = await fetchCosts(author, paths.organisation, "POST", {
+    const staleHttp = await savePack(author, {
       ...butterBody,
       packPriceMinor: 1_600,
     });
     expect(staleHttp.status).toBe(409);
     expect(await staleHttp.json()).toMatchObject({
-      error: "stale_resource_revision",
+      error: "supply_cost_changed",
     });
 
     const afterButterOverview = await readPortalCosts(
@@ -899,7 +918,8 @@ it(
     }
 
     // 4. Portal chat agent parity: costs_read, supply_cost_save, and costs_plan_save
-    //    with prompts, private-chat exit hold, durable receipts, concurrency refusal, and viewer refusal.
+    //    with prompts, a card with the values of today for each save, one
+    //    activity line each, concurrency refusal, and viewer refusal.
     const beforeAgentOverview = await readPortalCosts(
       author,
       paths.organisation,
@@ -943,8 +963,10 @@ it(
             productId: plainProduct.productId,
             weekUnits: [24, 24, 24, 24, 36, 48, 44],
             spoilBps: 550,
+            priceSensitivity: null,
           },
         ],
+        forecast: null,
       },
       stalePlanArgs: null,
       saveLotArgs: null,
@@ -956,7 +978,8 @@ it(
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        replyToModel.bind(null, journey),
+        // The turn that tells the agent the end of a card answers in words.
+        answeringApprovalFollowUps(replyToModel.bind(null, journey)),
       ),
     );
     const lastOutput = (word: string): string => {
@@ -1041,24 +1064,40 @@ it(
       stockBeforeWhatIf.value.commerce.merchantRevision,
     );
 
-    // 4c. supply_cost_save asks once for capability, holds at private-chat exit,
-    //     and once allowed saves and writes one agent receipt.
-    const savePrompt = await chatThrough(fixture, author, "SAVESUPPLYCOST", {
-      action: "Read recipes and save supplier pack prices and cost plan",
-    });
-    expect(lastOutput("SAVESUPPLYCOST")).toContain(STOPPED);
+    // 4c. supply_cost_save asks once for capability. The save then waits on a
+    //     card with the price of today and the new price, and nothing is saved
+    //     before the person allows it. The agent does not ask a second time.
+    const savePrompt = await chatThrough(fixture, author, "SAVESUPPLYCOST", {});
+    expect(lastOutput("SAVESUPPLYCOST")).toContain("operation_staged");
+    const [packCard] = await waitingOperations(fixture, author);
+    expect(packCard).toMatchObject({ operation: "supply_cost.save", level: 2 });
+    expect(packCard?.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: { en: "Pack price", ja: "仕入れ価格" },
+          before: expect.stringContaining("1,000 g"),
+          after: "1,000 g · ¥2,650",
+        }),
+      ]),
+    );
     expect(
       (await readPortalCosts(author, paths.organisation)).items.find(
         (item) => item.id === almondBefore.id,
       )?.costTerms?.entryRevision,
     ).toBe(almondBefore.costTerms.entryRevision);
 
-    await allowHeldStep(fixture);
-    await chatDirect(fixture, author, "SAVESUPPLYCOST");
     // The answer has the revision that the next save of the item needs.
-    expect(toolValue(lastOutput("SAVESUPPLYCOST")).changed).toEqual({
-      inventoryItemId: almondBefore.id,
-      entryRevision: almondBefore.costTerms.entryRevision + 1,
+    const packSaved = await allowWaitingOperation(
+      fixture,
+      author,
+      savePrompt.chat,
+    );
+    expect(packSaved.status, JSON.stringify(packSaved.body)).toBe(200);
+    expect(packSaved.body).toMatchObject({
+      outcome: {
+        inventoryItemId: almondBefore.id,
+        entryRevision: almondBefore.costTerms.entryRevision + 1,
+      },
     });
 
     const afterAgentSave = await readPortalCosts(author, paths.organisation);
@@ -1071,13 +1110,13 @@ it(
       notes: "Agent updated Marcona almond contract",
     });
 
-    // 4d. Stale expectedEntryRevision and incompatible unit are refused in prose
-    //     with no extra receipt.
+    // 4d. Stale expectedEntryRevision and incompatible unit are refused in prose,
+    //     and nobody gets a card for them.
     journey.staleArgs = {
       ...baseAlmondSaveArgs,
       packPriceMinor: 2_900,
     };
-    await chatApproved(fixture, "STALESUPPLYCOST");
+    await chatDirect(fixture, author, "STALESUPPLYCOST");
     expect(lastOutput("STALESUPPLYCOST")).toContain(
       "changed after you read it",
     );
@@ -1087,34 +1126,41 @@ it(
       expectedEntryRevision: almondBefore.costTerms.entryRevision + 1,
       packUnit: "milliliter",
     };
-    await chatApproved(fixture, "WRONGUNITSUPPLYCOST");
+    await chatDirect(fixture, author, "WRONGUNITSUPPLYCOST");
     expect(lastOutput("WRONGUNITSUPPLYCOST")).toContain("not compatible");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 4d-2. costs_plan_save holds at private-chat exit before mutating D1,
-    //       commits revision 3 with one durable receipt once approved, preserves
-    //       untouched product plans and dailyRentMinor, and refuses stale revision.
-    await chatDirect(fixture, author, "SAVECOSTSPLAN");
-    expect(lastOutput("SAVECOSTSPLAN")).toContain(STOPPED);
+    // 4d-2. costs_plan_save waits on a card before it changes D1, commits
+    //       revision 3 once allowed, preserves untouched product plans and
+    //       dailyRentMinor, and refuses a stale revision.
+    const planChat = await chatDirect(fixture, author, "SAVECOSTSPLAN");
+    expect(lastOutput("SAVECOSTSPLAN")).toContain("operation_staged");
+    expect((await waitingOperations(fixture, author))[0]?.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: { en: "Labor for a day", ja: "1日の人件費" },
+          before: "¥17,500",
+          after: "¥18,200",
+        }),
+      ]),
+    );
     expect(
       (await readPortalCosts(author, paths.organisation)).costPlan.revision,
     ).toBe(2);
 
-    // A person has the sheet open while the agent saves the plan. The save
-    // stamps the sheet, so that the open tab reloads the saved plan.
+    // A person has the sheet open while the person allows the plan. The save
+    // tells the open tab, so that it reads the saved plan again.
     const saveWatcher = new CostsSheetRoomClient(
       await openSocket(
-        `https://localhost${paths.organisation}/commerce/costs/sheet/socket`,
+        `https://localhost${paths.organisation}/commerce/costs/sheet/socket?${COLLABORATION_SIGNALS_QUERY}=1`,
         reviewer.session,
       ),
     );
+    let planSaved: Awaited<ReturnType<typeof allowWaitingOperation>>;
     try {
       await saveWatcher.sync();
-      await allowHeldStep(fixture);
-      await chatDirect(fixture, author, "SAVECOSTSPLAN");
-      expect(lastOutput("SAVECOSTSPLAN")).toContain("receiptId");
-      await expect
-        .poll(() => typeof saveWatcher.cells()[META_SAVED_AT_CELL_KEY])
-        .toBe("string");
+      planSaved = await allowWaitingOperation(fixture, author, planChat);
+      await expect.poll(() => saveWatcher.changes).toBe(1);
     } finally {
       await saveWatcher.close();
     }
@@ -1123,9 +1169,7 @@ it(
       author,
       paths.organisation,
     );
-    expect(toolValue(lastOutput("SAVECOSTSPLAN")).changed).toEqual({
-      planRevision: 3,
-    });
+    expect(planSaved.body).toMatchObject({ outcome: { planRevision: 3 } });
     expect(afterAgentPlanSave.costPlan).toMatchObject({
       revision: 3,
       dailyLaborMinor: 18_200,
@@ -1147,8 +1191,9 @@ it(
       dailyLaborMinor: 21_000,
       dailyRentMinor: null,
       products: null,
+      forecast: null,
     };
-    await chatApproved(fixture, "STALECOSTSPLAN");
+    await chatDirect(fixture, author, "STALECOSTSPLAN");
     expect(lastOutput("STALECOSTSPLAN")).toContain("changed after you read it");
     expect(
       (await readPortalCosts(author, paths.organisation)).costPlan.revision,
@@ -1323,8 +1368,6 @@ it(
         [SCENARIO_CHANNEL_FEE_CELL_KEY]: "350",
         [reviewerDayKey]: "48",
         [butterPackPriceKey]: "1590",
-        // The agent's plan save stamped the sheet while it was open.
-        [META_SAVED_AT_CELL_KEY]: expect.any(String),
       };
       for (const room of [authorRoom, reviewerRoom, viewerRoom]) {
         await expect.poll(() => room.cells()).toEqual(expectedConcurrentCells);
@@ -1655,7 +1698,7 @@ it(
       ]);
     }
 
-    // 6. Phase 5: Lot costs from purchase invoices (HTTP save_lot_cost, save_sheet lotWrites,
+    // 6. Phase 5: Lot costs from purchase invoices (the operation lot_cost.save, save_sheet lotWrites,
     //    FIFO & weighted-average lot valuation, and chat agent lot_cost_save + costs_read).
     const stockForLots = await native.readStockSnapshot(MERCHANT_ID);
     if (!stockForLots.ok) {
@@ -1718,11 +1761,16 @@ it(
     expect(butterLot1.invoiceCost).toBeNull();
     expect(butterLot2.invoiceCost).toBeNull();
 
-    // Save Lot 1 purchase invoice cost via HTTP save_lot_cost: ¥1,350 for 450g (3.00 ¥/g).
+    // Save Lot 1 purchase invoice cost as a person does: ¥1,350 for 450g (3.00 ¥/g).
+    const saveLot = (invoice: unknown, idempotencyKey?: string) =>
+      saveCost(
+        author,
+        paths.organisation,
+        "lot_cost.save",
+        invoice,
+        idempotencyKey,
+      );
     const lot1SavePayload = {
-      kind: "save_lot_cost" as const,
-      merchantRevision: overviewBeforeLotInvoices.merchantRevision,
-      requestedAt: new Date().toISOString(),
       lotId: butterLot1.id,
       inventoryItemId: "inventory_cultured_butter",
       expectedRevision: null,
@@ -1733,56 +1781,64 @@ it(
       invoiceReference: "INV-2026-B1",
       supplierId: "sup_takanashi",
     };
-    const lot1SaveResp = await fetchCosts(
-      author,
-      paths.organisation,
-      "POST",
-      lot1SavePayload,
-      "costs-lot-1-save",
-    );
+    const lot1SaveResp = await saveLot(lot1SavePayload, "costs-lot-1-save");
     expect(lot1SaveResp.status, await lot1SaveResp.clone().text()).toBe(200);
     expect(await lot1SaveResp.json()).toMatchObject({
       ok: true,
-      lotId: butterLot1.id,
-      revision: 1,
+      outcome: { lotId: butterLot1.id, revision: 1 },
     });
 
-    // Idempotent replay with expectedRevision: null returns 200 and revision 1.
-    const lot1ReplayResp = await fetchCosts(
-      author,
-      paths.organisation,
-      "POST",
-      lot1SavePayload,
-    );
+    // The same cost with a new press and expectedRevision: null writes
+    // nothing, and answers 200 with revision 1.
+    const lot1ReplayResp = await saveLot(lot1SavePayload);
     expect(lot1ReplayResp.status).toBe(200);
+    expect(await lot1ReplayResp.json()).toMatchObject({
+      outcome: { revision: 1 },
+    });
 
     // Stale expectedRevision: null with different invoiceTotalMinor returns 409.
-    const lot1StaleResp = await fetchCosts(author, paths.organisation, "POST", {
+    const lot1StaleResp = await saveLot({
       ...lot1SavePayload,
       invoiceTotalMinor: 1_500,
     });
     expect(lot1StaleResp.status).toBe(409);
+    expect(await lot1StaleResp.json()).toMatchObject({
+      error: "lot_cost_changed",
+    });
 
     // A lot invoice needs a supplier invoice reference of 1 to 120 characters
-    // and a supplier id of at most 128. Any other value is refused with
-    // lot_cost_invalid and a reason, and nothing is stored.
-    for (const [refused, change] of [
-      ["no reference", { invoiceReference: null }],
-      ["a long reference", { invoiceReference: "R".repeat(121) }],
-      ["a long supplier id", { supplierId: "s".repeat(129) }],
+    // and a supplier id of at most 128. Any other value is refused with the
+    // field in the reason, and nothing is stored.
+    for (const [refused, change, error] of [
+      ["no reference", { invoiceReference: null }, "operation_input_invalid"],
+      ["an empty reference", { invoiceReference: "  " }, "lot_cost_invalid"],
+      [
+        "a long reference",
+        { invoiceReference: "R".repeat(121) },
+        "operation_input_invalid",
+      ],
+      [
+        "a long supplier id",
+        { supplierId: "s".repeat(129) },
+        "operation_input_invalid",
+      ],
     ] as const) {
-      const response = await fetchCosts(author, paths.organisation, "POST", {
+      const response = await saveLot({
         ...lot1SavePayload,
         lotId: butterLot2.id,
         ...change,
       });
       expect(response.status, refused).toBe(422);
-      expect(await response.json(), refused).toMatchObject({
-        ok: false,
-        error: "lot_cost_invalid",
-        detail: expect.stringMatching(/reference|supplier/u),
-      });
+      const body: unknown = await response.json();
+      expect(body, refused).toMatchObject({ ok: false, error });
+      if (error === "operation_input_invalid")
+        expect(JSON.stringify(body), refused).toMatch(/Reference|supplier/u);
     }
+    expect(
+      (await readPortalCosts(author, paths.organisation)).lots?.find(
+        (lot) => lot.id === butterLot2.id,
+      )?.invoiceCost,
+    ).toBeNull();
 
     // Save Lot 2 purchase invoice cost via HTTP save_sheet lotWrites: ¥1,800 for 450g (4.00 ¥/g).
     const lot2SheetResp = await fetchCosts(author, paths.organisation, "POST", {
@@ -1905,8 +1961,8 @@ it(
       )?.costSource,
     ).toBe("fifo_lot");
 
-    // Chat agent lot_cost_save (holds at exit, commits revision 2 with receipt, refuses stale)
-    // and costs_read with lotCostBasis: "fifo_lot".
+    // Chat agent lot_cost_save (waits on a card, commits revision 2 after the
+    // allow, refuses stale) and costs_read with lotCostBasis: "fifo_lot".
     journey.saveLotArgs = {
       lotId: butterLot1.id,
       inventoryItemId: "inventory_cultured_butter",
@@ -1918,13 +1974,20 @@ it(
       invoiceReference: "INV-2026-B1-REV",
       supplierId: "sup_takanashi",
     };
-    await chatDirect(fixture, author, "SAVELOTCOST");
-    expect(lastOutput("SAVELOTCOST")).toContain(STOPPED);
-    await allowHeldStep(fixture);
-    await chatDirect(fixture, author, "SAVELOTCOST");
-    expect(toolValue(lastOutput("SAVELOTCOST")).changed).toEqual({
-      lotId: journey.saveLotArgs?.lotId,
-      revision: 2,
+    const lotChat = await chatDirect(fixture, author, "SAVELOTCOST");
+    expect(lastOutput("SAVELOTCOST")).toContain("operation_staged");
+    expect((await waitingOperations(fixture, author))[0]?.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: { en: "Invoice cost", ja: "仕入れ額" },
+          before: "450 g · ¥1,350",
+          after: "450 g · ¥1,440",
+        }),
+      ]),
+    );
+    const lotSaved = await allowWaitingOperation(fixture, author, lotChat);
+    expect(lotSaved.body).toMatchObject({
+      outcome: { lotId: butterLot1.id, revision: 2 },
     });
 
     journey.staleLotArgs = {
@@ -1932,8 +1995,9 @@ it(
       expectedRevision: 1,
       invoiceTotalMinor: 1_530,
     };
-    await chatApproved(fixture, "STALELOTCOST");
+    await chatDirect(fixture, author, "STALELOTCOST");
     expect(lastOutput("STALELOTCOST")).toContain("changed after you read it");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
     // The agent's save of a supplier id longer than the lot table holds is
     // refused before any write, with the limit in the reason.
@@ -2332,8 +2396,14 @@ it(
         capexMinor: 750_000,
       },
     };
-    await chatApproved(fixture, "SAVEFORECASTPLAN");
-    expect(lastOutput("SAVEFORECASTPLAN")).toContain("receiptId");
+    const forecastChat = await chatDirect(fixture, author, "SAVEFORECASTPLAN");
+    expect(lastOutput("SAVEFORECASTPLAN")).toContain("operation_staged");
+    const forecastSaved = await allowWaitingOperation(
+      fixture,
+      author,
+      forecastChat,
+    );
+    expect(forecastSaved.status, JSON.stringify(forecastSaved.body)).toBe(200);
     const afterForecastAgentSave = await readPortalCosts(
       author,
       paths.organisation,
@@ -2345,15 +2415,35 @@ it(
       capexMinor: 750_000,
     });
 
-    const receipts = await agentReceipts(
-      fixture,
-      `${paths.organisation}/commerce/costs`,
-    );
-    expect(receipts).toEqual([
-      { operation: "costs.plan.save", n: 2 },
-      { operation: "lot_cost.save", n: 1 },
-      { operation: "supply_cost.save", n: 1 },
-    ]);
+    // Each save has one line in the activity, whoever asked: the page and
+    // the agent pass one gate. A refused save says that nothing changed.
+    const activity = {
+      page: await activityCounts(fixture, "page"),
+      agent: await activityCounts(fixture, "agent"),
+    };
+    expect(activity).toEqual({
+      page: [
+        { operation: "lot_cost.save", status: "done", n: 2 },
+        { operation: "lot_cost.save", status: "failed", n: 1 },
+        { operation: "supply_cost.save", status: "done", n: 2 },
+        { operation: "supply_cost.save", status: "failed", n: 2 },
+      ],
+      agent: [
+        { operation: "costs_plan.save", status: "done", n: 2 },
+        { operation: "costs_plan.save", status: "failed", n: 1 },
+        { operation: "lot_cost.save", status: "done", n: 1 },
+        { operation: "lot_cost.save", status: "failed", n: 1 },
+        { operation: "supply_cost.save", status: "done", n: 1 },
+        { operation: "supply_cost.save", status: "failed", n: 2 },
+      ],
+    });
+    await writeArtifact("operations/costs.json", {
+      status: "passed",
+      activity,
+      packCard: packCard?.facts,
+      staleRefusal: lastOutput("STALESUPPLYCOST"),
+      wrongUnitRefusal: lastOutput("WRONGUNITSUPPLYCOST"),
+    });
 
     for (const outputs of Object.values(journey.outputs)) {
       for (const text of outputs) {
@@ -2414,7 +2504,7 @@ it(
         codSummary: forecastCod.summary,
         savedForecastPlan: afterForecastAgentSave.costPlan.forecast,
       },
-      agentReceipts: receipts,
+      activity,
       partlySavedSheet: partlySaved,
       staleRefusal: lastOutput("STALESUPPLYCOST"),
       stalePlanRefusal: lastOutput("STALECOSTSPLAN"),
@@ -2826,21 +2916,12 @@ async function recordSupplyWasteMovement(
   });
 }
 
-async function chatApproved(
-  fixture: MemoryFixture,
-  word: string,
-): Promise<void> {
-  await chatDirect(fixture, fixture.author, word);
-  await allowHeldStep(fixture);
-  await chatDirect(fixture, fixture.author, word);
-}
-
 async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
   word: string,
   options: Readonly<{ action?: string }>,
-): Promise<Readonly<{ action: unknown }>> {
+): Promise<Readonly<{ action: unknown; chat: ConversationId }>> {
   const conversationId = await startChat(fixture, person, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   if (options.action !== undefined)
@@ -2859,7 +2940,7 @@ async function chatThrough(
   );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await finished(person, conversationId);
-  return { action: pause.permission.action };
+  return { action: pause.permission.action, chat: conversationId };
 }
 
 async function replyToModel(

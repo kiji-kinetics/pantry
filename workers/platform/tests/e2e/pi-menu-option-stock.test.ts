@@ -700,23 +700,27 @@ async function savePackPrice(
   if (item === undefined) throw new Error(`No stock item ${inventoryItemId}`);
   const headers = commerceHeaders(session);
   headers.set("idempotency-key", crypto.randomUUID());
-  const response = await exports.default.fetch(`${BASE}/commerce/costs`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      merchantRevision: overview.merchantRevision,
-      requestedAt: new Date().toISOString(),
-      inventoryItemId,
-      expectedEntryRevision: item.costTerms?.entryRevision ?? null,
-      currency: "JPY",
-      packQuantity,
-      packUnit: "milliliter",
-      packPriceMinor,
-      supplierId: null,
-      bulkTier: null,
-      notes: null,
-    }),
-  });
+  // A pack price is an operation (FND-12).
+  const response = await exports.default.fetch(
+    `${BASE}/operations/supply_cost.save`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        input: {
+          inventoryItemId,
+          expectedEntryRevision: item.costTerms?.entryRevision ?? null,
+          currency: "JPY",
+          packQuantity,
+          packUnit: "milliliter",
+          packPriceMinor,
+          supplierId: null,
+          bulkTier: null,
+          notes: null,
+        },
+      }),
+    },
+  );
   expect(response.status, await response.clone().text()).toBe(200);
 }
 

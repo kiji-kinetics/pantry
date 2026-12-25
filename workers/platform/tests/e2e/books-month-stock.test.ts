@@ -56,7 +56,7 @@ import {
   text,
 } from "./books-pack-support";
 import { placePickupOrder, required } from "./cafe-order-support";
-import { fetchCosts, readPortalCosts, standingPrice } from "./costs-support";
+import { saveCost, standingPrice } from "./costs-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -602,21 +602,22 @@ async function lotInvoice(
   invoicedQuantity: number,
   invoiceTotalMinor: number,
 ): Promise<void> {
-  const costs = await readPortalCosts(owner, fixture.paths.organisation);
-  const saved = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-    kind: "save_lot_cost",
-    merchantRevision: costs.merchantRevision,
-    requestedAt: new Date().toISOString(),
-    lotId,
-    inventoryItemId: FLOUR,
-    expectedRevision: null,
-    currency: "JPY",
-    invoicedQuantity,
-    invoicedUnit: "gram",
-    invoiceTotalMinor,
-    invoiceReference: `INV-${lotId}`,
-    supplierId: null,
-  });
+  const saved = await saveCost(
+    owner,
+    fixture.paths.organisation,
+    "lot_cost.save",
+    {
+      lotId,
+      inventoryItemId: FLOUR,
+      expectedRevision: null,
+      currency: "JPY",
+      invoicedQuantity,
+      invoicedUnit: "gram",
+      invoiceTotalMinor,
+      invoiceReference: `INV-${lotId}`,
+      supplierId: null,
+    },
+  );
   expect(saved.status, await saved.clone().text()).toBe(200);
 }
 

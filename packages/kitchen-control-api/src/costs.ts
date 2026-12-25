@@ -5,7 +5,6 @@ import {
   PositiveInteger,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
-import { isRecord } from "@kiji-kinetics/std";
 import { recipeRevisionResourceSchema } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
 import {
   COST_SCENARIO_LIMITS,
@@ -394,23 +393,6 @@ const lotCostLineWriteSchema = Type.Object({
 
 export type LotCostLineWrite = Static<typeof lotCostLineWriteSchema>;
 
-const lotCostWriteSchema = Type.Object({
-  kind: Type.Literal("save_lot_cost"),
-  merchantRevision: nonNegativeInt,
-  requestedAt: text,
-  lotId: text,
-  inventoryItemId: text,
-  expectedRevision: Type.Union([revision, Type.Null()]),
-  currency: text,
-  invoicedQuantity: Type.Number({ exclusiveMinimum: 0 }),
-  invoicedUnit: costUnitSchema,
-  invoiceTotalMinor: nonNegativeInt,
-  invoiceReference: text,
-  supplierId: nullableText,
-});
-
-type LotCostWrite = Static<typeof lotCostWriteSchema>;
-
 const offerPriceWriteSchema = Type.Object({
   offerId: text,
   expectedOfferRevision: revision,
@@ -500,8 +482,6 @@ const costsSheetRefusalSchema = Type.Object({
 });
 
 const decodeOverview = recordParser(costsOverviewSchema);
-const decodeSupplyWrite = recordParser(supplyCostWriteSchema);
-const decodeLotCostWrite = recordParser(lotCostWriteSchema);
 const decodeSheetWrite = recordParser(costsSheetWriteSchema);
 const decodeSheetWriteResult = recordParser(costsSheetWriteResultSchema);
 const decodeSheetRefusal = recordParser(costsSheetRefusalSchema);
@@ -592,36 +572,6 @@ export function lotCostLineProblem(
 function validateLotCostLineFields(line: LotCostLineWrite): void {
   const problem = lotCostLineProblem(line);
   if (problem !== null) throw new Error(problem);
-}
-
-export function parseSupplyCostWrite(value: unknown): SupplyCostWrite {
-  const result = decodeSupplyWrite(value);
-  if (!result.ok) {
-    throw new Error("The supply cost terms are invalid.");
-  }
-  if (!Number.isFinite(Date.parse(result.value.requestedAt))) {
-    throw new Error("The supply cost save time is invalid.");
-  }
-  validateSupplyLineFields(result.value);
-  return result.value;
-}
-
-export function parseLotCostWrite(value: unknown): LotCostWrite {
-  const result = decodeLotCostWrite(value);
-  if (!result.ok) {
-    throw new Error(
-      isRecord(value) &&
-        (typeof value.invoiceReference !== "string" ||
-          value.invoiceReference.length === 0)
-        ? MISSING_INVOICE_REFERENCE
-        : "The lot invoice cost fields are invalid.",
-    );
-  }
-  if (!Number.isFinite(Date.parse(result.value.requestedAt))) {
-    throw new Error("The lot invoice save time is invalid.");
-  }
-  validateLotCostLineFields(result.value);
-  return result.value;
 }
 
 export function parseCostsSheetWrite(value: unknown): CostsSheetWrite {
