@@ -1,6 +1,5 @@
 import {
   expectedCountMinor,
-  type BakeStockLevelInput,
   type HandBakeDraft,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
@@ -64,8 +63,6 @@ export function presentConfigurationCommand(
     };
   if (draft.family === "workflow_change")
     return presentWorkflowChange(draft.change);
-  if (draft.family === "bake_stock_level")
-    return presentBakeStockLevel(draft.level);
   if (draft.family === "hand_bake") return presentHandBake(draft.bake);
   if (draft.family === "ledger_entry_reverse")
     return presentLedgerReversal(draft.reversal);
@@ -317,47 +314,6 @@ function moneyText(
   } catch {
     return `${minor.toLocaleString("en")} ${currency}`;
   }
-}
-
-/** A stock level names the product that Commerce counts and the admin's values. */
-function presentBakeStockLevel(
-  level: BakeStockLevelInput,
-): ConfigurationCommandPresentation {
-  if (level.day !== undefined) {
-    // Plan 106: one weekday of the bake plan, from its first date.
-    const day =
-      [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-      ][level.day.weekday] ?? "weekday";
-    return {
-      summary: `${day} level of ${level.productName}: ${level.levelPieces} pieces, not ${level.day.fromPieces}, from ${level.day.firstDate}. ${level.day.reasonText}`,
-      actionLabel: "Accept the level",
-      consequence: `From ${level.day.firstDate}, each ${day} keeps ${level.levelPieces} pieces on the counter. The other days keep their levels.`,
-      portalSection: "overview",
-    };
-  }
-  const set = `Set the counter stock level of ${level.productName} to ${level.levelPieces} pieces`;
-  return level.workflowId === null
-    ? {
-        summary: `${set}, with ${level.piecesPerGroup} pieces on each tray. A person bakes it by hand.`,
-        actionLabel: "Set stock level",
-        consequence:
-          "When the counter stock is below this level, the Bakes page shows how many pieces to bake. A person bakes them and records the bake.",
-        portalSection: "overview",
-      }
-    : {
-        summary: `${set}, with ${level.piecesPerGroup} pieces in each mould group. Recipe workflow: ${level.workflowId}. Kitchen: ${level.kitchenLocation}.`,
-        actionLabel: "Set stock level",
-        consequence:
-          "When the counter stock falls below this level, Kiji Pantry opens one bake proposal. Nothing is baked until an operator, an admin or the owner approves a proposal.",
-        portalSection: "overview",
-      };
 }
 
 /** A hand bake names the product of the stock level and the pieces. */

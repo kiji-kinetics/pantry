@@ -20,10 +20,7 @@ import type {
   AgentOperationInput,
   AgentOperationsSnapshot,
 } from "@kiji-kinetics/agent/data/agent-operations";
-import type {
-  BakeStockLevelInput,
-  HandBakeDraft,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { HandBakeDraft } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type {
   ShopDayCloseDraft,
@@ -94,8 +91,6 @@ export type OperatorDraftCommand =
   | Readonly<{ family: "workflow_change"; change: WorkflowChangeCommand }>
   /** A Jev switch that the chat agent proposed (Plan 88). */
   | Readonly<{ family: "jev_feature"; command: JevDraftCommand }>
-  /** A bake stock level that the chat agent proposed (Plan 24 S1). */
-  | Readonly<{ family: "bake_stock_level"; level: BakeStockLevelInput }>
   /** A bake that a person made by hand and the chat agent records for them. */
   | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>
   /** The reversal of a ledger entry that the chat agent proposed (Plan 110). */
@@ -175,10 +170,6 @@ export type OperatorDraftError =
   | Readonly<{ code: "workflow_approver_required" }>
   /** A Jev switch that could not turn on, in the words of Settings › Jev. */
   | JevDraftRefusal
-  /** A bake stock level that the Bakes page would refuse too. */
-  | Readonly<{
-      code: "bake_level_invalid" | "bake_recipe_missing" | "bake_level_stale";
-    }>
   /** A hand bake that the Bakes page would refuse too. */
   | Readonly<{ code: HandBakeRefusalCode }>
   /**

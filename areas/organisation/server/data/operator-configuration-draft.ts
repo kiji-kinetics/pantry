@@ -46,9 +46,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import {} from "@kiji-kinetics/control-api";
 import {
-  parseBakeStockLevelInput,
   parseHandBakeDraft,
-  type BakeStockLevelInput,
   type HandBakeDraft,
 } from "@kiji-kinetics/kitchen-control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -599,19 +597,6 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  if (stored.command.family === "bake_stock_level") {
-    return applyClaimedBakeStockLevel(
-      env,
-      execution.value,
-      organisationId,
-      stored,
-      stored.command.level,
-      actorRole,
-      now,
-      scope,
-      boundary,
-    );
-  }
   if (stored.command.family === "hand_bake") {
     return applyClaimedHandBake(
       env,
@@ -1038,29 +1023,12 @@ async function applyClaimedJevFeature(
 }
 
 /**
- * The RPC methods of the Organisation Actor that apply a confirmed bake card:
- * a stock level, and a bake that a person made by hand. Kitchen owns both;
- * this module reads only if the change was made and why not. `OrganisationDO`,
- * the class of the Worker, implements them.
+ * The RPC method of the Organisation Actor that applies a confirmed bake
+ * card: a bake that a person made by hand. Kitchen owns it; this module reads
+ * only if the change was made and why not. `OrganisationDO`, the class of the
+ * Worker, implements it.
  */
 export interface OrganisationBakesRpc {
-  setBakeStockLevel(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      level: BakeStockLevelInput;
-      setBy: string;
-    }>,
-  ): Promise<
-    Result<
-      Readonly<{ kind: "written" | "unchanged" }>,
-      | OrganisationPlacementConflict
-      | Readonly<{
-          code:
-            "bake_level_invalid" | "bake_recipe_missing" | "bake_level_stale";
-          message: string;
-        }>
-    >
-  >;
   runBakeCommand(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1088,59 +1056,6 @@ function bakesOf(env: Env, organisationId: OrganisationId, now: number) {
     organisationId,
     now,
   });
-}
-
-/**
- * Applies one confirmed bake stock level (Plan 24 S1) through the
- * Organisation Actor, the same function that the Bakes page calls. The person
- * who confirms must be an admin or the owner now, as on the page.
- */
-async function applyClaimedBakeStockLevel(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
-  level: BakeStockLevelInput,
-  actorRole: ControlRole,
-  now: number,
-  scope: ControlMutationReceiptScope,
-  boundary: DraftReceiptBoundary,
-): Promise<
-  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
-> {
-  let applied: Result<true, OperatorDraftError | AgentOperationsError> = {
-    ok: false,
-    error: { code: "agent_operation_invalid", field: "role" },
-  };
-  if (roleMayConfigure(actorRole)) {
-    const organisation = await bakesOf(env, organisationId, now);
-    const set = await organisation.setBakeStockLevel({
-      organisationId,
-      level,
-      setBy: stored.actorUserId,
-    });
-    applied = set.ok
-      ? { ok: true, value: true }
-      : {
-          ok: false,
-          error: {
-            code:
-              set.error.code === "bake_recipe_missing" ||
-              set.error.code === "bake_level_stale"
-                ? set.error.code
-                : "bake_level_invalid",
-          },
-        };
-  }
-  return settleClaimedChange(
-    execution,
-    organisationId,
-    stored,
-    applied,
-    now,
-    scope,
-    boundary,
-  );
 }
 
 /**
@@ -1530,28 +1445,26 @@ function draftMutationScope(
           ? `device.${stored.command.command.kind}`
           : stored.command.family === "jev_feature"
             ? jevDraftOperation(stored.command.command)
-            : stored.command.family === "bake_stock_level"
-              ? "kitchen.bake_level.set"
-              : stored.command.family === "hand_bake"
-                ? "kitchen.bake_hand_record.record"
-                : stored.command.family === "ledger_entry_reverse"
-                  ? "books.entry.reverse"
-                  : stored.command.family === "books_receipt_limit" ||
-                      stored.command.family === "books_office_rule" ||
-                      stored.command.family === "books_fixed_entry" ||
-                      stored.command.family === "books_asset"
-                    ? "books.settings.change"
-                    : stored.command.family === "books_payouts_post"
-                      ? "books.payouts.post"
-                      : stored.command.family === "books_bill_pay"
-                        ? "books.bills.pay"
-                        : stored.command.family === "books_year_close"
-                          ? "books.year.close"
-                          : stored.command.family === "shop_day_close"
-                            ? "kitchen.shop_day.close"
-                            : stored.command.family === "offer_price_allowance"
-                              ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                              : `agent.operations.${stored.command.operation.kind}`,
+            : stored.command.family === "hand_bake"
+              ? "kitchen.bake_hand_record.record"
+              : stored.command.family === "ledger_entry_reverse"
+                ? "books.entry.reverse"
+                : stored.command.family === "books_receipt_limit" ||
+                    stored.command.family === "books_office_rule" ||
+                    stored.command.family === "books_fixed_entry" ||
+                    stored.command.family === "books_asset"
+                  ? "books.settings.change"
+                  : stored.command.family === "books_payouts_post"
+                    ? "books.payouts.post"
+                    : stored.command.family === "books_bill_pay"
+                      ? "books.bills.pay"
+                      : stored.command.family === "books_year_close"
+                        ? "books.year.close"
+                        : stored.command.family === "shop_day_close"
+                          ? "kitchen.shop_day.close"
+                          : stored.command.family === "offer_price_allowance"
+                            ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                            : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1595,9 +1508,6 @@ function recordedFailure(
     case "jev_key_unavailable":
     case "jev_feature_source_unavailable":
     case "jev_feature_unavailable":
-    case "bake_level_invalid":
-    case "bake_recipe_missing":
-    case "bake_level_stale":
     case "ledger_entry_already_reversed":
       return { code: receiptCode };
     case "agent_operation_conflict":
@@ -1755,15 +1665,6 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "change" },
           }
         : { ok: true, value: { family: "workflow_change", change } };
-    }
-    if (body.family === "bake_stock_level") {
-      const level = parseBakeStockLevelInput(body.level);
-      return level === null
-        ? {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "level" },
-          }
-        : { ok: true, value: { family: "bake_stock_level", level } };
     }
     if (body.family === "hand_bake") {
       const bake = parseHandBakeDraft(body.bake);

@@ -317,8 +317,6 @@ import {
   runBakeCommand,
   type BakeCommand,
 } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
-import { setBakeStockLevel } from "@kiji-kinetics/area-kitchen/server/bakes/levels";
-import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 
 /** The Portal pages that keep a signal socket in this Actor. */
@@ -2192,28 +2190,6 @@ export class OrganisationDO
         scope.organisationId,
         input.command,
         bakeKitchenPorts(this.env, scope),
-        Date.now(),
-      ),
-    );
-  }
-
-  /**
-   * Plan 24 S1: sets a stock level that an admin confirmed on an agent's
-   * configuration card. The Bakes page calls the same Kitchen function.
-   */
-  async setBakeStockLevel(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      level: BakeStockLevelInput;
-      setBy: string;
-    }>,
-  ) {
-    return this.command(input.organisationId, (scope) =>
-      setBakeStockLevel(
-        scope.database,
-        scope.organisationId,
-        input.level,
-        input.setBy,
         Date.now(),
       ),
     );

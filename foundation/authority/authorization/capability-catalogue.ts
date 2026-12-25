@@ -735,7 +735,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.kitchenPhysicsRun]: {
     label: capabilityText("Verify Kitchen physics on the server"),

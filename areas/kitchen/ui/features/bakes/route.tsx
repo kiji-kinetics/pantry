@@ -451,15 +451,19 @@ function LevelDrawer(
           input.inventoryItemId,
         levelPieces: Number(input.levelPieces),
         piecesPerGroup: Number(input.piecesPerGroup),
-        ...(input.baker === "person"
-          ? { workflowId: null, kitchenLocation: null }
-          : {
-              workflowId: input.workflowId,
-              kitchenLocation: input.kitchenLocation,
-            }),
-        expectedRevision: existing?.revision ?? null,
-        decideByMinute: decideByMinuteOf(input),
-        limitPieces: pieces === "invalid" ? null : pieces,
+        baker:
+          input.baker === "person"
+            ? { kind: "hand" }
+            : {
+                kind: "robots",
+                workflowId: input.workflowId,
+                kitchenLocation: input.kitchenLocation,
+              },
+        // The form holds each part of the one level. Revision 0: no level yet.
+        decideBy: { minute: decideByMinuteOf(input) },
+        limit: { pieces: pieces === "invalid" ? null : pieces },
+        day: null,
+        expectedRevision: existing?.revision ?? 0,
       },
       idempotencyKey,
     );

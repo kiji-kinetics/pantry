@@ -36,6 +36,8 @@ import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 
 import {
   applyFinancierWorkflow,
+  piecesAlone,
+  putLevel as putSharedLevel,
   readBoard,
   reconcileFeed,
   replyToModel,
@@ -43,10 +45,10 @@ import {
   lastOutput,
   writeArtifact,
   type Journey,
+  type JourneyLevel,
   type Script,
 } from "./bake-support";
 import { required } from "./cafe-order-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
 import { controlBase, send } from "./device-fleet-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import {
@@ -80,7 +82,7 @@ import {
   installOperationsChannel,
   slackSimulator,
 } from "./slack-journey-support";
-import { saveShopHours } from "./operation-support";
+import { allowWaitingOperation, saveShopHours } from "./operation-support";
 
 const MERCHANT_ID = "merchant_bake_plan";
 const WORKFLOW_ID = "financier";
@@ -855,14 +857,9 @@ async function bakePlanJourney(): Promise<void> {
   const suggestion = agentDeadline?.suggestion;
   if (suggestion?.kind !== "level")
     throw new Error("No level step for the agent");
+  // The agent names the product, the pieces and the weekday of the step.
   journey.readPlanArgs = {
-    inventoryItemId: products.deadline.inventoryItemId,
-    productName: products.deadline.title,
-    levelPieces: suggestion.toPieces,
-    piecesPerGroup: products.deadline.tray,
-    workflowId: null,
-    kitchenLocation: null,
-    expectedRevision: 2,
+    ...piecesAlone(products.deadline.inventoryItemId, suggestion.toPieces),
     day: {
       weekday,
       firstDate: suggestion.firstDate,
@@ -873,15 +870,8 @@ async function bakePlanJourney(): Promise<void> {
   };
   const proposal = await scriptedChat(fixture, owner, "PROPOSELEVEL");
   expect(row(await readPlan(base, viewer), "deadline").levelPieces).toBe(24);
-  const draft = await onlyDraft(fixture, owner, proposal);
-  const confirmed = await draftAction(
-    fixture,
-    owner,
-    proposal,
-    draft,
-    "confirm",
-  );
-  expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+  const confirmed = await allowWaitingOperation(fixture, owner, proposal);
+  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
   expect(await stepCount(organisationId, products.deadline)).toBe(1);
   const refusedProposal = await operatorAsks(fixture, operator, "PROPOSELEVEL");
   expect(refusedProposal.status).toBe(404);
@@ -965,7 +955,7 @@ function scripts(journey: BakePlanJourney): Readonly<Record<string, Script>> {
       ask: [],
     },
     PROPOSELEVEL: {
-      tool: "bake_stock_level_propose",
+      tool: "bake_level_set",
       args: () => journey.readPlanArgs,
       ask: ["kitchen.bake.propose"],
     },
@@ -1198,23 +1188,18 @@ function putLevel(
   organisationId: string,
   person: Member,
   product: Product,
-  extra: Record<string, unknown>,
+  extra: Partial<JourneyLevel>,
 ) {
-  return send(
-    `${controlBase(organisationId)}/bakes/levels`,
-    person.session,
-    "PUT",
-    {
-      inventoryItemId: product.inventoryItemId,
-      productName: product.title,
-      levelPieces: product.level,
-      piecesPerGroup: product.tray,
-      workflowId: null,
-      kitchenLocation: null,
-      expectedRevision: null,
-      ...extra,
-    },
-  );
+  return putSharedLevel(organisationId, person.session, {
+    inventoryItemId: product.inventoryItemId,
+    productName: product.title,
+    levelPieces: product.level,
+    piecesPerGroup: product.tray,
+    workflowId: null,
+    kitchenLocation: null,
+    expectedRevision: null,
+    ...extra,
+  });
 }
 
 async function readPlan(base: string, person: Member): Promise<BakePlan> {

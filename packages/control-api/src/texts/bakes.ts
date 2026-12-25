@@ -191,6 +191,14 @@ export const BAKE_TEXTS = defineServerTexts({
   "The level of {product} on that day is {current} now, not {from}. Read it again.":
     "その日の{product}の目安は、{from}個ではなく、今は{current}個です。もう一度読み込んでください。",
   "The level was removed.": "目安は削除されました。",
+  "A new level needs the name of the product, the pieces on one tray and who bakes it.":
+    "新しい目安には、商品名、1トレイの個数、焼く担当が必要です。",
+  "The recipe workflow has no applied revision. Apply it in Kitchen first.":
+    "レシピのワークフローには適用済みの版がありません。先にキッチンで適用してください。",
+  "The level of that day changed after you read it. Read it again.":
+    "読み込んだ後に、その日の目安が変更されました。もう一度読み込んでください。",
+  "A kitchen location has letters, digits, spaces, _ and - only.":
+    "キッチンの場所に使えるのは、文字、数字、スペース、_、- だけです。",
   "Someone changed the authority of this kitchen after you read it. Read it again.":
     "読み込んだ後に、ほかの人がこのキッチンの権限を変更しました。もう一度読み込んでください。",
   "This product has no level.": "この商品には目安がありません。",

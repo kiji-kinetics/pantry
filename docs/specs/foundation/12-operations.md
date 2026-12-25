@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Eight changes are operations. Each other change of Pantry still has its own
+definition. Nine changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -132,13 +132,14 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The eight changes
+### The nine changes
 
 | Id                       | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                  |
 | ------------------------ | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ---------------------------------- |
 | `discount.create`        | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04)      |
 | `discount.turn_off`      | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04)      |
 | `recipe.save`            | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins           |
+| `bake_level.set`         | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `key`   | Bakes › level drawer (KIT-05)      |
 | `roster.shifts_set`      | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)           |
 | `shop_hours.change`      | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)           |
 | `menu_board.publish`     | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)         |
@@ -504,7 +505,7 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 294 in
+authorize a change. The baseline is 293 in
 143 files, and a count may only fall (ENG-02).
 
 ### Limits
@@ -550,7 +551,7 @@ authorize a change. The baseline is 294 in
 
 ## Open work
 
-- **The other changes.** A person can make 251 changes, and 8 of them are operations.
+- **The other changes.** A person can make 251 changes, and 9 of them are operations.
   [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
 - **Level 4.** The registry accepts the level, but the gate has no strong sign-in. The
   action ledger keeps those steps.
@@ -567,6 +568,7 @@ authorize a change. The baseline is 294 in
   text, changed values, a lost role, a closed capability, a lost outcome, the retention),
   `operation-slack-card.test.ts` (the Slack card), `shop-discounts.test.ts`,
   `cafe-roster.test.ts`, `cafe-shop-hours.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
+  `bake-level.test.ts`,
   `menu-board-screen.test.ts` and `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).

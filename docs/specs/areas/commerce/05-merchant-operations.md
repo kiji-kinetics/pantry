@@ -267,7 +267,7 @@ holds **Operational areas**, and the Skills tab of Knowledge lists the skills.
 An agent proposes a setup change with `configuration_propose`. It stages an
 `operator_configuration_draft`, not a configuration proposal record. The draft can
 carry each of the 17 agent operation commands, a price allowance, a device command, a
-workflow change, a Jev switch, a stock level or a hand bake. Only the person who asked
+workflow change, a Jev switch or a hand bake. Only the person who asked
 confirms it, in the chat or in Slack. In a Portal chat, each change needs an admin,
 except a device command and a hand bake, which an operator confirms too
 (`isStaffDraft`). In Slack, each change needs an admin. An agent operation command runs

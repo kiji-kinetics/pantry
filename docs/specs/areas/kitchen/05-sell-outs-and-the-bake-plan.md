@@ -138,7 +138,8 @@ table and Close the day; Tomorrow holds the bake plan.
   level suggestion, with one request and one receipt for each. It leaves out price steps.
 - **Keep** in the plan records a dismissal. For 28 days it hides the suggestion on the
   page, from the agent and on the deadline card.
-- The level drawer holds the decide-by time (D8) and the limit (D12), both optional.
+- The level drawer holds the decide-by time (D8) and the limit (D12), both optional. It
+  saves with the operation `bake_level.set` (see "The level of a product").
 
 Routes, all under `…/control/organisations/:id/bakes/`: `sell-outs` and `plan` for every
 member; `close-day`, `GET shop-day` and `POST shop-day/close` (with an `idempotency-key`;
@@ -146,8 +147,37 @@ an invalid body is `shop_day_close_invalid`, 422) for an operator or above, and 
 gets `bake_role_insufficient` (403); `plan/accept`, `plan/dismiss` and `plan/price-step`
 for an admin or the owner. The answer of `shop-day/close` is the `closed` view, with no
 `ok` field. The route file calls `bakes/sell-outs.ts`, `bakes/plan-commands.ts`,
-`bakes/deadline-card.ts` (the plan read and the level save), `bakes/counter-stock.ts`
+`bakes/deadline-card.ts` (the plan read), `bakes/counter-stock.ts`
 (Close the day) and `bakes/shop-day.ts` (its cash step).
+
+### The level of a product
+
+`bake_level.set` (`areas/kitchen/server/operations/bakes.ts`, FND-12) sets the counter
+stock level of one fresh product. The level drawer of the Bakes page and the agent tool
+`bake_level_set` pass the same gate. No route of the page saves a level.
+
+- An admin or the owner asks for it. The press on the page is the decision. For an
+  agent, the person who asked confirms a card with the level of today and each part
+  that changes (level 2). If the level changed in between, the card shows it again.
+- The input names the stock item and the pieces. A part that is null keeps its value:
+  the name, the pieces of one tray, who bakes it (a person, or the robots of a kitchen
+  with a recipe workflow), the decide-by time and the limit. `decideBy { minute: null }`
+  and `limit { pieces: null }` remove that part. So an agent changes a level with the
+  item and the pieces alone, and no read of the level is necessary.
+- A new level needs the name, the pieces of one tray and who bakes it. The refusal
+  `bake_level_parts_missing` names each missing part.
+- With `day`, the pieces are the level of one weekday from a first date, and the one
+  level stays. The step of a weekday has the id of the call, so a repeated call accepts
+  it one time.
+- The revision is for a page: 0 for a product with no level. With null, the change
+  applies to the level of now. A level that has each value already gets no write.
+- The refusals, each with words in both languages: a tray above the level
+  (`bake_level_tray_too_large`), a level above the limit (`bake_level_limit_too_low`),
+  a workflow with no applied revision (`bake_recipe_missing`), a level that changed
+  (`bake_level_stale`), a weekday of a product with no level (`bake_level_missing`), a
+  first date in the past or a weekday level below one tray (`bake_level_day_invalid`)
+  and a weekday level that changed (`bake_level_day_stale`).
+- A level with a decide-by time arms the deadline card, as before.
 
 ### The level of each weekday
 
@@ -253,9 +283,9 @@ sell-out.
 - `bake_plan.read` (`areas/kitchen/server/reads/bake-plan.ts`, FND-12): the plan of
   tomorrow, without the chart days. With `timeZone` null, it uses the zone of the shop
   hours. Each member may read it.
-- `bake_stock_level_propose` takes `decideByMinute`, `limitPieces` and `day` (a weekday
-  level from a first date). An admin or the owner confirms it on a card, and the Slack
-  card names the weekday. Capability `kitchen.bake.propose`.
+- `bake_level_set` is the tool of the operation `bake_level.set`. It takes `decideBy`,
+  `limit` and `day` (a weekday level from a first date). The admin or the owner who
+  asked confirms it on a card. Capability `kitchen.bake.propose`.
 - `sell_out_ask_record` (Café family), above.
 - A dismissal has no tool.
 - `shop_day.read` (`areas/kitchen/server/reads/shop-day.ts`, FND-12): the day of the
