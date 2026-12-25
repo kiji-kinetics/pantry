@@ -13,6 +13,7 @@ import {
   parseProductionDemand,
   type InventoryReceiptContext,
   type InventoryProductionCreation,
+  type StockReceiveInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   CommerceAdminClient,
@@ -27,7 +28,8 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { handleInventoryProduction } from "@kiji-kinetics/area-kitchen/server/control/routes/inventory-production";
-import { handleInventoryReceipt } from "@kiji-kinetics/area-kitchen/server/control/routes/inventory-receipts";
+import { handleOperationControlRoute } from "@kiji-kinetics/operations/page";
+import { OPERATION_REGISTRY } from "../../src/operations";
 import {
   commerceClient,
   commerceWorkspace,
@@ -176,21 +178,23 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(purchase.supplier).toBe("Acceptance mill");
   await verifyPurchasePagination(journey, flour.inventoryItemId);
   purchasing = await journey.context(flour.inventoryItemId);
-  const first = journey.receipt(purchasing, flour.quantity, "flour-partial", {
-    kind: "replenishment",
-    entryId: purchase.id,
-    entryRevision: purchase.revision,
-  });
-  const firstResult = await journey.write(
-    "/inventory/receipts",
+  const first = journey.receipt(
+    purchasing,
+    flour.quantity,
+    "flour-partial",
+    purchase.id,
+  );
+  const firstResult = await journey.change(
+    "stock.receive",
     first,
     "flour-partial",
   );
-  expect(
-    await journey.write("/inventory/receipts", first, "flour-partial"),
-  ).toEqual(firstResult);
-  expect(await journey.error("/inventory/receipts", first)).toMatchObject({
-    error: "inventory_receipt_already_applied",
+  expect(await journey.change("stock.receive", first, "flour-partial")).toEqual(
+    firstResult,
+  );
+  // The same delivery slip in a new request: the shop has it already.
+  expect(await journey.refusal("stock.receive", first)).toMatchObject({
+    error: "stock_delivery_recorded",
   });
   const partial = await journey.context(flour.inventoryItemId);
   if (partial.purchases.kind !== "ready")
@@ -198,11 +202,9 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(partial.purchases.entries).toHaveLength(1);
   expect(partial.purchases.entries[0]?.received).toBe(String(batchAmount));
   expect(partial.purchases.entries[0]?.required).toBe(String(batchAmount * 2));
-  await journey.write(
-    "/inventory/receipts",
-    journey.receipt(partial, flour.quantity, "flour-unrelated", {
-      kind: "unlinked",
-    }),
+  await journey.change(
+    "stock.receive",
+    journey.receipt(partial, flour.quantity, "flour-unrelated", null),
   );
   await journey.write("/purchasing/reconcile", {});
   const afterUnrelated = await journey.context(flour.inventoryItemId);
@@ -214,75 +216,45 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   const linked = afterUnrelated.purchases.entries[0];
   if (linked === undefined)
     throw new Error("Purchase disappeared before completion");
-  await journey.write(
-    "/inventory/receipts",
-    journey.receipt(afterUnrelated, flour.quantity, "flour-complete", {
-      kind: "replenishment",
-      entryId: linked.id,
-      entryRevision: linked.revision,
-    }),
+  await journey.change(
+    "stock.receive",
+    journey.receipt(
+      afterUnrelated,
+      flour.quantity,
+      "flour-complete",
+      linked.id,
+    ),
   );
   const complete = await journey.context(flour.inventoryItemId);
   expect(complete.purchases).toEqual({ kind: "ready", entries: [] });
 
-  const lot = complete.lots.find(lotId.bind(null, "lot_flour-partial"));
+  const lot = complete.lots.find((each) => each.code === "flour-partial");
   if (lot === undefined) throw new Error("Received flour lot missing");
   const count = {
-    merchantRevision: complete.merchantRevision,
-    inventoryPositionId: complete.inventoryPositionId,
-    inventoryPositionRevision: complete.inventoryPositionRevision,
-    target: { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-    change: {
-      kind: "count",
-      observedQuantity: lot.quantity,
-      explanation: "Physical supplier delivery count agrees",
-    },
-    requestedAt: journey.now,
+    inventoryItemId: complete.inventoryItemId,
+    locationId: complete.locationId,
+    quantity: decimalText(lot.quantity),
+    lotCode: lot.code,
+    note: "Physical supplier delivery count agrees",
+    expectedRevision: complete.inventoryPositionRevision,
   };
-  const countResult = await journey.write(
-    "/inventory/reconciliations",
+  const countResult = await journey.change(
+    "stock.count",
     count,
     "count-agrees",
   );
+  expect(await journey.change("stock.count", count, "count-agrees")).toEqual(
+    countResult,
+  );
+  // The same count in a new request names the stock of before the first one.
+  expect(await journey.refusal("stock.count", count)).toMatchObject({
+    error: "stock_changed",
+  });
   expect(
-    await journey.write("/inventory/reconciliations", count, "count-agrees"),
-  ).toEqual(countResult);
-  expect(
-    await journey.error("/inventory/reconciliations", count),
-  ).toMatchObject({ error: "stale_merchant_revision" });
-  const changed = await journey.context(flour.inventoryItemId);
-  expect(
-    await journey.error("/inventory/reconciliations", {
-      ...count,
-      merchantRevision: changed.merchantRevision,
-    }),
-  ).toMatchObject({ error: "stale_resource_revision" });
-  const countedLot = changed.lots.find(lotId.bind(null, lot.id));
-  if (countedLot === undefined) throw new Error("Counted lot missing");
-  expect(
-    await journey.error("/inventory/reconciliations", {
-      ...count,
-      merchantRevision: changed.merchantRevision,
-      inventoryPositionRevision: changed.inventoryPositionRevision,
-      target: {
-        kind: "lot",
-        lotId: countedLot.id,
-        lotRevision: countedLot.revision,
-      },
-      change: {
-        kind: "count",
-        observedQuantity: { amount: 1, scale: 0, unit: "liter" },
-        explanation: "Incompatible measurement",
-      },
-    }),
-  ).toMatchObject({ error: "resource_relationship_invalid" });
-  expect(
-    (await journey.send("/inventory/reconciliations", count, viewer.session))
-      .status,
+    (await journey.operate("stock.count", count, viewer.session)).status,
   ).toBe(404);
   expect(
-    (await journey.send("/inventory/reconciliations", count, foreign.session))
-      .status,
+    (await journey.operate("stock.count", count, foreign.session)).status,
   ).toBe(404);
   expect(
     (
@@ -310,13 +282,13 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   );
   for (const input of recipe.inputs.slice(1)) {
     const context = await journey.context(input.inventoryItemId);
-    await journey.write(
-      "/inventory/receipts",
+    await journey.change(
+      "stock.receive",
       journey.receipt(
         context,
         { ...input.quantity, amount: input.quantity.amount * 2 },
         `input-${input.inventoryItemId}`,
-        { kind: "unlinked" },
+        null,
       ),
     );
   }
@@ -472,25 +444,17 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   const outputLot = productCount.lots.find(lotId.bind(null, batch.outputLotId));
   if (outputLot === undefined) throw new Error("Production output lot missing");
   expect(
-    await journey.error("/inventory/reconciliations", {
-      merchantRevision: productCount.merchantRevision,
-      inventoryPositionId: productCount.inventoryPositionId,
-      inventoryPositionRevision: productCount.inventoryPositionRevision,
-      target: {
-        kind: "lot",
-        lotId: outputLot.id,
-        lotRevision: outputLot.revision,
-      },
-      change: {
-        kind: "count",
-        observedQuantity: { amount: 5, scale: 0, unit: "each" },
-        explanation: "Physical count below reserved orders",
-      },
-      requestedAt: journey.now,
+    await journey.refusal("stock.count", {
+      inventoryItemId: productCount.inventoryItemId,
+      locationId: productCount.locationId,
+      quantity: "5",
+      lotCode: outputLot.code,
+      note: "Physical count below reserved orders",
+      expectedRevision: productCount.inventoryPositionRevision,
     }),
   ).toMatchObject({
-    error: "inventory_count_shortage",
-    shortage: { reservedAmount: 6 },
+    error: "stock_reserved_short",
+    detail: { reservedAmount: 6 },
   });
   await journey.fulfill(paid.orderId);
   expect(
@@ -575,12 +539,11 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(availableOnly.onHandQuantity).toBeNull();
   expect(availableOnly.allocated).toBeNull();
   expect(
-    await journey.error("/inventory/reconciliations", {
+    await journey.refusal("stock.count", {
       ...count,
-      merchantRevision: availableOnly.merchantRevision,
-      inventoryPositionRevision: availableOnly.inventoryPositionRevision,
+      expectedRevision: availableOnly.inventoryPositionRevision,
     }),
-  ).toMatchObject({ error: "resource_relationship_invalid" });
+  ).toMatchObject({ error: "stock_not_counted" });
   Object.assign(context.task.meta, {
     inventoryOperationsEvidence: {
       fulfilledOrder: paid.orderId,
@@ -654,26 +617,19 @@ class InventoryJourney {
     const context = await this.context(itemId);
     const lot = context.lots.find(lotId.bind(null, id));
     if (lot === undefined) throw new Error("Adjustment lot missing");
-    const result = await this.write("/inventory/reconciliations", {
-      merchantRevision: context.merchantRevision,
-      inventoryPositionId: context.inventoryPositionId,
-      inventoryPositionRevision: context.inventoryPositionRevision,
-      target: { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-      change: {
-        kind: "adjustment",
-        direction,
-        reason,
-        quantity: { amount, scale: 0, unit: context.unit },
-        explanation: `Physical ${reason} during stock review`,
-      },
-      requestedAt: this.now,
+    const result = await this.change("stock.adjust", {
+      inventoryItemId: context.inventoryItemId,
+      locationId: context.locationId,
+      quantity: String(amount),
+      lotCode: lot.code,
+      direction,
+      reason,
+      note: `Physical ${reason} during stock review`,
+      expectedRevision: context.inventoryPositionRevision,
     });
     expect(result).toMatchObject({
       ok: true,
-      result: {
-        outcome: "applied",
-        receipt: { commandKind: "reconcile_inventory" },
-      },
+      outcome: { inventoryItemId: context.inventoryItemId },
     });
     expect((await this.stock()).movements).toContainEqual(
       expect.objectContaining({
@@ -717,7 +673,28 @@ class InventoryJourney {
     const response = await this.send(suffix, body, this.session, key);
     expect(response.status, await response.clone().text()).toBe(200);
     const result: unknown = await response.json();
-    if (suffix === "/inventory/receipts") {
+    return result;
+  }
+  /** One stock operation, as the Stock page sends it. */
+  operate(
+    operation: StockOperationId,
+    input: unknown,
+    session = this.session,
+    key: string = crypto.randomUUID(),
+  ) {
+    const headers = commerceHeaders(session);
+    headers.set("idempotency-key", key);
+    return exports.default.fetch(
+      `https://localhost/v1/control/organisations/${this.organisationId}/operations/${operation}`,
+      { method: "POST", headers, body: JSON.stringify({ input }) },
+    );
+  }
+  /** A stock operation that the shop takes. */
+  async change(operation: StockOperationId, input: unknown, key?: string) {
+    const response = await this.operate(operation, input, this.session, key);
+    expect(response.status, await response.clone().text()).toBe(200);
+    const result: unknown = await response.json();
+    if (operation === "stock.receive") {
       const recovered = await runScheduledCommerceOutboxReconciliation(
         env,
         Date.now(),
@@ -740,8 +717,9 @@ class InventoryJourney {
     }
     return result;
   }
-  async error(suffix: string, body: unknown) {
-    const response = await this.send(suffix, body);
+  /** A stock operation that the shop refuses. */
+  async refusal(operation: StockOperationId, input: unknown) {
+    const response = await this.operate(operation, input);
     expect(response.status).toBeGreaterThanOrEqual(400);
     return response.json();
   }
@@ -752,37 +730,24 @@ class InventoryJourney {
       await this.read(`/inventory/receipts?position=${position.id}`),
     );
   }
+  /** A delivery as the receive dialog sends it. `key` names the lot. */
   receipt(
     context: InventoryReceiptContext,
     quantity: Quantity,
     key: string,
-    purchase:
-      | { kind: "unlinked" }
-      | { kind: "replenishment"; entryId: string; entryRevision: number },
-  ) {
+    purchaseRequestEntryId: string | null,
+  ): StockReceiveInput {
+    const lots = context.tracking.kind !== "aggregate";
     return {
-      merchantRevision: context.merchantRevision,
       inventoryItemId: context.inventoryItemId,
-      inventoryItemRevision: context.inventoryItemRevision,
-      inventoryPositionId: context.inventoryPositionId,
-      inventoryPositionRevision: context.inventoryPositionRevision,
       locationId: context.locationId,
-      receivedQuantity: quantity,
-      purchase,
-      lot:
-        context.tracking.kind === "aggregate"
-          ? { kind: "untracked" }
-          : {
-              kind: "tracked",
-              lotId: `lot_${key}`,
-              lotCode: key,
-              expiry: {
-                kind: "expires",
-                expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
-              },
-            },
-      receiptId: `receipt_${key}`,
-      receiptLineId: "1",
+      quantity: decimalText(quantity),
+      lotCode: lots ? key : null,
+      lotExpiresAt: lots
+        ? new Date(Date.now() + 30 * 86400000).toISOString()
+        : null,
+      deliveryNumber: `receipt_${key}`,
+      purchaseRequestEntryId,
       receivedAt: this.now,
     };
   }
@@ -927,6 +892,13 @@ function positionItem(
 ) {
   return position.inventoryItemId === itemId;
 }
+type StockOperationId = "stock.receive" | "stock.count" | "stock.adjust";
+
+/** A quantity as the stock dialogs send it: a decimal number as text. */
+function decimalText({ amount, scale }: Quantity): string {
+  return (amount / 10 ** scale).toFixed(scale);
+}
+
 function lotId(id: string, lot: InventoryReceiptContext["lots"][number]) {
   return lot.id === id;
 }
@@ -968,28 +940,24 @@ async function verifyAdjustmentQueueFailure(
   const lot = context.lots.find(lotId.bind(null, id));
   if (lot === undefined) throw new Error("Adjustment lot missing");
   const before = await journey.stock();
-  const body = {
-    merchantRevision: context.merchantRevision,
-    inventoryPositionId: context.inventoryPositionId,
-    inventoryPositionRevision: context.inventoryPositionRevision,
-    target: { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-    change: {
-      kind: "adjustment",
-      direction: "decrease",
-      reason: "waste",
-      quantity: { amount: 1, scale: 0, unit: context.unit },
-      explanation: "Spoiled during delivery",
-    },
-    requestedAt: journey.now,
+  const input = {
+    inventoryItemId: context.inventoryItemId,
+    locationId: context.locationId,
+    quantity: "1",
+    lotCode: lot.code,
+    direction: "decrease",
+    reason: "waste",
+    note: "Spoiled during delivery",
+    expectedRevision: context.inventoryPositionRevision,
   };
   const headers = commerceHeaders(journey.session);
   headers.set("idempotency-key", "queue-failed-adjustment");
   const request = new Request(
-    `https://localhost/v1/control/organisations/${journey.organisationId}/commerce/inventory/reconciliations`,
+    `https://localhost/v1/control/organisations/${journey.organisationId}/operations/stock.adjust`,
     {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify({ input }),
     },
   );
   const queueUnavailable: Env = {
@@ -1000,14 +968,18 @@ async function verifyAdjustmentQueueFailure(
       metrics: env.EVENT_Q.metrics.bind(env.EVENT_Q),
     },
   };
-  const response = await handleInventoryReceipt(
+  const response = await handleOperationControlRoute(
+    OPERATION_REGISTRY,
     request,
     queueUnavailable,
-    journey.organisationId,
-    "reconciliation",
+    {
+      kind: "operation",
+      organisationIdRaw: journey.organisationId,
+      operationId: "stock.adjust",
+    },
   );
   expect(response.status, await response.clone().text()).toBe(200);
-  const appliedResult = await response.json();
+  const appliedResult: unknown = await response.json();
   const unread = async () => {
     const reader = await required(
       journey.native.readFeedConsumer(journey.merchantId, "pantry"),
@@ -1026,39 +998,33 @@ async function verifyAdjustmentQueueFailure(
     expect.objectContaining({ kind: "drained", rejected: 0 }),
   ]);
   expect(await unread()).toHaveLength(0);
-  // Lose the control receipt after native commit, then retry the frozen submission against fresh stock.
-  await fixtureDatabase()
+  // Lose the receipt of the gate after the engine made the change, then send
+  // the same request again. It names the stock of before the change, and it
+  // still gets the answer of the first run: the engine knows the key.
+  const lost = await fixtureDatabase()
     .prepare(
-      "DELETE FROM control_mutation_receipt WHERE organisation_scope = ? AND idempotency_key = ?",
+      "DELETE FROM control_mutation_receipt WHERE organisation_scope = ? AND operation = 'stock.adjust' AND idempotency_key LIKE ?",
     )
-    .bind(journey.organisationId, "queue-failed-adjustment")
+    .bind(journey.organisationId, "%:queue-failed-adjustment")
     .run();
+  expect(lost.meta.changes).toBe(1);
   const refreshed = await journey.context(itemId);
-  expect(refreshed.merchantRevision).toBeGreaterThan(context.merchantRevision);
-  const replayed = await journey.write(
-    "/inventory/reconciliations",
-    body,
+  expect(refreshed.inventoryPositionRevision).toBeGreaterThan(
+    context.inventoryPositionRevision,
+  );
+  const replayed = await journey.change(
+    "stock.adjust",
+    input,
     "queue-failed-adjustment",
   );
-  expect(replayed).toMatchObject({ ok: true, result: { outcome: "replayed" } });
+  expect(isRecord(appliedResult) && appliedResult.outcome).toBeTruthy();
+  expect(replayed).toMatchObject({
+    ok: true,
+    outcome: isRecord(appliedResult) ? appliedResult.outcome : null,
+  });
   expect(
-    isRecord(appliedResult) &&
-      isRecord(appliedResult.result) &&
-      isRecord(replayed) &&
-      isRecord(replayed.result) &&
-      replayed.result.receipt,
-  ).toEqual(
-    isRecord(appliedResult) &&
-      isRecord(appliedResult.result) &&
-      appliedResult.result.receipt,
-  );
-  expect(
-    await journey.write(
-      "/inventory/reconciliations",
-      body,
-      "queue-failed-adjustment",
-    ),
-  ).toEqual(replayed);
+    await journey.change("stock.adjust", input, "queue-failed-adjustment"),
+  ).toMatchObject({ outcome: isRecord(replayed) ? replayed.outcome : null });
   const after = await journey.stock();
   expect(after.commerce.merchantRevision).toBeGreaterThan(
     before.commerce.merchantRevision,
@@ -1102,17 +1068,13 @@ async function verifySecondPurchasingCycle(
   expect(entry.id).not.toBe(previousEntryId);
   const requiredAmount = Number(entry.required);
   expect(Number.isSafeInteger(requiredAmount) && requiredAmount > 1).toBe(true);
-  await journey.write(
-    "/inventory/receipts",
+  await journey.change(
+    "stock.receive",
     journey.receipt(
       depleted,
       { amount: 1, scale: 0, unit: depleted.unit },
       "second-cycle-partial",
-      {
-        kind: "replenishment",
-        entryId: entry.id,
-        entryRevision: entry.revision,
-      },
+      entry.id,
     ),
     "second-cycle-partial",
   );
@@ -1127,24 +1089,16 @@ async function verifySecondPurchasingCycle(
     partial,
     { amount: requiredAmount - 1, scale: 0, unit: partial.unit },
     "second-cycle-complete",
-    {
-      kind: "replenishment",
-      entryId: entry.id,
-      entryRevision: remaining.revision,
-    },
+    entry.id,
   );
-  const received = await journey.write(
-    "/inventory/receipts",
+  const received = await journey.change(
+    "stock.receive",
     receipt,
     "second-cycle-complete",
   );
   const settled = await journey.stock();
   expect(
-    await journey.write(
-      "/inventory/receipts",
-      receipt,
-      "second-cycle-complete",
-    ),
+    await journey.change("stock.receive", receipt, "second-cycle-complete"),
   ).toEqual(received);
   expect(await journey.stock()).toEqual(settled);
   expect((await journey.context(itemId)).purchases).toEqual({

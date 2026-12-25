@@ -6,6 +6,11 @@ import {
   discountTurnOff,
 } from "@kiji-kinetics/area-commerce/server/operations/discounts";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
+import {
+  stockAdjust,
+  stockCount,
+  stockReceive,
+} from "@kiji-kinetics/area-kitchen/server/operations/stock";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Operation } from "@kiji-kinetics/operations/operation";
 import { createOperationRegistry } from "@kiji-kinetics/operations/registry";
@@ -22,6 +27,9 @@ export const AGENT_OPERATIONS = [
   discountCreate,
   discountTurnOff,
   recipeSave,
+  stockReceive,
+  stockCount,
+  stockAdjust,
   rosterShiftsSet,
   shopHoursChange,
   menuBoardPublish,

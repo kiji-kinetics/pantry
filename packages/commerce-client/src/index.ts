@@ -231,7 +231,6 @@ export type {
 } from "./food-service.ts";
 export {
   parseInventoryReceiptPurchase,
-  type CommerceInventoryReceiptPurchase,
   parseMerchantSnapshot,
   parseInventoryLot,
   parseInventoryMovement,
@@ -335,7 +334,6 @@ export {
   type OpenCommerceInventoryPositionV1,
   type ReceiveCommerceInventoryV3,
   type ReconcileCommerceInventoryV1,
-  type CommerceInventoryLotInputV1,
   type CommerceBuyerContactAuthorityV1,
   type CommerceCheckoutBuyerAuthorityV1,
   type CommerceSquareConnectionV1,
@@ -368,8 +366,6 @@ export {
   parseOpenInventoryPositionCommand,
   parseReceiveInventoryCommand,
   parseReconcileInventoryCommand,
-  parseInventoryReconciliationChange,
-  parseInventoryReconciliationTarget,
 } from "./admin-commands.ts";
 // The online methods and what each needs from the buyer (Plan 98), for a
 // storefront that draws the method list.

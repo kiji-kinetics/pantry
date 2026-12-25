@@ -144,8 +144,14 @@ The stock operations. Each one is a form in the drawer of the item, in place of 
 item. Cancel, Escape and the cross go back to the item, and typed changes get a question
 first. After **Link a recipe**, the button of the drawer says **Request production**.
 
-1. **Receive supplies** sends `commerce.receive-inventory.v3`. The receipt can name a
-   replenishment entry of Purchasing at its revision. The engine checks the unit, the
+A delivery, a count and an adjustment are the operations `stock.receive`, `stock.count`
+and `stock.adjust` (FND-12, `areas/kitchen/server/operations/stock.ts`). The forms and
+the agent are two of their callers. A caller names the item, the location and the lot
+by its code. The operation reads the position, the lot and each revision from the stock
+of that moment, and it sends the engine command.
+
+1. **Receive supplies** (`stock.receive`) sends `commerce.receive-inventory.v3`. The
+   receipt can name a replenishment entry of Purchasing. The engine checks the unit, the
    lot and expiry that the tracking needs, and a unique lot code. The position must be
    `accounted`. The form needs only the amount, and the expiry when the tracking needs
    it:
@@ -159,19 +165,23 @@ first. After **Link a recipe**, the button of the drawer says **Request producti
    - The receipt line is the position, with the lot code when the person typed one. So
      one slip can bring many items, and the engine refuses the same item of the same
      slip a second time.
-   - The tab keeps the receipt and its line until the engine answers. After a lost
-     answer, each new attempt sends the same pair, also from a form that opens again.
-2. **Count stock** and **Adjust stock** send `commerce.reconcile-inventory.v1`. A
+   - The tab keeps the delivery number and the key of its request until Pantry
+     answers. After a lost answer, each new attempt sends the same number, also from a
+     form that opens again, and the same change sends the same key.
+2. **Count stock** (`stock.count`) and **Adjust stock** (`stock.adjust`) send
+   `commerce.reconcile-inventory.v1`. A form names the revision of the position that
+   the person saw, so a change by someone else refuses it (`stock_changed`). A
    count gives the observed quantity. An adjustment is an increase (`correction`) or a
    decrease (`correction`, `waste`, `damage`) with an explanation of at most 1,000
    characters. The note of a count is optional: without one, the record says "Stock
    count". An adjustment needs the person's own words. The engine refuses each count
    and each adjustment on a position that is not `accounted`, for example an
-   `available_only` position. The forms write each unit by its short name ("Amount
-   you counted (g)").
+   `available_only` position (`stock_not_counted`). The forms write each unit by its
+   short name ("Amount you counted (g)").
 3. A count or a decrease that puts the on-hand quantity below the reserved quantity is
-   refused with `inventory_count_shortage`. The engine writes no movement and keeps
-   the reservations. The Portal shows the shortage.
+   refused with `stock_reserved_short` (the engine says `inventory_count_shortage`).
+   The engine writes no movement and keeps the reservations. The Portal shows the
+   words of the refusal.
 4. **Request production** makes an entry in the engine list `production_requests`. Its
    state is `requested`, `accepted` or `scheduled`. The engine requires an active
    finished good, a position at an active location and an active `stocked` recipe. The
@@ -183,11 +193,15 @@ first. After **Link a recipe**, the button of the drawer says **Request producti
    request alone changes no stock.
 
 - Each command names the merchant revision and the revision of the position, item, lot
-  or entry. A different revision is `stale_resource_revision`. The same
-  `Idempotency-Key` gives the stored receipt again, and the engine refuses a receipt
-  line that it applied (`inventory_receipt_already_applied`).
-- After a command, the Platform records the receipt and queues a feed read. If the
-  send fails, the five-minute read catches up.
+  or entry. A different revision is `stale_resource_revision`: a stock operation
+  answers `stock_changed`. The same `Idempotency-Key` gives the stored answer of the
+  gate again, and the engine refuses a receipt line that it applied
+  (`inventory_receipt_already_applied`, as `stock_delivery_recorded`).
+- The engine keeps the key of a stock operation. If the answer of the first run was
+  lost, a second run of the same call finds the change by that key and makes no other,
+  also when the stock moved in between.
+- After a command, the Platform queues a feed read. If the send fails, the
+  five-minute read catches up.
 - After a feed delivery with a movement, a position or a stock policy, the Platform
   runs the replenishment check of Purchasing (`reconcilePurchasing` in the engine). A
   request becomes `received` when the received quantity reaches the required quantity,
@@ -199,17 +213,21 @@ first. After **Link a recipe**, the button of the drawer says **Request producti
 The tools are in `areas/commerce/server/agent-tools/commerce/`. A turn offers a tool when
 it holds the capability.
 
-| Tool                            | Capability                      | Effect   | What it does                                                                                                                                                                            |
-| ------------------------------- | ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commerce_entity_context`       | `commerce.entity_plane.context` | Read     | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)                            |
-| `commerce_merchant_report`      | `commerce.entity_plane.context` | Read     | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                           |
-| `commerce_propose_stock_action` | `commerce.action.propose`       | Proposal | `receive_stock`, `count_stock`, `adjust_stock`, `request_production`, `advance_production_request`, `update_purchase_request`. It runs the same engine commands after approval (COM-05) |
+| Tool                            | Capability                      | Effect    | What it does                                                                                                                                                     |
+| ------------------------------- | ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commerce_entity_context`       | `commerce.entity_plane.context` | Read      | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)     |
+| `commerce_merchant_report`      | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views    |
+| `commerce_propose_stock_action` | `commerce.action.propose`       | Proposal  | `request_production`, `advance_production_request`, `update_purchase_request`. It runs the same engine commands after approval (COM-05)                          |
+| `stock_receive`                 | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12) |
+| `stock_count`, `stock_adjust`   | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                          |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
 `payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`
 and the description draft). `inventory_read` gives the products and the stock levels as
 the Products and Stock pages show them (`areas/commerce/server/reads/inventory.ts`,
-FND-12). It is the read `inventory.read`, for each member.
+FND-12). It is the read `inventory.read`, for each member. Each line also gives the
+unit of the item, if the shop keeps it in lots (`lotTracking`) and the codes of its
+lots: one read is enough for a stock operation.
 
 ## Contracts
 
@@ -241,7 +259,7 @@ The control routes are under `/v1/control/organisations/:id/`:
 | `GET commerce/graph/changes`, `POST commerce/graph/activity`         | Viewer                           | Engine changes, and the history of a record               |
 | `GET commerce/inventory`                                             | Viewer                           | The rows of the two inventory views                       |
 | `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer                           | The context of a receipt or a count, and the deliveries   |
-| `POST commerce/inventory/receipts`, `/reconciliations`               | Operator                         | Receive, count or adjust stock                            |
+| `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator                         | Receive, count or adjust stock (FND-12)                   |
 | `GET commerce/inventory/production-requests`                         | Viewer                           | The requests, 100 for each page                           |
 | `POST commerce/inventory/production-requests`                        | Operator; `setup` needs an admin | `setup`, `create`, `accept`, `schedule`, `link_recipe`    |
 
@@ -317,7 +335,8 @@ Neighbours:
   [schema 49 upgrade](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-schema-49-upgrade-2026-10-10.json).
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
   `commerce-read-copy-upgrade.test.ts` (an Actor from before step 5),
-  `inventory-operations.test.ts`, `chat-agent-stock-report.test.ts`,
+  `inventory-operations.test.ts`, `stock-operations.test.ts`,
+  `chat-agent-stock-report.test.ts`,
   `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
   `chat-agent-order-lifecycle.test.ts`, `paid-receipt-outbox.test.ts`,
   `commerce-low-stock-slack.test.ts` and `description-draft-publish.test.ts` (the readers

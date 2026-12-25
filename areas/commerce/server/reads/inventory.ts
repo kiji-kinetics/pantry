@@ -35,7 +35,7 @@ export const inventoryRead = defineRead({
   id: "inventory.read",
   title: { en: "Products and stock", ja: "商品と在庫" },
   description:
-    "Read the shop's products and stock, as staff see them on the Products and Stock pages. stock has one line for each stock item at each location: the quantity on hand, allocated to orders and available, the reorder point, the target, the status (uncounted, out, low, healthy, or unconfigured when it has no reorder point), the lots with their expiry, and for a product its price. A quantity has its unit. productsWithoutStock lists the products that the shop sells and does not count, and archivedProducts the products that are off sale. " +
+    "Read the shop's products and stock, as staff see them on the Products and Stock pages. stock has one line for each stock item at each location: the quantity on hand, allocated to orders and available, the reorder point, the target, the status (uncounted, out, low, healthy, or unconfigured when it has no reorder point), the lots with their expiry, and for a product its price. A quantity has its unit. unit is the unit in which the shop counts the item, and lotTracking says if the shop keeps it in lots (none, lots, or lots_with_expiry when each delivery needs an expiry): a stock change takes its quantity in that unit and names a lot by its code. productsWithoutStock lists the products that the shop sells and does not count, and archivedProducts the products that are off sale. " +
     "show chooses the lines: all, products, supplies (ingredients, packaging and operating supplies), or low (the items that are out or at their reorder point). search keeps the lines whose name has the words, or null for all.",
   sousChefNote:
     "For the whole record of one product, use commerce_entity_context.",
@@ -76,6 +76,8 @@ export const inventoryRead = defineRead({
         ]),
         locationId: orNull(RECORD_ID),
         location: NAME,
+        unit: oneOf(["each", "gram", "kilogram", "milliliter", "liter"]),
+        lotTracking: oneOf(["none", "lots", "lots_with_expiry"]),
         onHand: QUANTITY,
         allocated: QUANTITY,
         available: QUANTITY,
@@ -114,6 +116,12 @@ export const inventoryRead = defineRead({
       return { kind: "unavailable" };
     const { rows, untrackedProducts, archivedProducts } =
       connectedStockOverview(snapshot.value);
+    const items = new Map(
+      snapshot.value.commerce.resources.inventoryItems.map((item) => [
+        String(item.id),
+        item,
+      ]),
+    );
     const words = search?.trim().toLowerCase() ?? "";
     const named = (...names: readonly (string | undefined)[]) =>
       names.some((name) => name?.toLowerCase().includes(words));
@@ -130,12 +138,23 @@ export const inventoryRead = defineRead({
                   : (row.kind === "supply") === (show === "supplies"))) &&
               named(row.name, row.product?.productTitle),
           )
-          .map((row) => ({
+          .flatMap((row) => {
+            const item = items.get(row.inventoryItemId);
+            return item === undefined ? [] : [{ row, item }];
+          })
+          .map(({ row, item }) => ({
             inventoryItemId: row.inventoryItemId,
             name: row.name,
             category: row.category,
             locationId: row.locationId,
             location: row.location,
+            unit: item.baseUnit,
+            lotTracking:
+              item.tracking.kind !== "lot_tracked"
+                ? ("none" as const)
+                : item.tracking.expiry === "required"
+                  ? ("lots_with_expiry" as const)
+                  : ("lots" as const),
             onHand: row.onHand,
             allocated: row.allocated,
             available: row.available,

@@ -278,8 +278,9 @@ approval and the receipt of the person's own action on that page.
   digits before any approval.
 - `supplier_create`, `supplier_invoice_registration_set` and the three costs saves carry words from the chat into a record that each member reads. So they
   also pass the content check of a shared draft.
-- `commerce_propose_stock_action` covers deliveries, counts, production requests and
-  purchase requests with one action kind, `stock_operation`.
+- `commerce_propose_stock_action` covers production requests and purchase requests
+  with one action kind, `stock_operation`. A delivery, a count and an adjustment are
+  the operations `stock_receive`, `stock_count` and `stock_adjust` (FND-12).
 - `configuration_propose` works in a Portal chat: the draft shows as a card, and the
   person who asked confirms it.
 - The reads of the pages (`sales_read`, `bank_payouts_read`, `shop_hours_read`,

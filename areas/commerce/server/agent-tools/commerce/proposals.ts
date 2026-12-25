@@ -286,22 +286,26 @@ export const orderRefundProposal = defineCommerceTool({
           proposeOrderRefund(request, { toolCallId: call.callId }),
 });
 
+const STOCK_ACTION_KINDS: readonly StockProposalRequest["kind"][] = [
+  "request_production",
+  "advance_production_request",
+  "update_purchase_request",
+];
+
 export const stockActionProposal = defineCommerceTool({
   name: "commerce_propose_stock_action",
   description:
-    "Propose one change to stock, a production request or a purchase request, with the person's words as the reason. " +
+    "Propose a new production request, the next step of one, or the update of a purchase request, with the person's words as the reason. " +
     "Read the record with commerce_entity_context first. For a stock position, read system type inventory_position. " +
     "For a list entry, use a selector with query { kind: 'commerce_list_page', listId, filter: { kind: 'all' }, sorts: [], pagination: { limit: 10, cursor: null } }; " +
     "listId is production_requests or replenishment_queue. expectedRevision is the revision that you read. " +
-    "receive_stock records a delivery: give inventoryPositionId and quantity; lotCode and lotExpiresAt if the item tracks them; purchaseRequestEntryId if it answers a purchase request; receivedAt only if the person named a time. " +
-    "count_stock records a physical count: give inventoryPositionId, quantity, and lotId if the item tracks lots. " +
-    "adjust_stock changes stock by an amount: also give direction and adjustmentReason (correction, waste or damage; an increase is a correction only). " +
     "request_production asks the kitchen to make a finished good: give inventoryPositionId, quantity and neededBy; recipeId only if the person named one. " +
     "advance_production_request moves a request from requested to accepted, or from accepted to scheduled: give entryId and status. " +
     "update_purchase_request records a purchase: give entryId, owner and purchaseRequestId; expectedDeliveryAt and notes if known. " +
     "quantity is a decimal number in the item's base unit, as text. Times are ISO 8601. Set every field that the kind does not use to null. " +
     "This records a proposal for approval and changes nothing. An owner or admin approves the exact change on a card under Operations in the Portal. " +
-    "Never say that the stock changed before the approval.",
+    "Never say that the request changed before the approval. " +
+    "A delivery, a count, waste, damage and a correction of stock are not here: use stock_receive, stock_count and stock_adjust.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -310,14 +314,7 @@ export const stockActionProposal = defineCommerceTool({
         properties: {
           kind: {
             type: "string",
-            enum: [
-              "receive_stock",
-              "count_stock",
-              "adjust_stock",
-              "request_production",
-              "advance_production_request",
-              "update_purchase_request",
-            ],
+            enum: STOCK_ACTION_KINDS,
           },
           reason: textLimit({ type: "string", minLength: 1, maxLength: 256 }),
           expectedRevision: { type: "integer", minimum: 1 },
@@ -328,23 +325,6 @@ export const stockActionProposal = defineCommerceTool({
             minLength: 1,
             maxLength: 32,
           }),
-          lotId: { type: ["string", "null"], minLength: 1 },
-          lotCode: textLimit({
-            type: ["string", "null"],
-            minLength: 1,
-            maxLength: 128,
-          }),
-          lotExpiresAt: { type: ["string", "null"], minLength: 1 },
-          receivedAt: { type: ["string", "null"], minLength: 1 },
-          purchaseRequestEntryId: { type: ["string", "null"], minLength: 1 },
-          direction: {
-            type: ["string", "null"],
-            enum: ["increase", "decrease", null],
-          },
-          adjustmentReason: {
-            type: ["string", "null"],
-            enum: ["correction", "waste", "damage", null],
-          },
           recipeId: { type: ["string", "null"], minLength: 1 },
           neededBy: { type: ["string", "null"], minLength: 1 },
           status: {
@@ -371,13 +351,6 @@ export const stockActionProposal = defineCommerceTool({
           "inventoryPositionId",
           "entryId",
           "quantity",
-          "lotId",
-          "lotCode",
-          "lotExpiresAt",
-          "receivedAt",
-          "purchaseRequestEntryId",
-          "direction",
-          "adjustmentReason",
           "recipeId",
           "neededBy",
           "status",
@@ -431,24 +404,10 @@ function parseMenuPublicationProposalArgs(
   return { documentRevision: raw.documentRevision };
 }
 
-const STOCK_ACTION_KINDS: readonly StockProposalRequest["kind"][] = [
-  "receive_stock",
-  "count_stock",
-  "adjust_stock",
-  "request_production",
-  "advance_production_request",
-  "update_purchase_request",
-];
-
 const STOCK_ACTION_TEXT_FIELDS = [
   "inventoryPositionId",
   "entryId",
   "quantity",
-  "lotId",
-  "lotCode",
-  "lotExpiresAt",
-  "receivedAt",
-  "purchaseRequestEntryId",
   "recipeId",
   "neededBy",
   "owner",
@@ -477,8 +436,6 @@ function parseStockActionProposalArgs(
       "kind",
       "reason",
       "expectedRevision",
-      "direction",
-      "adjustmentReason",
       "status",
       ...STOCK_ACTION_TEXT_FIELDS,
     ]) ||
@@ -491,13 +448,6 @@ function parseStockActionProposalArgs(
     typeof request.expectedRevision !== "number" ||
     !Number.isSafeInteger(request.expectedRevision) ||
     request.expectedRevision < 1 ||
-    (request.direction !== null &&
-      request.direction !== "increase" &&
-      request.direction !== "decrease") ||
-    (request.adjustmentReason !== null &&
-      request.adjustmentReason !== "correction" &&
-      request.adjustmentReason !== "waste" &&
-      request.adjustmentReason !== "damage") ||
     (request.status !== null &&
       request.status !== "accepted" &&
       request.status !== "scheduled") ||

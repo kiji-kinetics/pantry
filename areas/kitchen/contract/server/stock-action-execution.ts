@@ -11,6 +11,7 @@ import {
   type CommerceAdminClient,
   type CommerceEntityPlaneClient,
   type CommerceMutationErrorV1,
+  type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceCommandResult } from "@kiji-kinetics/commerce-contracts";
 
@@ -53,6 +54,8 @@ type StockExecutionInput = Readonly<{
   nonce: string;
   action: StockOperationAction;
   now: number;
+  /** The stock that the caller read for this run. Without it, the run reads. */
+  snapshot?: CommerceStockSnapshot;
 }>;
 
 const ABSENT: StockExecution = { kind: "absent" };
@@ -125,11 +128,22 @@ export async function readStockMutation(
     : INDETERMINATE;
 }
 
+function stockOfNow(
+  input: StockExecutionInput,
+): Promise<
+  | Readonly<{ ok: true; value: CommerceStockSnapshot }>
+  | Readonly<{ ok: false }>
+> {
+  return input.snapshot === undefined
+    ? input.admin.readStockSnapshot(input.merchantId)
+    : Promise.resolve({ ok: true, value: input.snapshot });
+}
+
 async function receiveStock(
   input: StockExecutionInput,
   operation: StockReceiveOperation,
 ): Promise<StockExecution> {
-  const snapshot = await input.admin.readStockSnapshot(input.merchantId);
+  const snapshot = await stockOfNow(input);
   if (!snapshot.ok) return INDETERMINATE;
   const resources = snapshot.value.commerce.resources;
   const position = resources.inventoryPositions.find(
@@ -186,8 +200,8 @@ async function receiveStock(
                   ? { kind: "not_tracked" }
                   : { kind: "expires", expiresAt: operation.lot.expiresAt },
             },
-      receiptId: `receipt_${input.nonce}`,
-      receiptLineId: "1",
+      receiptId: operation.delivery?.receiptId ?? `receipt_${input.nonce}`,
+      receiptLineId: operation.delivery?.receiptLineId ?? "1",
       receivedAt,
       requestedAt: receivedAt,
       idempotencyKey: input.idempotencyKey,
@@ -205,7 +219,7 @@ async function countStock(
   input: StockExecutionInput,
   operation: StockCountOperation,
 ): Promise<StockExecution> {
-  const snapshot = await input.admin.readStockSnapshot(input.merchantId);
+  const snapshot = await stockOfNow(input);
   if (!snapshot.ok) return INDETERMINATE;
   const explanation = input.action.reason;
   let command: ReturnType<typeof parseReconcileInventoryCommand>;

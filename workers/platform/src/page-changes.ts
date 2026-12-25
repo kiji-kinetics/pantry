@@ -116,8 +116,6 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce/sold-out/*": "shop",
   "commerce/counter-sales/*": "shop",
   "commerce/discounts": "shop",
-  "commerce/inventory/receipts": "shop",
-  "commerce/inventory/reconciliations": "shop",
   "commerce/inventory/production-plan/:production_plan/*": "operator",
   "commerce/inventory/*": "operator",
   "commerce/shop-name": "viewer",

@@ -721,26 +721,14 @@ async function countToZero(
     );
     const lot = context.lots.find((candidate) => candidate.quantity.amount > 0);
     if (context.lots.length > 0 && lot === undefined) return;
-    const counted = await send(
-      `${commerce}/inventory/reconciliations`,
-      session,
-      "POST",
-      {
-        merchantRevision: context.merchantRevision,
-        inventoryPositionId: context.inventoryPositionId,
-        inventoryPositionRevision: context.inventoryPositionRevision,
-        target:
-          lot === undefined
-            ? { kind: "aggregate" }
-            : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-        change: {
-          kind: "count",
-          observedQuantity: { amount: 0, scale: 0, unit: context.unit },
-          explanation: "The taro powder ran out",
-        },
-        requestedAt: new Date().toISOString(),
-      },
-    );
+    const counted = await operate({ organisationId }, { session }, "stock.count", {
+      inventoryItemId: context.inventoryItemId,
+      locationId: context.locationId,
+      quantity: "0",
+      lotCode: lot?.code ?? null,
+      note: "The taro powder ran out",
+      expectedRevision: context.inventoryPositionRevision,
+    });
     expect(counted.status, JSON.stringify(counted.body)).toBe(200);
     if (lot === undefined) return;
   }

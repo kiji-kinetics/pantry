@@ -3,9 +3,13 @@ import {
   parseInventoryReceiptContext,
   type InventoryProductionContext,
   type InventoryReceiptContext,
+  type StockAdjustInput,
+  type StockCountInput,
+  type StockReceiveInput,
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /** The inventory pages' reads of the Platform, and the paths they change. */
 
@@ -17,12 +21,39 @@ export function productionPath(organisationId: string): string {
   return inventoryPath(organisationId, "/production-requests");
 }
 
-export function receiptPath(organisationId: string): string {
+function receiptPath(organisationId: string): string {
   return inventoryPath(organisationId, "/receipts");
 }
 
-export function reconciliationPath(organisationId: string): string {
+function reconciliationPath(organisationId: string): string {
   return inventoryPath(organisationId, "/reconciliations");
+}
+
+/** Records one delivery of one stock item (`stock.receive`). */
+export async function receiveStock(
+  organisationId: string,
+  input: StockReceiveInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "stock.receive",
+    input,
+    idempotencyKey,
+  );
+}
+
+/** A count of a stock item, or a change of it by a quantity. */
+export type StockReconciliation =
+  | Readonly<{ operation: "stock.count"; input: StockCountInput }>
+  | Readonly<{ operation: "stock.adjust"; input: StockAdjustInput }>;
+
+export async function reconcileStock(
+  organisationId: string,
+  { operation, input }: StockReconciliation,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(organisationId, operation, input, idempotencyKey);
 }
 
 export function readInventory(organisationId: string): Promise<unknown> {

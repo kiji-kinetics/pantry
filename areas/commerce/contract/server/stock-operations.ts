@@ -22,6 +22,11 @@ export type StockReceiveOperation = Readonly<{
   purchaseRequestEntryId: string | null;
   /** Null records the time of the approved execution. */
   receivedAt: string | null;
+  /**
+   * The delivery, as its slip names it. The engine records one line of one
+   * delivery one time. Without it, the key of the run names the delivery.
+   */
+  delivery?: Readonly<{ receiptId: string; receiptLineId: string }>;
 }>;
 
 export type StockCountOperation = Readonly<{

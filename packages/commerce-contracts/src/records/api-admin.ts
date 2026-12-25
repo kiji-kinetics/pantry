@@ -1019,12 +1019,6 @@ export const parseReceiveInventoryCommandRecord = wireRecordParser(
 export const parseReconcileInventoryCommandRecord = wireRecordParser(
   reconcileInventoryCommandSchema,
 );
-export const parseInventoryReconciliationTargetRecord = wireRecordParser(
-  inventoryReconciliationTargetSchema,
-);
-export const parseInventoryReconciliationChangeRecord = wireRecordParser(
-  inventoryReconciliationChangeSchema,
-);
 export const parseMigrationInventoryRecord = wireRecordParser(
   migrationInventorySchema,
 );
@@ -1125,9 +1119,6 @@ export type CreateCommerceInventoryItemV1 = Static<
 >;
 export type OpenCommerceInventoryPositionV1 = Static<
   typeof openInventoryPositionCommandSchema
->;
-export type CommerceInventoryLotInputV1 = Static<
-  typeof inventoryLotInputSchema
 >;
 export type ReceiveCommerceInventoryV3 = Static<
   typeof receiveInventoryCommandSchema

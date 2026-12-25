@@ -30,6 +30,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { commerceClient, commerceHeaders } from "./commerce-support";
 import { closeSocket } from "./hibernatable-socket-support";
+import { operate } from "./operation-support";
 import { openRouterToolCall } from "./slack-journey-support";
 
 export const LOCATION = "location_cafe";
@@ -113,22 +114,15 @@ export class PlanJourney {
     const context = parseInventoryReceiptContext(
       await this.read(`/inventory/receipts?position=${position.id}`),
     );
-    const lot = context.lots[0];
-    await this.write("/inventory/reconciliations", {
-      merchantRevision: context.merchantRevision,
-      inventoryPositionId: context.inventoryPositionId,
-      inventoryPositionRevision: context.inventoryPositionRevision,
-      target:
-        lot === undefined
-          ? { kind: "aggregate" }
-          : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-      change: {
-        kind: "count",
-        observedQuantity: { amount, scale: 0, unit: context.unit },
-        explanation: "Physical count of the oat milk",
-      },
-      requestedAt: new Date().toISOString(),
+    const counted = await operate(this, this, "stock.count", {
+      inventoryItemId: context.inventoryItemId,
+      locationId: context.locationId,
+      quantity: String(amount),
+      lotCode: context.lots[0]?.code ?? null,
+      note: "Physical count of the oat milk",
+      expectedRevision: context.inventoryPositionRevision,
     });
+    expect(counted.status, JSON.stringify(counted.body)).toBe(200);
   }
 
   /** Creates `count` requests at the café for a stocked recipe's product. */

@@ -30,23 +30,14 @@ export function refused(
   return { status, body: { ok: false, error, message } };
 }
 
-/** The refusal of a change; `details` are the other fields of its route. */
-export function notSaved(details: object = {}): DemoAnswer {
-  return {
-    status: 409,
-    body: {
-      ok: false,
-      error: "demo_not_saved",
-      message: localText(
-        "This is example data. The change was not saved.",
-        "これは見本のデータです。変更は保存されていません。",
-      ),
-      ...details,
-    },
-  };
-}
-
-export const NOT_SAVED = notSaved();
+/** The refusal of a change. */
+export const NOT_SAVED = refused(
+  "demo_not_saved",
+  localText(
+    "This is example data. The change was not saved.",
+    "これは見本のデータです。変更は保存されていません。",
+  ),
+);
 
 export function isRead(request: DemoRequest): boolean {
   return request.method === "GET";

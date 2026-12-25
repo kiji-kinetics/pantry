@@ -38,6 +38,7 @@ export const CAPABILITY_KEYS = {
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
+  commerceStockChange: "commerce.stock.change",
   commerceWorkflowCanvasMove: "commerce.workflow_canvas.move",
   commerceActionPropose: "commerce.action.propose",
   commerceCatalogPublish: "commerce.catalog.publish",
@@ -416,6 +417,17 @@ const CAPABILITY_SEEDS = {
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceStockChange]: {
+    label: capabilityText("Receive, count and adjust stock"),
+    description: capabilityText(
+      "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.deviceRead]: {
     label: capabilityText("Read shop devices"),

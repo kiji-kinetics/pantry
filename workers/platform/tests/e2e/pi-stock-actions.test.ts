@@ -1,7 +1,9 @@
-// Plan 81 slice 6: the agent proposes stock, production request and purchase
-// request changes, through the person's commands, approvals and receipts. Each
-// change happens only after an owner approves the exact card, happens one time,
-// and is refused when the shelf moved after a count.
+// Plan 81 slice 6: the agent proposes production request and purchase request
+// changes, through the person's commands, approvals and receipts. Each change
+// happens only after an owner approves the exact card, and happens one time.
+// A delivery, a count and an adjustment are operations: their journey is
+// `stock-operations.test.ts`. Here a person books the delivery that answers
+// the purchase request of the agent.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -17,15 +19,12 @@ import {
   parseListEntryReadRequest,
   CommerceEntityPlaneClient,
 } from "@kiji-kinetics/commerce-client";
-import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
-import {
-  parseCommerceActionRecordResponse,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { givePortalHandles } from "./permission-request-support";
 import {
   answeringApprovalFollowUps,
@@ -52,7 +51,6 @@ import { toolOutput } from "./chat-journey-support";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
 const FLOUR_RECIPE = "recipe_sesame_cookie_stocked";
-const REASON = "The person asked in the Case.";
 const LOCATION = "location_cafe";
 
 type Step = (last: string) => Promise<Response> | Response;
@@ -61,13 +59,6 @@ const NULLS = {
   inventoryPositionId: null,
   entryId: null,
   quantity: null,
-  lotId: null,
-  lotCode: null,
-  lotExpiresAt: null,
-  receivedAt: null,
-  purchaseRequestEntryId: null,
-  direction: null,
-  adjustmentReason: null,
   recipeId: null,
   neededBy: null,
   status: null,
@@ -77,7 +68,7 @@ const NULLS = {
   notes: null,
 };
 
-it("changes stock and purchasing only after an owner approves the exact change", async () => {
+it("changes production and purchasing only after an owner approves the exact change", async () => {
   await installSlackActorFixture().then(async (fixture) => {
     const slack = slackSimulator();
     const requests: Record<string, unknown>[] = [];
@@ -131,145 +122,6 @@ it("changes stock and purchasing only after an owner approves the exact change",
       return listingNonce(requests);
     };
 
-    // The agent's wrong proposals are refused in words that it can act on.
-    const flour = await readContext(session, shop.flourPositionId);
-    const receive = (fields: Record<string, unknown>) => ({
-      request: {
-        ...NULLS,
-        kind: "receive_stock",
-        reason: REASON,
-        expectedRevision: flour.inventoryPositionRevision,
-        inventoryPositionId: shop.flourPositionId,
-        ...fields,
-      },
-    });
-    const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
-    const receiveNonce = await turn(
-      "PI_STOCK_RECEIVE",
-      "The flour delivery arrived, 5 kg, lot MILL-1.",
-      "1710000300.000100",
-      [
-        ...discover(),
-        readSeeds("inventory_position", shop.flourPositionId, "stock_a"),
-        expectRead(() =>
-          propose(
-            receive({
-              expectedRevision: flour.inventoryPositionRevision + 5,
-              quantity: "5",
-              lotCode: "MILL-1",
-              lotExpiresAt: expiresAt,
-            }),
-            "stock_stale",
-          ),
-        ),
-        (last) => {
-          expect(last).toContain("Read this stock position");
-          return propose(receive({ quantity: "5" }), "stock_no_lot");
-        },
-        (last) => {
-          expect(last).toContain("needs lotCode");
-          return propose(
-            receive({
-              quantity: "5",
-              lotCode: "MILL-1",
-              lotExpiresAt: expiresAt,
-            }),
-            "stock_receive",
-          );
-        },
-        answer("PI_STOCK_RECEIVE"),
-      ],
-    );
-
-    // The card reads the record that the approval signs.
-    const card = await readCard(session, receiveNonce);
-    expect(commerceActionTitle(card.verb, "en")).toBe("Receive stock");
-    if (
-      card.details.kind !== "stock_operation" ||
-      card.details.operation.kind !== "receive_stock"
-    )
-      throw new Error(`Unexpected card ${card.details.kind}`);
-    expect(card.details.operation.quantity.amount).toBe(5);
-    expect(card.details.operation.lot).toMatchObject({ lotCode: "MILL-1" });
-
-    // No stock moves before the approval.
-    const early = await postControl(
-      session,
-      `/${receiveNonce}/execute`,
-      {},
-      "pi-stock-early",
-    );
-    expect(early.status).toBe(409);
-    const beforeReceipt = await readContext(session, shop.flourPositionId);
-    expect(beforeReceipt.lots.map((lot) => lot.code)).not.toContain("MILL-1");
-
-    const received = await approveAndExecute(session, receiveNonce, "receive");
-    expect(received).toMatchObject({
-      ok: true,
-      action: { state: "confirmed" },
-      receipt: { projectionKind: "stock_operation" },
-    });
-    const afterReceipt = await readContext(session, shop.flourPositionId);
-    const newLot = afterReceipt.lots.find((lot) => lot.code === "MILL-1");
-    expect(newLot?.quantity).toMatchObject({ amount: 5, scale: 0 });
-
-    // A second execution returns the first result and adds nothing.
-    const replayed = await postControl(
-      session,
-      `/${receiveNonce}/execute`,
-      {},
-      "pi-stock-receive-execute",
-    );
-    expect(await replayed.json()).toEqual(received);
-    expect((await readContext(session, shop.flourPositionId)).lots).toEqual(
-      afterReceipt.lots,
-    );
-
-    // A count that the shelf overtakes fails, and changes nothing.
-    if (newLot === undefined) throw new Error("No new lot");
-    const countNonce = await turn(
-      "PI_STOCK_COUNT",
-      "We threw away 1 kg of that lot.",
-      "1710000400.000100",
-      [
-        ...discover(),
-        readSeeds("inventory_position", shop.flourPositionId, "stock_b"),
-        expectRead(() =>
-          propose(
-            {
-              request: {
-                ...NULLS,
-                kind: "adjust_stock",
-                reason: "Waste from a torn bag.",
-                expectedRevision: afterReceipt.inventoryPositionRevision,
-                inventoryPositionId: shop.flourPositionId,
-                quantity: "1",
-                lotId: newLot.id,
-                direction: "decrease",
-                adjustmentReason: "waste",
-              },
-            },
-            "stock_adjust",
-          ),
-        ),
-        answer("PI_STOCK_COUNT"),
-      ],
-    );
-    expect(
-      commerceActionTitle((await readCard(session, countNonce)).verb, "en"),
-    ).toBe("Correct stock");
-    await personReceives(session, shop.flourPositionId, "later-delivery");
-    const beforeCount = await readContext(session, shop.flourPositionId);
-    const refused = await approveAndExecute(session, countNonce, "count");
-    expect(refused).toMatchObject({
-      ok: false,
-      error: "commerce_action_provider_execution_failed",
-    });
-    expect((await readCard(session, countNonce)).state).toBe("failed");
-    expect((await readContext(session, shop.flourPositionId)).lots).toEqual(
-      beforeCount.lots,
-    );
-
     // A production request starts as the person's does, and moves one step.
     const cookie = await readContext(session, shop.cookiePositionId);
     const neededBy = new Date(Date.now() + 2 * 86_400_000).toISOString();
@@ -303,9 +155,34 @@ it("changes stock and purchasing only after an owner approves the exact change",
     await expect
       .poll(() => productionEntries(session))
       .toEqual([]);
-    expect(
-      await approveAndExecute(session, productionNonce, "production"),
-    ).toMatchObject({ action: { state: "confirmed" } });
+    // Nothing changes before the approval.
+    const early = await postControl(
+      session,
+      `/${productionNonce}/execute`,
+      {},
+      "pi-stock-early",
+    );
+    expect(early.status).toBe(409);
+    expect(await productionEntries(session)).toEqual([]);
+    const produced = await approveAndExecute(
+      session,
+      productionNonce,
+      "production",
+    );
+    expect(produced).toMatchObject({
+      ok: true,
+      action: { state: "confirmed" },
+      receipt: { projectionKind: "stock_operation" },
+    });
+    // A second execution returns the first result and adds nothing.
+    const replayed = await postControl(
+      session,
+      `/${productionNonce}/execute`,
+      {},
+      "pi-stock-production-execute",
+    );
+    expect(await replayed.json()).toEqual(produced);
+    expect(await productionEntries(session)).toHaveLength(1);
     const [request] = await productionEntries(session);
     if (request === undefined) throw new Error("No production request");
     expect(request.status).toBe("requested");
@@ -452,35 +329,24 @@ it("changes stock and purchasing only after an owner approves the exact change",
       (entry) => entry.id === open.id,
     );
     if (expected === undefined) throw new Error("No purchase to answer");
-    const answerNonce = await turn(
-      "PI_STOCK_DELIVERY",
-      "That flour order arrived in full, lot MILL-2.",
-      "1710000800.000100",
-      [
-        ...discover(),
-        readPositionAndList(
-          shop.flourPositionId,
-          "replenishment_queue",
-          "stock_f",
-        ),
-        expectEntries(() =>
-          propose(
-            receive({
-              expectedRevision: ordered.inventoryPositionRevision,
-              quantity: expected.required,
-              lotCode: "MILL-2",
-              lotExpiresAt: expiresAt,
-              purchaseRequestEntryId: open.id,
-            }),
-            "stock_linked",
-          ),
-        ),
-        answer("PI_STOCK_DELIVERY"),
-      ],
+    // The flour arrives. A person books it on the Stock page against the
+    // purchase request.
+    const arrived = await operate(
+      { organisationId: ORGANISATION_ID },
+      { session },
+      "stock.receive",
+      {
+        inventoryItemId: shop.flourItem,
+        locationId: LOCATION,
+        quantity: expected.required,
+        lotCode: "MILL-2",
+        lotExpiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        deliveryNumber: "MILL-SLIP-2",
+        purchaseRequestEntryId: open.id,
+        receivedAt: null,
+      },
     );
-    expect(
-      await approveAndExecute(session, answerNonce, "delivery"),
-    ).toMatchObject({ action: { state: "confirmed" } });
+    expect(arrived.status, JSON.stringify(arrived.body)).toBe(200);
     // The stock delivery reaches the records, and that closes the request.
     await expect
       .poll(
@@ -659,42 +525,6 @@ async function readContext(
   return parseInventoryReceiptContext(await response.json());
 }
 
-/** The person's own delivery, on the page, while a proposal waits. */
-async function personReceives(
-  session: IssuedControlSession,
-  positionId: string,
-  key: string,
-): Promise<void> {
-  const context = await readContext(session, positionId);
-  await postPerson(
-    session,
-    "commerce/inventory/receipts",
-    {
-      merchantRevision: context.merchantRevision,
-      inventoryItemId: context.inventoryItemId,
-      inventoryItemRevision: context.inventoryItemRevision,
-      inventoryPositionId: context.inventoryPositionId,
-      inventoryPositionRevision: context.inventoryPositionRevision,
-      locationId: context.locationId,
-      receivedQuantity: { amount: 2, scale: 0, unit: context.unit },
-      purchase: { kind: "unlinked" },
-      lot: {
-        kind: "tracked",
-        lotId: `lot_${key}`,
-        lotCode: key,
-        expiry: {
-          kind: "expires",
-          expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-        },
-      },
-      receiptId: `receipt_${key}`,
-      receiptLineId: "1",
-      receivedAt: new Date().toISOString(),
-    },
-    key,
-  );
-}
-
 async function productionEntries(session: IssuedControlSession) {
   const response = await exports.default.fetch(
     `${BASE}/commerce/inventory/production-requests`,
@@ -775,16 +605,6 @@ async function openPurchase(
   return purchases.entries[0];
 }
 
-async function readCard(session: IssuedControlSession, nonce: string) {
-  return parseCommerceActionRecordResponse(
-    await (
-      await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
-        headers: controlHeaders(session),
-      })
-    ).json(),
-  );
-}
-
 async function approveAndExecute(
   session: IssuedControlSession,
   nonce: string,
@@ -824,7 +644,7 @@ async function approveAndExecute(
     session,
     `/${nonce}/execute`,
     {},
-    name === "receive" ? "pi-stock-receive-execute" : `pi-stock-${name}-execute`,
+    `pi-stock-${name}-execute`,
   );
   return executed.json();
 }
@@ -880,27 +700,6 @@ function listSelection(listId: string) {
 
 function readList(listId: string, callId: string): Step {
   return () => readWith(listSelection(listId), callId);
-}
-
-/** Code Mode runs one script in a turn, so one script makes both reads. */
-function readPositionAndList(
-  positionId: string,
-  listId: string,
-  callId: string,
-): Step {
-  const position = contextRequest({
-    kind: "entity_seeds",
-    seeds: [{ origin: "system", typeId: "inventory_position", entityId: positionId }],
-  });
-  const list = contextRequest(listSelection(listId));
-  return () =>
-    openRouterToolCall(
-      "codemode",
-      {
-        code: `const position = await tools.commerce_entity_context({ request: ${JSON.stringify(position)} });\nconst list = await tools.commerce_entity_context({ request: ${JSON.stringify(list)} });\nif (!position.ok || !list.ok) throw new Error("Denied");\ntext("entries=" + list.result.listEntries.length);`,
-      },
-      callId,
-    );
 }
 
 function contextRequest(selection: unknown) {
