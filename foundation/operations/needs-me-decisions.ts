@@ -40,7 +40,7 @@ export function pendingDecisionParts<Bindings>(
       readers: "asker",
       run: async (context) =>
         needsMe(
-          "overview",
+          "access",
           true,
           (await sourcesOf(context.env).heldOutputs(readerOf(context))).map(
             ({ id, summary }) => ({
@@ -57,7 +57,7 @@ export function pendingDecisionParts<Bindings>(
       readers: "asker",
       run: async (context) =>
         needsMe(
-          "overview",
+          "access",
           roleMayConfigure(context.member.role),
           (
             await sourcesOf(context.env).permissionRequests(readerOf(context))

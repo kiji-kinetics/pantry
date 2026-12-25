@@ -256,6 +256,10 @@ The kinds come in this order.
 
 1. **Approve**: the commerce actions in the ledger that wait for a review (the Home
    attention items with the status `awaiting_review`). The action opens the approval.
+   Then the work that waits on another page, one row for each kind (see below): the
+   steps of an agent, the permission requests, the cards of the person's chats and the
+   emails to review. After them come **Answer**, the WhatsApp chats that wait for a
+   person, and **Check**, the rows that wait in the journal of the books.
 2. **Bake**: each fresh product below its stock level, from the Bakes read. A product
    with an open bake proposal shows its pieces and one action for a person who may decide.
    The action approves the proposal, as **Approve bake** does on the Bakes page. It reads
@@ -284,8 +288,34 @@ The kinds come in this order.
    Payments page (`…/commerce/failed-payments`), because a declined Kiji Checkout
    payment makes no `payment` record (Plan 98). A viewer, who may not read payments, gets
    no payment row. When a count could not be read, one row with no action says so: a
-   failed read does not look like a day with no problem. The last row is for the owner and
+   failed read does not look like a day with no problem. Then one row for the devices
+   and gateways that need attention. The last row is for the owner and
    an admin: the Kiji AI balance is low or used up (BIL-01). It opens Billing.
+
+**The work on other pages** comes from `needs_me.read` (FND-12), the read that Sous Chef
+answers "what needs me" from, so Today and the agent name the same work
+(`pages/home-waiting.ts`). Today reads it through the read gate, again each minute while
+the page is on screen. It takes seven kinds from the answer, because its other blocks
+read the other kinds with more detail.
+
+| Kind of the read     | Row                                  | Kind of the row | Opens   |
+| -------------------- | ------------------------------------ | --------------- | ------- |
+| `held_step`          | Agent steps to allow or deny         | Approve         | Access  |
+| `permission_request` | Permission requests to allow or deny | Approve         | Access  |
+| `card_draft`         | Cards to confirm in your chats       | Approve         | Chat    |
+| `email_reply`        | Emails to review before they go out  | Approve         | Inbox   |
+| `whatsapp_chat`      | WhatsApp chats that wait for you     | Answer          | Inbox   |
+| `books_draft`        | Entries of the books to check        | Check           | Books   |
+| `device_fault`       | Devices that need attention          | Problem         | Devices |
+
+A row has the number of its records and **Open**, which opens the page that the read
+names. A number ends in "+" when the store holds more than the read looked at
+(`atLeast`). The read gives a person only the kinds of that person's own pages. A row
+that the role may only read says that another person must do it; the permission requests
+of a member who cannot decide read "Your permission requests". When the read fails, one
+row says that the work on other pages could not be read. When the store of a kind did
+not answer (`notRead`), one Problem row with no action names the kinds that could not be
+checked.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size

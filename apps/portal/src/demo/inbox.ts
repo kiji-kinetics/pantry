@@ -3,6 +3,7 @@ import type {
   MailInboxMessage,
   MailInboxThreadMessage,
 } from "@kiji-kinetics/control-api";
+import { whatsappConversationTab } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
@@ -247,6 +248,19 @@ function threadMessages(thread: Thread): readonly MailInboxThreadMessage[] {
 
 function lifecycle(thread: Thread): "awaiting_approval" | "sent" | "rejected" {
   return decided.get(thread.id) ?? "awaiting_approval";
+}
+
+/** What the Needs you tab of the Inbox holds: emails to review, and chats. */
+export function inboxWaiting(): Readonly<{ emails: number; chats: number }> {
+  return {
+    emails: THREADS.filter(
+      (thread) =>
+        thread.draft !== null && lifecycle(thread) === "awaiting_approval",
+    ).length,
+    chats: CHATS.filter(
+      ({ state }) => whatsappConversationTab(state) === "needs",
+    ).length,
+  };
 }
 
 function reviews(): readonly object[] {

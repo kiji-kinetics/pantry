@@ -2,12 +2,14 @@ import React from "react";
 
 import type { HomeSnapshot } from "@kiji-kinetics/control-api/portal/home";
 import { parseHomeResponse } from "@kiji-kinetics/control-api/portal/home";
+import { parseNeedsMeView } from "@kiji-kinetics/control-api/portal/needs-me";
 import {
   ControlApiError,
   controlRead,
   lastControlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { homePath } from "@kiji-kinetics/control/portal/control-paths";
+import { readOnPage } from "@kiji-kinetics/control/portal/page-read";
 import {
   EmptyState,
   Notice,
@@ -47,6 +49,7 @@ import type {
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
 import { WaitingOperations } from "../features/operation-decisions/waiting-operations";
 import { isPantryHomeAttention } from "./home-attention";
+import { WAITING_MESSAGES, waitingRows } from "./home-waiting";
 import "./home.css";
 
 const MESSAGES = defineMessages({
@@ -246,6 +249,17 @@ export function HomePage(props: {
     [organisationId],
   );
   const { read: problems } = useLatestRead(readProblems, timed);
+  const readWaiting = React.useCallback(
+    (signal: AbortSignal) =>
+      readOnPage(
+        organisationId,
+        { id: "needs_me.read", input: {} },
+        parseNeedsMeView,
+        signal,
+      ),
+    [organisationId],
+  );
+  const { read: waitingKinds } = useLatestRead(readWaiting, timed);
   // What an earlier visit read, for the time until this visit has an answer.
   const lastVisit = React.useMemo(
     () => lastHome(organisationId),
@@ -284,6 +298,7 @@ export function HomePage(props: {
       }
       blocks={props.blocks}
       commerceProblems={problems.kind === "ready" ? problems.value : []}
+      waitingKinds={waitingKinds}
       messages={messages}
     />
   );
@@ -346,9 +361,21 @@ function HomeReady(props: {
   readonly blocks: TodayBlocks;
   /** Empty until the counts are read. */
   readonly commerceProblems: readonly CommerceProblemCount[];
+  /** The work on other pages, from "what needs me". */
+  readonly waitingKinds: Parameters<typeof waitingRows>[2];
   readonly messages: HomeMessages;
 }): React.ReactNode {
   const { messages, snapshot } = props;
+  const waitingMessages = useMessages(WAITING_MESSAGES);
+  const elsewhere = waitingRows(
+    props.links,
+    {
+      messages: waitingMessages,
+      approve: messages.approve,
+      open: messages.open,
+    },
+    props.waitingKinds,
+  );
   // The server words the rows of this read; Today shows them in the
   // person's language (`HOME_TEXTS`).
   const language = useLanguage();
@@ -432,6 +459,11 @@ function HomeReady(props: {
           name={messages.approvals}
           content={{ kind: "ready", rows: problems.filter(isApproval) }}
         />
+        <WorkRows
+          kind={messages.approve}
+          name={waitingMessages.name}
+          content={elsewhere.desk}
+        />
         {blocks.bake}
         {blocks.order}
         {blocks.pack}
@@ -440,7 +472,10 @@ function HomeReady(props: {
           name={messages.problems}
           content={{
             kind: "ready",
-            rows: problems.filter((row) => !isApproval(row)),
+            rows: [
+              ...problems.filter((row) => !isApproval(row)),
+              ...elsewhere.problems,
+            ],
           }}
         />
         {blocks.aiBalance}

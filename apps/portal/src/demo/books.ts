@@ -847,6 +847,13 @@ function monthDrafts(
   );
 }
 
+/** How many rows wait in the journal, over each month. */
+export function waitingBookDrafts(now: number): number {
+  return (
+    demoStatementDrafts(monthOf(now, 1)).length + demoWaiting(now).drafts.length
+  );
+}
+
 /** The rows that wait in the month of today, and their documents. */
 function demoWaiting(now: number): Readonly<{
   drafts: LedgerDraft[];

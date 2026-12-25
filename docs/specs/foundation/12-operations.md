@@ -125,7 +125,11 @@ stock, purchases to order, device faults and failed connections.
 
 - The answer has one entry for each kind that has something: the page where the person
   acts, `youMayAct` for the role of the person, the count and at most 8 records. A record
-  has an id, a few words, the time since it waits and the day when it is due.
+  has an id, a few words, the time since it waits and the day when it is due. `atLeast`
+  says that the store holds more than the read looked at, so the count is a lower bound.
+- A held step and a permission request name the Access page, which takes the answer.
+- Today lists seven kinds from this read, one row for each (PRT-01). The list of the
+  kinds and the view of a page are in `@kiji-kinetics/control-api/portal/needs-me`.
 - The order of the kinds is fixed (`NEEDS_ME_KINDS`): decisions first, then faults, orders,
   replies, stock and books.
 - The decisions come from the same stores as `GET …/decisions` (FND-06).

@@ -1,3 +1,8 @@
+import {
+  NEEDS_ME_KINDS,
+  NEEDS_ME_PAGES,
+  type NeedsMeKind,
+} from "@kiji-kinetics/control-api/portal/needs-me";
 import { Type, type Static } from "typebox";
 import {
   boundedList,
@@ -16,50 +21,21 @@ import {
 /**
  * What needs a person now (FND-12): one list over the areas. Each area gives
  * its part, with the role and the readers of its own page, so this file names
- * no area. The order here is the order of the answer.
+ * no area. `NEEDS_ME_KINDS` gives the order of the answer.
  */
-const NEEDS_ME_KINDS = [
-  "action_approval",
-  "held_step",
-  "permission_request",
-  "operation",
-  "card_draft",
-  "device_fault",
-  "integration_fault",
-  "order_to_pack",
-  "failed_payment",
-  "delayed_shipment",
-  "bake_proposal",
-  "whatsapp_chat",
-  "email_reply",
-  "low_stock",
-  "purchase_to_order",
-  "books_draft",
-] as const;
-type NeedsMeKind = (typeof NEEDS_ME_KINDS)[number];
 
 /** The most records of one kind in the answer. */
 const NEEDS_ME_ITEMS = 8;
 
 const needsMePartView = Type.Object({
   /** The Portal page that shows the records and takes the answer. */
-  page: oneOf([
-    "overview",
-    "chat",
-    "devices",
-    "integrations",
-    "orders",
-    "payments",
-    "bakes",
-    "inbox",
-    "inventory",
-    "suppliers",
-    "books",
-  ]),
+  page: oneOf(NEEDS_ME_PAGES),
   /** False: another person must do it, because this role may only read it. */
   youMayAct: Type.Boolean(),
-  /** How many the read found. It is the whole number only if `more` is false. */
+  /** How many the read found. It is the whole number unless `atLeast`. */
   count: Type.Integer({ minimum: 0 }),
+  /** True: the store holds more than the read looked at. */
+  atLeast: Type.Boolean(),
   ...boundedList(
     "items",
     Type.Object({
@@ -103,12 +79,15 @@ type NeedsMeItem = Readonly<{
   due?: string | null;
 }>;
 
-/** The answer of one part. The gate cuts the list and says `more`. */
+/**
+ * The answer of one part. `atLeast` says that the store holds more than
+ * `items`. The gate cuts the list and says `more`.
+ */
 export function needsMe(
   page: NeedsMePartView["page"],
   youMayAct: boolean,
   items: readonly NeedsMeItem[],
-  more = false,
+  atLeast = false,
 ): Readonly<{ kind: "found"; view: NeedsMePartView }> {
   return {
     kind: "found",
@@ -116,13 +95,14 @@ export function needsMe(
       page,
       youMayAct,
       count: items.length,
+      atLeast,
       items: items.map(({ id, what, since, due }) => ({
         id,
         what,
         since: isoTimeOrNull(since),
         due: due ?? null,
       })),
-      more,
+      more: atLeast,
     },
   };
 }
@@ -148,7 +128,7 @@ export function defineNeedsMeRead<Bindings>(
     title: { en: "What needs me", ja: "対応が必要なこと" },
     description:
       "List what waits for a person now, over the whole shop: actions, held steps and permissions to decide, cards of the person's chats, faults of devices and integrations, orders to pack, failed payments, late shipments, bake proposals, WhatsApp chats and email replies, low stock, purchases to order and drafts of the books. " +
-      "Use it for the questions what needs me, what is open and what to do first. youMayAct false means that another person must do it. A kind in notRead could not be read, so do not say that nothing waits there. It does not hold new mail of a mailbox that has no agent.",
+      "Use it for the questions what needs me, what is open and what to do first. youMayAct false means that another person must do it. atLeast true means that more wait than count says. A kind in notRead could not be read, so do not say that nothing waits there. It does not hold new mail of a mailbox that has no agent.",
     words: {
       en: "what needs me today, what waits for me, what is waiting, my to-do list, open tasks, pending approvals, decisions, anything urgent, what must I do before the shop opens, what should I do first, what is wrong",
       ja: "今日やること、開店前にやること、対応が必要、承認待ち、確認待ち、未対応、保留中、判断待ち、緊急の問題、最初に何をすべき、残っている仕事、用件、私の承認を待っているもの",

@@ -33,6 +33,7 @@ import { bakePlanArea } from "./bake-plan";
 import { sellOutsArea } from "./sell-outs";
 import { shopDayArea } from "./shop-day";
 import { demoRoom, menusArea, participant } from "./menus";
+import { needsMeArea } from "./needs-me";
 import { storedDocument, storeDocument } from "./preferences";
 import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
@@ -72,6 +73,7 @@ const AREAS: readonly DemoArea[] = [
   activityArea,
   evalsArea,
   inboxArea,
+  needsMeArea,
   settingsArea,
   slackArea,
   accessArea,

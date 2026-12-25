@@ -4,14 +4,20 @@
 // receipt for the books, a held step and a card of the person's own chats.
 // The answer is what the person's own pages show: staff get no books and
 // nothing of another person's chats, and a viewer gets no payment. The page route gives the
-// same answer, and a shop can switch the reads of its agents off.
+// same answer, and a shop can switch the reads of its agents off. Today lists
+// the work of the other pages from that answer, one row for each kind.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { parseNeedsMeView } from "@kiji-kinetics/control-api/portal/needs-me";
 import { isRecord } from "@kiji-kinetics/std";
+import {
+  WAITING_MESSAGES,
+  waitingRows,
+} from "@kiji-kinetics/surface-portal/ui/pages/home-waiting";
 
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
@@ -157,6 +163,27 @@ it(
     for (const kind of Object.values(viewerKinds))
       expect(kind).toMatchObject({ youMayAct: false });
 
+    // Today lists the work of the other pages from that answer: one row for
+    // each kind, with its number and the page that takes the answer. A row
+    // of a person who may only read says so.
+    const today = {
+      owner: todayRows(owner.answer),
+      staff: todayRows(staffPage.view),
+      viewer: todayRows(viewerPage.view),
+    };
+    expect(today.owner).toEqual([
+      "Approve | Agent steps to allow or deny | 1 | /portal/shop/main/access",
+      "Approve | Cards to confirm in your chats | 1 | /portal/shop/main/chat",
+      "Check | Entries of the books to check | 1 | /portal/shop/main/books",
+      "Problem | Devices that need attention | 1 | /portal/shop/main/devices",
+    ]);
+    expect(today.staff).toEqual([
+      "Problem | Devices that need attention | 1 | /portal/shop/main/devices",
+    ]);
+    expect(today.viewer).toEqual([
+      "Problem | Devices that need attention | 1 | /portal/shop/main/devices | Another person must do this. Your role can only read it.",
+    ]);
+
     // 4. The other administrator sees the books and the payment, and nothing
     //    of the owner's chats.
     const admin = await agent.ask(fixture, reviewer, {
@@ -204,6 +231,7 @@ it(
           admin: admin.answer,
           staff: staffPage.view,
           viewer: viewerPage.view,
+          today,
           toolsOfferedFirst: owner.offeredFirst,
           found: owner.found,
         }),
@@ -312,6 +340,24 @@ async function pageRead(
   expect(answer.status, JSON.stringify(answer.body)).toBe(200);
   if (!isRecord(answer.body)) throw new Error("The read has no answer");
   return { ok: answer.body.ok, view: answer.body.view };
+}
+
+/** The rows that Today shows for an answer: kind, title, number, link, note. */
+function todayRows(answer: unknown): readonly string[] {
+  const { desk, problems } = waitingRows(
+    { organisationHandle: "shop", workspaceHandle: "main" },
+    { messages: WAITING_MESSAGES.en, approve: "Approve", open: "Open" },
+    { kind: "ready", value: parseNeedsMeView(answer) },
+  );
+  if (desk.kind !== "ready") throw new Error("Today has no rows");
+  return [
+    ...desk.rows,
+    ...problems.map((row) => ({ kind: "Problem", ...row })),
+  ].map(({ kind, title, amount, action, note }) =>
+    [kind, title, amount, action?.to, ...(note === null ? [] : [note])].join(
+      " | ",
+    ),
+  );
 }
 
 /** The kinds that wait, by name, in the order of the answer. */

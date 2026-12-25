@@ -3,6 +3,10 @@ import {
   ProductPhotosIndexProvider,
   type ProductPhotoIndex,
 } from "@kiji-kinetics/ui/product-photos";
+import type {
+  NeedsMeView,
+  NeedsMeWaiting,
+} from "@kiji-kinetics/control-api/portal/needs-me";
 import React from "react";
 import {
   HomePage,
@@ -573,6 +577,37 @@ function bakesResponse(): unknown {
   };
 }
 
+/** The work on other pages: a busy shop has some of each kind of row. */
+function needsMeView(): NeedsMeView {
+  const waiting = (
+    kind: NeedsMeWaiting["kind"],
+    page: NeedsMeWaiting["page"],
+    count: number,
+    rest: Partial<NeedsMeWaiting> = {},
+  ): NeedsMeWaiting => ({
+    kind,
+    page,
+    youMayAct: true,
+    count,
+    atLeast: false,
+    ...rest,
+  });
+  return {
+    waiting: busy()
+      ? [
+          waiting("held_step", "access", 1),
+          waiting("permission_request", "access", 2),
+          waiting("card_draft", "chat", 1),
+          waiting("device_fault", "devices", 2),
+          waiting("whatsapp_chat", "inbox", 20, { atLeast: true }),
+          waiting("email_reply", "inbox", 3),
+          waiting("books_draft", "books", 14),
+        ]
+      : [],
+    notRead: [],
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -609,6 +644,8 @@ async function previewFetch(
         },
       },
     });
+  if (url.endsWith("/reads/needs_me.read"))
+    return json({ ok: true, view: needsMeView() });
   const decision = /\/bakes\/proposals\/([^/]+)\/decision$/.exec(url);
   if (decision !== null) {
     // Only an approval starts a bake; each other body changes nothing.

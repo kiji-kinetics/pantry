@@ -476,6 +476,12 @@ function history(shop: DemoShop): DeviceHistory {
   };
 }
 
+/** How many gateways and devices the Devices page marks for attention. */
+export function devicesThatNeedAttention(shop: DemoShop): number {
+  return devices(shop).devices.filter(({ needsAttention }) => needsAttention)
+    .length;
+}
+
 export const devicesArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path, shop } = request;
