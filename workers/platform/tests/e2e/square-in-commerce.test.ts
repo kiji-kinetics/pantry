@@ -148,6 +148,15 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
       },
     });
     expect(JSON.stringify(terminals.body)).not.toMatch(/pairing|code"/iu);
+    // The Register of the same counter gives the same answer.
+    const register = await readOnPage(
+      { organisationId, session: owner.session },
+      "counter_register.read",
+      { locationId: COUNTER },
+    );
+    expect(register.body).toMatchObject({
+      view: { terminal: { ready: true, blockedReason: null } },
+    });
 
     // Input: the morning batch of cookies arrives at the counter.
     await receiveCookies(organisationId, merchantId, owner.session);

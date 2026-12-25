@@ -59,6 +59,30 @@ export type TerminalPairingReadback = Readonly<{
   status: "open" | "paired" | "expired";
 }>;
 
+/** Why a counter cannot take a card now. */
+export type CounterCardBlock =
+  TerminalBlockedReason | "square_not_connected" | "payments_not_linked";
+
+/**
+ * Why a counter cannot take a card now, or null when nothing that Pantry
+ * knows stops it. The Register, the Terminals page and the reads of the agent
+ * give this one answer. A terminal on the shop gateway has no Square account:
+ * only a retired assignment blocks it, and the gateway reports its last
+ * contact. A Square account that works with a warning still takes cards.
+ */
+export function counterCardBlock(
+  counter: TerminalCounterReadback,
+): CounterCardBlock | null {
+  if (counter.blockedReason !== null) return counter.blockedReason;
+  if (counter.assignment.targetKind === "lan_gateway_device") return null;
+  if (
+    counter.credentialHealth !== "active" &&
+    counter.credentialHealth !== "degraded"
+  )
+    return "square_not_connected";
+  return counter.paymentsLinked ? null : "payments_not_linked";
+}
+
 export type TerminalCounterReadback = Readonly<{
   pantryLocationId: string;
   /** Why this counter cannot collect, or null when it can. */

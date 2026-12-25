@@ -43,7 +43,7 @@ export * from "./supplier-id.ts";
 export type * from "./home.ts";
 export type * from "./payouts.ts";
 export type * from "./schedule.ts";
-export type * from "./terminals.ts";
+export * from "./terminals.ts";
 export type * from "./whatsapp.ts";
 export * from "./inbox.ts";
 export * from "./mail-inbox.ts";

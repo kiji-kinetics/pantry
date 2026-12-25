@@ -15,6 +15,7 @@ import type {
   CommerceSoldOutMarksV1,
 } from "@kiji-kinetics/commerce-client";
 import type {
+  CounterCardBlock,
   CounterRegisterMenu,
   CounterRegisterMenuEntry,
   CounterRegisterMenuSection,
@@ -32,6 +33,7 @@ import {
   readCounterSale as readCounterSaleState,
 } from "./data/counter-sale-readback";
 import { readActiveTerminalAssignment } from "./data/terminal-assignment-store";
+import { readCounterCardBlock } from "./counter-terminals";
 import {
   CAFE_MENU_ID,
   cafeProductPhotos,
@@ -1073,11 +1075,24 @@ async function readRegisterTerminal(
   if (!assignment.ok) {
     return emptyTerminal("terminal_not_assigned");
   }
-  return describeAssignedTerminal(assignment.value);
+  return describeAssignedTerminal(
+    assignment.value,
+    await readCounterCardBlock(
+      {
+        db: deps.scope.database,
+        organisationId: deps.organisationId,
+        client: deps.client,
+        merchantId: deps.merchantId,
+      },
+      assignment.value,
+    ),
+  );
 }
 
+/** The counter's terminal; `block` says why it cannot take a card now. */
 function describeAssignedTerminal(
   assignment: TerminalAssignment,
+  block: CounterCardBlock | null,
 ): CounterRegisterTerminal {
   const binding = terminalAssignmentPaymentBinding(assignment);
   if (!binding.ok) {
@@ -1093,8 +1108,8 @@ function describeAssignedTerminal(
     gatewayId: target.kind === "lan_gateway_device" ? target.gatewayId : null,
     deviceSourceKey:
       target.kind === "lan_gateway_device" ? target.deviceSourceKey : null,
-    ready: true,
-    blockedReason: null,
+    ready: block === null,
+    blockedReason: block,
     supportedMethods: ALL_JAPAN_METHODS,
   };
 }

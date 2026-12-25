@@ -35,6 +35,7 @@ import type {
   TerminalOperationsView,
 } from "@kiji-kinetics/control-api/portal/terminals";
 import { CounterSaleRoute } from "./counter-sale-route";
+import { counterCardBlock } from "@kiji-kinetics/control-api";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import "./styles.css";
 import type {
@@ -62,6 +63,7 @@ const MESSAGES = defineMessages({
     credentials: (target: string, health: string) =>
       `${target} · Credentials ${health}`,
     retired: "Retired",
+    notReady: "Not ready",
     notLinked: "Not linked for payments",
     healthNotReported: "Health not reported",
     configurationOutOfDate: "Configuration out of date",
@@ -142,6 +144,7 @@ const MESSAGES = defineMessages({
     },
     credentials: (target, health) => `${target} · 認証情報: ${health}`,
     retired: "停止済み",
+    notReady: "準備中",
     notLinked: "決済に未連携",
     healthNotReported: "状態の報告なし",
     configurationOutOfDate: "設定が古くなっています",
@@ -395,7 +398,7 @@ function renderTerminalCounter(
       <div className="terminal-row-state">
         <StatusChip
           status={{
-            kind: counter.blockedReason === null ? "success" : "neutral",
+            kind: counterCardBlock(counter) === null ? "success" : "neutral",
             label: statusLabel(counter, messages),
           }}
         />
@@ -459,11 +462,15 @@ function statusLabel(
   counter: TerminalCounterReadback,
   messages: Messages,
 ): string {
-  switch (counter.blockedReason) {
+  // The lines beside the chip say why: the connection or the missing link.
+  switch (counterCardBlock(counter)) {
     case null:
       return CAFE_MESSAGES[portalLanguage()].ready;
     case "assignment_retired":
       return messages.retired;
+    case "square_not_connected":
+    case "payments_not_linked":
+      return messages.notReady;
   }
 }
 

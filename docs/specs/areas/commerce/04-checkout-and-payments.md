@@ -413,8 +413,12 @@ of the provider, and no script of a provider runs on the page.
   every 60 s, until it is one hour old. A read that finds the checkout still waiting
   writes nothing.
 - The **Counters & payments** page shows each counter as one row: its target, the
-  credential health, Ready or Retired, and a warning when the counter is not linked for
-  payments, does not report its health or has an old configuration. "Stop taking
+  credential health, Ready, Not ready or Retired, and a warning when the counter is not
+  linked for payments, does not report its health or has an old configuration. A counter
+  with a Square terminal is Ready only when its Square account is connected and Commerce
+  has linked its location. A terminal on the shop gateway needs no Square account: only a
+  retired assignment stops it. One function gives this answer (`counterCardBlock`) to
+  this page, to the Register and to the reads of the agent, so the three agree. "Stop taking
   payments" asks in place. One counter sale (`?counterSale=`) is under the list. The
   page does not show the Square location, the assignment revision or the webhook state.
 - An admin adds a counter, or replaces what a counter uses, in the **Add a counter**

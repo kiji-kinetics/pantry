@@ -716,7 +716,9 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 - `terminals_read` gives the counters with a card terminal, if each one takes cards now
   and why not, and what the shop still needs. A viewer may use it. A pairing code is only
   on the Terminals page. Square does not report when a terminal was last seen; for a
-  terminal on the shop gateway, `device_read` gives it.
+  terminal on the shop gateway, `device_read` gives it. The Register and
+  `counter_register_read` give the same answer for their counter, with the reason
+  (`counterCardBlock`, COM-04).
 - `menu_publication_read` gives the menu that guests see, and what a publication of the
   draft would add, remove or refuse. It plans with the rule of the publication
   (`planCafeMenu`). A viewer may use it.

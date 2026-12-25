@@ -27,6 +27,8 @@ export const REGISTER_MESSAGES = defineMessages({
     terminal: {
       none: "No terminal",
       notReady: "Terminal not ready",
+      squareNotConnected: "Square not connected",
+      paymentsNotLinked: "Card payments not linked",
       squareApp: "Square app ready",
       gmoStera: "GMO stera (LAN) ready",
       squareTerminal: "Square Terminal ready",
@@ -150,6 +152,8 @@ export const REGISTER_MESSAGES = defineMessages({
     terminal: {
       none: "決済端末なし",
       notReady: "決済端末 準備中",
+      squareNotConnected: "Square 未接続",
+      paymentsNotLinked: "カード決済 未連携",
       squareApp: "Square アプリ 準備完了",
       gmoStera: "GMO stera (LAN) 準備完了",
       squareTerminal: "Square Terminal 準備完了",

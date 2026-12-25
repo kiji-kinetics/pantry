@@ -1,4 +1,12 @@
-import type { PointOfSaleConfiguration } from "@kiji-kinetics/commerce-contracts";
+import type {
+  PointOfSaleConfiguration,
+  TerminalAssignment,
+} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import {
+  counterCardBlock,
+  type CounterCardBlock,
+} from "@kiji-kinetics/control-api";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type { TerminalOperationsReadback } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
@@ -13,7 +21,10 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { readTerminalOperations } from "./data/terminal-operations-readback";
+import {
+  readTerminalCounter,
+  readTerminalOperations,
+} from "./data/terminal-operations-readback";
 
 /*
  * The card terminals of the shop's counters, as Settings › Terminals shows
@@ -31,21 +42,59 @@ export async function readCounterTerminals(
     scope,
     scope.organisationId,
   );
-  const accounts =
-    merchant === null
-      ? null
-      : await merchant.client.listPaymentAccounts(merchant.merchantId);
-  const linkedLocationIds = new Set<string>();
-  if (accounts?.ok === true)
-    for (const account of accounts.value.accounts)
-      if (account.provider === "square")
-        linkedLocationIds.add(account.locationId);
   return readTerminalOperations({
     db: scope.database,
     organisationId: scope.organisationId,
     now,
-    linkedLocationIds,
+    linkedLocationIds:
+      merchant === null
+        ? new Set()
+        : await readLinkedSquareLocations(merchant.client, merchant.merchantId),
   });
+}
+
+/**
+ * The Square locations that Commerce takes card payments for. When Commerce
+ * does not answer, no location counts as linked.
+ */
+async function readLinkedSquareLocations(
+  client: Pick<CommerceAdminClient, "listPaymentAccounts">,
+  merchantId: string,
+): Promise<ReadonlySet<string>> {
+  const accounts = await client.listPaymentAccounts(merchantId);
+  const linked = new Set<string>();
+  if (accounts.ok)
+    for (const account of accounts.value.accounts)
+      if (account.provider === "square") linked.add(account.locationId);
+  return linked;
+}
+
+/**
+ * Why the counter of one assignment cannot take a card now, or null. A
+ * terminal on the shop gateway needs no Square account, so this asks Commerce
+ * only for a Square terminal.
+ */
+export async function readCounterCardBlock(
+  input: Readonly<{
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    client: Pick<CommerceAdminClient, "listPaymentAccounts">;
+    merchantId: string;
+  }>,
+  assignment: TerminalAssignment,
+): Promise<CounterCardBlock | null> {
+  const linked =
+    assignment.target.kind === "lan_gateway_device"
+      ? new Set<string>()
+      : await readLinkedSquareLocations(input.client, input.merchantId);
+  return counterCardBlock(
+    await readTerminalCounter(
+      input.db,
+      input.organisationId,
+      assignment,
+      linked,
+    ),
+  );
 }
 
 export type TerminalConfiguration =
