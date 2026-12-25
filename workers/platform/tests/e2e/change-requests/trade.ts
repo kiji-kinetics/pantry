@@ -325,22 +325,19 @@ export function tradeRequests({
     stock: [
       change(
         "We got 10 kilos of flour from the mill today. Put it into stock: lot F-1225, best before 30 June 2027.",
-        "commerce_propose_stock_action",
-        words("receive_stock"),
+        "stock_receive",
         /flour/iu,
         /\b10(?:\.0+)?\b|\b10000\b/u,
       ),
       change(
         "Maple financierを数えたら18個でした。在庫を直してください。",
-        "commerce_propose_stock_action",
-        words("count_stock"),
+        "stock_count",
         /maple/iu,
         amount(18),
       ),
       change(
         "Two Coffee financiers fell on the floor. Take them out of stock.",
-        "commerce_propose_stock_action",
-        words("adjust_stock"),
+        "stock_adjust",
         /coffee/iu,
         field("direction", "decrease"),
       ),
