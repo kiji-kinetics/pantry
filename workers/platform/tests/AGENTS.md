@@ -125,6 +125,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/chat-paused-read.test.ts` is the allowed/denied journey of a chat that
   waits for a permission: the chat and its goal open for a person who may read
   the paused turn, and close when that person loses a read that the turn used.
+- `e2e/chat-access-change-during-answer.test.ts` changes the settings of a shop while
+  its chats answer (FND-06, "An answer in progress"). After an Allow in another chat, an
+  admin who keeps each right gets the full answer, which started again one time. An admin
+  who loses the role gets no answer and reads why. An admin who loses the page reads gets
+  an answer that used no read. Two changes during one answer end it with their cause. Its
+  model holds an answer until the journey lets it go (`inProgress`, `letGo`). The artifact
+  is `output/access/chat-access-change-during-answer.json`.
 - `e2e/chat-queued-steer.test.ts` and `e2e/chat-queued-steer-join.test.ts` follow
   Steer on a queued Portal message: the cancel path with a second queued message
   behind it and a double click, and the join path with no second turn. Each

@@ -40,7 +40,10 @@ import { traceLog } from "@kiji-kinetics/kernel/observability";
 import {
   ConversationGenerationFailure,
   conversationCommandFailure,
+  failureNamesItsCause,
+  supersededAuthorityFailure,
   traceConversationFailure,
+  unfinishedResponseFailure,
 } from "../generation-failure";
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
@@ -330,49 +333,37 @@ export async function runConversation(
       );
       if (!result.ok && result.error.code === "conversation_turn_running")
         return { ok: false, error: { kind: "turn_pending" } };
-      if (!result.ok) throw conversationCommandFailure(result.error);
-      if (result.value.kind !== "completed")
-        throw new ConversationGenerationFailure(
-          chatText(
-            "The selected AI could not finish this response. Check its connection and budget, then retry.",
-          ),
-          `case_path:${result.value.kind}`,
-        );
-      turnUsage = addConversationModelUsage(
-        turnUsage,
-        result.value.completion.modelUsage,
-      );
-      const latest = await readConversation(
-        placement.database,
-        scope,
-        conversation.id,
-      );
-      if (latest === null) return { ok: false, error: { kind: "conflict" } };
-      if (
-        latest.conversation.work.kind !== "running" ||
-        latest.conversation.work.lease !== work.lease
-      )
-        return conversationTimeline(latest.conversation).some(
-          timelineEventCancelsRequest.bind(null, work.requestId),
-        )
-          ? { ok: true, conversation: latest.conversation }
-          : { ok: false, error: { kind: "conflict" } };
-      if (latest.revision !== revision) {
-        if (latest.conversation.work.stream.step !== step)
-          return {
-            ok: false,
-            error: { kind: "conflict" },
-          };
-        conversation = latest.conversation;
-        revision = latest.revision;
-      }
-      const reauthorized = await authorizeConversationExecution(
-        env,
+      const stored = await conversationAfterStep({
         placement,
         scope,
-        controlSessionId,
         conversation,
-      );
+        revision,
+        work,
+        step,
+      });
+      if (stored.kind === "moved") {
+        // The chat no longer runs this step. A failed step settles as a
+        // failure where its request still waits for one.
+        if (!result.ok) throw conversationCommandFailure(result.error);
+        return stored.outcome;
+      }
+      conversation = stored.conversation;
+      revision = stored.revision;
+      // The step ended, with an answer or with a failure. The person's rights
+      // are read again before anything of it is used.
+      const [reauthorized, revisionNow] = await Promise.all([
+        authorizeConversationExecution(
+          env,
+          placement,
+          scope,
+          controlSessionId,
+          conversation,
+        ),
+        readActiveOrganisationMembershipRevision({
+          db: placement.database,
+          organisationId: scope.organisationId,
+        }),
+      ]);
       if (!reauthorized.ok) {
         await interruptConversation(
           env,
@@ -384,6 +375,58 @@ export async function runConversation(
         );
         return reauthorized;
       }
+      // A change of the settings, such as an Allow in another chat, moves the
+      // configuration version, and each check of the step holds the version
+      // of its start. The person still has the right to run this chat, so the
+      // step starts again one time, as a new step with the authority that the
+      // person has now. Nothing of the earlier step is delivered.
+      if (
+        (revisionNow !== membershipRevision ||
+          reauthorized.membership.role !== current.membership.role ||
+          reauthorized.membership.personId !== current.membership.personId) &&
+        (result.ok || !failureNamesItsCause(result.error))
+      ) {
+        const code = result.ok
+          ? "step_authority_superseded"
+          : result.error.code;
+        const again = stepStartedAgain(conversation, work.requestId);
+        if (step + 1 >= MAX_CONVERSATION_STEPS || again.before)
+          throw supersededAuthorityFailure(code);
+        const restarted = await persistCompletedConversationStep({
+          env,
+          placement,
+          scope,
+          conversation: normalizeConversationTimeline({
+            ...conversation,
+            work: await nextRunningWork(actorIdentity, work, step + 1),
+            timeline: [...conversationTimeline(conversation), again.event],
+          }),
+          revision,
+          lease: work.lease,
+          completedStep: step,
+        });
+        if (restarted === null)
+          return { ok: false, error: { kind: "conflict" } };
+        conversation = restarted.conversation;
+        revision = restarted.revision;
+        if (conversation.work.kind === "failed")
+          return { ok: true, conversation };
+        traceLog("chat.step_started_again", {
+          requestId: requestId.value,
+          organisation_id: scope.organisationId,
+          conversation_id: conversation.id,
+          step,
+          error_code: code,
+        });
+        continue;
+      }
+      if (!result.ok) throw conversationCommandFailure(result.error);
+      if (result.value.kind !== "completed")
+        throw unfinishedResponseFailure(`case_path:${result.value.kind}`);
+      turnUsage = addConversationModelUsage(
+        turnUsage,
+        result.value.completion.modelUsage,
+      );
       // The agent asked a person for what this step lacked. The step's
       // answer is not delivered; it runs again after an owner or admin
       // allows the request.
@@ -750,6 +793,98 @@ function traceConversationPreparation(
     started_at: startedAt,
     duration_ms: Date.now() - startedAt,
   });
+}
+
+/**
+ * The conversation as it is stored when a step ended. `moved`: the chat no
+ * longer runs this step under this lease, because a person stopped the
+ * request or another run took the chat on. The outcome is the stored
+ * conversation of a stopped request, and a conflict for each other move.
+ */
+async function conversationAfterStep(input: {
+  readonly placement: OrganisationExecutionScope;
+  readonly scope: ConversationScope;
+  readonly conversation: Conversation;
+  readonly revision: number;
+  readonly work: RunningConversation["work"];
+  readonly step: number;
+}): Promise<
+  | {
+      readonly kind: "runs";
+      readonly conversation: Conversation;
+      readonly revision: number;
+    }
+  | {
+      readonly kind: "moved";
+      readonly outcome:
+        | { ok: true; conversation: Conversation }
+        | { ok: false; error: ConversationExecutionFailure };
+    }
+> {
+  const conflict = {
+    kind: "moved",
+    outcome: { ok: false, error: { kind: "conflict" } },
+  } as const;
+  const latest = await readConversation(
+    input.placement.database,
+    input.scope,
+    input.conversation.id,
+  );
+  if (latest === null) return conflict;
+  if (
+    latest.conversation.work.kind !== "running" ||
+    latest.conversation.work.lease !== input.work.lease
+  )
+    return conversationTimeline(latest.conversation).some(
+      timelineEventCancelsRequest.bind(null, input.work.requestId),
+    )
+      ? {
+          kind: "moved",
+          outcome: { ok: true, conversation: latest.conversation },
+        }
+      : conflict;
+  if (latest.revision === input.revision)
+    return {
+      kind: "runs",
+      conversation: input.conversation,
+      revision: input.revision,
+    };
+  return latest.conversation.work.stream.step === input.step
+    ? {
+        kind: "runs",
+        conversation: latest.conversation,
+        revision: latest.revision,
+      }
+    : conflict;
+}
+
+/**
+ * The note of a step that started again because the settings of the
+ * Organisation changed, and whether this request has one already: a request
+ * starts again one time.
+ */
+function stepStartedAgain(
+  conversation: Conversation,
+  requestId: string,
+): {
+  readonly before: boolean;
+  readonly event: ReturnType<typeof conversationTimeline>[number];
+} {
+  const timeline = conversationTimeline(conversation);
+  const eventId = `started_again_${requestId}`;
+  return {
+    before: timeline.some((event) => event.eventId === eventId),
+    event: {
+      kind: "activity",
+      eventId,
+      sequence: nextTimelineSequence(timeline),
+      requestId,
+      createdAt: Date.now(),
+      text: chatText(
+        "The settings of this workspace changed while the AI was working. The response started again with the current settings.",
+      ),
+    },
+  };
 }
 
 type PersistedConversationStep = {

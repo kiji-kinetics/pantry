@@ -15,6 +15,8 @@ export const CHAT_TEXTS = defineServerTexts({
   // Notes.
   "Response stopped.": "回答を停止しました。",
   "Permission allowed. Continuing.": "権限を許可しました。続行します。",
+  "The settings of this workspace changed while the AI was working. The response started again with the current settings.":
+    "AI の作業中に、ワークスペースの設定が変わりました。現在の設定で、回答を最初からやり直しました。",
   "The approval card was approved, and the change is applied.":
     "承認カードが承認され、変更を適用しました。",
   "The approval card was approved, but the change failed.":
@@ -117,6 +119,8 @@ export const CHAT_TEXTS = defineServerTexts({
     "このチャットは保存容量の上限に達しました。保存した回答はダウンロードできます。続けるには新しいチャットを始めてください。",
   "The response was interrupted. Retry to continue.":
     "回答が中断されました。続けるには再試行してください。",
+  "The settings of this workspace changed while the AI was working. Retry to get the response.":
+    "AI の作業中に、ワークスペースの設定が変わりました。回答を得るには、再試行してください。",
   "Your access changed while the AI was working. Sign in with workspace admin access, then retry.":
     "AI の作業中に、あなたのアクセスが変わりました。ワークスペースの管理者の権限でログインしてから、再試行してください。",
   "Your ChatGPT connection needs to be reconnected. Open Integrations → AI account, reconnect ChatGPT, then retry.":

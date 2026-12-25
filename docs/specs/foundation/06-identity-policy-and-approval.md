@@ -46,7 +46,8 @@ records each answer.
   gets `organisation_owner_required` (403). A removal revokes the grant, returns the
   private chats of the member to the default Project, removes the Project
   memberships and ends the outside apps of the member (MCP-01), in one batch. Each change raises the configuration version of the
-  Organisation, so a turn with the old version stops at its next authority check. The
+  Organisation, so a turn with the old version stops at its next authority check
+  ("An answer in progress" below). The
   code and two D1 triggers keep one active owner (`organisation_final_owner_required`).
   A change with an old version answers `configuration_version_conflict`. A change to an
   `activating`, `archived`, `purging` or `purged` Organisation answers
@@ -165,6 +166,33 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   (`consumers: 0`). The next message compiles the authority at the current policy
   version. A role change and a removal signal the open chat pages (`signalChat`), and
   each page reads again.
+- **An answer in progress.** The turn of a person holds the configuration version of
+  its start, and each check of the turn compares it with the current version. A change
+  of a member, of a grant, of a policy mode, of the AI budget or of the AI source raises
+  the version. So an Access change, such as an Allow in one chat, ends each turn of a
+  person that runs then: no turn goes on with the rights of an earlier version. A Portal
+  chat reads the rights of the person again when a step ends (`runConversation` in
+  `chat/turn/run.ts`):
+  - The person may not run the chat now, because the role, the membership or the
+    sign-in is gone. The request ends with "Your access changed while the AI was
+    working. Sign in with workspace admin access, then retry." The chat gets no answer.
+  - The person may run the chat, and the version or the role of the step is not the
+    current one. The step starts again one time, as the next step of the request. The
+    new step gets its authority from the current membership, role, policy and grants,
+    so a right that the change took away is not used. The chat shows the note "The
+    settings of this workspace changed while the AI was working. The response started
+    again with the current settings." Nothing of the earlier step is delivered.
+  - A second change in the same request, or a change in the last step of a request, ends
+    the request with "The settings of this workspace changed while the AI was working.
+    Retry to get the response."
+  - A step that ended for a budget limit, the Kiji AI balance or a card that waits keeps
+    the text of that cause.
+
+  The model work of the earlier step is paid again. An Organisation with no chat in
+  progress does nothing more: the check is part of a step that runs. The restart is a
+  rule of the Portal chat. A Slack request that waits continues with the authority of
+  the same person at the current version (`refreshSlackRequestAuthority`), and a
+  person who left gets no turn.
 - **Permission request.** With the tool `request_permission`, an agent asks an owner or
   an admin for access. It can name the 47 capabilities of `PERMISSION_REQUESTABLE` and
   the 11 record reads of `REQUESTABLE_ENTITY_TYPE_READS`. The list has no supplier payout
@@ -470,7 +498,8 @@ The boundaries:
   `slack-viewer-refusal.test.ts` and `bakery-agent-canvas.test.ts`. Grants and policy:
   `grant-placement.test.ts`, `grant-writers-placement.test.ts`,
   `policy-publication-placement.test.ts`, `commerce-propose-permission.test.ts`,
-  `commerce-write-permission.test.ts` and `slack-follow-up-authority.test.ts`.
+  `commerce-write-permission.test.ts`, `slack-follow-up-authority.test.ts` and
+  `chat-access-change-during-answer.test.ts`.
   Permission requests: `slack-permission-request.test.ts`,
   `chat-permission-request.test.ts`, `chat-agent-permission-request.test.ts` and
   `slack-proposal-permission.test.ts`. Approval and decisions:

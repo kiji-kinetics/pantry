@@ -49,6 +49,7 @@
       "bakery-procedure-access",
       "slack-viewer-refusal",
       "chat-permission-request",
+      "chat-access-change-during-answer",
       "chat-shared-private-context",
       "slack-permission-request",
       "project-ifc",
