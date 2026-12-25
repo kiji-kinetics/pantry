@@ -81,6 +81,11 @@ const outcome = Type.Object(
   {
     inventoryItemId: Type.String({ pattern: RECORD_ID }),
     locationId: Type.Union([Type.String({ pattern: RECORD_ID }), Type.Null()]),
+    /** The stock position that changed: the record of the engine's receipt. */
+    inventoryPositionId: Type.Union([
+      Type.String({ pattern: RECORD_ID }),
+      Type.Null(),
+    ]),
     /** What the shop has of the item at the location after the change. */
     onHand: Type.Union([
       Type.Object(
@@ -100,6 +105,7 @@ const outcome = Type.Object(
 type StockOutcome = Readonly<{
   inventoryItemId: string;
   locationId: string | null;
+  inventoryPositionId: string | null;
   onHand: Quantity | null;
 }>;
 
@@ -293,9 +299,11 @@ const CONTENT = {
   readers: "every_member",
 } as const;
 
-const subject = ({ inventoryItemId }: Place) => ({
-  type: "inventory_item",
-  id: inventoryItemId,
+// The engine signs its receipt for the stock position, so the line names the
+// position too: the activity then tells the change one time.
+const subject = (_: Place, outcome: StockOutcome | null) => ({
+  type: "inventory_position",
+  id: outcome?.inventoryPositionId ?? null,
 });
 
 function onHandWords(outcome: StockOutcome): Words {
@@ -832,6 +840,7 @@ async function runStock(
         inventoryItemId: place.inventoryItemId,
         locationId:
           position === null ? place.locationId : String(position.locationId),
+        inventoryPositionId: position === null ? null : String(position.id),
         onHand,
       },
     }) as const;

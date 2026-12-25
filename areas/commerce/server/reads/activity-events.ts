@@ -99,7 +99,11 @@ function shopEvent(
   merchantId: string,
   { eventId, receiptId, kind, occurredAt, resources, actor }: CommerceChangeV1,
 ): ActivityEvent {
-  const [first] = resources;
+  // The record that a page shows, before a part of it that only the engine
+  // names: a stock change names its movement first, then its position.
+  const first =
+    resources.find(({ kind }) => SHOP_RECORDS[kind] !== undefined) ??
+    resources[0];
   const personId = actor?.kind === "app" ? (actor.person ?? null) : null;
   return {
     eventId,

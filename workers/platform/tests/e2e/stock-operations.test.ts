@@ -34,6 +34,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { linesIn } from "./agent-action-record-support";
 import {
   activityCounts,
   decideOperation,
@@ -56,6 +57,7 @@ it(
     const { author: owner, reviewer: admin, organisationId } = fixture;
     const operator = await joinMember(organisationId, "stock", "operator");
     await openDemoShop(owner, MERCHANT);
+    const opened = Date.now();
     await grantToRoles(
       owner,
       [CAPABILITY_KEYS.commerceStockChange],
@@ -310,6 +312,33 @@ it(
       expect.objectContaining({ code: "MILL-1", remaining: "1 g" }),
     );
 
+    // The history of the flour tells each change one time: the receipt of
+    // the shop for the same change is no second entry.
+    await model.turn(fixture, admin, chat, "What changed in the flour?", [
+      model.find("activity_read"),
+      model.call("activity_read", {
+        scope: "organisation",
+        status: null,
+        id: null,
+        subjectType: "inventory_position",
+        subjectId: flour.positionId,
+        personId: null,
+        since: null,
+        until: null,
+        limit: null,
+      }),
+      model.reply("Here is the history."),
+    ]);
+    const history = linesIn(model.lastOutput()).filter(
+      (line) => Date.parse(String(line.at)) >= opened,
+    );
+    expect(history.map((line) => [line.by, line.operation]).sort()).toEqual([
+      ["agent", "stock.adjust"],
+      ["agent", "stock.count"],
+      ["page", "stock.adjust"],
+      ["page", "stock.receive"],
+    ]);
+
     // 6. One line of the activity for each step, whoever asked. A step that
     //    the shop refused has a line that says so.
     expect(await onHand()).toBe(first + 1);
@@ -344,6 +373,7 @@ it(
       operations: ["stock.receive", "stock.count", "stock.adjust"],
       results,
       lines,
+      history,
       shelf: await shelf(),
     });
   },
