@@ -181,8 +181,8 @@ false` in `sensors.json` stops the gateway from finding sensors, and a
   **Limits**: for each reading a value above or below, and the minutes that
   the reading must stay past it; for a door, the minutes that it may stay
   open. Pantry sends them to the gateway, which keeps them in
-  `sensor-limits.json` in its folder and judges with them, also while Pantry
-  is not connected. Do not edit that file.
+  `sensor-limits.json` in its folder and judges with them while Pantry is
+  connected. Do not edit that file.
 - The file can still give a sensor its first limits (`limits`, each with a
   `measure`, `above` or `below` and `minutes`, and `doorOpenMinutes`). The
   gateway reports them, so the Devices page shows them. After the first

@@ -54,7 +54,7 @@ one file with one case deleted, and deletes no file.
 
 | Suite                  | Where                                                      | Size                            | Runner                                        | Command                                                     |
 | ---------------------- | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 251 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 372 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
 | Platform unit          | `workers/platform/tests/`                                  | 300 files                       | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
 | Platform type fixtures | `workers/platform/tests/`                                  | 90 files                        | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
 | Commerce               | `services/commerce/tests/`                                 | 103 files, 86 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |

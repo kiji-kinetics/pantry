@@ -16,7 +16,7 @@ authority revision, and readiness reason before retrying a transition.
 3. Check the provider connection, credential generation, and authority
    selection independently.
 4. Re-run the narrowest failed readiness or reconciliation step.
-5. Confirm that the resulting projection and audit record match the receipt.
+5. Confirm that the resulting state and the audit record match the receipt.
 
 ## Provider authorization
 

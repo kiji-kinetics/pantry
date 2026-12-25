@@ -21,13 +21,14 @@ function isQuantityUnit(unit: string): unit is Quantity["unit"] {
   return Object.hasOwn(UNIT_LABELS, unit);
 }
 
-/**
- * Japanese counts pieces with 個 and writes the short name of the other
- * units. A unit that the engine does not name stays as it is.
- */
-function japaneseUnit(unit: string): string {
-  if (unit === "each") return "個";
+/** The short name of a unit. A unit that the engine does not name stays. */
+function shortUnit(unit: string): string {
   return isQuantityUnit(unit) ? UNIT_LABELS[unit] : unit;
+}
+
+/** Japanese counts pieces with 個 and shares the other short names. */
+function japaneseUnit(unit: string): string {
+  return unit === "each" ? "個" : shortUnit(unit);
 }
 
 function japaneseQuantity(amount: string, unit: string): string {
@@ -49,11 +50,11 @@ export const COMMERCE_MESSAGES = defineMessages({
       `${amount} ${UNIT_LABELS[unit]}`,
     /**
      * The unit and an amount in the stock dialogs and the stock approval
-     * card, where English writes the unit as the engine names it: "500 gram".
-     * Japanese uses the short name.
+     * card, where the unit comes as text: "500 g".
      */
-    unitName: (unit: string): string => unit,
-    amountName: (amount: string, unit: string): string => `${amount} ${unit}`,
+    unitName: shortUnit,
+    amountName: (amount: string, unit: string): string =>
+      `${amount} ${shortUnit(unit)}`,
     /** A quantity as the stock read writes it: "24 each", "8,000 ml". */
     stockQuantity: (text: string): string => text,
     /** A required field with the unit of its quantity: "Quantity received (each) *". */

@@ -6,7 +6,7 @@ import { ProductDescriptionDraftControl } from "../description-draft/control";
 import { ProductSaleDetails } from "./product-sale-details";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
-import { ButtonLink } from "@kiji-kinetics/ui/index";
+import { Button, ButtonLink } from "@kiji-kinetics/ui/index";
 import type {
   AttributeValue,
   CommerceEntity,
@@ -56,7 +56,7 @@ import { OrderCancellationControl } from "./order-cancellation";
 import { OrderPaymentsSection } from "./order-payments";
 import { ENTITY_PLANE_MESSAGES } from "./entity-plane-messages";
 import { isOrderGiftAttribute } from "./entity-attribute-columns";
-import { OrderGiftSection } from "../../orders/order-gift-section";
+import { OrderContents } from "../../orders/order-contents";
 import { ORDERS_MESSAGES } from "../../orders/orders-messages";
 
 export function CommerceEntityDossier(
@@ -67,7 +67,8 @@ export function CommerceEntityDossier(
     activity: CommerceActivityRouteState;
   }>,
 ): React.ReactNode {
-  const text = useMessages(ENTITY_PLANE_MESSAGES).dossier;
+  const language = useLanguage();
+  const text = ENTITY_PLANE_MESSAGES[language].dossier;
   const typeId =
     props.page === "products"
       ? "product"
@@ -82,22 +83,25 @@ export function CommerceEntityDossier(
   );
   if (entity === undefined) {
     return (
-      <EmptyState
-        title={text.notFoundTitle}
-        detail={text.notFoundDetail}
-        action={
-          <button
-            type="button"
-            onClick={backToCommerceCollection.bind(
-              null,
-              props.props.onBack,
-              props.page,
-            )}
-          >
-            {text.back}
-          </button>
-        }
-      />
+      <div className="portal-band commerce-record">
+        <EmptyState
+          title={text.notFoundTitle}
+          detail={text.notFoundDetail}
+          action={
+            <Button
+              onClick={backToCommerceCollection.bind(
+                null,
+                props.props.onBack,
+                props.page,
+              )}
+            >
+              {text.backTo(
+                workspacePageText(props.page, language).navigationLabel,
+              )}
+            </Button>
+          }
+        />
+      </div>
     );
   }
   const dossier = buildCommerceEntityDossierModel(
@@ -209,7 +213,7 @@ function CommerceEntityDossierView(
           aria-labelledby="commerce-list-context-title"
         >
           <h3 id="commerce-list-context-title">{text.operationalDetails}</h3>
-          <dl className="commerce-facts">
+          <dl className="commerce-fact-rows">
             {props.model.contextualListEntries.flatMap(
               renderContextualListEntry,
             )}
@@ -218,6 +222,35 @@ function CommerceEntityDossierView(
       )}
       <CommerceActivityPanel activity={props.activity} />
     </>
+  );
+  const details = (
+    <section
+      className="commerce-dossier-section"
+      aria-labelledby="commerce-attributes-title"
+    >
+      <h3 id="commerce-attributes-title">{text.details}</h3>
+      {props.page === "products" ? (
+        <ProductSaleDetails
+          organisationId={props.organisationId}
+          productId={props.model.entity.reference.entityId}
+          canEdit={props.canPropose}
+        />
+      ) : null}
+      {props.page === "products" && noAttributes ? null : noAttributes &&
+        labelIsDisplayName ? (
+        <p className="empty-state commerce-empty">{text.noDetails}</p>
+      ) : (
+        <dl className="commerce-fact-rows">
+          {facts.map(renderEntityAttribute)}
+          {labelIsDisplayName ? null : (
+            <div>
+              <dt>{text.id}</dt>
+              <dd>{props.model.entity.displayName}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </section>
   );
   // A record heads its own page: the record's name is the page title.
   return (
@@ -270,42 +303,18 @@ function CommerceEntityDossierView(
           canEdit={props.canPropose}
         />
       ) : (
-        <>
-          <section
-            className="commerce-dossier-section"
-            aria-labelledby="commerce-attributes-title"
-          >
-            <h3 id="commerce-attributes-title">{text.details}</h3>
-            {props.page === "products" ? (
-              <ProductSaleDetails
-                organisationId={props.organisationId}
-                productId={props.model.entity.reference.entityId}
-                canEdit={props.canPropose}
-              />
-            ) : null}
-            {props.page === "products" && noAttributes ? null : noAttributes &&
-              labelIsDisplayName ? (
-              <p className="empty-state commerce-empty">{text.noDetails}</p>
-            ) : (
-              <dl className="commerce-facts">
-                {facts.map(renderEntityAttribute)}
-                {labelIsDisplayName ? null : (
-                  <div className="commerce-fact-prose">
-                    <dt>{text.id}</dt>
-                    <dd>{props.model.entity.displayName}</dd>
-                  </div>
-                )}
-              </dl>
-            )}
-          </section>
+        <div className="commerce-record-sections">
           {props.page === "orders" ? (
-            <OrderGiftSection
+            <OrderContents
               organisationId={props.organisationId}
               orderId={commerceOrderId}
               entity={props.model.entity}
               canOperate={props.canOperate}
+              details={details}
             />
-          ) : null}
+          ) : (
+            details
+          )}
           {commerceOrderId !== null && props.canOperate ? (
             <OrderPaymentsSection
               organisationId={props.organisationId}
@@ -325,7 +334,7 @@ function CommerceEntityDossierView(
           />
           {items}
           {history}
-        </>
+        </div>
       )}
     </section>
   );
@@ -413,11 +422,7 @@ function isNoGiftAttribute(
 function renderEntityAttribute(
   attribute: CommerceEntity["attributes"][number],
 ): React.ReactNode {
-  return renderAttributeFact(
-    String(attribute.attributeId),
-    attribute,
-    attribute.value.kind === "long_text" ? "commerce-fact-prose" : undefined,
-  );
+  return renderAttributeFact(String(attribute.attributeId), attribute);
 }
 
 function renderContextualListEntry(
@@ -435,7 +440,6 @@ function renderContextualListAttribute(
   return renderAttributeFact(
     `${entry.listId}:${entry.entryId}:${attribute.attributeId}`,
     attribute,
-    undefined,
   );
 }
 
@@ -447,17 +451,14 @@ function renderContextualListAttribute(
 function renderAttributeFact(
   key: string,
   attribute: Readonly<{ attributeId: string; value: AttributeValue }>,
-  className: string | undefined,
 ): React.ReactNode {
   const chip = commerceStatusChip(attribute.value, undefined);
   return (
-    <div key={key} className={className}>
+    <div key={key}>
       <dt>{commerceAttributeLabel(attribute.attributeId, undefined)}</dt>
       <dd
-        className={
-          isNumericCommerceValue(attribute.value)
-            ? "commerce-numeric"
-            : undefined
+        data-numeric={
+          isNumericCommerceValue(attribute.value) ? "true" : undefined
         }
       >
         {chip === null ? (

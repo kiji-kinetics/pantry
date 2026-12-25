@@ -6,10 +6,8 @@ import {
 import {
   parseInventoryReconciliationChange,
   parseInventoryReconciliationTarget,
-  parseMutationResult,
   type ReconcileCommerceInventoryV1,
 } from "@kiji-kinetics/commerce-client";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
@@ -84,29 +82,6 @@ export function clearReconciliationSubmission(
   scope: ReconciliationScope,
 ): void {
   sessionStorage.removeItem(storageKey(scope));
-}
-
-export function reconciliationFailure(
-  error: unknown,
-): Readonly<{ kind: "rejected" | "uncertain" }> {
-  if (
-    !(error instanceof ControlApiError) ||
-    !isRecord(error.details) ||
-    !isRecord(error.details.result)
-  )
-    return { kind: "uncertain" };
-  try {
-    const result = parseMutationResult(error.details.result);
-    return {
-      kind:
-        result.outcome === "rejected" &&
-        result.error.code !== "idempotency_conflict"
-          ? "rejected"
-          : "uncertain",
-    };
-  } catch {
-    return { kind: "uncertain" };
-  }
 }
 
 function reconciliationText(): StockText["reconciliation"] {

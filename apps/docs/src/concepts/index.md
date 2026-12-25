@@ -1,14 +1,16 @@
 ---
 title: Concepts
-description: The ownership, authority, commerce, and execution ideas that shape Kiji Pantry.
+description: The ownership, authority, commerce, and execution ideas behind Kiji Pantry, for engineers.
 ---
 
 # Concepts
 
+These pages are for engineers who build or review Pantry. If you run a shop, start with
+[How Pantry works](/pantry/how-it-works).
+
 Pantry coordinates a merchant's operating work without becoming an accidental
 second source of truth. The platform owns identity, Cases, agent sessions,
-governed actions, projections, and receipts. The selected commerce authority
-owns commerce facts. Provider adapters terminate external shapes at a typed
+governed actions, and receipts. The commerce engine owns commerce facts. Provider adapters terminate external shapes at a typed
 boundary.
 
 ## The core model
@@ -17,8 +19,8 @@ boundary.
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | Identity and organisation boundaries | Authenticate the operator, resolve organisation ownership, and bind work to an organisation revision. |
 | Conversation and work                | Admit provider input into a ConnectorActor and CaseActor.                                             |
-| Agent execution                      | Run durable AgentSessionActors through a harness-neutral adapter.                                     |
-| Commerce                             | Read rebuildable projections and submit typed, governed actions to the selected authority.            |
+| Agent execution                      | Run durable AgentSessionActors on one agent harness, Pi.                                              |
+| Commerce                             | Read the commerce engine and submit typed, governed actions to it.                                    |
 | Safety and policy                    | Check exact revisions, approvals, budgets, credentials, and capabilities before execution.            |
 | Operations                           | Deliver progress and receipts through Slack and the operator portal.                                  |
 
@@ -32,7 +34,7 @@ boundary.
    compute and no durable domain state.
 5. High-impact actions use typed policy, authorization, approval, receipt, and
    replay boundaries.
-6. Projections are rebuildable from authoritative observations.
+6. Pantry keeps no copy of the records of the commerce engine.
 7. Credentials remain opaque outside the trusted platform operation that uses
    them.
 
@@ -45,6 +47,4 @@ boundary.
   of Pantry.
 - [Authority and boundaries](/concepts/authority-and-boundaries) for policy,
   providers, credentials, and future machine actions.
-- [Module vocabulary](/concepts/module-vocabulary) for Lowerarchy ownership
-  names.
 - [Glossary](/concepts/glossary) for the terms used across the repository.

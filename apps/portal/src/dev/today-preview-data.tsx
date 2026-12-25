@@ -600,9 +600,9 @@ async function previewFetch(
       ok: true,
       view: {
         balance: {
-          state: "low",
+          state: busy() ? "low" : "ready",
           currency: "JPY",
-          leftMinor: 80,
+          leftMinor: busy() ? 80 : 420,
           totalMinor: 500,
           amounts: [{ kind: "trial", leftMinor: 80, endsAt: null }],
           more: false,
@@ -738,6 +738,8 @@ export function TodayPreviewPage(props: {
         organisationHandle={props.organisationHandle}
         workspaceHandle={props.workspaceHandle}
         operationsOnPage={true}
+        refreshKey=""
+        onWorkChange={noSection}
         blocks={{
           frame: (content) => (
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
@@ -799,6 +801,9 @@ export function TodayPreviewPage(props: {
     </React.Suspense>
   );
 }
+
+/** The preview has no Approvals section to refresh. */
+function noSection(): void {}
 
 /** Shop photos for some of the preview's bakes; the others have none. */
 const PREVIEW_PHOTOS: ProductPhotoIndex = {

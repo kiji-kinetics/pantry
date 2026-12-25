@@ -1,3 +1,4 @@
+import { Button } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
@@ -10,19 +11,16 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import { readReconciliationContext, reconciliationPath } from "./requests";
-import {
-  cancelDialog,
-  closeDialogThen,
-  DialogHeading,
-  syncDialog,
-} from "@kiji-kinetics/ui/dialog";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
-  StockDialogCancel,
-  StockDialogContext,
-  StockDialogDone,
-  StockDialogRetry,
-} from "./stock-dialog";
+  StockFormCancel,
+  StockFormContext,
+  StockFormDone,
+  StockFormNotice,
+  StockFormRetry,
+  stockSelectItem,
+} from "./stock-form";
+import { stockFailure, stockRefusal } from "./stock-change";
 
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -32,7 +30,6 @@ import {
   readReconciliationSubmission,
   storeReconciliationSubmission,
   clearReconciliationSubmission,
-  reconciliationFailure,
   type ReconciliationScope,
   type ReconciliationSubmission,
 } from "./inventory-reconciliation-submission";
@@ -74,23 +71,20 @@ export type ReconciliationState =
     }>
   | Readonly<{ kind: "saved"; submission?: never }>;
 
-export class InventoryReconciliationDialog extends React.Component<
+export class InventoryReconciliationForm extends React.Component<
   Props,
   ReconciliationState
 > {
   state: ReconciliationState = { kind: "loading" };
-  private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly requestedAt = new Date().toISOString();
   private active = true;
   private dirty = false;
   private discard = false;
   componentDidMount() {
-    syncDialog(this.dialog, true);
     void this.load();
   }
   componentWillUnmount() {
     this.active = false;
-    syncDialog(this.dialog, false);
   }
   async load() {
     if (
@@ -195,11 +189,7 @@ export class InventoryReconciliationDialog extends React.Component<
       });
       return;
     }
-    this.leave();
-  }
-  /** Plays the exit, then the caller removes the dialog. */
-  leave() {
-    closeDialogThen(this.dialog, this.props.close)();
+    this.props.close();
   }
   private scope(): ReconciliationScope {
     return {
@@ -280,7 +270,7 @@ export class InventoryReconciliationDialog extends React.Component<
         this.setState({ kind: "saved" });
       }
     } catch (error) {
-      if (reconciliationFailure(error).kind === "rejected") {
+      if (stockRefusal(error) !== null) {
         try {
           clearReconciliationSubmission(this.scope());
           if (this.active) {
@@ -315,47 +305,38 @@ export class InventoryReconciliationDialog extends React.Component<
     const words = text.reconciliation;
     const commerce = COMMERCE_MESSAGES[language];
     const common = COMMON_MESSAGES[language];
-    const title = counting ? text.countStock : text.adjustStock;
     return (
-      <dialog
-        ref={this.dialog}
-        className="stock-dialog"
-        aria-labelledby="stock-reconciliation-heading"
-        onCancel={cancelDialog.bind(null, this.close.bind(this))}
-      >
-        <DialogHeading
-          id="stock-reconciliation-heading"
-          title={title}
-          close={this.close.bind(this)}
-        />
+      <>
         {state.kind === "loading" && (
-          <div className="stock-dialog-body" role="status">
+          <div className="side-drawer-body" role="status">
             {text.dialog.loadingStock}
           </div>
         )}
         {state.kind === "unavailable" && (
-          <StockDialogRetry
+          <StockFormRetry
             message={state.message}
             close={this.close.bind(this)}
             retry={this.load.bind(this)}
           />
         )}
         {state.kind === "saved" && (
-          <StockDialogDone close={this.close.bind(this)}>
-            <p role="status">{words.updated}</p>
-          </StockDialogDone>
+          <StockFormDone close={this.close.bind(this)}>
+            <p className="stock-form-message" role="status">
+              {words.updated}
+            </p>
+          </StockFormDone>
         )}
         {(state.kind === "editing" ||
           state.kind === "refreshing" ||
           state.kind === "saving" ||
           state.kind === "uncertain") && (
           <form
-            className="stock-dialog-form"
+            className="stock-form"
             onSubmit={this.submit.bind(this)}
             aria-busy={state.kind === "saving" || state.kind === "refreshing"}
           >
-            <div className="stock-dialog-body">
-              <StockDialogContext
+            <div className="side-drawer-body">
+              <StockFormContext
                 label={text.dialog.currentStock}
                 name={state.context.itemName}
                 detail={state.context.locationName}
@@ -370,18 +351,18 @@ export class InventoryReconciliationDialog extends React.Component<
                     <dd>{contextAmount(commerce, state.context.allocated)}</dd>
                   </div>
                 </dl>
-              </StockDialogContext>
+              </StockFormContext>
               {state.kind === "uncertain" && (
-                <p className="stock-dialog-notice" role="alert">
+                <p className="stock-form-notice" role="alert">
                   {state.message}
                 </p>
               )}
               <fieldset
-                className="stock-dialog-fields"
+                className="stock-form-fields"
                 disabled={state.kind !== "editing"}
               >
                 {state.context.tracking.kind === "lot_tracked" && (
-                  <label className="stock-dialog-full-width">
+                  <label className="shop-form-field">
                     {words.lot}
                     <Select.Root
                       name="lot"
@@ -407,7 +388,7 @@ export class InventoryReconciliationDialog extends React.Component<
                   </label>
                 )}
                 {!counting && (
-                  <label>
+                  <label className="shop-form-field">
                     {words.change}
                     <Select.Root
                       name="direction"
@@ -419,12 +400,12 @@ export class InventoryReconciliationDialog extends React.Component<
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {directionItems(words).map(renderReconciliationItem)}
+                        {directionItems(words).map(stockSelectItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                 )}
-                <label>
+                <label className="shop-form-field">
                   {commerce.withUnit(
                     counting ? words.observedQuantity : words.quantityToChange,
                     commerce.unitName(state.context.unit),
@@ -442,7 +423,7 @@ export class InventoryReconciliationDialog extends React.Component<
                   />
                 </label>
                 {!counting && (
-                  <label>
+                  <label className="shop-form-field">
                     {words.reason}
                     <Select.Root
                       name="reason"
@@ -458,25 +439,35 @@ export class InventoryReconciliationDialog extends React.Component<
                           .filter(
                             reasonAllowed.bind(null, state.draft.direction),
                           )
-                          .map(renderReconciliationItem)}
+                          .map(stockSelectItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                 )}
-                <label className="stock-dialog-full-width">
-                  {words.explanation}
-                  <textarea
-                    name="explanation"
-                    required
-                    maxLength={1000}
-                    rows={3}
-                    value={state.draft.explanation}
-                    onChange={this.edit.bind(this)}
-                  />
+                <label className="shop-form-field">
+                  {counting ? words.countNote : words.explanation}
+                  {counting ? (
+                    <input
+                      name="explanation"
+                      maxLength={1000}
+                      placeholder={words.countExplanation}
+                      value={state.draft.explanation}
+                      onChange={this.edit.bind(this)}
+                    />
+                  ) : (
+                    <textarea
+                      name="explanation"
+                      required
+                      maxLength={1000}
+                      rows={3}
+                      value={state.draft.explanation}
+                      onChange={this.edit.bind(this)}
+                    />
+                  )}
                 </label>
               </fieldset>
               {state.kind !== "uncertain" && (
-                <div className="stock-dialog-preview" role="status">
+                <div className="stock-form-preview" role="status">
                   {reconciliationPreview(
                     words,
                     commerce.amountName,
@@ -488,37 +479,36 @@ export class InventoryReconciliationDialog extends React.Component<
               )}
               <p className="stock-footnote">{words.footnote}</p>
               {state.kind !== "uncertain" && state.message !== null && (
-                <div className="stock-dialog-notice">
-                  <p role="alert">{state.message}</p>
-                  {state.kind === "editing" && (
-                    <button type="button" onClick={this.load.bind(this)}>
-                      {text.dialog.refreshStock}
-                    </button>
-                  )}
-                </div>
+                <StockFormNotice
+                  message={state.message}
+                  refresh={
+                    state.kind === "editing" && !this.discard
+                      ? {
+                          label: text.dialog.refreshStock,
+                          read: this.load.bind(this),
+                        }
+                      : null
+                  }
+                />
               )}
             </div>
-            <footer className="stock-dialog-actions">
-              <StockDialogCancel
+            <footer className="side-drawer-footer">
+              <StockFormCancel
                 discard={this.discard}
-                discardChanges={this.leave.bind(this)}
+                discardChanges={this.props.close}
                 close={this.close.bind(this)}
                 label={
                   state.kind === "uncertain" ? common.close : common.cancel
                 }
               />
               {state.kind === "uncertain" ? (
-                <button
-                  type="button"
-                  className="connection-primary-action"
-                  onClick={this.retry.bind(this)}
-                >
+                <Button variant="primary" onClick={this.retry.bind(this)}>
                   {words.checkUpdate}
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
+                  variant="primary"
                   type="submit"
-                  className="connection-primary-action"
                   disabled={state.kind !== "editing"}
                 >
                   {state.kind === "refreshing"
@@ -527,12 +517,12 @@ export class InventoryReconciliationDialog extends React.Component<
                       ? words.recordCount
                       : words.saveAdjustment}
                   {state.kind === "saving" ? "…" : ""}
-                </button>
+                </Button>
               )}
             </footer>
           </form>
         )}
-      </dialog>
+      </>
     );
   }
 }
@@ -587,16 +577,6 @@ function reasonAllowed(
   return direction === "decrease" || reason.value === "correction";
 }
 
-function renderReconciliationItem(
-  item: Readonly<{ value: string; label: string }>,
-) {
-  return (
-    <Select.Item key={item.value} value={item.value}>
-      {item.label}
-    </Select.Item>
-  );
-}
-
 function reconciliationLotLabel(
   quantity: QuantityText,
   lot: InventoryReceiptContext["lots"][number],
@@ -636,7 +616,10 @@ function reconciliationBody(
     context.unit,
     kind === "count",
   );
-  const explanation = draft.explanation.trim();
+  // A count explains itself. An adjustment needs the person's own words.
+  const explanation =
+    draft.explanation.trim() ||
+    (kind === "count" ? reconciliationText().countExplanation : "");
   if (explanation.length === 0) {
     throw new Error(reconciliationText().explain);
   }
@@ -750,5 +733,5 @@ function previewNumber(value: number): string {
 }
 
 function reconciliationError(error: unknown): string {
-  return error instanceof Error ? error.message : reconciliationText().failed;
+  return stockFailure(error, reconciliationText().failed);
 }

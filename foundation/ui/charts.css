@@ -71,6 +71,12 @@
   color: var(--pantry-state-bad-text);
 }
 
+.pantry-chart-card [data-tone="old"],
+.pantry-glance-note [data-tone="old"] {
+  color: var(--pantry-state-warn-text);
+  font-weight: 500;
+}
+
 .pantry-chart-legend {
   display: flex;
   flex: none;
@@ -298,6 +304,24 @@
   background: var(--pantry-state-color);
 }
 
+/* A dot or a frame that asks for work is strong enough to see from across
+   the room: 3 to 1 against its card. Green and gray stay pale: they ask for
+   nothing. */
+.pantry-state-dots,
+.pantry-state-photos {
+  --pantry-mark-busy: color-mix(
+    in oklab,
+    var(--pantry-state-busy-line) 70%,
+    var(--pantry-state-busy-text)
+  );
+  --pantry-mark-warn: color-mix(
+    in oklab,
+    var(--pantry-state-warn-line) 50%,
+    var(--pantry-state-warn-text)
+  );
+  --pantry-mark-bad: var(--pantry-state-bad-text);
+}
+
 .pantry-share-bar [data-tone="ok"],
 .pantry-state-strip [data-tone="ok"],
 .pantry-state-dots [data-tone="ok"] {
@@ -305,21 +329,32 @@
 }
 
 .pantry-share-bar [data-tone="busy"],
-.pantry-state-strip [data-tone="busy"],
-.pantry-state-dots [data-tone="busy"] {
+.pantry-state-strip [data-tone="busy"] {
   --pantry-state-color: var(--pantry-state-busy);
 }
 
+.pantry-state-dots [data-tone="busy"] {
+  --pantry-state-color: var(--pantry-mark-busy);
+}
+
 .pantry-share-bar [data-tone="warn"],
-.pantry-state-strip [data-tone="warn"],
-.pantry-state-dots [data-tone="warn"] {
+.pantry-state-strip [data-tone="warn"] {
   --pantry-state-color: var(--pantry-state-warn);
 }
 
+.pantry-state-dots [data-tone="warn"],
+.pantry-state-photos [data-tone="warn"] {
+  --pantry-state-color: var(--pantry-mark-warn);
+}
+
 .pantry-share-bar [data-tone="bad"],
-.pantry-state-strip [data-tone="bad"],
-.pantry-state-dots [data-tone="bad"] {
+.pantry-state-strip [data-tone="bad"] {
   --pantry-state-color: var(--pantry-state-bad);
+}
+
+.pantry-state-dots [data-tone="bad"],
+.pantry-state-photos [data-tone="bad"] {
+  --pantry-state-color: var(--pantry-mark-bad);
 }
 
 .pantry-state-strip [data-tone="none"] {
@@ -368,14 +403,20 @@
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 4px;
   min-width: 0;
 }
 
+/* The sizes are `DOTS` in charts.tsx. */
 .pantry-state-dots > i {
   width: 10px;
   height: 10px;
   border-radius: 3px;
+}
+
+.pantry-state-dots[data-large="true"] > i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
 }
 
 /* A place with no thing in it. */
@@ -383,7 +424,8 @@
   --pantry-state-color: var(--pantry-chart-track);
 }
 
-.pantry-state-dots > b {
+.pantry-state-dots > b,
+.pantry-state-photos > b {
   align-self: center;
   margin-inline-start: 2px;
   color: var(--ink-2);
@@ -391,6 +433,25 @@
   font-weight: 500;
   line-height: 10px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ----- state photos ----- */
+.pantry-state-photos {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The frame of the state is inside the 36 pixels of the photo. */
+.pantry-state-photos > span {
+  flex: none;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--pantry-state-color);
+}
+
+.pantry-state-photos .product-thumb {
+  --product-thumb-size: 32px;
 }
 
 /* ----- the strip of tiles ----- */
@@ -434,7 +495,7 @@
 
 .pantry-glance-tile > a {
   display: grid;
-  grid-template-rows: auto auto 30px 1fr;
+  grid-template-rows: auto auto 38px 1fr;
   align-content: start;
   gap: 6px;
   min-width: 0;
@@ -451,6 +512,25 @@
   .pantry-glance-tile > a:hover {
     border-color: color-mix(in oklab, var(--ink) 28%, var(--paper));
   }
+}
+
+/* One thing of this part is late now. */
+.pantry-glance-tile[data-tone="bad"] > a {
+  border-color: var(--pantry-state-bad-line);
+  background: color-mix(in oklab, var(--pantry-state-bad) 26%, var(--paper));
+}
+
+.pantry-glance-tile[data-tone="bad"] .pantry-glance-figure > strong {
+  color: var(--pantry-state-bad-text);
+}
+
+/* Old numbers step back, and the line says when they came. */
+.pantry-glance-tile[data-tone="old"] .pantry-glance-figure > strong {
+  color: var(--ink-3);
+}
+
+.pantry-glance-tile[data-tone="old"] .pantry-glance-picture {
+  opacity: 0.4;
 }
 
 .pantry-glance-title {

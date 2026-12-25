@@ -1,21 +1,17 @@
 ---
 title: Reference
-description: Repository ownership, contracts, and the design records behind Kiji Pantry.
+description: The repository layout, the Vault API and the contracts of Kiji Pantry, for engineers.
 ---
 
 # Reference
 
-The reference section points at the stable seams between the documentation,
-runtime, and source corpus.
+The reference pages join the documentation to the source code.
 
 - [Service map](/reference/service-map) lists current repository boundaries.
 - [Vault API](/reference/vault-api) documents the Kiji Vault public surface,
   the external import boundary, and the credential migration procedure.
 - [Contracts and bindings](/reference/contracts) explains where domain types
   live and how generated bindings move.
-- [Plans and decisions](/reference/plans) describes which source documents own
-  product direction, architecture, operations, and evidence.
 
-The top-level `docs/` directory remains authoritative for detailed plans,
-evidence, specifications, and runbooks. These pages provide the navigable
-orientation layer.
+The top-level `docs/` directory of the repository holds the detailed
+specifications, plans, evidence, and runbooks. These pages give the orientation.

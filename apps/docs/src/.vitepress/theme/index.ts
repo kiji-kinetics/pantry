@@ -99,15 +99,18 @@ function createMermaidRenderer() {
       });
   };
 
+  // VitePress puts a zero-width character in the anchor of each heading.
+  const headingText = (heading: Element | null): string =>
+    heading?.textContent?.replace(/\u200b/g, "").trim() ?? "";
+
   const diagramLabel = (block: Element): string => {
     let sibling = block.previousElementSibling;
     while (sibling) {
-      if (/^H[1-6]$/.test(sibling.tagName) && sibling.textContent?.trim()) {
-        return `${sibling.textContent.trim()} diagram`;
-      }
+      const text = /^H[1-6]$/.test(sibling.tagName) ? headingText(sibling) : "";
+      if (text) return `${text} diagram`;
       sibling = sibling.previousElementSibling;
     }
-    const pageTitle = document.querySelector("main h1")?.textContent?.trim();
+    const pageTitle = headingText(document.querySelector("main h1"));
     return pageTitle ? `${pageTitle} diagram` : "Architecture diagram";
   };
 
@@ -137,28 +140,11 @@ function createMermaidRenderer() {
     const container = document.createElement("div");
     container.className = "mermaid";
     container.setAttribute("role", "img");
-    container.setAttribute("aria-label", label);
+    // A reader sees the labels in the picture. A screen reader gets them here.
+    container.setAttribute("aria-label", `${label}. ${diagramSummary(source)}`);
     container.innerHTML = svg;
 
-    const caption = document.createElement("figcaption");
-    const captionTitle = document.createElement("strong");
-    captionTitle.textContent = label;
-    const captionSummary = document.createElement("span");
-    captionSummary.textContent = ` ${diagramSummary(source)}`;
-    caption.append(captionTitle, captionSummary);
-
-    const details = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "View diagram source";
-    const sourceBlock = document.createElement("div");
-    sourceBlock.className = "language-mermaid";
-    const pre = document.createElement("pre");
-    const code = document.createElement("code");
-    code.textContent = source;
-    pre.appendChild(code);
-    sourceBlock.appendChild(pre);
-    details.append(summary, sourceBlock);
-    figure.append(container, caption, details);
+    figure.append(container);
     return figure;
   };
 

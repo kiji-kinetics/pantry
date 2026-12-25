@@ -3,96 +3,99 @@ import { defineConfig, type DefaultTheme } from "vitepress";
 const docsOrigin = (
   process.env.VITE_DOCS_ORIGIN || "http://docs.localhost:3005"
 ).replace(/\/$/, "");
-const siteOrigin = (
-  process.env.VITE_SITE_ORIGIN || "http://portal.localhost"
-).replace(/\/$/, "");
 
 function pageUrl(page: string): string {
-  const route = page.replace(/(?:^|\/)index\.md$/, "").replace(/\.md$/, "");
-  return route ? `${docsOrigin}/${route}` : docsOrigin;
+  const route = page.replace(/index\.md$/, "").replace(/\.md$/, "");
+  return route ? `${docsOrigin}/${route.replace(/\/$/, "")}` : docsOrigin;
 }
 
-const startHereSection: DefaultTheme.SidebarItem = {
-  text: "Start here",
+const pantrySection: DefaultTheme.SidebarItem = {
+  text: "Kiji Pantry",
   items: [
-    { text: "Overview", link: "/" },
-    { text: "Architecture", link: "/concepts/architecture" },
-    { text: "First operating path", link: "/guides/first-operating-path" },
-    { text: "Run Pantry locally", link: "/operate/local-development" },
+    { text: "What Pantry is", link: "/pantry/" },
+    { text: "Set up your shop", link: "/pantry/get-started" },
+    { text: "How Pantry works", link: "/pantry/how-it-works" },
+    { text: "Sous Chef", link: "/pantry/sous-chef" },
+    { text: "Menus, orders and payments", link: "/pantry/selling" },
+    { text: "Recipes, bakes and costs", link: "/pantry/kitchen" },
+    { text: "Inbox", link: "/pantry/inbox" },
+    { text: "Books", link: "/pantry/books" },
+    { text: "Integrations", link: "/pantry/integrations" },
   ],
 };
 
-const guidesSection: DefaultTheme.SidebarItem = {
-  text: "Guides",
+const gantrySection: DefaultTheme.SidebarItem = {
+  text: "Kiji Gantry",
   items: [
-    { text: "Overview", link: "/guides/" },
-    { text: "Merchant onboarding", link: "/guides/merchant-onboarding" },
-    { text: "Commerce operations", link: "/guides/commerce-operations" },
-    { text: "Books", link: "/guides/books" },
-    { text: "Integrations", link: "/guides/integrations" },
+    { text: "What Gantry is", link: "/gantry/" },
+    { text: "How Gantry works", link: "/gantry/how-it-works" },
+    { text: "Devices", link: "/gantry/devices" },
+    { text: "Sensors and alerts", link: "/gantry/sensors" },
+    { text: "Simulator", link: "/gantry/simulator" },
+    { text: "Robots and safety", link: "/gantry/robots" },
+  ],
+};
+
+/** The engineering pages. They keep the addresses of the first docs site. */
+const developersSection: DefaultTheme.SidebarItem = {
+  text: "Developers",
+  items: [
     {
-      text: "WhatsApp customer support",
-      link: "/guides/whatsapp-customer-support",
+      text: "Concepts",
+      link: "/concepts/",
+      collapsed: true,
+      items: [
+        { text: "Architecture", link: "/concepts/architecture" },
+        {
+          text: "Runtime request flow",
+          link: "/concepts/runtime-request-flow",
+        },
+        { text: "Commerce domain", link: "/concepts/commerce-domain" },
+        {
+          text: "Authority and boundaries",
+          link: "/concepts/authority-and-boundaries",
+        },
+        { text: "Glossary", link: "/concepts/glossary" },
+      ],
     },
-    { text: "Bakery automation", link: "/guides/bakery-automation" },
-  ],
-};
-
-const conceptsSection: DefaultTheme.SidebarItem = {
-  text: "Concepts",
-  items: [
-    { text: "Overview", link: "/concepts/" },
-    { text: "Architecture", link: "/concepts/architecture" },
-    { text: "Runtime request flow", link: "/concepts/runtime-request-flow" },
-    { text: "Commerce domain", link: "/concepts/commerce-domain" },
     {
-      text: "Authority and boundaries",
-      link: "/concepts/authority-and-boundaries",
+      text: "Operate",
+      link: "/operate/",
+      collapsed: true,
+      items: [
+        { text: "Local development", link: "/operate/local-development" },
+        {
+          text: "Testing and evidence",
+          link: "/operate/testing-and-evidence",
+        },
+        { text: "Onboarding operations", link: "/operate/onboarding" },
+        { text: "Slack liveness", link: "/operate/slack-liveness" },
+        { text: "WhatsApp support", link: "/operate/whatsapp-support" },
+        { text: "Vault operations", link: "/operate/vault" },
+      ],
     },
-    { text: "Module vocabulary", link: "/concepts/module-vocabulary" },
-    { text: "Glossary", link: "/concepts/glossary" },
+    {
+      text: "Reference",
+      link: "/reference/",
+      collapsed: true,
+      items: [
+        { text: "Service map", link: "/reference/service-map" },
+        { text: "Contracts", link: "/reference/contracts" },
+        { text: "Vault API", link: "/reference/vault-api" },
+      ],
+    },
   ],
 };
-
-const operateSection: DefaultTheme.SidebarItem = {
-  text: "Operate",
-  items: [
-    { text: "Overview", link: "/operate/" },
-    { text: "Local development", link: "/operate/local-development" },
-    { text: "Testing and evidence", link: "/operate/testing-and-evidence" },
-    { text: "Onboarding operations", link: "/operate/onboarding" },
-    { text: "Slack liveness", link: "/operate/slack-liveness" },
-    { text: "Vault operations", link: "/operate/vault" },
-  ],
-};
-
-const referenceSection: DefaultTheme.SidebarItem = {
-  text: "Reference",
-  items: [
-    { text: "Overview", link: "/reference/" },
-    { text: "Service map", link: "/reference/service-map" },
-    { text: "Contracts and bindings", link: "/reference/contracts" },
-    { text: "Vault API", link: "/reference/vault-api" },
-    { text: "Plans and decisions", link: "/reference/plans" },
-  ],
-};
-
-const documentationSidebar: DefaultTheme.SidebarItem[] = [
-  startHereSection,
-  guidesSection,
-  conceptsSection,
-  operateSection,
-  referenceSection,
-];
 
 export default defineConfig({
   base: "/",
   cleanUrls: true,
   appearance: true,
   lastUpdated: true,
-  title: "Kiji Pantry",
-  titleTemplate: ":title · Kiji Pantry",
-  description: "Kiji Pantry: the operating system for modern bakeries & cafés.",
+  title: "Kiji docs",
+  titleTemplate: ":title · Kiji docs",
+  description:
+    "How Kiji Pantry, the bakery operating system, and Kiji Gantry, the devices and robots of the kitchen, work.",
   sitemap: {
     hostname: docsOrigin,
     transformItems: (items) =>
@@ -105,7 +108,7 @@ export default defineConfig({
       { rel: "icon", href: "/brand/favicon.svg", type: "image/svg+xml" },
     ],
     ["link", { rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png" }],
-    ["meta", { property: "og:site_name", content: "Kiji Pantry docs" }],
+    ["meta", { property: "og:site_name", content: "Kiji docs" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { name: "twitter:card", content: "summary" }],
   ],
@@ -130,21 +133,17 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    siteTitle: "Kiji Pantry docs",
+    siteTitle: "Kiji docs",
     logo: {
       light: "/brand/kiji-mark.svg",
       dark: "/brand/kiji-mark-on-dark.svg",
-      alt: "Kiji Pantry",
+      alt: "Kiji",
     },
-    logoLink: siteOrigin,
+    logoLink: "/",
     lastUpdated: { text: "Last updated" },
     outline: [2, 3],
     search: { provider: "local" },
-    nav: [
-      { text: "Documentation", link: "/", activeMatch: "^/(?!reference)" },
-      { text: "Reference", link: "/reference/", activeMatch: "^/reference/" },
-    ],
-    sidebar: documentationSidebar,
+    sidebar: [pantrySection, gantrySection, developersSection],
   },
   vite: {
     clearScreen: false,
@@ -153,7 +152,7 @@ export default defineConfig({
       host: "127.0.0.1",
       port: 3105,
       allowedHosts: [
-        "docs.pantry.localhost",
+        "docs.localhost",
         "localhost",
         "portal.localhost",
         "pta-m4.local",

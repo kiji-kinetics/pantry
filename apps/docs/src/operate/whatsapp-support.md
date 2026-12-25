@@ -1,9 +1,9 @@
 ---
-title: WhatsApp customer support
+title: WhatsApp support
 description: Route a customer message through Kiji Pantry, send a governed reply, summarize active work in Slack, and verify cleanup.
 ---
 
-# WhatsApp customer support
+# WhatsApp support
 
 Pantry turns new WhatsApp customer texts into governed support Cases. An
 assigned agent immediately handles messages matching the organisation's relevant
@@ -279,6 +279,6 @@ and provider health is current. A `send_indeterminate` result is quarantined
 for operator resolution; Pantry does not automatically retry an outcome that
 could already have reached the customer.
 
-See [Integrations](/guides/integrations) for the shared provider boundary and
+See [Integrations](/pantry/integrations) for the shared provider boundary and
 [Testing and evidence](/operate/testing-and-evidence) for repository-level
 verification.

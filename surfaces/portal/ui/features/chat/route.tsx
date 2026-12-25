@@ -20,6 +20,7 @@ import {
 import { captureBakeryBrowserContext } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-browser-context";
 import { type BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import {
+  DotCloud,
   StreamingText,
   EmptyState,
   MessageScroller,
@@ -1689,8 +1690,13 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
             modelOptionHasId.bind(null, selectedModel ?? ""),
           )
         : undefined;
+    // A new chat with no message yet: the starter prompts, or the setup card.
+    const startPage = conversation === null && this.outgoingText() === null;
     return (
       <>
+        {startPage && !opening && this.state.selectedProject === null ? (
+          <DotCloud placement="panel" strength={0.8} />
+        ) : null}
         {this.state.selectedProject === null ? (
           <section className="chat-thread" aria-label={text.page.aiConversation}>
             {opening ||
@@ -1744,8 +1750,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   />
                 ) : null}
                 {conversation === null ? (
-                  data.model.kind === "unavailable" ||
-                  this.outgoingText() !== null ? null : (
+                  data.model.kind === "unavailable" || !startPage ? null : (
                     <EmptyState
                       className="chat-empty"
                       title={text.page.emptyTitle}

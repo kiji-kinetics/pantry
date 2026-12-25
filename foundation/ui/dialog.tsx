@@ -27,7 +27,15 @@ const MESSAGES = defineMessages({
   ja: { close: (title) => `${title}を閉じる` },
 });
 
-const DIALOG_TRIGGERS = new WeakMap<HTMLDialogElement, HTMLElement>();
+/**
+ * The controls that get the focus back, the nearest first. A dialog that takes
+ * the place of another one starts from a control that is gone when it closes:
+ * then the control that opened the first dialog gets the focus.
+ */
+const DIALOG_TRIGGERS = new WeakMap<
+  HTMLDialogElement,
+  readonly HTMLElement[]
+>();
 /** Stops the exit in progress, so a dialog that opens again stays open. */
 const DIALOG_EXITS = new WeakMap<HTMLDialogElement, () => void>();
 /** A hidden tab can hold a transition; the dialog closes after this anyway. */
@@ -124,10 +132,16 @@ export function showDialog(
   }
   if (dialog.open) return;
   const focused = trigger ?? document.activeElement;
-  if (focused instanceof HTMLElement) DIALOG_TRIGGERS.set(dialog, focused);
-  dialog.showModal();
   // A modal that its caller removed while it was open is gone.
   for (const shown of OPEN_MODALS.filter(isGone)) forgetModal(shown);
+  const below = OPEN_MODALS.at(-1);
+  DIALOG_TRIGGERS.set(dialog, [
+    ...(focused instanceof HTMLElement && focused !== document.body
+      ? [focused]
+      : []),
+    ...((below === undefined ? undefined : DIALOG_TRIGGERS.get(below)) ?? []),
+  ]);
+  dialog.showModal();
   OPEN_MODALS.push(dialog);
   dialog.addEventListener("close", forgetClosedModal, { once: true });
   // showModal focuses the first control, usually the close button, and
@@ -267,9 +281,9 @@ export function closeDialogNow(
   stopDialogSize(dialog);
   forgetModal(dialog);
   if (dialog.open) dialog.close();
-  const trigger = DIALOG_TRIGGERS.get(dialog);
+  const triggers = DIALOG_TRIGGERS.get(dialog);
   DIALOG_TRIGGERS.delete(dialog);
-  if (trigger?.isConnected) trigger.focus();
+  triggers?.find((trigger) => trigger.isConnected)?.focus();
   onClosed?.();
 }
 
@@ -284,7 +298,7 @@ export function hideDialog(dialog: HTMLDialogElement): HTMLElement | null {
   stopDialogSize(dialog);
   forgetModal(dialog);
   if (dialog.open) dialog.close();
-  const trigger = DIALOG_TRIGGERS.get(dialog) ?? null;
+  const trigger = DIALOG_TRIGGERS.get(dialog)?.[0] ?? null;
   DIALOG_TRIGGERS.delete(dialog);
   return trigger;
 }

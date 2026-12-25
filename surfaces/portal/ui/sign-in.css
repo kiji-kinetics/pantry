@@ -105,18 +105,6 @@
   background: var(--surface);
 }
 
-/* The theme texture: one cloud in the lower right, clear of the text. */
-.signin-story::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--pantry-texture-ink);
-  mask: var(--pantry-texture) right -300px bottom -260px / 1000px 750px
-    no-repeat;
-  pointer-events: none;
-}
-
 .signin-story-body {
   width: min(100%, 60rem);
   margin-block: auto;

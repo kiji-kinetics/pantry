@@ -52,8 +52,12 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
   en: {
     yes: "Yes",
     no: "No",
-    attributes: { placed_at: "Placed" },
-    statuses: {},
+    attributes: { placed_at: "Placed", lifecycle: "Status" },
+    statuses: {
+      fulfillment_pending: "To hand over",
+      partially_fulfilled: "Partly handed over",
+      fulfilled: "Handed over",
+    },
     units: {
       gram: "g",
       kilogram: "kg",
@@ -68,7 +72,7 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
       inventory_item: { one: "inventory item", many: "inventory items" },
       stock_policy: { one: "stock rule", many: "stock rules" },
       shipment: { one: "shipment", many: "shipments" },
-      fulfillment: { one: "fulfillment", many: "fulfillments" },
+      fulfillment: { one: "handover", many: "handovers" },
       payment: { one: "payment", many: "payments" },
       export_document: { one: "export document", many: "export documents" },
       production_batch: {
@@ -87,7 +91,7 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
     },
     relationships: {
       order_shipment: "Shipment",
-      order_fulfillment: "Fulfillment",
+      order_fulfillment: "Handover",
       fulfillment_shipment: "Shipment",
       shipment_production_batch: "Production batch",
       recipe_revision_production_batch: "Production batch",

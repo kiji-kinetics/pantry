@@ -11,6 +11,7 @@ import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
   commerceOptionLabel,
+  commerceQuantityText,
   commerceStatusChip,
   commerceValueText,
   formatCommerceAttributeValue,
@@ -72,7 +73,8 @@ export function commerceBoardLaneChip(
   lane: CommerceBoardLaneOption,
 ): StatusChipStatus {
   const laneAttributeId = model.board?.configuration.laneAttributeId;
-  if (laneAttributeId === undefined) return { kind: "neutral", label: lane.label };
+  if (laneAttributeId === undefined)
+    return { kind: "neutral", label: lane.label };
   const attribute = findListEntryAttribute(row.entry, laneAttributeId);
   const definition = listAttributeDefinition(model, String(laneAttributeId));
   const chip =
@@ -82,7 +84,46 @@ export function commerceBoardLaneChip(
   return chip ?? { kind: "neutral", label: lane.label };
 }
 
-export function commerceBoardFact(
+/**
+ * The facts of one entry for its drawer. A quantity shows with its unit, such
+ * as "6,560 g", so the unit has no line of its own.
+ */
+export function commerceBoardFacts(
+  model: CommercePublishedCollectionModel,
+  names: ReadonlyMap<string, string>,
+  row: CommerceCollectionRow,
+  attributeIds: readonly AttributeDefinitionId[],
+): readonly CommerceBoardListFact[] {
+  const unit = commerceBoardFactText(model, names, row, QUANTITY_UNIT);
+  const facts = attributeIds.map(
+    commerceBoardFact.bind(null, model, names, row),
+  );
+  if (unit.length === 0 || !facts.some(isQuantityFact)) return facts;
+  return facts.flatMap((fact) =>
+    fact.id === QUANTITY_UNIT
+      ? []
+      : [
+          isQuantityFact(fact)
+            ? { ...fact, value: commerceQuantityText(fact.value, unit) }
+            : fact,
+        ],
+  );
+}
+
+const QUANTITY_UNIT = "quantity_unit";
+
+/** A number of units, such as the required and the received quantity. */
+function isQuantityFact(
+  fact: CommerceBoardListFact,
+): fact is CommerceBoardListFact & Readonly<{ value: string }> {
+  return (
+    fact.id.endsWith("_quantity") &&
+    fact.numeric &&
+    typeof fact.value === "string"
+  );
+}
+
+function commerceBoardFact(
   model: CommercePublishedCollectionModel,
   names: ReadonlyMap<string, string>,
   row: CommerceCollectionRow,

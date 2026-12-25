@@ -1,4 +1,5 @@
 import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { counterCardBlock } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   boundedList,
@@ -24,7 +25,7 @@ export const terminalsRead = defineRead({
   id: "terminals.read",
   title: { en: "Card terminals", ja: "決済端末" },
   description:
-    "Read the counters that take cards and what the shop still needs to take cards at a counter. takesCards false says that this counter cannot take a card now: blockedReason, connection (the Square account), paymentsLinked and settingsCurrent say why. places lists each place that has a counter, with terminal false when no terminal stands there. squareAccounts with no location, or an empty list, means that a person must connect Square first. For the last contact of a terminal on the shop gateway, call device_read with its deviceId. A pairing code is only on the Terminals page.",
+    "Read the counters that take cards and what the shop still needs to take cards at a counter. takesCards false says that this counter cannot take a card now: blockedReason, connection (the Square account) and paymentsLinked say why. settingsCurrent false is a warning only. places lists each place that has a counter, with terminal false when no terminal stands there. squareAccounts with no location, or an empty list, means that a person must connect Square first. For the last contact of a terminal on the shop gateway, call device_read with its deviceId. A pairing code is only on the Terminals page.",
   words: {
     en: "card reader, Square terminal, can we take cards, card machine, payment terminal not working, which counter, iPad register, contactless, connect Square",
     ja: "決済端末、カードリーダー、カードは使えますか、クレジット決済、端末が動かない、レジのカウンター、スクエア、タッチ決済、iPadレジ",
@@ -119,11 +120,7 @@ export const terminalsRead = defineRead({
             place: placeOf(counter.pantryLocationId),
             kind: counter.assignment.targetKind,
             deviceId: counter.assignment.deviceId,
-            takesCards:
-              counter.blockedReason === null &&
-              counter.paymentsLinked &&
-              counter.credentialHealth === "active" &&
-              counter.assignment.capabilityCurrent,
+            takesCards: counterCardBlock(counter) === null,
             blockedReason: counter.blockedReason,
             connection: counter.credentialHealth,
             paymentsLinked: counter.paymentsLinked,

@@ -77,7 +77,7 @@ async function verifyPortalInterface(page) {
     "document.querySelector('.crm-scroll').scrollLeft > 0",
   );
   await page
-    .getByRole("button", { name: /Lifecycle/ })
+    .getByRole("button", { name: /Status/ })
     .first()
     .waitFor();
   await page.screenshot({ path: `${evidence}/orders-narrow-after.png` });
@@ -282,6 +282,62 @@ async function verifyPortalInterface(page) {
     throw new Error("A quiet day counts work.");
   checks.push(
     "Today starts one bake by keyboard from the To do list, and the counter card follows; each row says its kind and opens its page; the cards say their facts in words; a quiet day shows no work, and the page fits 320 pixels.",
+  );
+
+  // Today stays open in the kitchen. With no connection the page keeps its
+  // numbers and says that they are old; the connection makes them new again;
+  // and the page moves to the new day at midnight.
+  await page.goto(`${origin}/home-preview.html?scenario=late`);
+  const tiles = page.getByRole("list", { name: "The shop now", exact: true });
+  const tile = (name) => tiles.getByRole("listitem").filter({ hasText: name });
+  await tile("Kitchen orders").getByText("late", { exact: true }).waitFor();
+  await tile("Sales today").getByText("¥", { exact: false }).waitFor();
+  const setConnection = (on) =>
+    page.evaluate((connected) => {
+      globalThis.answeringFetch ??= globalThis.fetch;
+      globalThis.fetch = connected
+        ? globalThis.answeringFetch
+        : () => Promise.reject(new TypeError("Failed to fetch"));
+      if (connected) globalThis.dispatchEvent(new Event("online"));
+    }, on);
+  // Each timed read needs its answer before the next one starts.
+  const minutes = async (count) => {
+    for (let minute = 0; minute < count; minute += 1) {
+      await page.clock.runFor(60_000);
+      await page.evaluate(() => Promise.resolve());
+    }
+  };
+  await setConnection(false);
+  await minutes(7);
+  await page.getByText(/^Pantry does not answer\./).waitFor();
+  for (const name of ["Kitchen orders", "To pack", "On the counter", "Stock"])
+    await tile(name)
+      .getByText(/^Last update /)
+      .waitFor();
+  await tile("Sales today")
+    .getByText(/^Last update /)
+    .waitFor();
+  await page.screenshot({ path: `${evidence}/today-no-connection.png` });
+  await setConnection(true);
+  await tile("Kitchen orders")
+    .getByText("2 to make · 1 ready", { exact: true })
+    .waitFor();
+  await page
+    .getByText(/^Pantry does not answer\./)
+    .waitFor({ state: "hidden" });
+  if (await page.getByText(/^Last update /).count())
+    throw new Error("Today shows old numbers after the connection came back.");
+  const weekday = (at) =>
+    new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(at);
+  const tomorrow = new Date(afternoon.getTime() + 24 * 60 * 60_000);
+  await page.clock.fastForward("18:00:00");
+  await minutes(1);
+  await card("Sales today")
+    .getByText(new RegExp(`last ${weekday(tomorrow)}`))
+    .first()
+    .waitFor();
+  checks.push(
+    "With no connection Today says that its numbers are old, in each tile and above the day; they are new again when the connection comes back; and at midnight the sales move to the new day.",
   );
 
   // A shop with no robots: Today shows how many to bake and opens Bakes.

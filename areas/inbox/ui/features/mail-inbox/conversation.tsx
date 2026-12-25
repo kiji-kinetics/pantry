@@ -18,7 +18,10 @@ import {
   type MailWorkReplyState,
 } from "@kiji-kinetics/control-api";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
-import { emailReplyIsOpenable, emailReplyLifecycleLabel } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
+import {
+  emailReplyIsOpenable,
+  emailReplyLifecycleLabel,
+} from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
 import type { EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
   createEmailReviewActions,
@@ -26,7 +29,10 @@ import {
   readEmailReplyPreview,
 } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
 import { ReplyDraftEditor } from "./reply-draft-editor";
-import { MailDraftBody, MailDraftSources } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/draft-sources";
+import {
+  MailDraftBody,
+  MailDraftSources,
+} from "@kiji-kinetics/area-inbox-contract/ui/features/mail-inbox/draft-sources";
 import {
   ClaimSummary,
   ClaimTrace,
@@ -239,6 +245,12 @@ type Props = Readonly<{
   mailboxAddresses: readonly string[];
   /** The Inbox already knows that a draft waits in this thread. */
   draftExpected: boolean;
+  /**
+   * The conversation opened by itself, after the person decided the draft
+   * before it. Its decision buttons stand where that person pressed, so they
+   * wait a moment: a second press must not send a reply that nobody read.
+   */
+  openedByDecision: boolean;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
   orderHref: (orderId: string) => string;
@@ -267,6 +279,8 @@ type State = Readonly<{
   personReplyExpanded: boolean;
   work: Load<MailInboxWork>;
   draft: Draft;
+  /** The decision buttons wait (`openedByDecision`). */
+  decisionHeld: boolean;
   mutation: Mutation;
   correcting: boolean;
   /** The last change that the person made. Its result shows one time. */
@@ -282,6 +296,12 @@ type State = Readonly<{
   editorBody: string | null;
 }>;
 
+/** How long the decision buttons wait in a conversation that opened itself. */
+const DECISION_HOLD_MS = 1_000;
+
+/** The space between the bar and the newest message, in pixels. */
+const NEWEST_MESSAGE_ROOM = 16;
+
 /**
  * One open conversation: its messages, the suggested reply that waits with
  * its actions, what the agent checked, and one closed Sources disclosure with
@@ -296,6 +316,7 @@ export class MailConversation extends React.Component<Props, State> {
     personReplyExpanded: false,
     work: { kind: "loading" },
     draft: { kind: "none" },
+    decisionHeld: this.props.openedByDecision,
     mutation: { kind: "idle" },
     correcting: false,
     settled: null,
@@ -341,6 +362,18 @@ export class MailConversation extends React.Component<Props, State> {
     this.disposed = true;
     this.request?.abort();
     this.composerObserver?.disconnect();
+    window.clearTimeout(this.decisionTimer);
+  }
+
+  private decisionTimer: number | undefined;
+
+  /** Gives the decision buttons a moment after the draft came on screen. */
+  private releaseDecision(): void {
+    window.clearTimeout(this.decisionTimer);
+    this.decisionTimer = window.setTimeout(
+      () => this.setState({ decisionHeld: false }),
+      DECISION_HOLD_MS,
+    );
   }
 
   private composerObserver: ResizeObserver | null = null;
@@ -380,7 +413,9 @@ export class MailConversation extends React.Component<Props, State> {
     const newest = messages.item(messages.length - 1);
     const foot = scroller.scrollHeight - scroller.clientHeight;
     scroller.scrollTop =
-      newest === null ? foot : Math.min(newest.offsetTop, foot);
+      newest === null
+        ? foot
+        : Math.min(Math.max(newest.offsetTop - NEWEST_MESSAGE_ROOM, 0), foot);
   }
 
   /**
@@ -446,6 +481,7 @@ export class MailConversation extends React.Component<Props, State> {
     }
     if (request.signal.aborted) return null;
     this.setState({ draft });
+    if (this.state.decisionHeld) this.releaseDecision();
     // A draft that Gmail no longer holds leaves the Inbox's list as well.
     if (draft.kind === "ready" && draft.result.kind !== "current")
       void this.props.onReviewChanged();
@@ -1115,7 +1151,7 @@ export class MailConversation extends React.Component<Props, State> {
               </>
             ) : (
               <DecisionButtons
-                disabled={busy}
+                disabled={busy || this.state.decisionHeld}
                 allow={{
                   label: decision.sendLabel,
                   className: "connection-primary-action",

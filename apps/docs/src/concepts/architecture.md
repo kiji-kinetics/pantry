@@ -23,16 +23,12 @@ flowchart TB
     Platform --> DurableObjects["Durable Objects"]
     Platform --> Queues["Queues"]
     Platform --> Storage["R2 and KV"]
-    Platform --> Route["Pinned model route"]
-    Platform --> Vault["Vault-backed organisation credentials"]
-    Route -->|"organisation_subscription + openai"| Pi
-    Route -->|"organisation_byo + openai"| Pi
-    Vault --> Pi
-    Route -->|"platform + openai-compatible"| Pi["Pi in the Worker"]
-    Platform --> OpenRouter["OPENROUTER_API_KEY"]
-    OpenRouter --> Pi
-    Platform --> Executor["Workspace executor"]
-    Platform --> Authority["Selected commerce authority"]
+    Platform --> Vault["Kiji Vault"]
+    Platform --> Pi["Pi, the agent harness"]
+    Vault -->|"one credential for each request"| Pi
+    Pi -->|"one pinned route"| Models["AI provider"]
+    Platform --> Executor["Attachment inspector"]
+    Platform --> Authority["Commerce engine"]
 ```
 
 The platform communicates with other runtimes through authenticated,
@@ -45,44 +41,60 @@ database or private source.
 flowchart LR
     Connector["ConnectorActor\nprovider ingress and delivery"] --> Case["CaseActor\nshared work context"]
     Case --> Session["AgentSessionActor\none durable agent"]
-    Session --> Adapter["Harness adapter"]
-    Adapter -->|"organisation_subscription + openai"| Pi["Pi"]
-    Adapter -->|"organisation_byo + openai"| Pi["Pi"]
-    Adapter -->|"platform + openai-compatible"| Pi["Pi"]
+    Session --> Pi["Pi, on one pinned route"]
     Session --> ToolHost["Tool Host"]
     ToolHost --> Policy["Policy and authorization"]
     ToolHost --> Commerce["Typed commerce actions"]
-    Session --> Heavy["On-demand heavy executor"]
 ```
 
 `ConnectorActor`, `CaseActor`, and `AgentSessionActor` form the primary durable
 ownership hierarchy. A Case may have several connectors and several
-independent sessions. A session may have multiple execution attempts; an
-executor is replaceable compute and owns no durable Case or session state.
-Pi runs every route. It uses the organisation's ChatGPT sign-in, the
-organisation's Vault-encrypted OpenAI API key, or the Kiji Kinetics `OPENROUTER_API_KEY`,
-according to the pinned route.
-The session contract pins one route; an
-authority failure never switches harnesses. Picocodex is retired.
-`AgentSessionActor` owns accepted history, tool authority, checkpoints,
-budgets, cancellation, and output receipts for all active routes.
+independent sessions. A session may have multiple execution attempts.
+
+`AgentSessionActor` owns accepted history, tool authority, checkpoints, budgets,
+cancellation, and output receipts.
+
+## Model routes
+
+Each agent turn runs in one harness, Pi, inside the Platform Worker. A Session
+pins one model route. The route names who pays for the model and which
+credential signs the request.
+
+| Source that the organisation selects | Who pays         | Credential                                   |
+| ------------------------------------ | ---------------- | -------------------------------------------- |
+| Kiji AI                              | Kiji Kinetics    | A platform secret, never visible to the shop |
+| ChatGPT sign-in                      | The organisation | The sign-in, encrypted in Kiji Vault         |
+| Claude account                       | The organisation | The sign-in, encrypted in Kiji Vault         |
+| OpenAI, Anthropic or Gemini API key  | The organisation | The key, encrypted in Kiji Vault             |
+
+Kiji AI runs on Google Vertex AI and Cloudflare Workers AI. An older OpenRouter
+route still exists for models that earlier Sessions pinned. A failed credential or an
+empty allowance stops the pinned route. The harness never changes to another
+route by itself.
 
 ## Repository boundaries
 
-| Area               | Responsibility                                                      | Location                                                       |
-| ------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Platform           | Control plane, integrations, actors, projections, and orchestration | `workers/platform`                                            |
-| Portal             | Merchant and agent operations UI                                    | `apps/portal`                                                  |
-| Commerce contracts | Provider-neutral TypeScript contract schemas                        | `packages/contracts`                                           |
-| Commerce authority | Private catalog, inventory, checkout, order, and fulfillment state  | `services/commerce` or the selected provider                 |
-| Agent behavior     | Sous Chef's instructions, skills, and installation                  | `areas/commerce/server/data/merchant-agent-skills.ts` and `merchant-agent-preset.ts` |
-| Heavy execution    | On-demand isolated workspace work                                   | `crates/workspace-executor` and `services/workspace-executor`  |
+| Area             | Responsibility                                                     | Location                                                      |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Platform         | Control plane, integrations, actors, and orchestration             | `workers/platform`, the Worker `pantry`                       |
+| Foundation       | Tenancy, authority, conversations, the agent runtime, the UI kit   | `foundation/*`                                                |
+| Product areas    | Commerce, Café, Kitchen, Books, Inbox, Devices and the others      | `areas/*`, each with a `server` and a `ui` part               |
+| Surfaces         | Portal, Slack, email, WhatsApp, voice and outside apps             | `surfaces/*`                                                  |
+| Portal           | The build of the merchant UI                                       | `apps/portal`                                                 |
+| Commerce engine  | Private catalog, inventory, checkout, order, and fulfillment state | `services/commerce`                                           |
+| Ledger           | The double-entry books                                             | `services/ledger`                                             |
+| Shared contracts | Provider-neutral contract schemas                                  | `packages/contracts`, `packages/commerce-contracts`           |
+| Shop gateway     | Devices and sensors in the shop                                    | `crates/shop-gateway`                                         |
+| Attachments      | A container that inspects one message attachment                   | `crates/workspace-executor` and `services/workspace-executor` |
 
 These names describe ownership. They do not imply one deployment per module.
+`workers/platform` also has the configuration of five small Workers: they receive Slack
+events, send model requests (two exit Workers), run generated code in a sandbox, and
+read a 1Password vault.
 
 ## Durable storage roles
 
-- D1 stores organisation, control-plane, lifecycle, projection, receipt, and
+- D1 stores organisation, control-plane, lifecycle, receipt, and
   migration records owned by the platform boundary.
 - Durable Objects serialize actor-owned lifecycle, Case work, session history,
   delivery, and alarms.

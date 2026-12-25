@@ -5,7 +5,7 @@ import type {
   InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 
-import { isRead, ok, type DemoArea } from "./answers";
+import { isRead, notSaved, ok, type DemoArea } from "./answers";
 import { LOCATIONS, STOCKED, supplyName } from "./catalogue";
 import { DAY, iso } from "./clock";
 import { quantity } from "./generate/stock";
@@ -190,8 +190,23 @@ function productionContext(
   };
 }
 
+/**
+ * The refusal of a stock count or a delivery. The dialog keeps a change that
+ * has no engine result as "unknown", so the demo gives a refused command.
+ */
+const STOCK_NOT_SAVED = notSaved({
+  result: {
+    outcome: "rejected",
+    error: { code: "invalid_command", field: "demo" },
+  },
+});
+
 export const stockDialogsArea: DemoArea = (request) => {
-  if (!isRead(request)) return null;
+  if (!isRead(request))
+    return request.path === "/commerce/inventory/reconciliations" ||
+      request.path === "/commerce/inventory/receipts"
+      ? STOCK_NOT_SAVED
+      : null;
   const position = request.query.get("position");
   switch (request.path) {
     case "/commerce/inventory/deliveries":

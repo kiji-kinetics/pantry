@@ -211,8 +211,13 @@ it(
       input: { locationId: null },
     });
     expect(register.found.slice(0, 3)).toContain("counter_register_read");
-    const { openOrders } = await registerOnPage(staff);
+    const { openOrders, terminal } = await registerOnPage(staff);
     expect(openOrders.map(({ orderId }) => orderId)).toContain(sale.orderId);
+    // Commerce has not linked the Square location of this counter: the
+    // Register and the agent give the reason that the terminals read gave.
+    const notLinked = { ready: false, blockedReason: "payments_not_linked" };
+    expect(terminal).toMatchObject({ assigned: true, ...notLinked });
+    expect(register.answer).toMatchObject({ terminal: notLinked });
     expect(rowsOf(register.answer, "openOrders")).toMatchObject(
       openOrders.map(({ orderId, code, stage }) => ({ orderId, code, stage })),
     );

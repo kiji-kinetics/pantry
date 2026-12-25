@@ -58,7 +58,7 @@ export function OrderPaymentsSection(
       aria-labelledby="commerce-order-payments-title"
     >
       <h3 id="commerce-order-payments-title">{text.payment}</h3>
-      <dl className="commerce-facts">
+      <dl className="commerce-fact-rows">
         {view.payments.map((payment) => (
           <React.Fragment key={payment.paymentId}>
             <div>
@@ -71,7 +71,7 @@ export function OrderPaymentsSection(
             </div>
             <div>
               <dt>{words.amount}</dt>
-              <dd className="commerce-numeric">
+              <dd data-numeric="true">
                 {formatMoneyMinor(
                   payment.amount.amountMinor,
                   payment.amount.currency,
@@ -85,7 +85,7 @@ export function OrderPaymentsSection(
             {payment.refundedMinor === 0 ? null : (
               <div>
                 <dt>{words.refunded}</dt>
-                <dd className="commerce-numeric">
+                <dd data-numeric="true">
                   {formatMoneyMinor(
                     payment.refundedMinor,
                     payment.amount.currency,

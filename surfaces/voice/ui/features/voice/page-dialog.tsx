@@ -4,9 +4,9 @@ import { VoiceDialog } from "./control";
 import { voiceSessionFor } from "./host";
 
 /**
- * The voice dialog for a member who opens it from the account menu. A member
- * with no chat has no composer to open it from, and turns voice control on
- * here.
+ * The voice dialog of the shell. The voice button of the top row and the account
+ * menu open it. A member with no chat has no composer to open it from, and
+ * turns voice control on here.
  */
 export default function VoicePageDialog(
   props: Readonly<{ organisationId: string; open: boolean; close: () => void }>,

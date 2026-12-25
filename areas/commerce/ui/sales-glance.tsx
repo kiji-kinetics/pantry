@@ -23,7 +23,7 @@ const MESSAGES = defineMessages({
 
 /**
  * Reads the sales of the shop's today one time (two when the shop's zone is
- * not the browser's) and shows them. A person who may not read the sales
+ * not the browser's), and again when a new day starts, and shows them. A person who may not read the sales
  * sees nothing.
  */
 export function SalesGlance(

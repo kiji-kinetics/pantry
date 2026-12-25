@@ -36,7 +36,12 @@ OpenRouter route of Kiji AI goes direct.
   `embedded_harness_model_unsupported` and make no model request.
 - The Session reports `embedded_harness_model_authority_unavailable` when the model of
   the adapter is not the pinned model, when it cannot make the route lease (the
-  placement is not active), or when the turn is not active.
+  placement is not active), or when the turn is not active. A turn is not active after
+  the configuration version of the Organisation moved, or after its person lost the
+  role. The Session reads this before each model key leaves, before and after each tool
+  call, and when the model work ends. The turn then ends with no answer. A Portal chat
+  starts such a step again one time with the current rights of the person (FND-06, "An
+  answer in progress").
 - The Actor constructs a runtime with the accepted input, the model, the token
   allowance, the instructions, the route lease, the checkpoint binding, the Tool Host,
   the two sinks and the turn lease. The source of a runtime is `fresh`, `resume_turn`,

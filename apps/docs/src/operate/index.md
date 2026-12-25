@@ -5,6 +5,9 @@ description: Local development, verification, recovery, and production operating
 
 # Operate
 
+These pages are for engineers who run and support Pantry. If you run a shop, start with
+[Set up your shop](/pantry/get-started).
+
 The Kiji Pantry operating workflow keeps the narrowest relevant check close to each
 change, then proves the full path with durable evidence.
 
@@ -16,14 +19,14 @@ change, then proves the full path with durable evidence.
 
 ## Focused checks
 
-| Change                       | First check                                        |
-| ---------------------------- | -------------------------------------------------- |
+| Change                       | First check                                                     |
+| ---------------------------- | --------------------------------------------------------------- |
 | TypeScript platform code     | `pnpm --filter @kiji-kinetics/platform check:types`             |
 | Test-only TypeScript changes | `pnpm --filter @kiji-kinetics/platform check:test-types`        |
 | Onboarding or lifecycle      | `pnpm --filter @kiji-kinetics/platform test:onboarding-closure` |
 | Commerce lifecycle           | `pnpm --filter @kiji-kinetics/commerce-worker test`             |
 | Portal behavior              | `pnpm portal:build`                                             |
-| Rust crates                  | `cargo test --workspace`                                        |
+| Rust crates                  | `cargo test --workspace` (without `crates/bakery-native`)       |
 
 Use the [testing and evidence](/operate/testing-and-evidence) guide for the
 full closure sequence and the incident guides for recovery.

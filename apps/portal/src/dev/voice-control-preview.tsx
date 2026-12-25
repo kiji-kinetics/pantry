@@ -6,8 +6,12 @@ import type {
   AccessControlView,
   AccessRouteTransport,
 } from "@kiji-kinetics/control-api/portal/access-models";
-import { VoiceControl } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
-import VoicePageButton from "@kiji-kinetics/surface-voice/ui/features/voice/page-button";
+import {
+  VoiceControl,
+  VoiceDialog,
+} from "@kiji-kinetics/surface-voice/ui/features/voice/control";
+import VoicePageBeam from "@kiji-kinetics/surface-voice/ui/features/voice/page-beam";
+import { VoiceTool } from "@kiji-kinetics/surface-voice/ui/features/voice/page-button";
 import type {
   VoiceSession,
   VoiceStatus,
@@ -165,6 +169,11 @@ function previewSession(): Readonly<{
       return () => listeners.delete(listener);
     },
     status: () => status,
+    voiceLanguage: () => "en",
+    chooseLanguage: () => undefined,
+    macLanguageLimit: () => null,
+    hostChoice: "shop_mac",
+    chooseHost: () => undefined,
     // A voice in syllables, louder and quieter about four times a second.
     level: () => {
       const seconds = performance.now() / 1000;
@@ -252,6 +261,7 @@ const access: Pick<AccessRouteTransport, "read" | "mutate"> = {
 };
 
 function VoiceControlPreview(): React.ReactNode {
+  const [dialog, setDialog] = React.useState(false);
   usePortalTheme();
   const working = useCycle();
   return (
@@ -295,7 +305,15 @@ function VoiceControlPreview(): React.ReactNode {
           </div>
         </div>
       </form>
-      <VoicePageButton session={session} organisationId={organisationId} />
+      <VoicePageBeam session={session} />
+      <VoiceTool session={session} openDialog={setDialog.bind(null, true)} />
+      <VoiceDialog
+        session={session}
+        organisationId={organisationId}
+        open={dialog}
+        status={React.useSyncExternalStore(session.subscribe, session.status)}
+        close={setDialog.bind(null, false)}
+      />
     </main>
   );
 }

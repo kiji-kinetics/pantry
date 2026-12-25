@@ -17,22 +17,24 @@ const TRACE_TEXT = defineMessages({
   en: {
     hide: "Hide sources",
     show: "Show sources",
-    oneSourced: "The claim has a source.",
-    allSourced: (total: number) => `All ${String(total)} claims have a source.`,
-    oneUnsourced: "The claim has no source. Check it before you approve.",
+    oneSourced: "Your records confirm the detail in this reply.",
+    allSourced: (total: number) =>
+      `Your records confirm all ${String(total)} details in this reply.`,
+    oneUnsourced:
+      "Your records do not confirm the detail in this reply. Check it before you send.",
     noneSourced: (total: number) =>
-      `No claim has a source. Check all ${String(total)} before you approve.`,
+      `Your records do not confirm the ${String(total)} details in this reply. Check them before you send.`,
     someSourced: (sourced: number, total: number, missing: number) =>
-      `${String(sourced)} of ${String(total)} claims have a source. ${
+      `Your records confirm ${String(sourced)} of ${String(total)} details in this reply. ${
         missing === 1
-          ? "Check the one without a source."
-          : `Check the ${String(missing)} without a source.`
+          ? "Check the other one before you send."
+          : `Check the other ${String(missing)} before you send.`
       }`,
-    claims: "Claims in the draft",
+    claims: "Details in the draft",
     noSource: "No source",
-    records: "Records behind the claims",
-    noRecord: "No record supports this claim",
-    checkIt: "Check it, or change it before you approve.",
+    records: "Records behind the details",
+    noRecord: "No record confirms this",
+    checkIt: "Check it, or change it before you send.",
   },
   ja: {
     hide: "参照元を隠す",

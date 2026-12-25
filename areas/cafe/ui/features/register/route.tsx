@@ -1216,6 +1216,10 @@ function terminalFact(
   messages: RegisterMessages,
 ): string {
   if (!terminal.assigned) return messages.terminal.none;
+  if (terminal.blockedReason === "square_not_connected")
+    return messages.terminal.squareNotConnected;
+  if (terminal.blockedReason === "payments_not_linked")
+    return messages.terminal.paymentsNotLinked;
   if (!terminal.ready) return messages.terminal.notReady;
   if (terminal.targetKind === "square_pos_app")
     return messages.terminal.squareApp;

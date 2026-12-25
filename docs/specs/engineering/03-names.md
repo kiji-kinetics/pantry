@@ -33,11 +33,14 @@ engine" (see Open work).
 
 ### The brand line
 
-| Element  | Text                                                           | Where it shows                                                                         |
-| -------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Wordmark | Kiji Pantry                                                    | The Portal sidebar, the sign-in page and the docs header                               |
-| Subtitle | Bakery operating system                                        | Under the wordmark on the sign-in page, in the docs sidebar and in the Slack manifests |
-| Tagline  | Kiji Pantry: the operating system for modern bakeries & cafés. | The Portal `<meta name="description">`, the docs configuration and the docs home       |
+| Element  | Text                                                           | Where it shows                                                    |
+| -------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Wordmark | Kiji Pantry                                                    | The Portal sidebar and the sign-in page                           |
+| Subtitle | Bakery operating system                                        | Under the wordmark on the sign-in page and in the Slack manifests |
+| Tagline  | Kiji Pantry: the operating system for modern bakeries & cafés. | The Portal `<meta name="description">`                            |
+
+The docs site covers Pantry and Gantry, so its sidebar shows "Kiji" with "Documentation" under
+it, and its title is "Kiji docs".
 
 ### Rules for text
 
@@ -172,7 +175,7 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 | Commerce engine         | `pantry-commerce`          | `commerce.pantry.kiji.sh`      | `services/commerce/wrangler.jsonc`                  |
 | Slack ingress           | `pantry-slack-ingress`     | `slack.pantry.kiji.sh`         | `workers/platform/wrangler.slack-ingress.jsonc`     |
 | Payment frame           | `pantry-commerce`          | `checkout.kiji.sh`             | `services/commerce/wrangler.jsonc`                  |
-| Docs                    | `pantry-docs`              | `docs.pantry.kiji.sh`          | `apps/docs/wrangler.jsonc`                          |
+| Docs                    | `pantry-docs`              | `docs.kiji.sh`                 | `apps/docs/wrangler.jsonc`                          |
 | Shop and QR order pages | `kiji-shop`                | `shop.kiji.sh`, `menu.kiji.sh` | `apps/storefront/wrangler.jsonc`                    |
 | Code Mode sandbox       | `pantry-code-sandbox`      | None                           | `workers/platform/wrangler.code-mode-sandbox.jsonc` |
 | Model exit              | `pantry-model-exit`        | None                           | `workers/platform/wrangler.model-exit.jsonc`        |
@@ -181,6 +184,9 @@ This spec owns no D1 or Actor table, route, event, capability or agent tool.
 
 The local profiles of the sandbox, the two exit Workers and the 1Password store add the
 suffix `-local`. The Platform and the commerce engine have the same name in both profiles.
+
+The docs Worker also holds the earlier address `docs.pantry.kiji.sh`. It answers 301 to the
+same page of `docs.kiji.sh`.
 
 The company site `kiji.sh` is not a Worker of this repository. It is a Pages project, and
 its source is in the repository `kiji-monorepo`.

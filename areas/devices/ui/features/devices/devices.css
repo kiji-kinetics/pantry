@@ -95,6 +95,7 @@
   background: var(--paper);
   box-shadow: var(--pantry-shadow-card);
   list-style: none;
+  container: devices-list / inline-size;
 }
 
 .devices-list li + li {
@@ -260,7 +261,9 @@
   color: var(--ink-2);
 }
 
-@media (max-width: 720px) {
+/* A narrow list stacks the facts of a device: on a phone, and beside the
+   open chat. The list is the measure, not the window. */
+@container devices-list (max-width: 680px) {
   .devices-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

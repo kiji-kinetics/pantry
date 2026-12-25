@@ -138,7 +138,13 @@ export class ChatDelivery {
           kind: "active",
           requestId,
           afterSequence: record.sequence,
-          text: current.text,
+          // A step that writes answer text is the last step of its request.
+          // A new step after it means that the server started the answer
+          // again, so the text of the earlier step is not part of it.
+          text:
+            record.kind === "run_state" && record.run === "running"
+              ? ""
+              : current.text,
           progress:
             record.kind === "progress"
               ? CHAT_TEXTS.in(portalLanguage(), record.label)

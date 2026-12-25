@@ -7,6 +7,20 @@
 /secrets/vault           /operate/vault              301
 /reference/configuration /operate/vault              301
 
+# The guides became the product pages of Kiji Pantry and Kiji Gantry, and two
+# engineering pages closed.
+/guides                             /pantry                      301
+/guides/                            /pantry                      301
+/guides/merchant-onboarding         /pantry/get-started          301
+/guides/first-operating-path        /pantry/how-it-works         301
+/guides/commerce-operations         /pantry/selling              301
+/guides/integrations                /pantry/integrations         301
+/guides/books                       /pantry/books                301
+/guides/bakery-automation           /gantry                      301
+/guides/whatsapp-customer-support   /operate/whatsapp-support    301
+/concepts/module-vocabulary         /concepts/glossary           301
+/reference/plans                    /reference                   301
+
 # The retired site mirrored every page as plain markdown under /md/ so agents
 # could curl the source. VitePress serves the markdown for each page from its
 # own route, so send the mirror to the site root rather than leaving it dead.

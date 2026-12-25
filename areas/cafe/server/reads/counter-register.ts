@@ -48,7 +48,7 @@ export const counterRegisterRead = defineRead({
   id: "counter_register.read",
   title: { en: "The Register of a counter", ja: "カウンターのレジ" },
   description:
-    "Read if one counter is ready to sell, and the open pickup orders that staff see at the Register. Give locationId null for the main counter of the café, or a locationId of terminals_read. counter null means that no counter is set up there. terminal.ready false says why in blockedReason; ready true means only that a terminal stands there, and terminals_read says if it takes cards. printer null means that the browser prints the receipt. An order says only that it is a gift: packing_slip_read gives the message.",
+    "Read if one counter is ready to sell, and the open pickup orders that staff see at the Register. Give locationId null for the main counter of the café, or a locationId of terminals_read. counter null means that no counter is set up there. terminal.ready false says why in blockedReason. For a terminal on the shop gateway, device_read gives its last contact. printer null means that the browser prints the receipt. An order says only that it is a gift: packing_slip_read gives the message.",
   words: {
     en: "is the register ready, can we take cash, open orders at the counter, till, cash drawer, receipt printer connected, counter not working, orders waiting for pickup",
     ja: "レジは使えますか、現金は使えますか、カウンターの注文、受け取り待ち、レジの状態、ドロワー、レシートプリンター、未渡しの注文",

@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: Terms used across Kiji Pantry and the Lowerarchy commerce modules.
+description: Terms that the engineering pages of Kiji Pantry and Kiji Gantry use.
 ---
 
 # Glossary
@@ -47,32 +47,30 @@ bounds when a reply may be sent. It is not a CaseContextCollection.
 
 ### Commerce authority
 
-The selected transactional system of record for an organisation's commerce facts,
-such as Kiji Checkout.
+The system of record for the commerce facts of an organisation: Kiji Checkout, on the
+commerce engine.
 
 ### Commerce Read Layer
 
-The rebuildable projections, commerce queries, search, and operational
-history of Pantry. Older plans call it Blotter.
+The readers of commerce facts. They ask the commerce engine, and Pantry keeps no copy of
+its records.
 
 ### Contracts
 
-The shared commerce language and contract definitions implemented in
-`packages/contracts`. Older plans call this role Lexicon.
+The shared language of the system: TypeBox schemas in `packages/contracts` and
+`packages/commerce-contracts`.
 
 ### Harness
 
-The route-selected agent runtime behind `AgentSessionActor`'s common adapter.
-`organisation_subscription` + `openai` uses Pi with the organisation's ChatGPT
-sign-in. `organisation_byo` + `openai` uses Pi with the organisation's
-Vault-encrypted OpenAI API key. `platform` + `openai-compatible` uses Pi with
-Kiji-funded OpenRouter access. A route stays fixed for its session and never
-falls back to another funding authority. Picocodex is retired.
+The agent runtime inside `AgentSessionActor`. Pantry has one harness, Pi. A Session
+pins one model route: Kiji AI, a ChatGPT sign-in, a Claude account, or the
+organisation's own OpenAI, Anthropic or Gemini API key. A route never changes to
+another route by itself.
 
 ### HarnessTask
 
-Work that an agent harness identifies or continues, carried by `HarnessTaskId`
-and `HarnessTaskContinuation`. It belongs to the harness and session components.
+Work that an agent harness identifies or continues, carried by
+`HarnessTaskContinuation`. It belongs to the harness and session components.
 
 ### Organisation
 
@@ -86,19 +84,32 @@ accounts, and Cases are separate concepts within it.
 The bakery operating system: governed operations for café and bakery
 production and commerce. Its product areas include Kitchen, Café, and Commerce.
 
+### Kiji Gantry
+
+The devices, the sensors, the simulator and, later, the robots of a kitchen. In the
+Portal it is the Gantry part of the sidebar.
+
+### Kiji Vault
+
+The encrypted store of provider credentials and sign-ins.
+
 ### Kiji Checkout
 
 The built-in commerce that people see: checkout pages, the QR order page, and
 the Register. The commerce engine in `services/commerce` runs it.
 
+### Shop gateway
+
+The program on a computer in the shop that joins the devices of the shop to Pantry. It
+dials out, and the shop opens no port.
+
 ### Sous Chef
 
 The merchant-principal agent behavior: operating work through the Cases,
 tools, policies, and approvals of Pantry. Its instructions and skills live in
-`areas/commerce/server/data/merchant-agent-skills.ts`. Older plans call it Urk.
+`areas/commerce/server/data/merchant-agent-skills.ts`.
 
 ### Workspace executor
 
-The on-demand heavy execution boundary. It materializes an immutable workspace
-revision, returns artifacts and a validated changeset, and owns no durable
-commerce or Case state.
+The container that inspects one message attachment. It has no internet access, it holds
+no Case or commerce state, and it ends after each call.

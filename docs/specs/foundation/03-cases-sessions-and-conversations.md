@@ -32,7 +32,11 @@ and schedules open Cases with no person.
   answers of the agent in the same partition at an earlier membership revision.
 - One Connector serves one Slack integration account.
 - A Portal chat has one Case. Each step of a chat request runs in a new Session of that
-  Case (`conversationStepIdentity` in `chat/turn/run.ts`).
+  Case (`conversationStepIdentity` in `chat/turn/run.ts`). A request has at most eight
+  steps. A step whose authority is no longer current when it ends starts again one time
+  as the next step, in a new Session (FND-06, "An answer in progress"). The live stream
+  then sends `run_state` `running` for the new step, and the page drops the answer text
+  of the earlier step.
 - A new Session of a Portal chat holds no tool call of an earlier step. The step gets
   them from the action record of its Case (FND-09): the prompt of each step carries the
   20 newest action lines of the chat that the same person asked for, newest first,

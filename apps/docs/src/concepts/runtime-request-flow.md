@@ -19,7 +19,7 @@ sequenceDiagram
     participant K as CaseActor
     participant A as AgentSessionActor
     participant T as Tool Host
-    participant O as Provider or executor
+    participant O as Provider or engine
 
     S->>W: Signed event
     W->>C: Admit ingress and resolve organisation
@@ -42,8 +42,7 @@ sequenceDiagram
 4. `CaseActor` owns shared context, assignments, accepted proposals, and its
    durable output outbox.
 5. `AgentSessionActor` runs the embedded harness, persists every sequenced
-   event, and exposes a cursor-based replay stream. It allocates a heavy
-   executor only when the requested work requires one.
+   event, and exposes a cursor-based replay stream.
 6. `ConnectorActor` projects replayed output through Slack's native AI stream,
    persists its delivery cursor, and returns the provider receipt to settle the
    exact Case outbox entry.
@@ -56,8 +55,8 @@ sequenceDiagram
   against the original provider receipt.
 - Session history is actor-owned and sequenced. A checkpoint binds the stable
   harness instruction digest and the accepted history cursor.
-- A stale Case revision or authority revision requires rebase. It cannot
-  silently apply a proposal to newer context.
+- A proposal names the revisions that it read. A changed record refuses it, so it
+  cannot silently apply to newer context.
 - An indeterminate external action remains visibly indeterminate until its
   owning provider or adapter reconciles it.
 

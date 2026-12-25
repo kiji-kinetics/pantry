@@ -14,8 +14,8 @@ export const PAYOUT_MESSAGES = defineMessages({
       `The view shows the most recent payouts ${period}. There are more.`,
     notPaid: "Not paid",
     onItsWay: "On its way",
-    downloadAudit: "Download audit",
-    payable: (id: string) => `payable ${id}`,
+    downloadAudit: "Download the record",
+    payable: (id: string) => `Bill ${id}`,
     supplier: {
       views: { queue: "Outstanding", timeline: "Timeline" },
       loading: "Loading payouts…",
@@ -28,13 +28,13 @@ export const PAYOUT_MESSAGES = defineMessages({
       noneOutstanding: "No outstanding supplier payouts.",
       heading: "Supplier payouts",
       conflicts: (count: number) =>
-        `${count} ${count === 1 ? "evidence conflict" : "evidence conflicts"}`,
+        count === 1 ? "1 does not match" : `${count} do not match`,
       waitingOnSomeone: (count: number) => `${count} waiting on someone`,
       notApproved: "Not approved",
-      exceptionsTitle: "Evidence conflicts",
+      exceptionsTitle: "The bank reports something different",
       exceptionsDetail:
-        "These provider records contradict stored payout evidence. The payable stays blocked while they are investigated.",
-      providerEvent: (id: string) => `Provider event ${id}`,
+        "These bank records do not match the payouts in Kiji Pantry. Each bill stays on hold until a person has checked it.",
+      providerEvent: (id: string) => `Bank record ${id}`,
       states: {
         approval_pending: "Needs approval",
         approved: "Ready to send",
@@ -175,8 +175,8 @@ export const PAYOUT_MESSAGES = defineMessages({
       `${period}の最新の入金だけを表示しています。ほかにも入金があります。`,
     notPaid: "未払い",
     onItsWay: "入金予定",
-    downloadAudit: "監査記録をダウンロード",
-    payable: (id) => `支払い対象 ${id}`,
+    downloadAudit: "記録をダウンロード",
+    payable: (id) => `請求 ${id}`,
     supplier: {
       views: { queue: "未完了", timeline: "タイムライン" },
       loading: "支払いを読み込み中…",
@@ -188,13 +188,13 @@ export const PAYOUT_MESSAGES = defineMessages({
       showAs: "支払いの表示方法",
       noneOutstanding: "未完了の仕入れ先への支払いはありません。",
       heading: "仕入れ先への支払い",
-      conflicts: (count) => `記録の食い違い ${count}件`,
+      conflicts: (count) => `不一致 ${count}件`,
       waitingOnSomeone: (count) => `対応待ち ${count}件`,
       notApproved: "未承認",
-      exceptionsTitle: "記録の食い違い",
+      exceptionsTitle: "銀行の記録と一致しません",
       exceptionsDetail:
-        "これらのサービスの記録は、保存している支払いの記録と食い違っています。調査が終わるまで、支払い対象は止めたままにします。",
-      providerEvent: (id) => `サービスのイベント ${id}`,
+        "これらの銀行の記録は、Kiji Pantry の支払いの記録と一致しません。確認が終わるまで、この請求の支払いは止まります。",
+      providerEvent: (id) => `銀行の記録 ${id}`,
       states: {
         approval_pending: "承認待ち",
         approved: "送金待ち",

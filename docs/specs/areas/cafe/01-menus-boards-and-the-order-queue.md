@@ -332,7 +332,8 @@ open socket. It reads the list every 15 s. While a screen's socket is open, the 
 the socket's last ping, and the screen's feed reads write nothing. The Actor stores the
 time when the socket ends or a sweep closes it as silent. A sweep also stores it when the
 stored time is more than an hour behind the socket (`SEEN_STORED_WITHIN_MS`). Staff show
-another board on a screen or end the pairing. The Devices page (DEV-01) only reads this list.
+another board on a screen or end the pairing. **Add a screen** is a modal with the code
+of the screen, its name and its menu. The Devices page (DEV-01) only reads this list.
 
 ### Live facts
 
@@ -715,7 +716,9 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 - `terminals_read` gives the counters with a card terminal, if each one takes cards now
   and why not, and what the shop still needs. A viewer may use it. A pairing code is only
   on the Terminals page. Square does not report when a terminal was last seen; for a
-  terminal on the shop gateway, `device_read` gives it.
+  terminal on the shop gateway, `device_read` gives it. The Register and
+  `counter_register_read` give the same answer for their counter, with the reason
+  (`counterCardBlock`, COM-04).
 - `menu_publication_read` gives the menu that guests see, and what a publication of the
   draft would add, remove or refuse. It plans with the rule of the publication
   (`planCafeMenu`). A viewer may use it.

@@ -515,7 +515,8 @@
   margin-top: 20px;
 }
 
-.commerce-action-status button:not(:where(.pantry-select-trigger)).secondary-button,
+.commerce-action-status
+  button:not(:where(.pantry-select-trigger)).secondary-button,
 .action-row button:not(:where(.pantry-select-trigger)).secondary-button {
   color: var(--ink);
   background: var(--paper);
@@ -808,6 +809,11 @@
 .operations-empty {
   display: grid;
   gap: 6px;
+  justify-items: start;
+}
+
+.operations-empty > :is(button, a) {
+  margin-block-start: 8px;
 }
 
 .operations-disclosure {
@@ -1506,7 +1512,8 @@
   box-shadow: none;
 }
 
-.commerce-panel > button:not(:where(.pantry-select-trigger)).commerce-back:hover {
+.commerce-panel
+  > button:not(:where(.pantry-select-trigger)).commerce-back:hover {
   color: var(--ink);
   background: var(--surface);
 }

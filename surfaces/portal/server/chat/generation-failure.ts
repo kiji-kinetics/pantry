@@ -26,9 +26,49 @@ export class ConversationGenerationFailure extends Error {
 export function conversationCommandFailure(
   error: DirectCaseCommandError,
 ): ConversationGenerationFailure {
+  const cause = namedFailureCause(error);
+  const code =
+    error.kind === "budget_exhausted" ? "budget_exhausted" : error.code;
+  return cause === null
+    ? unfinishedResponseFailure(code)
+    : new ConversationGenerationFailure(cause, code);
+}
+
+/** A step that did not finish, when Kiji Pantry knows no cause to name. */
+export function unfinishedResponseFailure(
+  code: string,
+): ConversationGenerationFailure {
   return new ConversationGenerationFailure(
-    conversationGenerationError(error),
-    error.kind === "budget_exhausted" ? "budget_exhausted" : error.code,
+    chatText(
+      "The selected AI could not finish this response. Check its connection and budget, then retry.",
+    ),
+    code,
+  );
+}
+
+/**
+ * Whether the failure names its own cause: a budget limit, the Kiji AI
+ * balance, or a card that waits. Such a step does not start again when the
+ * settings of the Organisation change (`runConversation`): the person reads
+ * the cause.
+ */
+export function failureNamesItsCause(error: DirectCaseCommandError): boolean {
+  return namedFailureCause(error) !== null;
+}
+
+/**
+ * The step ended because its authority is no longer the person's current
+ * one, and it cannot start again. The person keeps each right, so a retry
+ * answers.
+ */
+export function supersededAuthorityFailure(
+  code: string,
+): ConversationGenerationFailure {
+  return new ConversationGenerationFailure(
+    chatText(
+      "The settings of this workspace changed while the AI was working. Retry to get the response.",
+    ),
+    code,
   );
 }
 
@@ -46,7 +86,8 @@ export function traceConversationFailure(
   });
 }
 
-function conversationGenerationError(error: DirectCaseCommandError): string {
+/** The sentence of a failure that names its cause, or null. */
+function namedFailureCause(error: DirectCaseCommandError): string | null {
   if (error.kind === "budget_exhausted") {
     const { exhaustion, budget } = error;
     switch (exhaustion.dimension) {
@@ -92,8 +133,6 @@ function conversationGenerationError(error: DirectCaseCommandError): string {
         "This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.",
       );
     default:
-      return chatText(
-        "The selected AI could not finish this response. Check its connection and budget, then retry.",
-      );
+      return null;
   }
 }

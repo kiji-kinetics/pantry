@@ -32,8 +32,8 @@ type DashboardNavigationProps = {
 };
 
 /**
- * Shared dashboard chrome: the top bar with Ask, and the workspace sidebar
- * with the search, the pages and the account.
+ * Shared dashboard chrome: the top bar with the voice button and Ask, and the
+ * workspace sidebar with the search, the pages and the account.
  */
 export function DashboardNavigation({
   topbar,

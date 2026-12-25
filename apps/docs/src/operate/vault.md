@@ -45,15 +45,14 @@ Credential revocation, root-key rotation, recovery, and compromise
 response are resumable and idempotent. Inspect the exact lifecycle receipt
 after every bounded step.
 
-The repository runbook is `docs/runbooks/vault-operations.md`. The full design
-and open production measurements are recorded in Plan 12. The public API
+The repository runbook is `docs/runbooks/vault-operations.md`. The public API
 surface is documented in [Vault API reference](/reference/vault-api).
 
 ## Credential custody
 
-Platform signing roots, OAuth application secrets, and the platform-funded
-`OPENROUTER_API_KEY` remain Cloudflare deployment secrets. Organisation provider
-tokens, the organisation ChatGPT sign-in profile for the subscription route, organisation-owned
+Platform signing roots, OAuth application secrets, and the credentials of Kiji
+AI remain Cloudflare deployment secrets. Organisation provider tokens, the
+ChatGPT and Claude sign-ins, the organisation's own API keys, organisation-owned
 OAuth client credentials, and organisation webhook secrets belong in Kiji Vault.
 
 OAuth authorization codes are transient. After an OAuth exchange, validate the

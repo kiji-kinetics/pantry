@@ -33,9 +33,9 @@ async function verifyOneInbox(page) {
   // closes its popup.
   async function chooseOption(page, trigger, choice) {
     await trigger.click();
-    const popup = page.locator('.pantry-select-popup[data-open]');
+    const popup = page.locator(".pantry-select-popup[data-open]");
     await popup.waitFor();
-    const items = popup.locator('.pantry-select-item');
+    const items = popup.locator(".pantry-select-item");
     if ("values" in choice) {
       const wanted = choice.values.map(String);
       for (const item of await items.all()) {
@@ -51,7 +51,9 @@ async function verifyOneInbox(page) {
         )
         .click();
     } else if ("label" in choice) {
-      await popup.getByRole("option", { name: choice.label, exact: true }).click();
+      await popup
+        .getByRole("option", { name: choice.label, exact: true })
+        .click();
     } else {
       await items.nth(choice.index).click();
     }

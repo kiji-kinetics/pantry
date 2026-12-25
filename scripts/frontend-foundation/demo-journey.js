@@ -128,25 +128,24 @@ async function demoJourney(page) {
     "The sale of the Register holds no piece of its product.",
   );
   expect(
-    (await shows(/each · (available|depleted)/u)) &&
-      (await shows("production")),
+    (await shows(/^Lot /u)) && (await shows("Production")),
     "The product shows no lot and no bake.",
   );
-  // The dialogs of the drawer open with the numbers of the product.
+  // The forms of the drawer open in it, with the numbers of the product.
   for (const [button, text, problem] of [
     [
       "Request production",
       "Ingredients for this request",
       "The production request shows no ingredient.",
     ],
-    [
-      "Count stock",
-      "Observed physical quantity",
-      "The stock count does not open.",
-    ],
+    ["Count stock", "Amount you counted", "The stock count does not open."],
   ]) {
     await tab.getByRole("button", { name: button, exact: true }).click();
     expect(await shows(text), problem);
+    expect(
+      (await tab.locator("dialog[open]").count()) === 1,
+      `${button} opens a second panel on top of the drawer.`,
+    );
     await tab.getByRole("button", { name: "Cancel", exact: true }).click();
   }
   await tab.keyboard.press("Escape");
@@ -165,6 +164,19 @@ async function demoJourney(page) {
     "The ingredient shows no incoming purchase.",
   );
   expect(await shows("production"), "The ingredient shows no use by a bake.");
+  // A delivery takes its supplier and its amount from the open purchase.
+  await tab
+    .getByRole("button", { name: "Receive supplies", exact: true })
+    .click();
+  expect(
+    await shows(/ to come$/u),
+    "The delivery does not name its open purchase.",
+  );
+  expect(
+    Number(await tab.getByLabel(/^Quantity received/u).inputValue()) > 0,
+    "The delivery does not fill the amount of its purchase.",
+  );
+  await tab.getByRole("button", { name: "Cancel", exact: true }).click();
   await tab.keyboard.press("Escape");
   await tab.getByRole("button", { name: "Timeline", exact: true }).click();
   expect(
@@ -172,15 +184,29 @@ async function demoJourney(page) {
     "The stock timeline shows no delivery.",
   );
 
-  // Purchasing shows what the shop pays its suppliers.
+  // Purchasing shows what the shop pays its suppliers. The drawer of a new
+  // supplier keeps what a person typed when it closes.
   await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
+  for (const typed of ["", "Test Mill"]) {
+    await tab
+      .getByRole("button", { name: "Add supplier", exact: true })
+      .click();
+    const name = tab.getByLabel("Supplier name", { exact: true });
+    expect(
+      (await name.inputValue()) === typed,
+      "The drawer of a new supplier loses what a person typed.",
+    );
+    await name.fill("Test Mill");
+    await tab.keyboard.press("Escape");
+    await tab.locator("dialog[open]").waitFor({ state: "hidden" });
+  }
   await tab.getByRole("button", { name: /^Supplier payments/u }).click();
   expect(
     (await shows("Needs approval")) && (await shows("Returned")),
     "Purchasing shows no supplier payout.",
   );
   expect(
-    await shows("Evidence conflicts"),
+    await shows("The bank reports something different"),
     "Purchasing shows no payout record that contradicts the bank.",
   );
 
@@ -646,7 +672,7 @@ async function demoJourney(page) {
   await tab.goto(`${origin}${home}`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
-  // The voice button shows at the foot of the page, and voice control is off
+  // The voice button shows in the top row beside Ask, and voice control is off
   // for the demo's workspace. A person's new try opens no microphone either.
   const voiceButton = tab.getByRole("button", {
     name: /^Voice control stopped/u,

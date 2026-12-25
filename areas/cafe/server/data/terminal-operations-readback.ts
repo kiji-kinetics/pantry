@@ -34,7 +34,7 @@ export async function readTerminalOperations(
       continue;
     }
     counters.push(
-      await readCounter(
+      await readTerminalCounter(
         input.db,
         input.organisationId,
         assignment.value,
@@ -51,7 +51,8 @@ export async function readTerminalOperations(
   };
 }
 
-async function readCounter(
+/** One counter: its assignment, its Square connection and its payment link. */
+export async function readTerminalCounter(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   assignment: TerminalAssignment,

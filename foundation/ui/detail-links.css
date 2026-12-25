@@ -3,10 +3,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block-start: 1px solid var(--hairline);
+  border-block-start: 1px solid var(--border);
 }
 .detail-links li {
-  border-block-end: 1px solid var(--hairline);
+  border-block-end: 1px solid var(--border);
 }
 .detail-links a {
   display: flex;

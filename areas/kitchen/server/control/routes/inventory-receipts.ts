@@ -258,19 +258,8 @@ async function readDeliveries(
   organisationId: string,
   merchantId: string,
 ): Promise<InventoryDeliveries> {
-  if (
-    env.COMMERCE_BASE_URL === undefined ||
-    env.COMMERCE_SERVICE_TOKEN === undefined
-  )
-    return { kind: "unavailable" };
-  const client = new CommerceEntityPlaneClient({
-    baseUrl: env.COMMERCE_BASE_URL,
-    ...pantryCommerceAccess(
-      env.COMMERCE_SERVICE_TOKEN,
-      organisationId,
-      env.COMMERCE.fetch.bind(env.COMMERCE),
-    ),
-  });
+  const client = purchasingClient(env, organisationId);
+  if (client === null) return { kind: "unavailable" };
   const entries: InventoryDelivery[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_DELIVERY_PAGES; page += 1) {
@@ -313,7 +302,11 @@ async function readDeliveries(
     cursor = result.value.nextCursor;
     if (cursor === null) break;
   }
-  return { kind: "ready", entries, truncated: cursor !== null };
+  return {
+    kind: "ready",
+    entries: await withSupplierNames(client, merchantId, entries),
+    truncated: cursor !== null,
+  };
 }
 
 async function readPurchases(
@@ -323,19 +316,8 @@ async function readPurchases(
   itemId: string,
   locationId: string,
 ): Promise<InventoryReceiptContext["purchases"]> {
-  if (
-    env.COMMERCE_BASE_URL === undefined ||
-    env.COMMERCE_SERVICE_TOKEN === undefined
-  )
-    return { kind: "unavailable" };
-  const client = new CommerceEntityPlaneClient({
-    baseUrl: env.COMMERCE_BASE_URL,
-    ...pantryCommerceAccess(
-      env.COMMERCE_SERVICE_TOKEN,
-      organisationId,
-      env.COMMERCE.fetch.bind(env.COMMERCE),
-    ),
-  });
+  const client = purchasingClient(env, organisationId);
+  if (client === null) return { kind: "unavailable" };
   const entries = [];
   let cursor: string | null = null;
   do {
@@ -401,8 +383,67 @@ async function readPurchases(
     }
     cursor = result.value.nextCursor;
   } while (cursor !== null);
-  return { kind: "ready", entries };
+  return {
+    kind: "ready",
+    entries: await withSupplierNames(client, merchantId, entries),
+  };
 }
+
+function purchasingClient(
+  env: Env,
+  organisationId: string,
+): CommerceEntityPlaneClient | null {
+  if (
+    env.COMMERCE_BASE_URL === undefined ||
+    env.COMMERCE_SERVICE_TOKEN === undefined
+  )
+    return null;
+  return new CommerceEntityPlaneClient({
+    baseUrl: env.COMMERCE_BASE_URL,
+    ...pantryCommerceAccess(
+      env.COMMERCE_SERVICE_TOKEN,
+      organisationId,
+      env.COMMERCE.fetch.bind(env.COMMERCE),
+    ),
+  });
+}
+
+/**
+ * A purchase stores its supplier as an id. This puts the name of the Supplier
+ * Directory in its place. The id stays when the directory cannot be read.
+ */
+async function withSupplierNames<T extends Readonly<{ supplier: string }>>(
+  client: CommerceEntityPlaneClient,
+  merchantId: string,
+  purchases: readonly T[],
+): Promise<readonly T[]> {
+  if (purchases.length === 0) return purchases;
+  const names = new Map<string, string>();
+  let cursor: string | null = null;
+  do {
+    const result: Awaited<ReturnType<typeof client.query>> = await client.query(
+      {
+        merchantId,
+        query: parseCommerceGraphQuery({
+          kind: "commerce_list_page",
+          listId: "supplier_directory",
+          filter: { kind: "all" },
+          sorts: [],
+          pagination: { limit: 100, cursor },
+        }),
+      },
+    );
+    if (!result.ok) break;
+    for (const entity of result.value.entities)
+      names.set(String(entity.reference.entityId), entity.displayName);
+    cursor = result.value.nextCursor;
+  } while (cursor !== null);
+  return purchases.map((purchase) => ({
+    ...purchase,
+    supplier: names.get(purchase.supplier) ?? purchase.supplier,
+  }));
+}
+
 function purchaseAttribute(
   attribute: import("@kiji-kinetics/commerce-contracts").ListEntryAttributeValue,
 ): [string, string] {

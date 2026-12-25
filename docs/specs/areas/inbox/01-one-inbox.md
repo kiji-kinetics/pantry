@@ -45,7 +45,9 @@ stores nothing of a WhatsApp message. Pantry never sends an unconfirmed reply ag
 - If one source fails, the list shows the other and one line: "Email could not load.
   Other channels still show here." The WhatsApp line is the same. If more WhatsApp
   conversations exist than the list shows, a line says so.
-- After a send, the next conversation that waits for a person opens.
+- After a send, the next conversation that waits for a person opens. Its decision buttons
+  wait one second after its draft shows, so a second press on the same place sends no
+  reply that nobody read (`openedByDecision` in `conversation.tsx`).
 
 ### An email conversation
 

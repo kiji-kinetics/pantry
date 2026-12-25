@@ -75,15 +75,17 @@ The pages behind the sign-in are not in this list.
 
 ### Documentation
 
-| Page      | Address                                  |
-| --------- | ---------------------------------------- |
-| Docs site | <https://docs.pantry.kiji.sh/>           |
-| Concepts  | <https://docs.pantry.kiji.sh/concepts/>  |
-| Guides    | <https://docs.pantry.kiji.sh/guides/>    |
-| Operate   | <https://docs.pantry.kiji.sh/operate/>   |
-| Reference | <https://docs.pantry.kiji.sh/reference/> |
+| Page        | Address                          |
+| ----------- | -------------------------------- |
+| Docs site   | <https://docs.kiji.sh/>          |
+| Kiji Pantry | <https://docs.kiji.sh/pantry>    |
+| Kiji Gantry | <https://docs.kiji.sh/gantry>    |
+| Concepts    | <https://docs.kiji.sh/concepts>  |
+| Operate     | <https://docs.kiji.sh/operate>   |
+| Reference   | <https://docs.kiji.sh/reference> |
 
-The docs site is the VitePress app in `apps/docs` (Worker `pantry-docs`).
+The docs site is the VitePress app in `apps/docs` (Worker `pantry-docs`). The earlier
+address `docs.pantry.kiji.sh` redirects to it.
 
 ### Service addresses
 
