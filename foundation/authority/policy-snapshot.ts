@@ -15,6 +15,7 @@ import type {
   EgressPolicy,
   InjectionMode,
   ModelRoute,
+  OrganisationCapabilityPolicy,
 } from "@kiji-kinetics/contracts";
 
 import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -28,6 +29,7 @@ import {
   hasExactKeys,
   isRecord,
   positiveIntegerOrNull,
+  sameJson,
   sha256Hex,
 } from "@kiji-kinetics/std";
 
@@ -451,6 +453,11 @@ async function activateAndDistributeOrganisationPolicy(input: {
   };
 }
 
+/**
+ * The scheduled check of the snapshot that the turns read. It settles D1, KV
+ * and the Organisation Actor on one snapshot, and it publishes a new one when
+ * the capability rows give other rights. It writes nothing when all agree.
+ */
 export async function reconcileOrganisationPolicyPublication(input: {
   bindings: PolicyBindings;
   organisationId: OrganisationId;
@@ -465,13 +472,28 @@ export async function reconcileOrganisationPolicyPublication(input: {
   const loaded = await loadOrganisationPolicy(input);
 
   if (loaded.ok) {
-    return (await isOrganisationPolicyPlacementActive(
-      input.bindings.db,
-      input.organisationId,
-      placement.value,
-    ))
-      ? loaded
-      : policyPlacementConflict();
+    if (
+      !(await isOrganisationPolicyPlacementActive(
+        input.bindings.db,
+        input.organisationId,
+        placement.value,
+      ))
+    )
+      return policyPlacementConflict();
+    if (!(await capabilityRulesChanged(input, loaded.value.snapshot)))
+      return loaded;
+    const published = await compilePublishAndActivateOrganisationPolicy(input);
+    if (published.ok) return published;
+    // A person who changed the rights in this moment published first, or a
+    // store failed. The turns keep the snapshot that they have, and the next
+    // run compares again.
+    traceWarn("policy.capability_rows_not_published", {
+      requestId: newRequestId(),
+      organisation_id: input.organisationId,
+      code: published.error.code,
+      detail: published.error.detail,
+    });
+    return loaded;
   }
 
   const authoritative = await readAuthoritativePolicy(
@@ -661,10 +683,35 @@ async function compileOrganisationPolicy(
       },
     };
   }
+  const version = await nextPolicyVersion(bindings.db, organisationId);
+
+  return {
+    ok: true,
+    value: {
+      version,
+      egress: egress.value,
+      authz: {
+        ...compileCapabilityRules(capabilityPolicies.value),
+        maxBudget: budget.value.limits,
+      },
+      conversationRisk: defaultConversationRiskPolicy(),
+      createdAt: now,
+    },
+  };
+}
+
+type CapabilityRules = Pick<
+  AuthzRules,
+  "allowedTools" | "deniedTools" | "approvalRequired"
+>;
+
+function compileCapabilityRules(
+  policies: readonly OrganisationCapabilityPolicy[],
+): CapabilityRules {
   const allowedTools: string[] = [];
   const deniedTools: string[] = [];
   const approvalRequired: string[] = [];
-  for (const policy of capabilityPolicies.value) {
+  for (const policy of policies) {
     switch (policy.mode) {
       case "enabled":
         allowedTools.push(policy.capabilityId);
@@ -678,24 +725,40 @@ async function compileOrganisationPolicy(
         break;
     }
   }
+  return { allowedTools, deniedTools, approvalRequired };
+}
 
-  const version = await nextPolicyVersion(bindings.db, organisationId);
-
-  return {
-    ok: true,
-    value: {
-      version,
-      egress: egress.value,
-      authz: {
-        allowedTools,
-        deniedTools,
-        approvalRequired,
-        maxBudget: budget.value.limits,
-      },
-      conversationRisk: defaultConversationRiskPolicy(),
-      createdAt: now,
-    },
-  };
+/**
+ * Whether the snapshot gives other rights than the capability rows of the
+ * Organisation now. A release patch writes the rows with SQL and publishes
+ * nothing. Rows that this version cannot read change no snapshot: a patch of
+ * the next release can come before its Worker.
+ */
+async function capabilityRulesChanged(
+  input: Readonly<{
+    bindings: PolicyBindings;
+    organisationId: OrganisationId;
+  }>,
+  snapshot: OrganisationPolicySnapshot,
+): Promise<boolean> {
+  const policies = await readOrganisationCapabilityPolicies({
+    db: input.bindings.db,
+    organisationId: input.organisationId,
+  });
+  if (!policies.ok) {
+    traceWarn("policy.capability_rows_not_read", {
+      requestId: newRequestId(),
+      organisation_id: input.organisationId,
+      detail: capabilityPolicyErrorDetail(policies.error),
+    });
+    return false;
+  }
+  const { allowedTools, deniedTools, approvalRequired } = snapshot.authz;
+  return !sameJson(compileCapabilityRules(policies.value), {
+    allowedTools,
+    deniedTools,
+    approvalRequired,
+  } satisfies CapabilityRules);
 }
 
 async function compileEgressPolicy(

@@ -362,6 +362,8 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   page, and a person who may not read the record gets a missing record.
   `e2e/reads-search.test.ts` asks six plain questions for each read
   (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/release-rights-in-chat.test.ts` changes the rights of a shop with SQL, as a
+  release patch does, and asks in a chat after the next scheduled run.
 - `e2e/chat-found-tools.test.ts` guards the size of an answer: three searches and three
   found reads in one Portal chat, one tool list, and requests that only add to the end.
   `e2e/any-screen-support.ts` holds its shop, which `e2e/chat-any-screen.test.ts` shares.

@@ -128,7 +128,11 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   `approvalRequired`. A `disabled` capability goes to `deniedTools`. D1
   `policy_snapshot` is the authority, and KV holds the copy that turns read.
   `OrganisationActor.activatePolicy` refuses an older version (`policy_version_stale`)
-  and a different body at the same version (`policy_version_conflict`). If the load
+  and a different body at the same version (`policy_version_conflict`). The run of
+  each 15 minutes (`reconcileOrganisationPolicyPublication`) compares the snapshot with
+  the policy rows, because a release patch writes the rows and publishes nothing. It
+  publishes a new snapshot only when the rights differ. Rows that this version cannot
+  read change no snapshot. If the load
   fails, `loadOrganisationPolicyOrDefaultDeny` gives a policy with no tool and no host.
 - **Access grants.** An `access_grant` row gives one subject one target, and is
   `active` or `revoked`. A subject is a role, a person, a conversation, a workflow, a
