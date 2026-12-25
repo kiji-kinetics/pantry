@@ -18,7 +18,7 @@ You need an admin role and a computer that stays on in the shop: a Mac with Appl
 1. Open **Gantry › Devices** and choose **Add gateway**.
 2. Give it a name and a location. Pantry shows one command with a one-time code.
 3. Run the command on the computer in the shop within 15 minutes.
-4. The gateway shows as connected. Each device that you connect to it then shows as new.
+4. The gateway shows as connected. Each device that you connect to it then shows as pending.
 
 The code works one time. If it is too old, choose **Add gateway** again.
 

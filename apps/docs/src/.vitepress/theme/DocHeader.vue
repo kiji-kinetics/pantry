@@ -2,8 +2,11 @@
 import { computed, ref } from "vue";
 import { useData } from "vitepress";
 import type { DefaultTheme } from "vitepress/theme";
+import LanguageLink from "./LanguageLink.vue";
+import { useDocsText } from "./docs-text";
 
 const { frontmatter, page, theme } = useData();
+const { text } = useDocsText();
 const copied = ref(false);
 
 function normalize(link: string): string {
@@ -59,7 +62,7 @@ async function copyPage(): Promise<void> {
       <nav
         v-if="crumbs.length"
         class="pantry-doc-header__breadcrumb"
-        aria-label="Breadcrumb"
+        :aria-label="text.breadcrumb"
       >
         <template v-for="(crumb, index) in crumbs" :key="crumb.text">
           <a v-if="crumb.link" :href="crumb.link">{{ crumb.text }}</a>
@@ -74,23 +77,27 @@ async function copyPage(): Promise<void> {
         </template>
       </nav>
       <span v-else />
-      <button class="pantry-doc-header__copy" type="button" @click="copyPage">
-        <svg
-          aria-hidden="true"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <rect width="14" height="14" x="8" y="8" rx="2" />
-          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1 0-2 2-2h10c1.1 0 2 .9 2 2" />
-        </svg>
-        {{ copied ? "Copied" : "Copy page" }}
-      </button>
+      <div class="pantry-doc-header__tools">
+        <!-- On a phone the sidebar is closed, so the page shows the link too. -->
+        <LanguageLink class="pantry-doc-header__language" />
+        <button class="pantry-doc-header__copy" type="button" @click="copyPage">
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="14" height="14" x="8" y="8" rx="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1 0-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          {{ copied ? text.copied : text.copyPage }}
+        </button>
+      </div>
     </div>
     <h1 class="pantry-doc-header__title">{{ page.title }}</h1>
     <p v-if="frontmatter.subtitle" class="pantry-doc-header__lead">
@@ -162,6 +169,19 @@ async function copyPage(): Promise<void> {
 
 .pantry-doc-header__sep {
   color: var(--vp-c-text-3);
+}
+
+.pantry-doc-header__tools {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+@media (min-width: 960px) {
+  .pantry-doc-header__language {
+    display: none;
+  }
 }
 
 .pantry-doc-header__copy {

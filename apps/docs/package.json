@@ -9,10 +9,12 @@
     "type-check": "tsrs --noEmit",
     "check:links": "node scripts/check-links.mjs",
     "check:fences": "node scripts/check-code-fences.mjs",
-    "check": "pnpm check:links && pnpm check:fences && pnpm type-check",
+    "check:translations": "node scripts/check-translations.mjs",
+    "check": "pnpm check:links && pnpm check:fences && pnpm check:translations && pnpm type-check",
     "deploy": "node ../../scripts/check-release-target.mjs wrangler.jsonc && pnpm check && VITE_DOCS_ORIGIN=https://docs.kiji.sh pnpm build && wrangler deploy"
   },
   "devDependencies": {
+    "@kiji-kinetics/std": "workspace:*",
     "@types/node": "25.9.3",
     "mermaid": "^11.12.1",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",

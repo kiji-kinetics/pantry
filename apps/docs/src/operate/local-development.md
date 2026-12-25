@@ -60,8 +60,6 @@ access. Ctrl+C stops Caddy and releases those ports.
 For content or theme changes, use the shorter loop:
 
 ```bash
-pnpm --filter @kiji-kinetics/docs type-check
-pnpm --filter @kiji-kinetics/docs check:links
-pnpm --filter @kiji-kinetics/docs check:fences
-pnpm --filter @kiji-kinetics/docs build
+pnpm docs:check   # types, links, code fences and translations
+pnpm docs:build
 ```

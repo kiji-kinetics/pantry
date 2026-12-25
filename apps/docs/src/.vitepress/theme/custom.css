@@ -80,6 +80,33 @@
   --vp-c-text-3: #857e76;
 }
 
+/* Japanese has its own fonts, and the tight letter spacing of the English
+   titles makes its characters touch. */
+:root:lang(ja) {
+  --vp-font-family-base:
+    "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", "Meiryo", ui-sans-serif, system-ui, sans-serif;
+
+  line-break: strict;
+}
+
+.pantry-doc-header__title:lang(ja),
+.pantry-doc-header__lead:lang(ja),
+.vp-doc :is(h1, h2, h3, h4):lang(ja) {
+  letter-spacing: 0;
+  word-break: auto-phrase;
+}
+
+/* A Japanese line can break after each character, so a phone squeezes a column
+   to one or two characters. Each column keeps the width of a word of six
+   characters, and three columns still fit. */
+@media (max-width: 640px) {
+  .vp-doc :is(th, td):lang(ja) {
+    min-width: 7.7em;
+    padding-inline: 10px;
+  }
+}
+
 /* A soft, fixed page wash: two cool washes and one warm one, all under 10%
    alpha, so the page reads as white paper with light in it rather than as a
    colored surface. Content surfaces go transparent to let it through. */

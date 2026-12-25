@@ -1,16 +1,22 @@
 import DefaultTheme from "vitepress/theme";
 import type { Theme } from "vitepress";
 import type { Mermaid, MermaidConfig } from "mermaid";
+import { languageFromLocale } from "@kiji-kinetics/std/language";
 import { h } from "vue";
 import PantryFooter from "./PantryFooter.vue";
 import DocHeader from "./DocHeader.vue";
 import SidebarHeader from "./SidebarHeader.vue";
+import { DOCS_TEXT } from "./docs-text";
 import "./custom.css";
 
 function createMermaidRenderer() {
   let mermaidRef: Mermaid | null = null;
 
   const isDark = () => document.documentElement.classList.contains("dark");
+
+  /** The theme's text in the language of the open page. */
+  const text = () =>
+    DOCS_TEXT[languageFromLocale(document.documentElement.lang)];
 
   const lightVariables = (): MermaidConfig["themeVariables"] => ({
     primaryColor: "#f5f3f1",
@@ -106,12 +112,14 @@ function createMermaidRenderer() {
   const diagramLabel = (block: Element): string => {
     let sibling = block.previousElementSibling;
     while (sibling) {
-      const text = /^H[1-6]$/.test(sibling.tagName) ? headingText(sibling) : "";
-      if (text) return `${text} diagram`;
+      const heading = /^H[1-6]$/.test(sibling.tagName)
+        ? headingText(sibling)
+        : "";
+      if (heading) return text().diagramOf(heading);
       sibling = sibling.previousElementSibling;
     }
     const pageTitle = headingText(document.querySelector("main h1"));
-    return pageTitle ? `${pageTitle} diagram` : "Architecture diagram";
+    return pageTitle ? text().diagramOf(pageTitle) : text().diagram;
   };
 
   const diagramSummary = (source: string): string => {
@@ -124,8 +132,8 @@ function createMermaidRenderer() {
       .filter((label): label is string => Boolean(label));
     const uniqueLabels = [...new Set(labels)].slice(0, 8);
     return uniqueLabels.length > 0
-      ? `The diagram connects ${uniqueLabels.join(", ")}.`
-      : "The diagram presents the flow described in the surrounding section.";
+      ? text().diagramParts(uniqueLabels)
+      : text().diagramFlow;
   };
 
   const createDiagramFigure = (

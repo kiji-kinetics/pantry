@@ -40,6 +40,9 @@ importers:
 
   apps/docs:
     devDependencies:
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../packages/std
       '@types/node':
         specifier: 25.9.3
         version: 25.9.3

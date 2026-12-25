@@ -1,26 +1,36 @@
 <script setup lang="ts">
 import { computed, inject, ref, watchPostEffect } from "vue";
 import { useData } from "vitepress";
-import { VPImage, VPNavBarSearch } from "vitepress/theme";
+import VPNavBarSearchButton from "vitepress/dist/client/theme-default/components/VPNavBarSearchButton.vue";
+import { VPImage } from "vitepress/theme";
+import LanguageLink from "./LanguageLink.vue";
+import { useDocsText } from "./docs-text";
 
 const { isDark, site, theme } = useData();
+const { text } = useDocsText();
 
 const brandHref = computed(() => {
   const link = theme.value.logoLink;
   return (typeof link === "string" ? link : link?.link) ?? site.value.base;
 });
 
+/* The hidden nav bar of the default theme holds the search box and its keys. A
+   second search box here would open two dialogs for one Cmd+K. */
+function openSearch(): void {
+  document
+    .querySelector<HTMLButtonElement>(".VPNav .DocSearch-Button")
+    ?.click();
+}
+
 const toggleAppearance = inject("toggle-appearance", () => {
   isDark.value = !isDark.value;
 });
 
-const switchTitle = ref(
-  isDark.value ? "Switch to light theme" : "Switch to dark theme",
-);
+const themeText = () =>
+  isDark.value ? text.value.lightTheme : text.value.darkTheme;
+const switchTitle = ref(themeText());
 watchPostEffect(() => {
-  switchTitle.value = isDark.value
-    ? "Switch to light theme"
-    : "Switch to dark theme";
+  switchTitle.value = themeText();
 });
 </script>
 
@@ -39,23 +49,29 @@ watchPostEffect(() => {
         />
         <span class="pantry-sidebar-header__wordmark" aria-hidden="true">
           <span>Kiji</span>
-          <small>Documentation</small>
+          <small>{{ text.documentation }}</small>
         </span>
       </a>
-      <button
-        class="pantry-sidebar-header__appearance"
-        type="button"
-        role="switch"
-        :title="switchTitle"
-        :aria-label="switchTitle"
-        :aria-checked="isDark"
-        @click="toggleAppearance"
-      >
-        <span class="vpi-sun sun" aria-hidden="true" />
-        <span class="vpi-moon moon" aria-hidden="true" />
-      </button>
+      <div class="pantry-sidebar-header__tools">
+        <LanguageLink />
+        <button
+          class="pantry-sidebar-header__appearance"
+          type="button"
+          role="switch"
+          :title="switchTitle"
+          :aria-label="switchTitle"
+          :aria-checked="isDark"
+          @click="toggleAppearance"
+        >
+          <span class="vpi-sun sun" aria-hidden="true" />
+          <span class="vpi-moon moon" aria-hidden="true" />
+        </button>
+      </div>
     </div>
-    <VPNavBarSearch class="pantry-sidebar-header__search" />
+    <VPNavBarSearchButton
+      class="pantry-sidebar-header__search"
+      @click="openSearch"
+    />
   </div>
 </template>
 
@@ -116,6 +132,12 @@ watchPostEffect(() => {
   letter-spacing: 0;
 }
 
+.pantry-sidebar-header__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .pantry-sidebar-header__appearance {
   display: flex;
   align-items: center;
@@ -143,16 +165,6 @@ watchPostEffect(() => {
 }
 
 .pantry-sidebar-header__search {
-  flex-grow: 0;
-  padding: 0;
-}
-
-.pantry-sidebar-header__search :deep(#local-search) {
-  flex-grow: 1;
-  width: 100%;
-}
-
-.pantry-sidebar-header__search :deep(.DocSearch-Button) {
   margin: 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
@@ -162,12 +174,12 @@ watchPostEffect(() => {
   transition: border-color 0.25s;
 }
 
-.pantry-sidebar-header__search :deep(.DocSearch-Button:hover) {
+.pantry-sidebar-header__search:hover {
   border-color: var(--vp-c-brand-1);
   box-shadow: none;
 }
 
-.pantry-sidebar-header__search :deep(.DocSearch-Button:focus-visible) {
+.pantry-sidebar-header__search:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
 }

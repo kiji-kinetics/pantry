@@ -32,12 +32,12 @@ The gateway is a small program on a computer in the shop: a Mac with Apple silic
 The gateway tells Pantry four facts about each device. Pantry keeps them apart, because each one
 asks for another action.
 
-| Fact       | The question that it answers           | Example                          |
-| ---------- | -------------------------------------- | -------------------------------- |
-| Enrollment | Does the shop know this device?        | New, active, restricted, removed |
-| Connection | Does Pantry hear it now?               | Connected, quiet, offline        |
-| Health     | What does the device say about itself? | OK, warning, fault               |
-| Work       | What does it do now?                   | Free, busy, result unknown       |
+| Fact       | The question that it answers           | Example                              |
+| ---------- | -------------------------------------- | ------------------------------------ |
+| Enrollment | Does the shop know this device?        | Pending, active, restricted, revoked |
+| Connection | Does Pantry hear it now?               | Connected, quiet, offline            |
+| Health     | What does the device say about itself? | OK, warning, fault                   |
+| Work       | What does it do now?                   | Free, busy, result unknown           |
 
 A device is **ready** only when all four are good. So a robot with a fault, or a robot that Pantry
 cannot hear, gets no new task.

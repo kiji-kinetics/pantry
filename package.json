@@ -14,7 +14,7 @@
     "portal:deploy": "pnpm --filter @kiji-kinetics/platform run deploy:portal",
     "docs:dev": "pnpm --filter @kiji-kinetics/docs dev",
     "docs:build": "pnpm --filter @kiji-kinetics/docs build",
-    "docs:check": "pnpm --filter @kiji-kinetics/docs type-check && pnpm --filter @kiji-kinetics/docs check:links && pnpm --filter @kiji-kinetics/docs check:fences",
+    "docs:check": "pnpm --filter @kiji-kinetics/docs check",
     "docs:deploy": "pnpm --filter @kiji-kinetics/docs run deploy",
     "storefront:build": "pnpm --filter @kiji-kinetics/storefront build",
     "commerce:check": "pnpm --filter @kiji-kinetics/commerce-contracts check:types && pnpm --filter @kiji-kinetics/commerce-client check:types && pnpm --filter @kiji-kinetics/commerce-worker check:types",

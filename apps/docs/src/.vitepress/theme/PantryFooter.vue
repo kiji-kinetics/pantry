@@ -1,15 +1,47 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { docsHome, shopPageLink } from "../navigation";
+import { useDocsText } from "./docs-text";
+
 const year = new Date().getFullYear();
+const { language, text } = useDocsText();
+
+const groups = computed(() => [
+  {
+    title: "Kiji Pantry",
+    links: [
+      shopPageLink("/pantry/get-started", language.value),
+      shopPageLink("/pantry/how-it-works", language.value),
+      shopPageLink("/pantry/sous-chef", language.value),
+    ],
+  },
+  {
+    title: "Kiji Gantry",
+    links: [
+      shopPageLink("/gantry/how-it-works", language.value),
+      shopPageLink("/gantry/devices", language.value),
+      shopPageLink("/gantry/simulator", language.value),
+    ],
+  },
+  {
+    title: "Kiji",
+    links: [
+      { text: "kiji.sh", link: text.value.companySite },
+      { text: text.value.openPantry, link: "https://pantry.kiji.sh/" },
+      { text: text.value.architecture, link: "/concepts/architecture" },
+    ],
+  },
+]);
 </script>
 
 <template>
-  <footer class="pantry-docs-footer" aria-label="Site footer">
+  <footer class="pantry-docs-footer" :aria-label="text.footer">
     <div class="pantry-docs-footer__inner">
       <div class="pantry-docs-footer__brand">
         <a
           class="pantry-docs-footer__brand-link"
-          href="/"
-          aria-label="Kiji documentation home"
+          :href="docsHome(language)"
+          :aria-label="text.home"
         >
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--light"
@@ -30,24 +62,19 @@ const year = new Date().getFullYear();
         </p>
       </div>
 
-      <nav class="pantry-docs-footer__links" aria-label="Footer navigation">
-        <div class="pantry-docs-footer__group">
-          <h2>Kiji Pantry</h2>
-          <a href="/pantry/get-started">Set up your shop</a>
-          <a href="/pantry/how-it-works">How Pantry works</a>
-          <a href="/pantry/sous-chef">Sous Chef</a>
-        </div>
-        <div class="pantry-docs-footer__group">
-          <h2>Kiji Gantry</h2>
-          <a href="/gantry/how-it-works">How Gantry works</a>
-          <a href="/gantry/devices">Devices</a>
-          <a href="/gantry/simulator">Simulator</a>
-        </div>
-        <div class="pantry-docs-footer__group">
-          <h2>Kiji</h2>
-          <a href="https://kiji.sh/">kiji.sh</a>
-          <a href="https://pantry.kiji.sh/">Open Pantry</a>
-          <a href="/concepts/architecture">Architecture</a>
+      <nav
+        class="pantry-docs-footer__links"
+        :aria-label="text.footerNavigation"
+      >
+        <div
+          v-for="group in groups"
+          :key="group.title"
+          class="pantry-docs-footer__group"
+        >
+          <h2>{{ group.title }}</h2>
+          <a v-for="page in group.links" :key="page.link" :href="page.link">
+            {{ page.text }}
+          </a>
         </div>
       </nav>
     </div>
