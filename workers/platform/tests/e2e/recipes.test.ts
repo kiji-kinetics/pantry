@@ -397,24 +397,18 @@ async function partJourney(
     const terms = overview.items.find(
       (item) => item.id === input.inventoryItemId,
     )?.costTerms;
-    const priced = await journey.send(
-      {
-        merchantRevision: overview.merchantRevision,
-        requestedAt: new Date().toISOString(),
-        inventoryItemId: input.inventoryItemId,
-        expectedEntryRevision: terms?.entryRevision ?? null,
-        currency: overview.currency,
-        packQuantity: 100,
-        packUnit: input.quantity.unit,
-        packPriceMinor: 300,
-        supplierId: null,
-        bulkTier: null,
-        notes: null,
-      },
-      crypto.randomUUID(),
-      "costs",
-    );
-    expect(priced.status, await priced.clone().text()).toBe(200);
+    const priced = await operate(journey, journey, "supply_cost.save", {
+      inventoryItemId: input.inventoryItemId,
+      expectedEntryRevision: terms?.entryRevision ?? null,
+      currency: overview.currency,
+      packQuantity: 100,
+      packUnit: input.quantity.unit,
+      packPriceMinor: 300,
+      supplierId: null,
+      bulkTier: null,
+      notes: null,
+    });
+    expect(priced.status, JSON.stringify(priced.body)).toBe(200);
   }
   const pieces = (count: number) => ({
     inventoryItemId: output.inventoryItemId,
@@ -507,20 +501,11 @@ class RecipeJourney {
     readonly organisationId: string,
     readonly session: Awaited<ReturnType<typeof commerceClient>>["session"],
   ) {}
-  async send(
-    body?: unknown,
-    key = crypto.randomUUID(),
-    resource: "recipes" | "costs" = "recipes",
-  ): Promise<Response> {
-    const headers = commerceHeaders(this.session);
-    headers.set("idempotency-key", key);
+  /** A page read. Each change of this journey is an operation. */
+  async send(resource: "recipes" | "costs" = "recipes"): Promise<Response> {
     return exports.default.fetch(
       `https://localhost/v1/control/organisations/${this.organisationId}/commerce/${resource}`,
-      {
-        method: body === undefined ? "GET" : "POST",
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      },
+      { headers: commerceHeaders(this.session) },
     );
   }
   /** Saves a recipe, as the Recipes page does. */
@@ -529,7 +514,7 @@ class RecipeJourney {
   }
   /** Costs & margins, as the page reads it. */
   async costs(): Promise<CostsOverview> {
-    const response = await this.send(undefined, undefined, "costs");
+    const response = await this.send("costs");
     expect(response.status, await response.clone().text()).toBe(200);
     return parseCostsOverview(await response.json());
   }

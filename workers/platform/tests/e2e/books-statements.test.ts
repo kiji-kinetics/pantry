@@ -89,6 +89,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { operate } from "./operation-support";
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -218,8 +219,9 @@ it(
         );
       const purchasing = await commerce("purchasing/activate", {});
       expect(purchasing.status, JSON.stringify(purchasing.body)).toBe(200);
-      const supplier = await commerce("suppliers", {
-        supplierId: DAIRY,
+      // The name gives the supplier its id: hinata-dairy.
+      const supplier = await operate(shop, owner, "supplier.create", {
+        invoiceRegistrationNumber: null,
         displayName: "Hinata Dairy",
         legalName: "Hinata Dairy KK",
         countryCode: "JP",

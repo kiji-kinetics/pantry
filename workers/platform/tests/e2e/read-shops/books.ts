@@ -8,9 +8,10 @@ import {
   entryId,
   photo,
 } from "../books-support";
-import { fetchCosts, readPortalCosts } from "../costs-support";
+import { readPortalCosts, saveCost } from "../costs-support";
 import { controlBase, send } from "../device-fleet-support";
 import { type Member, type MemoryFixture } from "../memory-support";
+import { operate } from "../operation-support";
 
 export const MILL = "takanashi-mill";
 
@@ -56,15 +57,8 @@ async function openSuppliers(
   owner: Member,
   organisationPath: string,
 ): Promise<string> {
-  const commerce = async (path: string, body: object): Promise<void> => {
-    const answer = await send(
-      `${controlBase(owner.organisationId)}/commerce/${path}`,
-      owner.session,
-      "POST",
-      body,
-    );
+  const done = (answer: Readonly<{ status: number; body: unknown }>) =>
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-  };
   const before = await readPortalCosts(owner, organisationPath);
   const ingredient = before.items.find(
     ({ id, category }) =>
@@ -72,32 +66,39 @@ async function openSuppliers(
       before.lots?.some(({ inventoryItemId }) => inventoryItemId === id),
   );
   if (ingredient === undefined) throw new Error("No ingredient has a lot");
-  await commerce("purchasing/activate", {});
-  for (const [supplierId, displayName] of [
-    [MILL, "Takanashi Mill"],
-    [DAIRY, "Corner Dairy"],
-  ] as const)
-    await commerce("suppliers", {
-      supplierId,
-      displayName,
-      legalName: `${displayName} KK`,
-      countryCode: "JP",
-      contactName: null,
-      email: null,
-      phone: null,
-      leadTimeDays: 2,
-      minimumOrderQuantity: null,
-      minimumOrderUnit: null,
-      purchasingNotes: null,
-      inventoryItemIds: [ingredient.id],
-    });
-  await commerce(`suppliers/${MILL}/invoice-registration-number`, {
-    invoiceRegistrationNumber: T_NUMBER,
-  });
-  const costs = await readPortalCosts(owner, organisationPath);
-  const terms = await fetchCosts(owner, organisationPath, "POST", {
-    merchantRevision: costs.merchantRevision,
-    requestedAt: new Date().toISOString(),
+  done(
+    await send(
+      `${controlBase(owner.organisationId)}/commerce/purchasing/activate`,
+      owner.session,
+      "POST",
+      {},
+    ),
+  );
+  // The name gives each supplier its id: MILL and DAIRY.
+  for (const displayName of ["Takanashi Mill", "Corner Dairy"])
+    done(
+      await operate(owner, owner, "supplier.create", {
+        invoiceRegistrationNumber: null,
+        displayName,
+        legalName: `${displayName} KK`,
+        countryCode: "JP",
+        contactName: null,
+        email: null,
+        phone: null,
+        leadTimeDays: 2,
+        minimumOrderQuantity: null,
+        minimumOrderUnit: null,
+        purchasingNotes: null,
+        inventoryItemIds: [ingredient.id],
+      }),
+    );
+  done(
+    await operate(owner, owner, "supplier.invoice_registration_set", {
+      supplierId: MILL,
+      invoiceRegistrationNumber: T_NUMBER,
+    }),
+  );
+  const terms = await saveCost(owner, organisationPath, "supply_cost.save", {
     inventoryItemId: ingredient.id,
     expectedEntryRevision: ingredient.costTerms?.entryRevision ?? null,
     currency: "JPY",

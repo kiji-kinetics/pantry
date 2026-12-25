@@ -21,7 +21,6 @@ import { LedgerClient } from "@kiji-kinetics/ledger-client";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { organisationLedger } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import { sha256Hex } from "@kiji-kinetics/std";
-import type { CostsOverview } from "@kiji-kinetics/kitchen-control-api";
 
 import {
   openCountedItem,
@@ -39,7 +38,7 @@ import {
   toolValue,
   view,
 } from "./books-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { saveCost } from "./costs-support";
 import {
   csvRows,
   packOf,
@@ -225,23 +224,22 @@ it(
       name: "Eggs",
       category: "ingredient",
     });
-    const costs: CostsOverview = await readPortalCosts(
+    const priced = await saveCost(
       owner,
       fixture.paths.organisation,
+      "supply_cost.save",
+      {
+        inventoryItemId: EGGS,
+        expectedEntryRevision: null,
+        currency: "JPY",
+        packQuantity: 6,
+        packUnit: "each",
+        packPriceMinor: 180,
+        supplierId: null,
+        bulkTier: null,
+        notes: "Standing price",
+      },
     );
-    const priced = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-      merchantRevision: costs.merchantRevision,
-      requestedAt: new Date().toISOString(),
-      inventoryItemId: EGGS,
-      expectedEntryRevision: null,
-      currency: "JPY",
-      packQuantity: 6,
-      packUnit: "each",
-      packPriceMinor: 180,
-      supplierId: null,
-      bulkTier: null,
-      notes: "Standing price",
-    });
     expect(priced.status, await priced.clone().text()).toBe(200);
     const discarded = await env.COMMERCE.fetch(
       `http://commerce.test/v1/admin/merchants/${shop.merchantId}/test-fixture`,

@@ -3,11 +3,11 @@
 // three ways: flour has invoiced lots, sugar, butter and ginger have only
 // a standing pack price, the ginger cookie takes the cost of its recipe from
 // those prices, and salt has no cost. The stock moves on both sides of the
-// month end. Before it: a delivery note of the 10th through the receipt
-// route, which takes the time of the paper, and a discard of cookies on the
-// 20th, which the fixture writes (the discard route stamps the time of its
-// commit, so no product route makes a past discard). After it, through the
-// product routes today: a delivery, a discard and a sale that staff hand
+// month end. Before it: a delivery note of the 10th through the operation
+// `stock.receive`, which takes the time of the paper, and a discard of cookies
+// on the 20th, which the fixture writes (`stock.adjust` stamps the time of its
+// commit, so no operation makes a past discard). After it, through the
+// operations today: a delivery, a discard and a sale that staff hand
 // over at the order queue. The admin posts the
 // stock of the last month: the quantities are the stock of the month end
 // (today's movements go back out), the flour takes its newest invoiced lot
@@ -63,6 +63,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { operate } from "./operation-support";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -134,13 +135,13 @@ it(
       await standingPrice(fixture, owner, itemId, packQuantity, packPriceMinor);
 
     // 2. The stock of the ended month: a delivery of flour on the 10th
-    //    through the receipt route, with the time of its paper, and a
+    //    through `stock.receive`, with the time of its paper, and a
     //    discard of three cookies on the 20th, which the fixture writes as a
     //    past stock change.
     const tenth = `${ended}-10T03:00:00.000Z`;
     const twentieth = `${ended}-20T03:00:00.000Z`;
     const kitchen = inventory(organisationId, owner, shop.merchantId);
-    await kitchen.receive(FLOUR, "flour-tenth", 2_000, tenth);
+    const tenthLot = await kitchen.receive(FLOUR, "flour-tenth", 2_000, tenth);
     const pastDiscard = await env.COMMERCE.fetch(
       `http://commerce.test/v1/admin/merchants/${shop.merchantId}/test-fixture`,
       {
@@ -167,8 +168,8 @@ it(
     // 3. Today: a delivery of flour, a discard of flour and a sale of two
     //    cookies that staff hand over at the queue.
     const now = new Date().toISOString();
-    await kitchen.receive(FLOUR, "flour-today", 1_000, now);
-    await kitchen.discard(FLOUR, "lot_flour-today", 50);
+    const todayLot = await kitchen.receive(FLOUR, "flour-today", 1_000, now);
+    await kitchen.discard(FLOUR, "flour-today", 50);
     await sellCookies(organisationId, owner, shop.merchantId, 2);
     await reconcileFeed();
 
@@ -177,8 +178,8 @@ it(
     //    end is the 10th.
     for (const [lotId, quantity, total] of [
       [`lot_${FLOUR}`, 1_000, 280],
-      ["lot_flour-tenth", 2_000, 640],
-      ["lot_flour-today", 1_000, 400],
+      [tenthLot, 2_000, 640],
+      [todayLot, 1_000, 400],
     ] as const)
       await lotInvoice(fixture, owner, lotId, quantity, total);
 
@@ -335,7 +336,7 @@ it(
 
     // 7. A second post writes nothing: the same entries and the same list,
     //    also after the stock moved again; the opening posts one time.
-    await kitchen.discard(FLOUR, "lot_flour-today", 10);
+    await kitchen.discard(FLOUR, "flour-today", 10);
     const second = await books(
       fixture,
       owner,
@@ -403,7 +404,7 @@ it(
       monthEnd: `${thisMonth}-01T00:00:00+09:00`,
       movements: {
         beforeMonthEnd: [
-          `receipt ${FLOUR} 2000 g at ${tenth} (receipt route)`,
+          `receipt ${FLOUR} 2000 g at ${tenth} (stock.receive)`,
           `waste ${COOKIE} 3 at ${twentieth} (fixture past_stock_movements)`,
         ],
         afterMonthEnd: [
@@ -621,15 +622,13 @@ async function lotInvoice(
   expect(saved.status, await saved.clone().text()).toBe(200);
 }
 
-/** The inventory routes of the Portal: a delivery and a discard. */
+/** The stock operations of the Inventory page: a delivery and a discard. */
 function inventory(organisationId: string, person: Member, merchantId: string) {
   const admin = new CommerceAdminClient({
     baseUrl: "http://commerce.test",
     serviceToken: "commerce-e2e-token",
     fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
   });
-  const path = (suffix: string) =>
-    `${controlBase(organisationId)}/commerce/inventory${suffix}`;
   const context = async (itemId: string): Promise<InventoryReceiptContext> => {
     const stock = await required(admin.readStockSnapshot(merchantId));
     const position = stock.commerce.resources.inventoryPositions.find(
@@ -637,70 +636,59 @@ function inventory(organisationId: string, person: Member, merchantId: string) {
     );
     if (position === undefined) throw new Error(`No position of ${itemId}`);
     const read = await send(
-      path(`/receipts?position=${position.id}`),
+      `${controlBase(organisationId)}/commerce/inventory/receipts?position=${position.id}`,
       person.session,
       "GET",
     );
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     return parseInventoryReceiptContext(read.body);
   };
-  const write = async (suffix: string, body: unknown) => {
-    const written = await send(path(suffix), person.session, "POST", body);
-    expect(written.status, JSON.stringify(written.body)).toBe(200);
-    expect(written.body).toMatchObject({
-      ok: true,
-      result: { outcome: "applied" },
-    });
+  const change = async (operation: string, input: unknown) => {
+    const changed = await operate({ organisationId }, person, operation, input);
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(changed.body).toMatchObject({ ok: true, outcome: {} });
+  };
+  /** The lot that a delivery made: the code on its paper names it. */
+  const lotOf = async (itemId: string, code: string) => {
+    const lot = (await context(itemId)).lots.find((each) => each.code === code);
+    if (lot === undefined) throw new Error(`No lot ${code}`);
+    return lot;
   };
   return {
-    async receive(itemId: string, key: string, grams: number, at: string) {
+    /** A delivery with the time of its paper. The answer is the id of its lot. */
+    async receive(
+      itemId: string,
+      code: string,
+      grams: number,
+      at: string,
+    ): Promise<string> {
       const read = await context(itemId);
-      await write("/receipts", {
-        merchantRevision: read.merchantRevision,
+      const lots = read.tracking.kind !== "aggregate";
+      await change("stock.receive", {
         inventoryItemId: read.inventoryItemId,
-        inventoryItemRevision: read.inventoryItemRevision,
-        inventoryPositionId: read.inventoryPositionId,
-        inventoryPositionRevision: read.inventoryPositionRevision,
         locationId: read.locationId,
-        receivedQuantity: { amount: grams, scale: 0, unit: read.unit },
-        purchase: { kind: "unlinked" },
-        lot:
-          read.tracking.kind === "aggregate"
-            ? { kind: "untracked" }
-            : {
-                kind: "tracked",
-                lotId: `lot_${key}`,
-                lotCode: key,
-                expiry: {
-                  kind: "expires",
-                  expiresAt: new Date(
-                    Date.now() + 30 * 86_400_000,
-                  ).toISOString(),
-                },
-              },
-        receiptId: `receipt_${key}`,
-        receiptLineId: "1",
+        quantity: String(grams),
+        lotCode: lots ? code : null,
+        lotExpiresAt: lots
+          ? new Date(Date.now() + 30 * 86_400_000).toISOString()
+          : null,
+        deliveryNumber: `receipt_${code}`,
+        purchaseRequestEntryId: null,
         receivedAt: at,
       });
+      return lots ? (await lotOf(itemId, code)).id : "";
     },
-    /** A discard now: the route stamps the time of its commit. */
-    async discard(itemId: string, lotId: string, amount: number) {
-      const read = await context(itemId);
-      const lot = read.lots.find((each) => each.id === lotId);
-      if (lot === undefined) throw new Error(`No lot ${lotId}`);
-      await write("/reconciliations", {
-        merchantRevision: read.merchantRevision,
-        inventoryPositionId: read.inventoryPositionId,
-        inventoryPositionRevision: read.inventoryPositionRevision,
-        target: { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-        change: {
-          kind: "adjustment",
-          direction: "decrease",
-          reason: "waste",
-          quantity: { amount, scale: 0, unit: read.unit },
-          explanation: "Discarded at the close",
-        },
-        requestedAt: new Date().toISOString(),
+    /** A discard now: the operation stamps the time of its commit. */
+    async discard(itemId: string, code: string, amount: number) {
+      await change("stock.adjust", {
+        inventoryItemId: itemId,
+        locationId: null,
+        quantity: String(amount),
+        lotCode: (await lotOf(itemId, code)).code,
+        direction: "decrease",
+        reason: "waste",
+        note: "Discarded at the close",
+        expectedRevision: null,
       });
     },
   };

@@ -22,6 +22,7 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
+import { operate } from "./operation-support";
 
 const STOREFRONT = "storefront_cafe";
 
@@ -147,6 +148,26 @@ async function productsPageActions(context: TestContext): Promise<void> {
   const newPrice = link.price.amountMinor + 100;
 
   // 1. An edit reaches the page and the shop, and its retry changes nothing.
+  //    The page sends the price first, as the operation `product_price.change`,
+  //    and then the texts.
+  const priceKey = `portal-${crypto.randomUUID()}`;
+  const price = () =>
+    operate(
+      { organisationId },
+      owner,
+      "product_price.change",
+      {
+        productId: link.productId,
+        variantId: link.variantId,
+        amountMinor: newPrice,
+        expectedOfferRevision: link.offerRevision,
+      },
+      priceKey,
+    );
+  const priced = await price();
+  expect(priced.status, JSON.stringify(priced.body)).toBe(200);
+  expect(priced.body).toMatchObject({ outcome: { changed: true } });
+  expect((await price()).status).toBe(200);
   const editBody = {
     productId: link.productId,
     expectedProductRevision: link.productRevision,
@@ -160,12 +181,7 @@ async function productsPageActions(context: TestContext): Promise<void> {
             title: "Spring ginger",
           }
         : null,
-    offer: {
-      offerId: link.offerId,
-      expectedRevision: link.offerRevision,
-      amountMinor: newPrice,
-      currency: link.price.currency,
-    },
+    offer: null,
   };
   const editKey = `portal-${crypto.randomUUID()}`;
   const edited = await act(owner.session, "edit", editBody, editKey);
