@@ -181,8 +181,8 @@ false` in `sensors.json` stops the gateway from finding sensors, and a
   **Limits**: for each reading a value above or below, and the minutes that
   the reading must stay past it; for a door, the minutes that it may stay
   open. Pantry sends them to the gateway, which keeps them in
-  `sensor-limits.json` in its folder and judges with them while Pantry is
-  connected. Do not edit that file.
+  `sensor-limits.json` in its folder and judges with them, also with no
+  connection to Pantry. Do not edit that file.
 - The file can still give a sensor its first limits (`limits`, each with a
   `measure`, `above` or `below` and `minutes`, and `doorOpenMinutes`). The
   gateway reports them, so the Devices page shows them. After the first
@@ -197,6 +197,14 @@ Give this computer a fixed address on the shop network, and restart the
 gateway after each change of the file. If macOS asks, allow incoming
 connections for `shop-gateway`. On the Devices page, an admin confirms each
 sensor.
+
+When the internet is down, the gateway still reads the sensors and judges
+their limits. It keeps each change of state and one set of readings for each
+sensor and minute, and sends them with their times when the connection
+returns. So a fridge that was too warm in the outage gets its card in Slack,
+also when it is cold again. The gateway keeps this in memory only. Do not
+restart it in an outage, and give this computer a power supply with a battery.
+The gateway sees a dead line after about 75 seconds.
 
 When an admin revokes a sensor on the Devices page, Pantry keeps no more
 readings of it. The gateway leaves a board that it found unread from then

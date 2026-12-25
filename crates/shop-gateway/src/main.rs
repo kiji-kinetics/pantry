@@ -15,9 +15,14 @@
 //! contacts and room sensors, LoRaWAN or Wi-Fi, through the `iot-sensors`
 //! library.
 //!
+//! The sensors are read on every tick, also while the gateway has no
+//! connection: `backlog` keeps what they did, with its time, until Pantry has
+//! it.
+//!
 //! `relay` runs the same session as `run` with standard input and output in
 //! place of the socket, so that a journey can carry the messages.
 
+mod backlog;
 mod cobot;
 mod journal;
 mod printer;
@@ -30,12 +35,13 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
-use std::thread::{self, sleep};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tungstenite::client::IntoClientRequest;
+use tungstenite::handshake::client::Request;
 use tungstenite::http::header::{AUTHORIZATION, HeaderValue};
 use tungstenite::protocol::frame::coding::CloseCode;
 use tungstenite::stream::MaybeTlsStream;
@@ -47,6 +53,10 @@ const SAMPLE_EVERY: Duration = Duration::from_secs(60);
 /// The session reads the Platform and the device adapters this often.
 const READ_TICK: Duration = Duration::from_millis(100);
 const LONGEST_RETRY: Duration = Duration::from_secs(60);
+/// A dial with no answer for this long has failed.
+const LONGEST_DIAL: Duration = Duration::from_secs(60);
+/// A message that the network does not take for this long ends the connection.
+const LONGEST_WRITE: Duration = Duration::from_secs(20);
 /// The socket close code that says this gateway's access has ended.
 const REVOKED_CODE: u16 = 4403;
 
@@ -122,20 +132,40 @@ enum RunEnd {
     InputClosed,
 }
 
+/// What the session hears from the Platform side.
+enum Heard {
+    /// One message.
+    Message(String),
+    /// Everything that was sent before this mark got there.
+    Reached(u64),
+    /// A quiet tick.
+    Nothing,
+}
+
 /// Where the session reads the Platform's messages and sends its own.
 trait Platform {
     fn send(&mut self, message: &Value) -> Result<(), String>;
-    /// One message, or None after a quiet tick.
-    fn receive(&mut self) -> Result<Option<String>, RunEnd>;
+    /// Asks the Platform side to say when it has everything sent before this
+    /// mark. The answer is `Heard::Reached`.
+    fn ask(&mut self, mark: u64) -> Result<(), String>;
+    fn receive(&mut self) -> Result<Heard, RunEnd>;
     /// The Platform's address and this gateway's credential, for an upload.
     fn uploads(&self) -> Option<(&str, &str)>;
 }
 
+type WebSocketStream = WebSocket<MaybeTlsStream<TcpStream>>;
+
 /// The real socket to the Platform.
 struct Socket<'a> {
-    socket: WebSocket<MaybeTlsStream<TcpStream>>,
+    socket: WebSocketStream,
     url: &'a str,
     credential: &'a str,
+    /// The answers to `ask` stop when the network is gone. The computer's own
+    /// socket stays open for many minutes then.
+    silence: Duration,
+    last_heard: Instant,
+    /// The Platform side answered one time, so a silence means something.
+    answers: bool,
 }
 
 impl Platform for Socket<'_> {
@@ -145,24 +175,43 @@ impl Platform for Socket<'_> {
             .map_err(|error| error.to_string())
     }
 
-    fn receive(&mut self) -> Result<Option<String>, RunEnd> {
-        match self.socket.read() {
-            Ok(Message::Text(text)) => Ok(Some(text.as_str().to_string())),
+    /// A WebSocket ping. Cloudflare answers it without a call of Pantry's
+    /// code, and does not bill it.
+    fn ask(&mut self, mark: u64) -> Result<(), String> {
+        self.socket
+            .send(Message::Ping(mark.to_be_bytes().to_vec().into()))
+            .map_err(|error| error.to_string())
+    }
+
+    fn receive(&mut self) -> Result<Heard, RunEnd> {
+        let heard = match self.socket.read() {
+            Ok(Message::Text(text)) => Heard::Message(text.as_str().to_string()),
+            Ok(Message::Pong(mark)) => {
+                self.answers = true;
+                <[u8; 8]>::try_from(mark.as_ref()).map_or(Heard::Nothing, |mark| {
+                    Heard::Reached(u64::from_be_bytes(mark))
+                })
+            }
             Ok(Message::Close(frame)) => {
                 let code = frame.as_ref().map(|close| close.code);
                 if code == Some(CloseCode::from(REVOKED_CODE)) {
                     return Err(RunEnd::Revoked);
                 }
-                Err(RunEnd::Dropped(format!("closed with {code:?}")))
+                return Err(RunEnd::Dropped(format!("closed with {code:?}")));
             }
-            Ok(_) => Ok(None),
+            Ok(_) => Heard::Nothing,
             Err(tungstenite::Error::Io(error))
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
             {
-                Ok(None)
+                if self.answers && self.last_heard.elapsed() >= self.silence {
+                    return Err(RunEnd::Dropped("Kiji Pantry stopped answering".into()));
+                }
+                return Ok(Heard::Nothing);
             }
-            Err(error) => Err(RunEnd::Dropped(error.to_string())),
-        }
+            Err(error) => return Err(RunEnd::Dropped(error.to_string())),
+        };
+        self.last_heard = Instant::now();
+        Ok(heard)
     }
 
     fn uploads(&self) -> Option<(&str, &str)> {
@@ -176,6 +225,8 @@ impl Platform for Socket<'_> {
 struct Relay {
     lines: Receiver<String>,
     connected: bool,
+    /// What went to standard output is there.
+    reached: Option<u64>,
 }
 
 impl Relay {
@@ -187,17 +238,19 @@ impl Relay {
             .map(str::to_string)
     }
 
-    /// Waits for `{"relay":"connected"}`. The Platform's messages in between
-    /// are lost, as they are on a dropped socket.
-    fn wait_for_connect(&mut self) -> bool {
+    /// Waits for `{"relay":"connected"}`, and watches the sensors. The
+    /// Platform's messages in between are lost, as they are on a dropped
+    /// socket.
+    fn wait_for_connect(&mut self, adapters: &mut Adapters) -> bool {
         loop {
-            match self.lines.recv() {
+            adapters.sensors.watch();
+            match self.lines.recv_timeout(READ_TICK) {
                 Ok(line) if Relay::local(&line).as_deref() == Some("connected") => {
                     self.connected = true;
                     return true;
                 }
-                Ok(_) => {}
-                Err(_) => return false,
+                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return false,
             }
         }
     }
@@ -211,7 +264,15 @@ impl Platform for Relay {
             .map_err(|error| error.to_string())
     }
 
-    fn receive(&mut self) -> Result<Option<String>, RunEnd> {
+    fn ask(&mut self, mark: u64) -> Result<(), String> {
+        self.reached = Some(mark);
+        Ok(())
+    }
+
+    fn receive(&mut self) -> Result<Heard, RunEnd> {
+        if let Some(mark) = self.reached.take() {
+            return Ok(Heard::Reached(mark));
+        }
         match self.lines.recv_timeout(READ_TICK) {
             Ok(line) => match Relay::local(&line).as_deref() {
                 Some("connected") => Err(RunEnd::Reconnected),
@@ -219,9 +280,9 @@ impl Platform for Relay {
                     self.connected = false;
                     Err(RunEnd::Dropped("relay disconnected".into()))
                 }
-                _ => Ok(Some(line)),
+                _ => Ok(Heard::Message(line)),
             },
-            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Timeout) => Ok(Heard::Nothing),
             Err(RecvTimeoutError::Disconnected) => Err(RunEnd::InputClosed),
         }
     }
@@ -400,6 +461,36 @@ fn answer_task(
     Some(reply)
 }
 
+/// Runs `work` in its own thread and watches the sensors until it ends. None
+/// when it takes longer than `longest`: its result is dropped then.
+fn watch_during<T: Send + 'static>(
+    adapters: &mut Adapters,
+    longest: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (sender, result) = channel();
+    thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    let started = Instant::now();
+    while started.elapsed() < longest {
+        adapters.sensors.watch();
+        if let Ok(value) = result.recv_timeout(READ_TICK) {
+            return Some(value);
+        }
+    }
+    None
+}
+
+/// Waits, and watches the sensors.
+fn watch_for(adapters: &mut Adapters, wait: Duration) {
+    let started = Instant::now();
+    while started.elapsed() < wait {
+        adapters.sensors.watch();
+        thread::sleep(READ_TICK);
+    }
+}
+
 /// The folder, the simulation and the adapters of a long session.
 fn start(args: &[String]) -> Result<(PathBuf, Simulation, Adapters), String> {
     let folder = home()?;
@@ -429,7 +520,7 @@ fn run(args: &[String]) -> Result<(), String> {
         if started.elapsed() > LONGEST_RETRY {
             wait = Duration::from_secs(1);
         }
-        sleep(wait);
+        watch_for(&mut adapters, wait);
         wait = (wait * 2).min(LONGEST_RETRY);
     }
 }
@@ -449,6 +540,7 @@ fn relay(args: &[String]) -> Result<(), String> {
     let mut relay = Relay {
         lines,
         connected: true,
+        reached: None,
     };
     loop {
         match serve(&mut relay, &simulation, &mut adapters) {
@@ -456,7 +548,7 @@ fn relay(args: &[String]) -> Result<(), String> {
             RunEnd::Reconnected => {}
             RunEnd::Dropped(reason) => {
                 eprintln!("The relay connection ended: {reason}");
-                if !relay.connected && !relay.wait_for_connect() {
+                if !relay.connected && !relay.wait_for_connect(&mut adapters) {
                     return Ok(());
                 }
             }
@@ -469,6 +561,14 @@ fn socket_url(url: &str) -> String {
         .replacen("https://", "wss://", 1)
         .replacen("http://", "ws://", 1);
     format!("{base}/v1/device-gateways/socket")
+}
+
+fn dial(request: Request) -> Result<WebSocketStream, RunEnd> {
+    match tungstenite::connect(request) {
+        Ok((socket, _)) => Ok(socket),
+        Err(tungstenite::Error::Http(response)) if response.status() == 401 => Err(RunEnd::Revoked),
+        Err(error) => Err(RunEnd::Dropped(error.to_string())),
+    }
 }
 
 fn connect_and_serve(
@@ -486,14 +586,12 @@ fn connect_and_serve(
         Err(error) => return RunEnd::Dropped(error.to_string()),
     };
     request.headers_mut().insert(AUTHORIZATION, value);
-    let socket = match tungstenite::connect(request) {
-        Ok((socket, _)) => socket,
-        Err(tungstenite::Error::Http(response)) if response.status() == 401 => {
-            return RunEnd::Revoked;
-        }
-        Err(error) => return RunEnd::Dropped(error.to_string()),
+    let socket = match watch_during(adapters, LONGEST_DIAL, || dial(request)) {
+        Some(Ok(socket)) => socket,
+        Some(Err(end)) => return end,
+        None => return RunEnd::Dropped("Kiji Pantry did not answer".to_string()),
     };
-    if let Err(error) = set_read_tick(&socket) {
+    if let Err(error) = set_timeouts(&socket) {
         return RunEnd::Dropped(error);
     }
     println!("Connected to Kiji Pantry.");
@@ -501,11 +599,16 @@ fn connect_and_serve(
         socket,
         url,
         credential,
+        silence: heartbeat_of(simulation) * 5 / 2,
+        last_heard: Instant::now(),
+        answers: false,
     };
     serve(&mut platform, simulation, adapters)
 }
 
-fn set_read_tick(socket: &WebSocket<MaybeTlsStream<TcpStream>>) -> Result<(), String> {
+/// A read returns after a tick, and a write that the network does not take
+/// ends the connection.
+fn set_timeouts(socket: &WebSocketStream) -> Result<(), String> {
     let stream: &TcpStream = match socket.get_ref() {
         MaybeTlsStream::Plain(stream) => stream,
         MaybeTlsStream::Rustls(stream) => stream.get_ref(),
@@ -513,11 +616,18 @@ fn set_read_tick(socket: &WebSocket<MaybeTlsStream<TcpStream>>) -> Result<(), St
     };
     stream
         .set_read_timeout(Some(READ_TICK))
+        .and_then(|()| stream.set_write_timeout(Some(LONGEST_WRITE)))
         .map_err(|error| error.to_string())
 }
 
+fn heartbeat_of(simulation: &Simulation) -> Duration {
+    simulation
+        .heartbeat_seconds
+        .map_or(HEARTBEAT, Duration::from_secs)
+}
+
 /// The hello: the simulated devices and each device that an adapter found,
-/// with the health of each sensor now.
+/// with the health now of each sensor that has no change to tell.
 fn hello(simulation: &Simulation, adapters: &mut Adapters) -> Value {
     let mut devices = simulation.devices.clone();
     let found = adapters
@@ -546,17 +656,17 @@ fn hello(simulation: &Simulation, adapters: &mut Adapters) -> Value {
 
 /// One connection's session: the same for the socket and for the relay.
 fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Adapters) -> RunEnd {
-    let heartbeat = simulation
-        .heartbeat_seconds
-        .map_or(HEARTBEAT, Duration::from_secs);
+    let heartbeat = heartbeat_of(simulation);
     let sample_every = simulation
         .sample_seconds
         .map_or(SAMPLE_EVERY, Duration::from_secs);
+    adapters.sensors.backlog().restart();
     if let Err(error) = platform.send(&hello(simulation, adapters)) {
         return RunEnd::Dropped(error);
     }
     let connected = Instant::now();
-    let mut last_heartbeat = Instant::now();
+    // The first ask goes out at once, so that a silence counts from the start.
+    let mut last_heartbeat: Option<Instant> = None;
     let mut last_sample: Option<Instant> = None;
     let mut sent_events = vec![false; simulation.events.len()];
     // The Platform records a hello first, so a report waits for its welcome:
@@ -565,13 +675,21 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
     let mut hellos = 1u32;
     let mut welcomes = 0u32;
     let mut sensors_after = 1u32;
+    // The welcome says if this Pantry takes the age of a report.
+    let mut late_reports = false;
     loop {
+        adapters.sensors.watch();
         let welcomed = welcomes > 0;
-        if last_heartbeat.elapsed() >= heartbeat {
-            if let Err(error) = platform.send(&json!({ "type": "heartbeat" })) {
+        if last_heartbeat.is_none_or(|at| at.elapsed() >= heartbeat) {
+            let beat = match last_heartbeat {
+                Some(_) => platform.send(&json!({ "type": "heartbeat" })),
+                None => Ok(()),
+            };
+            let mark = adapters.sensors.backlog().next_mark();
+            if let Err(error) = beat.and_then(|()| platform.ask(mark)) {
                 return RunEnd::Dropped(error);
             }
-            last_heartbeat = Instant::now();
+            last_heartbeat = Some(Instant::now());
         }
         if welcomed
             && !simulation.samples.is_empty()
@@ -599,59 +717,76 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
             let mut messages = adapters.cobots.tick();
             // A controller that reported a new device changes the hello, and
             // so does a sensor that the broker found.
-            let mut changed = adapters.cobots.take_devices_changed();
-            let mut from_sensors = Vec::new();
-            if welcomes >= sensors_after {
-                from_sensors = adapters.sensors.tick();
-                if adapters.sensors.take_found() {
-                    changed = true;
-                    sensors_after = hellos + 1;
-                }
-            }
-            if changed {
+            let found = adapters.sensors.found_new();
+            if adapters.cobots.take_devices_changed() || found {
                 messages.insert(0, hello(simulation, adapters));
                 hellos += 1;
+                if found {
+                    sensors_after = hellos;
+                }
             }
-            messages.extend(from_sensors);
             for message in &messages {
                 if let Err(error) = platform.send(message) {
                     return RunEnd::Dropped(error);
                 }
             }
         }
+        if welcomes >= sensors_after {
+            let reports = adapters.sensors.backlog().messages(late_reports);
+            for message in &reports {
+                if let Err(error) = platform.send(message) {
+                    return RunEnd::Dropped(error);
+                }
+            }
+            if !reports.is_empty() {
+                let mark = adapters.sensors.backlog().next_mark();
+                if let Err(error) = platform.ask(mark) {
+                    return RunEnd::Dropped(error);
+                }
+            }
+        }
         match platform.receive() {
-            Ok(Some(text)) => match answer(platform, &text, simulation, adapters) {
-                Ok(true) => {
+            Ok(Heard::Message(text)) => match answer(platform, &text, simulation, adapters) {
+                Ok(Some(welcome)) => {
                     welcomes += 1;
+                    late_reports = welcome.late_reports;
                     if welcomes == 1 {
                         // Pantry may have missed reports while it was away.
                         adapters.cobots.reopen();
                     }
                 }
-                Ok(false) => {}
+                Ok(None) => {}
                 Err(error) => return RunEnd::Dropped(error),
             },
-            Ok(None) => {}
+            Ok(Heard::Reached(mark)) => adapters.sensors.backlog().reached(mark),
+            Ok(Heard::Nothing) => {}
             Err(end) => return end,
         }
     }
 }
 
+/// What the Platform's welcome says.
+struct Welcome {
+    /// Pantry takes `agoMs` in a health report and in a sample. A Pantry that
+    /// does not know the field closes the socket on it.
+    late_reports: bool,
+}
+
 /// A pause stops work at the adapter. A simulated device only answers. Returns
-/// true when this message is the Platform's welcome.
+/// the welcome when this message is one.
 fn answer(
     platform: &mut dyn Platform,
     text: &str,
     simulation: &Simulation,
     adapters: &mut Adapters,
-) -> Result<bool, String> {
+) -> Result<Option<Welcome>, String> {
     let message: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
     match answer_task(&message, simulation, adapters) {
         Some(Ok(TaskReply::Send(answers))) => {
             for answer in &answers {
                 platform.send(answer)?;
             }
-            return Ok(false);
+            return Ok(None);
         }
         Some(Ok(TaskReply::Drop)) => return Err("simulated mid-flight socket drop".to_string()),
         // The connection ends, so the Platform marks the task's result unknown.
@@ -659,12 +794,14 @@ fn answer(
         None => {}
     }
     match message.get("type").and_then(Value::as_str) {
-        Some("welcome") => Ok(true),
+        Some("welcome") => Ok(Some(Welcome {
+            late_reports: message["lateReports"] == true,
+        })),
         Some("pause" | "resume" | "stop") => {
             let request = message.get("requestId").cloned().unwrap_or(Value::Null);
             eprintln!("Kiji Pantry sent {text}");
             platform.send(&json!({ "type": "ack", "requestId": request, "outcome": "done" }))?;
-            Ok(false)
+            Ok(None)
         }
         Some("snapshot") => {
             let request = message
@@ -679,11 +816,11 @@ fn answer(
                 }
             };
             platform.send(&json!({ "type": "ack", "requestId": request, "outcome": outcome }))?;
-            Ok(false)
+            Ok(None)
         }
         Some("refused") => {
             eprintln!("Kiji Pantry refused a report: {text}");
-            Ok(false)
+            Ok(None)
         }
         // Pantry asks for the sensors' limits after its welcome. A Pantry
         // that does not know this message never asks, so it never gets one.
@@ -691,21 +828,21 @@ fn answer(
             if let Some(report) = adapters.sensors.limits_now() {
                 platform.send(&report)?;
             }
-            Ok(false)
+            Ok(None)
         }
         Some("sensor_limits_set") => {
             match adapters.sensors.set_limits(&message) {
                 Ok(report) => platform.send(&report)?,
                 Err(error) => eprintln!("Kiji Pantry sent limits that cannot hold: {error}"),
             }
-            Ok(false)
+            Ok(None)
         }
         // A person removed a device on the Devices page.
         Some("sensor_forget") => {
             adapters.sensors.forget(&message);
-            Ok(false)
+            Ok(None)
         }
-        _ => Ok(false),
+        _ => Ok(None),
     }
 }
 

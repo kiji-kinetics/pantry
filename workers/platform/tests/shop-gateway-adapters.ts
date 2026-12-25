@@ -16,6 +16,10 @@
 // (@kiji-kinetics/iot-sensors-simulator): it publishes the uplink events and
 // the ESPHome states that the journey gives it. The journey's socket only
 // carries the relay's messages.
+//
+// A sensor session with `network` runs `shop-gateway run` in place of the
+// relay: the program of a real shop, with its own WebSocket, over a line that
+// the journey can cut (`shop-network.ts`).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -42,6 +46,8 @@ import {
   type EsphomeNode,
   type NetworkServer,
 } from "@kiji-kinetics/iot-sensors-simulator";
+
+import { ShopNetwork } from "./shop-network";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUTPUT = join(repository, "output/e2e/shop-gateway");
@@ -116,6 +122,8 @@ type RelaySession = {
   relay: ChildProcess;
   /** The relay's messages that no drain has taken yet. */
   messages: unknown[];
+  /** The line of a session that runs `shop-gateway run` in place of a relay. */
+  network: ShopNetwork | null;
   /** The cobot controller simulator of a cobot session. */
   controller: ChildProcess | null;
   ports: Record<string, number>;
@@ -199,6 +207,7 @@ async function startCobotSession(
     ports: ready.ports,
     ready,
     messages,
+    network: null,
     networkServer: null,
     broker: null,
     nodes: new Map(),
@@ -225,6 +234,7 @@ async function freePort(): Promise<number> {
 async function startSensorSession(
   home: string,
   sensors: Record<string, unknown>,
+  withNetwork: boolean,
 ): Promise<RelaySession> {
   await stopRelaySession(home);
   rmSync(home, { recursive: true, force: true });
@@ -237,13 +247,18 @@ async function startSensorSession(
     JSON.stringify({ ...sensors, listen: { host: "127.0.0.1", ...listen } }),
   );
   const messages: unknown[] = [];
+  const network = withNetwork
+    ? new ShopNetwork((message) => messages.push(message))
+    : null;
+  await network?.restore();
   const session: RelaySession = {
     home,
     controller: null,
-    relay: startRelay(home, messages),
+    relay: startRelay(home, messages, network),
     ports: { broker: port },
     ready: null,
     messages,
+    network,
     networkServer: null,
     broker: listen,
     nodes: new Map(),
@@ -259,15 +274,43 @@ function esphomeNode(home: string, raw: unknown): EsphomeNode {
   return node;
 }
 
-/** `shop-gateway relay` on the session's gateway folder. Its journal stays. */
-function startRelay(home: string, messages: unknown[]): ChildProcess {
-  const relay = spawn(gatewayBinary(), ["relay"], {
+/** A long session of the real gateway on the session's gateway folder. */
+function startGateway(home: string, args: readonly string[]): ChildProcess {
+  const gateway = spawn(gatewayBinary(), args, {
     env: { ...process.env, PANTRY_GATEWAY_HOME: join(home, "gateway") },
     stdio: ["pipe", "pipe", "pipe"],
   });
-  relay.stderr?.pipe(
+  gateway.stderr?.pipe(
     createWriteStream(join(home, "relay.log"), { flags: "a" }),
   );
+  return gateway;
+}
+
+/**
+ * `shop-gateway run`, which dials `url` as an enrolled gateway. The journey's
+ * own socket holds the credential that Pantry gave, so this one is empty of
+ * meaning. The heartbeat of one second shortens the time in which the gateway
+ * sees that its line is dead.
+ */
+function startConnectedGateway(home: string, url: string): ChildProcess {
+  writeFileSync(join(home, "gateway/credential"), randomUUID());
+  writeFileSync(join(home, "gateway/url"), url);
+  const simulation = join(home, "simulation.json");
+  writeFileSync(simulation, JSON.stringify({ heartbeatSeconds: 1 }));
+  return startGateway(home, ["run", "--simulate", simulation]);
+}
+
+/**
+ * The gateway of a session: `shop-gateway relay`, or `run` on a line that the
+ * journey can cut. Its journal stays after a start.
+ */
+function startRelay(
+  home: string,
+  messages: unknown[],
+  network: ShopNetwork | null = null,
+): ChildProcess {
+  if (network !== null) return startConnectedGateway(home, network.url);
+  const relay = startGateway(home, ["relay"]);
   createInterface({ input: relay.stdout! }).on("line", (line) =>
     messages.push(JSON.parse(line) as unknown),
   );
@@ -283,6 +326,7 @@ async function stopRelaySession(home: string): Promise<void> {
       child.kill("SIGKILL");
       await once(child, "exit");
     }
+  session.network?.stop();
   session.networkServer?.close();
   for (const node of session.nodes.values()) node.drop();
 }
@@ -303,6 +347,12 @@ function relaySession(home: string): RelaySession {
   return session;
 }
 
+function lineOf(home: string): ShopNetwork {
+  const { network } = relaySession(home);
+  if (network === null) throw new Error(`No network in ${home}`);
+  return network;
+}
+
 function shortName(raw: unknown, what: string): string {
   const name = String(raw);
   if (!/^[a-z0-9-]{1,64}$/u.test(name))
@@ -311,8 +361,8 @@ function shortName(raw: unknown, what: string): string {
 }
 
 /**
- * `POST /cobot/...`, `/sensors/...`, `/lorawan/...`, `/esphome/...` and
- * `/relay/...`: relay sessions.
+ * `POST /cobot/...`, `/sensors/...`, `/lorawan/...`, `/esphome/...`,
+ * `/network/...` and `/relay/...`: relay sessions.
  */
 async function sessionRequest(
   path: string,
@@ -345,6 +395,7 @@ async function sessionRequest(
       const session = await startSensorSession(
         home,
         sensors as Record<string, unknown>,
+        body.network === true,
       );
       return Response.json({ ok: true, ports: session.ports });
     }
@@ -398,10 +449,22 @@ async function sessionRequest(
       });
       return Response.json({ ok: true, event });
     }
+    case "/network/cut":
+      lineOf(home).cut();
+      return Response.json({ ok: true });
+    case "/network/restore":
+      await lineOf(home).restore();
+      return Response.json({ ok: true });
+    case "/network/state":
+      return Response.json({
+        ok: true,
+        connections: lineOf(home).connections,
+      });
     case "/relay/send": {
-      relaySession(home).relay.stdin?.write(
-        `${JSON.stringify(body.message)}\n`,
-      );
+      const { network, relay } = relaySession(home);
+      if (network === null)
+        relay.stdin?.write(`${JSON.stringify(body.message)}\n`);
+      else network.toGateway(body.message);
       return Response.json({ ok: true });
     }
     case "/relay/drain": {
@@ -414,7 +477,11 @@ async function sessionRequest(
       const session = relaySession(home);
       session.relay.kill("SIGKILL");
       if (session.relay.exitCode === null) await once(session.relay, "exit");
-      session.relay = startRelay(session.home, session.messages);
+      session.relay = startRelay(
+        session.home,
+        session.messages,
+        session.network,
+      );
       return Response.json({ ok: true });
     }
     case "/relay/artifact": {
@@ -451,7 +518,10 @@ async function sessionRequest(
  * did not take it), `/esphome/state
  * {home, node, measure, value}` publishes one state (`value` "nan" for a
  * sensor that cannot read), and `/esphome/drop
- * {home, node}` ends its connection without DISCONNECT. For either session,
+ * {home, node}` ends its connection without DISCONNECT. With `network: true`
+ * the sensor session runs `shop-gateway run`: `/network/cut {home}` takes its
+ * line away, `/network/restore {home}` brings it back, and `/network/state
+ * {home}` counts the connections that the gateway opened. For each session,
  * `/relay/send {home, message}` gives the relay one Platform message,
  * `/relay/drain {home, waitMs}` takes the relay's messages, and
  * `/relay/restart`, `/relay/artifact {folder, name, artifact}` and
@@ -461,7 +531,7 @@ export async function shopGatewayAdapters(request: Request): Promise<Response> {
   const body = (await request.json()) as Record<string, unknown>;
   const home = homeOf(body.home);
   const path = new URL(request.url).pathname;
-  if (/^\/(cobot|sensors|lorawan|esphome|relay)\//u.test(path))
+  if (/^\/(cobot|sensors|lorawan|esphome|network|relay)\//u.test(path))
     return sessionRequest(path, home, body);
   switch (path) {
     case "/reset":

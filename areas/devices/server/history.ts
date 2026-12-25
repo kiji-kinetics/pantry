@@ -88,7 +88,22 @@ function lineOf(
   return { start: before ?? !first.value, changes };
 }
 
-/** The spans of a device from its three facts. The worst fact names a span. */
+/**
+ * True in an outage of the gateway from which the gateway told what the
+ * device did. An older gateway tells only the state at the reconnect.
+ */
+function outageIsKnown(offline: Line, health: Line, at: number): boolean {
+  const start = offline.changes.findLast((change) => change.at <= at)?.at ?? 0;
+  const end =
+    offline.changes.find((change) => change.at > at)?.at ??
+    Number.POSITIVE_INFINITY;
+  return health.changes.some((change) => change.at > start && change.at < end);
+}
+
+/**
+ * The spans of a device from its three facts. The worst fact names a span: an
+ * offline gateway hides a fault, unless the gateway told of it later.
+ */
 function historySpans(
   input: Readonly<{
     from: number;
@@ -99,14 +114,13 @@ function historySpans(
   }>,
 ): DeviceHistoryEntry["spans"] {
   const { from, to, offline, fault, paused } = input;
-  const stateAt = (at: number): DeviceHistoryState =>
-    valueAt(offline, at)
-      ? "offline"
-      : valueAt(fault, at)
-        ? "fault"
-        : valueAt(paused, at)
-          ? "paused"
-          : "ok";
+  const stateAt = (at: number): DeviceHistoryState => {
+    const isOffline = valueAt(offline, at);
+    if (valueAt(fault, at) && (!isOffline || outageIsKnown(offline, fault, at)))
+      return "fault";
+    if (isOffline) return "offline";
+    return valueAt(paused, at) ? "paused" : "ok";
+  };
   const edges = [
     ...new Set(
       [offline, fault, paused]

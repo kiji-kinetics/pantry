@@ -116,6 +116,7 @@
     "@msw/cloudflare": "0.0.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "25.9.3",
+    "@types/ws": "8.18.1",
     "esbuild": "0.28.1",
     "miniflare": "4.20260701.0",
     "msw": "2.15.0",
@@ -123,6 +124,7 @@
     "typescript": "5.9.3",
     "vite": "8.0.16",
     "vitest": "4.1.9",
-    "wrangler": "4.107.0"
+    "wrangler": "4.107.0",
+    "ws": "8.21.0"
   }
 }

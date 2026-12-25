@@ -435,7 +435,7 @@ struct Sensor {
     /// A Wi-Fi sensor's measures of its current update, and when the first came.
     pending: BTreeMap<String, f64>,
     pending_since: Option<Instant>,
-    /// The health of the last event, or of the last `health_now`.
+    /// The health of the last event.
     told: Option<Health>,
     /// The broker found this Wi-Fi sensor: no file names it, and it learns its
     /// measures from the node.
@@ -736,9 +736,17 @@ impl Sensors {
     }
 
     /// Each sensor's health now, for a program that must learn the whole
-    /// state again (after a reconnect, for example).
-    pub fn health_now(&mut self) -> Vec<(String, Health)> {
-        self.health_changes(true)
+    /// state again (after a reconnect, for example). It takes no change away
+    /// from the next [`Sensors::poll`].
+    pub fn health_now(&self) -> Vec<(String, Health)> {
+        let now = Instant::now();
+        self.sensors
+            .iter()
+            .map(|sensor| {
+                let health = sensor.health(now, self.started, self.silent_minutes);
+                (sensor.id.clone(), health)
+            })
+            .collect()
     }
 
     /// The readings of each uplink and each settled node update since the
@@ -758,27 +766,17 @@ impl Sensors {
         for sensor in &mut self.sensors {
             sensor.settle(now, &mut events);
         }
-        events.extend(
-            self.health_changes(false)
-                .into_iter()
-                .map(|(sensor, health)| Event::Health { sensor, health }),
-        );
-        events
-    }
-
-    /// Each sensor's health (`all`), or each one that changed since it was
-    /// last told.
-    fn health_changes(&mut self, all: bool) -> Vec<(String, Health)> {
-        let now = Instant::now();
-        let mut changes = Vec::new();
         for sensor in &mut self.sensors {
             let health = sensor.health(now, self.started, self.silent_minutes);
-            if all || sensor.told.as_ref() != Some(&health) {
-                changes.push((sensor.id.clone(), health.clone()));
-                sensor.told = Some(health);
+            if sensor.told.as_ref() != Some(&health) {
+                sensor.told = Some(health.clone());
+                events.push(Event::Health {
+                    sensor: sensor.id.clone(),
+                    health,
+                });
             }
         }
-        changes
+        events
     }
 
     /// The readings of one message, after the sensor's state: a node's

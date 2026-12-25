@@ -20,7 +20,17 @@ import {
 } from "@kiji-kinetics/operations/event-watch";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
+  endedWords,
+  faultWords,
+  lastedWords,
+  startedWords,
+  watchAlertOf,
+  type CardClock,
+  type WatchAlert,
+} from "./alert-words";
+import {
   deviceAlertNoticeDeliveryId,
+  deviceAlertPastDeliveryId,
   deviceAlertUpdateDeliveryId,
 } from "./contract/alert-delivery";
 import {
@@ -30,6 +40,7 @@ import {
   takesTasks,
   type DeviceRecord,
   type GatewayRecord,
+  type HealthTimeline,
 } from "./store";
 
 /**
@@ -50,16 +61,6 @@ export const DEVICE_ALERT_KINDS = [
 ] as const;
 type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number];
 
-/**
- * The alerts of a device that takes no task and only reports: a sensor or a
- * camera (Plan 150). A device has at most one of them open: its health is one
- * value.
- */
-type WatchAlertKind = Extract<
-  DeviceAlertKind,
-  "device_fault" | "device_warning"
->;
-
 const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
 /**
  * A warning reaches Slack only when it stands this long, so a Wi-Fi sensor
@@ -68,6 +69,10 @@ const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
 export const WARNING_DELAY_MS = 5 * 60_000;
 /** A send that failed goes again after this time. */
 const DELIVERY_RETRY_MS = 60_000;
+/** A card about something older than this says when it was. */
+const LATE_MS = 60_000;
+/** One delivery reads at most this many incidents. */
+const DELIVERY_BATCH = 50;
 
 function randomAlertId(): string {
   return `dalert_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
@@ -170,7 +175,7 @@ export async function listDeviceAlerts(
   }));
 }
 
-async function openAlert(
+function openAlertStatement(
   db: OrganisationDatabase,
   input: Readonly<{
     organisationId: OrganisationId;
@@ -180,8 +185,8 @@ async function openAlert(
     closedText: string;
     now: number;
   }>,
-): Promise<void> {
-  await db
+): D1PreparedStatement {
+  return db
     .prepare(
       `INSERT INTO device_alert (
          alert_id, organisation_id, subject_id, kind, text, closed_text,
@@ -198,13 +203,20 @@ async function openAlert(
       input.text,
       input.closedText,
       input.now,
-    )
-    .run();
+    );
+}
+
+async function openAlert(
+  db: OrganisationDatabase,
+  input: Parameters<typeof openAlertStatement>[1],
+): Promise<void> {
+  await openAlertStatement(db, input).run();
 }
 
 /**
  * Ends the open incident of one subject and kind. `closedText` replaces the
  * text of the card's update when the incident did not end as it expected.
+ * `untold: "drop"` says that an incident with no card yet needs none.
  */
 function closeAlertStatement(
   db: OrganisationDatabase,
@@ -213,13 +225,20 @@ function closeAlertStatement(
     subjectId: string;
     kind: DeviceAlertKind;
     closedText?: string;
+    untold?: "drop";
     now: number;
   }>,
 ): D1PreparedStatement {
+  const drop =
+    input.untold === "drop"
+      ? `, notice_delivered_at = COALESCE(notice_delivered_at, ?1),
+           update_delivered_at = CASE WHEN notice_delivered_at IS NULL
+             THEN ?1 ELSE update_delivered_at END`
+      : "";
   return db
     .prepare(
       `UPDATE device_alert
-          SET closed_at = ?1, closed_text = COALESCE(?2, closed_text)
+          SET closed_at = ?1, closed_text = COALESCE(?2, closed_text)${drop}
         WHERE organisation_id = ?3 AND subject_id = ?4 AND kind = ?5
           AND closed_at IS NULL`,
     )
@@ -300,43 +319,70 @@ function taskCountText(count: number): string {
 }
 
 /**
- * Opens or closes the alerts of one device from its health. Returns when the
- * delivery must run again, as `deliverDeviceAlerts` does.
+ * Opens and closes the alerts of devices from what their health did, and sends
+ * the cards. Returns when the delivery must run again, as
+ * `deliverDeviceAlerts` does.
  *
  * A device that takes tasks: its fault reaches Slack at once, and only when
  * it has an assigned task (Plan 85). A device that takes none, such as a
  * sensor: its fault reaches Slack at once and at each hour, and its warning
- * after `WARNING_DELAY_MS` (Plan 150).
+ * after `WARNING_DELAY_MS` (Plan 150). A problem that a gateway tells late,
+ * after an outage, keeps its own times.
  */
 export async function syncDeviceHealthAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
-  device: DeviceRecord,
+  timelines: readonly HealthTimeline[],
   now: number,
 ): Promise<number | null> {
-  const organisationId = scope.organisationId;
-  if (!takesTasks(device))
-    await syncWatchAlert(scope.database, organisationId, device, now);
-  else if (device.health === "fault" && hasAssignedTask(device))
-    await openAlert(scope.database, {
-      organisationId,
-      subjectId: device.deviceId,
-      kind: "task_device_fault",
-      text: `${device.name} reports a fault${faultWords(device.faultCode)} during a task. New work on it has stopped. Check the machine in the shop.`,
-      closedText: `${device.name} no longer reports a fault.`,
-      now,
-    });
-  else if (device.health !== "fault")
-    await closeAlert(scope.database, {
-      organisationId,
-      subjectId: device.deviceId,
-      kind: "task_device_fault",
-      now,
-    });
+  const { database: db, organisationId } = scope;
+  let read: Promise<CardClock> | undefined;
+  const clock: ShopClock = {
+    now,
+    read: () =>
+      (read ??= shopHours
+        .use()
+        .readAt(db, organisationId, now)
+        .then((hours) => ({ timeZone: hours?.timeZone ?? null, now }))),
+  };
+  const statements: D1PreparedStatement[] = [];
+  for (const timeline of timelines)
+    statements.push(
+      ...(takesTasks(timeline.before)
+        ? taskAlertStatements(db, organisationId, timeline)
+        : await watchAlertStatements(db, organisationId, timeline, clock)),
+    );
+  // One batch, so that a delivery at the same moment reads an incident that
+  // began and ended in the outage as one that is over.
+  if (statements.length > 0) await db.batch(statements);
   return deliverDeviceAlerts(env, scope, now);
 }
 
-const WATCH_ALERT_LEVEL: Readonly<Record<WatchAlertKind, number>> = {
+function taskAlertStatements(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  timeline: HealthTimeline,
+): readonly D1PreparedStatement[] {
+  return timeline.changes.flatMap(({ device, at }) => {
+    const incident = {
+      organisationId,
+      subjectId: device.deviceId,
+      kind: "task_device_fault",
+      now: at,
+    } as const;
+    if (device.health !== "fault") return [closeAlertStatement(db, incident)];
+    if (!hasAssignedTask(device)) return [];
+    return [
+      openAlertStatement(db, {
+        ...incident,
+        text: `${device.name} reports a fault${faultWords(device.faultCode)} during a task. New work on it has stopped. Check the machine in the shop.`,
+        closedText: `${device.name} no longer reports a fault.`,
+      }),
+    ];
+  });
+}
+
+const WATCH_ALERT_LEVEL: Readonly<Record<WatchAlert["kind"], number>> = {
   device_warning: 1,
   device_fault: 2,
 };
@@ -346,124 +392,133 @@ function healthLevel(device: DeviceRecord): number {
   return device.health === "warning" ? WATCH_ALERT_LEVEL.device_warning : 0;
 }
 
+/** The clock of the shop. Only the card of an old incident reads it. */
+type ShopClock = Readonly<{ now: number; read: () => Promise<CardClock> }>;
+
+/** An incident that is open while the health of its device is read. */
+type OpenWatchAlert = Readonly<{
+  kind: WatchAlert["kind"];
+  text: string;
+  openedAt: number;
+  /** Its card went out. */
+  told: boolean;
+}>;
+
 /**
  * Keeps the one open alert of a device that takes no task in step with its
  * health. A change of the fault code is a new incident with a new card: a low
  * battery that becomes silence must reach the shop again.
+ *
+ * The texts are final here. Slack's Connector refuses a card that comes again
+ * with other words, so the delivery adds none.
  */
-async function syncWatchAlert(
+async function watchAlertStatements(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  device: DeviceRecord,
-  now: number,
-): Promise<void> {
-  const wanted = watchAlertOf(device);
-  const open = await db
+  timeline: HealthTimeline,
+  clock: ShopClock,
+): Promise<readonly D1PreparedStatement[]> {
+  const subjectId = timeline.before.deviceId;
+  const rows = await db
     .prepare(
-      `SELECT kind, text FROM device_alert
+      `SELECT kind, text, opened_at, notice_delivered_at FROM device_alert
         WHERE organisation_id = ? AND subject_id = ?
           AND kind IN ('device_fault', 'device_warning')
           AND closed_at IS NULL`,
     )
-    .bind(organisationId, device.deviceId)
-    .all<{ kind: WatchAlertKind; text: string }>();
-  let stands = false;
-  for (const alert of open.results) {
-    if (alert.kind === wanted?.kind && alert.text === wanted.text) {
-      stands = true;
-      continue;
+    .bind(organisationId, subjectId)
+    .all<{
+      kind: WatchAlert["kind"];
+      text: string;
+      opened_at: number;
+      notice_delivered_at: number | null;
+    }>();
+  let open: readonly OpenWatchAlert[] = rows.results.map((row) => ({
+    kind: row.kind,
+    text: row.text,
+    openedAt: row.opened_at,
+    told: row.notice_delivered_at !== null,
+  }));
+  const statements: D1PreparedStatement[] = [];
+  let previous = timeline.before;
+  for (const { device, at } of timeline.changes) {
+    const wanted = watchAlertOf(device);
+    // The text of an incident that was told late ends with its start.
+    const stands = open.filter(
+      (alert) =>
+        alert.kind === wanted?.kind && alert.text.startsWith(wanted.text),
+    );
+    for (const alert of open) {
+      if (stands.includes(alert)) continue;
+      const closedAt = Math.max(at, alert.openedAt);
+      statements.push(
+        closeAlertStatement(db, {
+          organisationId,
+          subjectId,
+          kind: alert.kind,
+          closedText: await watchClosedText(
+            { alert, closedAt, previous, device },
+            clock,
+          ),
+          now: closedAt,
+        }),
+      );
     }
-    // The device reports its worst state only. A state that gave way to a
-    // worse or an equal one did not end for certain, so its card says only
-    // that the report changed.
-    await closeAlert(db, {
-      organisationId,
-      subjectId: device.deviceId,
-      kind: alert.kind,
-      closedText:
-        healthLevel(device) < WATCH_ALERT_LEVEL[alert.kind]
-          ? undefined
-          : `${device.name} reports a different problem now.`,
-      now,
-    });
+    open = stands;
+    if (wanted !== null && stands.length === 0) {
+      const text = isLate(at, clock)
+        ? `${wanted.text} ${startedWords(await clock.read(), at)}`
+        : wanted.text;
+      statements.push(
+        openAlertStatement(db, {
+          organisationId,
+          subjectId,
+          kind: wanted.kind,
+          text,
+          closedText: wanted.closedText,
+          now: at,
+        }),
+      );
+      open = [{ kind: wanted.kind, text, openedAt: at, told: false }];
+    }
+    previous = device;
   }
-  if (wanted !== null && !stands)
-    await openAlert(db, {
-      organisationId,
-      subjectId: device.deviceId,
-      ...wanted,
-      now,
-    });
+  return statements;
 }
 
-type WatchAlert = Readonly<{
-  kind: WatchAlertKind;
-  text: string;
-  closedText: string;
-}>;
-
-/**
- * The card of a device's health. Only a device that a person confirmed makes
- * one: the text holds its confirmed name and the words of this file for its
- * fault code, never the device's own text.
- */
-function watchAlertOf(device: DeviceRecord): WatchAlert | null {
-  if (device.enrollment === "pending" || device.enrollment === "revoked")
-    return null;
-  const name = device.name;
-  if (device.health === "fault")
-    return {
-      kind: "device_fault",
-      text: `${name} reports a fault${faultWords(device.faultCode)}. Check it in the shop.`,
-      closedText: `${name} no longer reports a fault.`,
-    };
-  if (device.health !== "warning") return null;
-  switch (device.faultCode) {
-    case "OFFLINE":
-      return {
-        kind: "device_warning",
-        text: `${name} is offline, so Kiji Pantry gets no reading from it. Check its power and its network.`,
-        closedText: `${name} sends readings again.`,
-      };
-    case "SILENT":
-      return {
-        kind: "device_warning",
-        text: `${name} sends no reading. Check its power, its probe and its network.`,
-        closedText: `${name} sends readings again.`,
-      };
-    case "BATTERY_LOW":
-      return {
-        kind: "device_warning",
-        text: `The battery of ${name} is low. Replace it soon.`,
-        closedText: `${name} no longer reports a low battery.`,
-      };
-    default:
-      return {
-        kind: "device_warning",
-        text: `${name} reports a warning${device.faultCode === null ? "" : ` (${device.faultCode})`}.`,
-        closedText: `${name} no longer reports a warning.`,
-      };
-  }
+function isLate(at: number, clock: ShopClock): boolean {
+  return clock.now - at >= LATE_MS;
 }
 
 /**
- * A fault code in a card. The codes of the sensor library
- * (`crates/iot-sensors`) get words. Another code shows as it is: the protocol
- * holds it to 16 capital letters, digits, `_` and `-`.
+ * The words for the end of an incident: the update of its card, or the one
+ * card of an incident that ended before a card went out.
  */
-function faultWords(code: string | null): string {
-  switch (code) {
-    case null:
-      return "";
-    case "ABOVE_LIMIT":
-      return ": a reading above its limit";
-    case "BELOW_LIMIT":
-      return ": a reading below its limit";
-    case "DOOR_OPEN":
-      return ": a door open for too long";
-    default:
-      return ` (${code})`;
-  }
+async function watchClosedText(
+  input: Readonly<{
+    alert: OpenWatchAlert;
+    closedAt: number;
+    /** The device with the problem, and after it. */
+    previous: DeviceRecord;
+    device: DeviceRecord;
+  }>,
+  clock: ShopClock,
+): Promise<string | undefined> {
+  const { alert, closedAt, previous, device } = input;
+  const was = watchAlertOf(previous);
+  if (was === null) return undefined;
+  if (!alert.told && closedAt >= noticeDueAt(alert.kind, alert.openedAt))
+    return was.pastText(
+      lastedWords(await clock.read(), alert.openedAt, closedAt),
+    );
+  // The device reports its worst state only. A state that gave way to a worse
+  // or an equal one did not end for certain, so its card says only that the
+  // report changed.
+  if (healthLevel(device) >= WATCH_ALERT_LEVEL[alert.kind])
+    return `${device.name} reports a different problem now.`;
+  return isLate(closedAt, clock)
+    ? `${was.closedText} ${endedWords(await clock.read(), closedAt)}`
+    : was.closedText;
 }
 
 /**
@@ -490,6 +545,7 @@ export async function closeRemovedDeviceAlerts(
           subjectId: device.deviceId,
           kind,
           closedText: `${device.name} was removed from Devices.`,
+          untold: "drop",
           now,
         }),
       ),
@@ -542,12 +598,33 @@ type AlertRow = Readonly<{
   update_delivered_at: number | null;
 }>;
 
+/** What an incident needs in Slack now. */
+type AlertStep =
+  | Readonly<{ kind: "notice" }>
+  | Readonly<{ kind: "update" }>
+  /** One card for a sensor's problem that is over: nobody heard of it. */
+  | Readonly<{ kind: "past" }>
+  | Readonly<{ kind: "none" }>
+  | Readonly<{ kind: "wait"; until: number }>;
+
+function alertStep(alert: AlertRow, now: number): AlertStep {
+  if (alert.notice_delivered_at !== null) return { kind: "update" };
+  const dueAt = noticeDueAt(alert.kind, alert.opened_at);
+  if (alert.closed_at === null)
+    return dueAt > now ? { kind: "wait", until: dueAt } : { kind: "notice" };
+  const watched =
+    alert.kind === "device_fault" || alert.kind === "device_warning";
+  return watched && alert.closed_at >= dueAt
+    ? { kind: "past" }
+    : { kind: "none" };
+}
+
 /**
  * Sends each notice and update that is due, and tells the chats that watch the
  * alarms (FND-12) at the same moment. Returns when to run again: after a send
- * that failed, or when the wait of a warning ends. Null means that no work
- * remains. A notice comes first: an update with no delivered notice would post
- * a second card.
+ * that failed, when the wait of a warning ends, or at once when more incidents
+ * wait. Null means that no work remains. A notice comes first: an update with
+ * no delivered notice would post a second card.
  */
 export async function deliverDeviceAlerts(
   env: Env,
@@ -564,7 +641,7 @@ export async function deliverDeviceAlerts(
         WHERE organisation_id = ?
           AND (notice_delivered_at IS NULL
                OR (closed_at IS NOT NULL AND update_delivered_at IS NULL))
-        ORDER BY opened_at LIMIT 50`,
+        ORDER BY opened_at LIMIT ${DELIVERY_BATCH}`,
     )
     .bind(organisationId)
     .all<AlertRow>();
@@ -572,122 +649,119 @@ export async function deliverDeviceAlerts(
   const read = await readOperationsDestination(db, organisationId);
   const destination = read.ok ? read.value : null;
   let again: number | null = null;
-  const due: AlertRow[] = [];
+  let settled = false;
+  const due: { alert: AlertRow; part: keyof typeof SENT_COLUMNS }[] = [];
   for (const alert of rows.results) {
-    // An incident that ended before its card went out needs no card.
-    if (alert.notice_delivered_at === null && alert.closed_at !== null) {
-      await markDelivered(db, alert.alert_id, "both", now);
-      continue;
-    }
-    if (alert.notice_delivered_at === null && noticeDueAt(alert) > now) {
-      again = earliest(again, noticeDueAt(alert));
-      continue;
-    }
-    due.push(alert);
+    const step = alertStep(alert, now);
+    if (step.kind === "wait") again = earliest(again, step.until);
+    else if (step.kind === "none") {
+      await markDelivered(db, alert.alert_id, "past", now);
+      settled = true;
+    } else due.push({ alert, part: step.kind });
   }
   // One call for all alarms of this moment: a watch then gets one turn for
   // them. A send that fails comes again, and wakes no watch again.
-  await wakeWatches(env, scope, due.map(alarmEvent), now);
-  for (const alert of due) {
+  await wakeWatches(
+    env,
+    scope,
+    due.flatMap(({ alert, part }) => alarmEvents(alert, part)),
+    now,
+  );
+  for (const { alert, part } of due) {
     // A shop with no Slack channel gets no card; its people see the page.
     const delivered =
-      destination === null
-        ? true
-        : alert.notice_delivered_at === null
-          ? await deliver(env, scope, destination, {
-              deliveryId: deviceAlertNoticeDeliveryId(alert.alert_id),
-              alertId: alert.alert_id,
-              text: alert.text,
-              revision: 1,
-              now,
-            })
-          : await deliver(env, scope, destination, {
-              deliveryId: deviceAlertUpdateDeliveryId(alert.alert_id),
-              alertId: alert.alert_id,
-              text: alert.closed_text ?? alert.text,
-              revision: 2,
-              now,
-            });
+      destination === null ||
+      (await deliver(env, scope, destination, { alert, part, now }));
     if (!delivered) {
       again = earliest(again, now + DELIVERY_RETRY_MS);
       continue;
     }
-    await markDelivered(
-      db,
-      alert.alert_id,
-      alert.notice_delivered_at === null ? "notice" : "update",
-      now,
-    );
+    await markDelivered(db, alert.alert_id, part, now);
+    settled = true;
   }
-  return again;
+  return settled && rows.results.length === DELIVERY_BATCH ? now : again;
 }
 
-/** What an alarm that is due tells the watches: it opened, or it ended. */
-function alarmEvent(alert: AlertRow): WatchedEvent {
-  const opened = alert.notice_delivered_at === null;
-  return {
-    kind: opened ? "device_alarm.opened" : "device_alarm.closed",
-    eventId: `${alert.alert_id}:${opened ? "opened" : "closed"}`,
+/** What an alarm that is due tells the watches: it opened, it ended, or both. */
+function alarmEvents(
+  alert: AlertRow,
+  part: keyof typeof SENT_COLUMNS,
+): readonly WatchedEvent[] {
+  const event = (state: "opened" | "closed", at: number): WatchedEvent => ({
+    kind: `device_alarm.${state}`,
+    eventId: `${alert.alert_id}:${state}`,
     subjectId: alert.subject_id,
-    at: opened ? noticeDueAt(alert) : (alert.closed_at ?? alert.opened_at),
-  };
+    at,
+  });
+  return [
+    ...(part === "update"
+      ? []
+      : [event("opened", noticeDueAt(alert.kind, alert.opened_at))]),
+    ...(part === "notice"
+      ? []
+      : [event("closed", alert.closed_at ?? alert.opened_at)]),
+  ];
 }
 
 /** When the first card of an incident may go out. */
-function noticeDueAt(alert: AlertRow): number {
-  return alert.kind === "device_warning"
-    ? alert.opened_at + WARNING_DELAY_MS
-    : alert.opened_at;
+function noticeDueAt(kind: DeviceAlertKind, openedAt: number): number {
+  return kind === "device_warning" ? openedAt + WARNING_DELAY_MS : openedAt;
 }
 
 function earliest(current: number | null, at: number): number {
   return current === null ? at : Math.min(current, at);
 }
 
+/** The columns that say that a part of an incident is in Slack. */
+const SENT_COLUMNS = {
+  notice: "notice_delivered_at = ?1",
+  update: "update_delivered_at = ?1",
+  past: "notice_delivered_at = ?1, update_delivered_at = ?1",
+} as const;
+
 async function markDelivered(
   db: D1Database,
   alertId: string,
-  part: "notice" | "update" | "both",
+  part: keyof typeof SENT_COLUMNS,
   now: number,
 ): Promise<void> {
-  const columns = {
-    notice: "notice_delivered_at = ?",
-    update: "update_delivered_at = ?",
-    both: "notice_delivered_at = ?1, update_delivered_at = ?1",
-  }[part];
   await db
     .prepare(
-      part === "both"
-        ? `UPDATE device_alert SET ${columns} WHERE alert_id = ?2`
-        : `UPDATE device_alert SET ${columns} WHERE alert_id = ?`,
+      `UPDATE device_alert SET ${SENT_COLUMNS[part]} WHERE alert_id = ?2`,
     )
     .bind(now, alertId)
     .run();
 }
+
+const DELIVERY_IDS = {
+  notice: deviceAlertNoticeDeliveryId,
+  update: deviceAlertUpdateDeliveryId,
+  past: deviceAlertPastDeliveryId,
+} as const;
 
 function deliver(
   env: Env,
   scope: OrganisationExecutionScope,
   destination: OperationsDestination,
   input: Readonly<{
-    deliveryId: string;
-    alertId: string;
-    text: string;
-    revision: number;
+    alert: AlertRow;
+    part: keyof typeof SENT_COLUMNS;
     now: number;
   }>,
 ): Promise<boolean> {
+  const { alert, part } = input;
+  const deliveryId = DELIVERY_IDS[part](alert.alert_id);
   return deliverOperationsCard(
     env,
     scope,
     destination,
     {
-      deliveryId: input.deliveryId,
-      bindingId: `device_alert_binding_${input.alertId}`,
-      caseId: `device_alert_case_${input.alertId}`,
-      caseRevision: input.revision,
-      text: input.text,
-      idempotencyKey: `device_alert:${input.deliveryId}`,
+      deliveryId,
+      bindingId: `device_alert_binding_${alert.alert_id}`,
+      caseId: `device_alert_case_${alert.alert_id}`,
+      caseRevision: part === "update" ? 2 : 1,
+      text: part === "notice" ? alert.text : (alert.closed_text ?? alert.text),
+      idempotencyKey: `device_alert:${deliveryId}`,
       trace: "devices.alert",
     },
     input.now,

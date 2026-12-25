@@ -102,14 +102,14 @@ a Square problem.
 
 ### Observability and alerts
 
-| Signal                    | From                                           | Stored in                                                                         | Kept for     |
-| ------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------ |
-| Heartbeat                 | Gateway, every 30 s                            | The socket attachment, and `device_gateway.last_heard_at` at most every 5 minutes | Latest value |
-| Connection change         | `DeviceFleetActor`                             | `gateway_presence` (Actor SQLite) and a `device_event` row                        | 90 days      |
-| Health change, fault      | Device, through its gateway                    | `device_enrollment` and a `device_event` row, only on a change                    | 90 days      |
-| Samples                   | Gateway, every 60 s, or at each LoRaWAN uplink | `device_sample` (Actor SQLite), one value per measure per minute                  | 7 days       |
-| Person and agent commands | Platform                                       | A `device_event` row; its `event_id` is the receipt id                            | 90 days      |
-| Snapshot images           | Camera, through its gateway                    | R2 `ARCHIVE` and `device_snapshot`                                                | 7 days       |
+| Signal                    | From                                           | Stored in                                                                          | Kept for     |
+| ------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------- | ------------ |
+| Heartbeat                 | Gateway, every 30 s                            | The socket attachment, and `device_gateway.last_heard_at` at most every 5 minutes  | Latest value |
+| Connection change         | `DeviceFleetActor`                             | `gateway_presence` (Actor SQLite) and a `device_event` row                         | 90 days      |
+| Health change, fault      | Device, through its gateway                    | `device_enrollment` and a `device_event` row, only on a change                     | 90 days      |
+| Samples                   | Gateway, every 60 s, or at each LoRaWAN uplink | `device_sample` (Actor SQLite), one value per measure in the minute of its reading | 7 days       |
+| Person and agent commands | Platform                                       | A `device_event` row; its `event_id` is the receipt id                             | 90 days      |
+| Snapshot images           | Camera, through its gateway                    | R2 `ARCHIVE` and `device_snapshot`                                                 | 7 days       |
 
 | Alert kind             | Opens when                                                                                         | Slack card                                                                                                                    |
 | ---------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -134,6 +134,12 @@ a Square problem.
   different problem. A fault or a warning that stands when a person confirms the device
   opens its alert then. When a person revokes a device or its gateway, each open health
   alert of the device ends, and its card says that the device was removed.
+- A problem that started and ended while Pantry could not hear the gateway makes one card,
+  which says from when to when it lasted, in the time zone of the shop hours, and that
+  Pantry could not tell the shop at that time. With no saved shop hours, it says how long
+  it lasted. A warning shorter than its 5 minutes makes no such card. The card of a problem
+  that still stands gives its start when Pantry heard of it more than 60 s late. The alert
+  and the activity line keep the true times.
 - An alert that is due also wakes the private chats that watch it (`event_watch`, FND-12),
   with or without an operations channel. The delivery marks of an alert say what is told.
 - `deliverOperationsCard` sends the card to the operations Slack channel through the
@@ -203,7 +209,7 @@ a Square problem.
   (`device_enrollment.limits_json`) and sends them to the device's gateway
   (`sensor_limits_set`), at once and again after a hello when the gateway reports other
   limits. The gateway keeps them in `sensor-limits.json` in its folder and judges with
-  them while Pantry is connected (see Open work for a lost connection). The page says that the limits are not in
+  them, also with no connection to Pantry. The page says that the limits are not in
   force until the gateway reports them (`sensor_limits`); an older gateway never does.
   A gateway's `sensors.json` can give a sensor its first limits: Pantry asks for them
   after its welcome (`sensor_limits_read`) and takes them as the record when it holds
@@ -218,13 +224,23 @@ a Square problem.
 - A fault shows on the Devices page as **Needs attention**, and it reaches the
   operations Slack channel at once, at each hour (`device_fault`). A warning reaches
   Slack when it stands for 5 minutes (`device_warning`), so a Wi-Fi sensor that drops
-  and returns makes no card. The gateway judges the health, so an offline gateway sends
-  no sensor alert: only its own `gateway_offline` alert tells the shop, in shop hours.
+  and returns makes no card. No sensor alert reaches Slack while the gateway is offline:
+  only its own `gateway_offline` alert tells the shop, in shop hours.
+- **An outage.** The gateway reads and judges its sensors also with no connection
+  (`crates/shop-gateway/src/backlog.rs`). It keeps each change of health with its time (at
+  most 32 for each sensor; the oldest warning goes first) and the last readings of each
+  sensor in each minute (at most 20,000, which is about 13 days of one sensor; the oldest
+  goes first). It sends them after the next welcome, each with its age. It keeps them in
+  memory only, so a start of the gateway in the outage loses them. It asks Pantry with a
+  WebSocket ping at each heartbeat, and it takes a line with no answer for 75 s as lost.
+  It drops a kept message only when a later ping was answered, so a message that went into
+  a dead line goes again. Pantry applies a report that it already has to nothing.
 - `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server and
   one ESPHome node on the gateway's computer, with no radio and no board (the gateway
   README). The journeys `device-lorawan-sensors` and `device-wifi-sensors` prove both
   paths through the real gateway, and `device-sensor-discovery` proves a Wi-Fi sensor
-  with no entry in `sensors.json`.
+  with no entry in `sensors.json`. `device-sensor-outage` cuts the line of the real
+  gateway while a fridge passes its limit and cools down.
 
 ### Cameras
 
@@ -291,7 +307,14 @@ An agent and the page route of a read use the reads of FND-12 in
   `refused`, `sensor_limits_read`, `sensor_limits_set` and `sensor_forget` to it. A
   gateway ignores a message type that it does not know, and it reports its limits only
   when Pantry asks.
-  Plan 90 owns the `terminal_*`, `printer_result`, `receipt_print` and `cash_drawer_kick`
+- **Late reports.** A health report and a sample can have an age, `agoMs`: how long ago the
+  gateway saw it. Pantry subtracts it from the time of arrival, so the clock of the shop's
+  computer does not matter. With no age, the report is of now. A gateway sends an age only
+  after a `welcome` with `lateReports: true`. An older Pantry gives no such welcome, and it
+  gets only the state of now and samples with no age. A sample older than 7 days is
+  dropped. A health report that is not newer than the device's record changes nothing,
+  except the last one of a message, which is the state of now.
+- Plan 90 owns the `terminal_*`, `printer_result`, `receipt_print` and `cash_drawer_kick`
   messages. Plan 24 owns the `cobot_*` messages and `stop`.
 - A message is at most 64 KiB, and a `hello` lists at most 64 devices. A message that
   fails the parse closes the socket (1008). A report about a key that the gateway does
@@ -395,22 +418,19 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 - The gateway has no camera adapter: only a `--simulate` file sends an image. It has
   adapters for cobots, the oven and the receipt printer. Its LAN payment terminal
   adapter is a simulation. For another device, it answers a pause with `done` only.
-- Only the sensor adapter reports real samples. A sample has no time of its own, so
-  Pantry records it at its arrival: the readings that a sensor stores while it is offline
-  are skipped, and the readings that arrive during a lost socket wait and land in one
-  minute.
-- The gateway judges no limit while it is offline: the `tick` of its sensor adapter runs
-  only with a connection. The messages wait, and the gateway judges them when the
-  connection returns. A Wi-Fi sensor then has only its last value, and the minutes of its
-  limit start at that time. So a problem that starts and ends in an outage makes no alert.
+- Only the sensor adapter reports real samples. The readings that a LoRaWAN sensor stores
+  itself, while it cannot reach the shop's LoRaWAN gateway, are skipped.
+- What the gateway saw in an outage is in its memory only: a start of the gateway or a
+  power cut in the outage loses it. The other adapters (the cobot, the oven) report only
+  with a connection.
 - An offline gateway outside shop hours tells nobody, also when its sensors watch a
   fridge: a power cut at night reaches Slack only when the shop opens.
 - A person adds a LoRaWAN sensor in the gateway's `sensors.json`, not on the Devices
   page: its model decides how its bytes are read.
 - A revoked device cannot return under the same source key behind its gateway. A person
   gives a removed Wi-Fi board a new node name to use it again.
-- [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans a `sensor` kind, sample
-  times and a field test.
+- [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans a `sensor` kind, the
+  readings that a LoRaWAN sensor stores, and a field test.
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only
@@ -432,5 +452,5 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   [Plan 90](../../../plan-90-cafe-pos-checkout.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `devices-page.test.ts`,
   `device-fleet.test.ts`, `device-agent.test.ts`, `device-fleet-camera.test.ts`,
-  `device-commands.test.ts`, `device-fleet-end.test.ts` and
-  `device-lorawan-sensors.test.ts`.
+  `device-commands.test.ts`, `device-fleet-end.test.ts`,
+  `device-lorawan-sensors.test.ts` and `device-sensor-outage.test.ts`.

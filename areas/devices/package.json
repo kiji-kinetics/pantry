@@ -20,6 +20,7 @@
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/agent-tools": "workspace:*",
+    "@kiji-kinetics/async-control": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/cafe-control-api": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",

@@ -168,6 +168,27 @@ const foundDeviceSchema = Type.Object(
 );
 export type FoundDevice = Static<typeof foundDeviceSchema>;
 
+/**
+ * How long ago a report happened, by the steady clock of the gateway: a shop
+ * computer can have a wrong date. A report with no age is about now. A gateway
+ * sends an age only to a Pantry whose `welcome` says `lateReports`, because an
+ * older one refuses the field.
+ */
+const agoMs = Type.Optional(Type.Integer({ minimum: 0 }));
+
+/** When a report happened, for a message that arrived at `now`. */
+export function gatewayReportTime(
+  report: Readonly<{ agoMs?: number }>,
+  now: number,
+): number {
+  return now - (report.agoMs ?? 0);
+}
+
+/**
+ * The state of a device from a time on. A message can hold several reports of
+ * one device, the oldest first: what its health did while the gateway had no
+ * connection. The last one is its state now.
+ */
 const healthReportSchema = Type.Object(
   {
     sourceKey,
@@ -182,6 +203,7 @@ const healthReportSchema = Type.Object(
       Type.Null(),
       textLimit(Type.String({ minLength: 1, maxLength: 500 })),
     ]),
+    agoMs,
   },
   strict,
 );
@@ -198,6 +220,7 @@ const sampleSchema = Type.Object(
     name: textLimit(Type.String({ minLength: 1, maxLength: 40 })),
     value: Type.Number(),
     unit: textLimit(Type.String({ minLength: 1, maxLength: 12 })),
+    agoMs,
   },
   strict,
 );
@@ -355,7 +378,15 @@ const gatewayMessageSchema = Type.Union([
 export type GatewayMessage = Static<typeof gatewayMessageSchema>;
 
 const platformGatewayMessageSchema = Type.Union([
-  Type.Object({ type: Type.Literal("welcome"), gatewayId: shortText }, strict),
+  Type.Object(
+    {
+      type: Type.Literal("welcome"),
+      gatewayId: shortText,
+      /** This Pantry takes `agoMs` in a health report and in a sample. */
+      lateReports: Type.Literal(true),
+    },
+    strict,
+  ),
   Type.Object(
     {
       type: Type.Literal("pause"),

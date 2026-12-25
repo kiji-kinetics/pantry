@@ -60,11 +60,16 @@ One problem makes one card in Slack. When the problem ends, the same card says s
 
 ## When the internet is down
 
-No sensor alert can go out while the gateway is offline. When the connection returns, the gateway
-reads what the sensors sent and reports the state of that moment. A problem that started and ended
-in between can stay without an alert.
+The gateway still reads your sensors and judges their limits. But no sensor alert can go out until
+the connection returns. Then the gateway tells Pantry what happened, with the true times:
 
-If a fridge depends on the alerts, put the gateway and the router on a power supply with a battery.
+- **A problem that still stands** gives its alert at once, and the card says when it started.
+- **A problem that is over** gives one card in Slack. The card says from when to when it lasted, so
+  you can decide if the food is still good. A warning shorter than 5 minutes gives no card.
+- **The readings** go to the minutes in which the sensors sent them.
+
+The gateway keeps this in its memory. If its computer loses power or restarts in the outage, what
+it saw before that is lost. So put the gateway and the router on a power supply with a battery.
 
 ## What Pantry keeps
 

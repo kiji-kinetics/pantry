@@ -134,11 +134,14 @@ With this plan:
    patch for the CHECK of `device_kind` (a table rebuild in SQLite), the protocol
    union, and the Portal labels. Pantry must accept `sensor` before a gateway sends it;
    one release ships both, because the Portal serves the gateway binary.
-4. **The record keeps its times.** A sample gets an optional time (`at`). The fleet
-   Actor files a sample at its own minute, inside the 7 days that it keeps and not in
-   the future. The library then reports the stored offline readings with their times.
-   An older gateway sends no `at` and keeps working. The journey proves that readings
-   sent during a lost socket land at their own minutes.
+4. **The record keeps its times.** Built in part on 25 December 2026, not released yet. A
+   sample and a health report have an optional age (`agoMs`, not a time, so the clock of
+   the shop's computer does not matter). The fleet Actor files a sample at its own minute,
+   inside the 7 days that it keeps. The gateway judges the limits also while it has no
+   connection, and reports what happened when the connection returns. An older gateway
+   sends no age and keeps working. The journey `device-sensor-outage` proves it (DEV-01,
+   "An outage"). Not built: the library still skips the readings that a LoRaWAN sensor
+   stores itself (S2107 `0x46`, EM300 `20 CE`).
 5. **Limits on the Devices page, and for the agent.** Done. It went live on
    20 December 2026. An admin sets each sensor's limits in its **Limits** on the Devices
    page. Pantry holds them and sends them to the gateway (`sensor_limits_set`), which keeps

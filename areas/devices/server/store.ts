@@ -11,6 +11,7 @@ import {
   type DeviceHealthReport,
   type DeviceStationId,
   type FoundDevice,
+  gatewayReportTime,
   parseSensorLimits,
   type SensorLimits,
   type SensorLimitsReport,
@@ -57,6 +58,8 @@ export type DeviceRecord = Readonly<{
   health: DeviceHealth;
   faultCode: string | null;
   faultText: string | null;
+  /** Since when it has this health. Null before its first report. */
+  healthAt: number | null;
   paused: boolean;
   /** The gateway answered the device's current pause with `done`. */
   pauseConfirmed: boolean;
@@ -114,6 +117,7 @@ type DeviceRow = Readonly<{
   health: DeviceHealth;
   fault_code: string | null;
   fault_text: string | null;
+  health_at: number | null;
   paused_at: number | null;
   pause_acknowledged_at: number | null;
   created_at: number;
@@ -129,8 +133,8 @@ const GATEWAY_COLUMNS = `gateway_id, location_id, name, state, service_version,
   last_heard_at, created_at, revoked_at`;
 const DEVICE_COLUMNS = `device_id, gateway_id, source_key, name, device_kind,
   model, serial, firmware_version, station_id, capabilities_json, revision,
-  state, restrict_reason, revoked_at, health, fault_code, fault_text, paused_at,
-  pause_acknowledged_at, created_at, work_state, work_task_ref, work_run_ref,
+  state, restrict_reason, revoked_at, health, fault_code, fault_text, health_at,
+  paused_at, pause_acknowledged_at, created_at, work_state, work_task_ref, work_run_ref,
   work_label, limits_json, limits_in_force_at`;
 
 /** The columns of a list, each named through a table alias. */
@@ -173,6 +177,7 @@ function deviceFromRow(row: DeviceRow): DeviceRecord {
     health: row.health,
     faultCode: row.fault_code,
     faultText: row.fault_text,
+    healthAt: row.health_at,
     paused: row.paused_at !== null,
     pauseConfirmed:
       row.paused_at !== null && row.pause_acknowledged_at !== null,
@@ -557,14 +562,23 @@ export async function applyGatewayHello(
   return removed;
 }
 
-type HealthChange = Readonly<{
-  device: DeviceRecord;
-  previous: DeviceHealth;
+/** What the health of one device did, from one message of its gateway. */
+export type HealthTimeline = Readonly<{
+  /** The device before the message. */
+  before: DeviceRecord;
+  /** Each change, the oldest first. The last one is the device now. */
+  changes: readonly Readonly<{ device: DeviceRecord; at: number }>[];
 }>;
 
 /**
  * Records a health report only when it changes something. A key that this
  * gateway does not hold changes nothing, and the caller refuses it.
+ *
+ * A gateway tells what happened while it had no connection: several reports of
+ * one device, each with its age. A report that is not newer than the state on
+ * record came before, on a connection that ended before the gateway knew that
+ * it got here. Only the last report of a device always counts, because it is
+ * the state now.
  */
 export async function applyHealthReports(
   db: OrganisationDatabase,
@@ -575,31 +589,67 @@ export async function applyHealthReports(
     now: number;
   }>,
 ): Promise<
-  Readonly<{ changes: readonly HealthChange[]; refused: readonly string[] }>
+  Readonly<{ timelines: readonly HealthTimeline[]; refused: readonly string[] }>
 > {
   const known = await listGatewayDevices(
     db,
     input.organisationId,
     input.gatewayId,
   );
-  const changes: HealthChange[] = [];
+  const timelines: HealthTimeline[] = [];
   const refused: string[] = [];
   const statements: D1PreparedStatement[] = [];
-  for (const report of input.reports) {
-    const device = known.find((item) => item.sourceKey === report.sourceKey);
-    if (device === undefined) {
-      refused.push(report.sourceKey);
+  for (const [sourceKey, reports] of Map.groupBy(
+    input.reports,
+    (report) => report.sourceKey,
+  )) {
+    const before = known.find((item) => item.sourceKey === sourceKey);
+    if (before === undefined) {
+      refused.push(sourceKey);
       continue;
     }
-    const faultText =
-      report.faultText === null ? null : cleanGatewayText(report.faultText);
-    if (
-      device.enrollment === "revoked" ||
-      (device.health === report.health &&
+    if (before.enrollment === "revoked") continue;
+    const changes: { device: DeviceRecord; at: number }[] = [];
+    let device = before;
+    for (const [index, report] of reports.entries()) {
+      const since = device.healthAt ?? 0;
+      const reported = gatewayReportTime(report, input.now);
+      if (index < reports.length - 1 && reported <= since) continue;
+      const faultText =
+        report.faultText === null ? null : cleanGatewayText(report.faultText);
+      if (
+        device.health === report.health &&
         device.faultCode === report.faultCode &&
-        device.faultText === faultText)
-    )
-      continue;
+        device.faultText === faultText
+      )
+        continue;
+      const at = Math.max(
+        reported,
+        since,
+        input.now - DEVICE_EVENT_RETENTION_MS,
+      );
+      device = {
+        ...device,
+        health: report.health,
+        faultCode: report.faultCode,
+        faultText,
+        healthAt: at,
+      };
+      changes.push({ device, at });
+      statements.push(
+        eventStatement(db, {
+          organisationId: input.organisationId,
+          subjectId: device.deviceId,
+          kind: `health_${report.health}`,
+          actor: { kind: "gateway", id: input.gatewayId },
+          detail: { faultCode: report.faultCode, faultText },
+          idempotencyKey: null,
+          now: at,
+        }),
+      );
+    }
+    if (changes.length === 0) continue;
+    timelines.push({ before, changes });
     statements.push(
       db
         .prepare(
@@ -608,35 +658,17 @@ export async function applyHealthReports(
             WHERE device_id = ? AND organisation_id = ?`,
         )
         .bind(
-          report.health,
-          report.faultCode,
-          faultText,
-          input.now,
+          device.health,
+          device.faultCode,
+          device.faultText,
+          device.healthAt,
           device.deviceId,
           input.organisationId,
         ),
-      eventStatement(db, {
-        organisationId: input.organisationId,
-        subjectId: device.deviceId,
-        kind: `health_${report.health}`,
-        actor: { kind: "gateway", id: input.gatewayId },
-        detail: { faultCode: report.faultCode, faultText },
-        idempotencyKey: null,
-        now: input.now,
-      }),
     );
-    changes.push({
-      device: {
-        ...device,
-        health: report.health,
-        faultCode: report.faultCode,
-        faultText,
-      },
-      previous: device.health,
-    });
   }
   if (statements.length > 0) await db.batch(statements);
-  return { changes, refused };
+  return { timelines, refused };
 }
 
 /** The fields of each limit in one order, so that two texts compare. */

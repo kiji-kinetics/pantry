@@ -279,16 +279,17 @@ export function discountDraft(code: string): Record<string, unknown> {
   };
 }
 
-/** Each day of the week opens at this hour and closes at 18:00. */
+/** Each day of the week opens and closes at these hours. */
 export async function saveShopWeek(
   owner: Pick<Member, "organisationId" | "session">,
   today: string,
   opens: number,
+  closes = 18,
 ): Promise<void> {
   const day = {
     closed: false,
     opensAtMinute: opens * 60,
-    closesAtMinute: 18 * 60,
+    closesAtMinute: closes * 60,
   };
   const saved = await saveShopHours(owner, owner, {
     hours: {

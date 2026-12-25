@@ -3,6 +3,7 @@ import {
   DEVICE_CONNECTION_OFFLINE_MS,
   DEVICE_CONNECTION_QUIET_MS,
   DEVICE_GATEWAY_MESSAGE_BYTES,
+  gatewayReportTime,
   parseGatewayMessage,
   type CobotClockEntry,
   type CobotReport,
@@ -18,6 +19,7 @@ import {
   type ReceiptLayout,
   type SensorLimits,
 } from "@kiji-kinetics/control-api";
+import { createKeyedContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 
 import {
   deliverDeviceAlerts,
@@ -193,8 +195,12 @@ export class DeviceFleetActor
     string,
     (clocks: readonly CobotClockEntry[]) => void
   >();
-  /** The signals on their way to each run, in the gateway's order. */
-  readonly #forwards = new Map<string, Promise<void>>();
+  /**
+   * Work that keeps the gateway's order: the signals on their way to each run,
+   * and the health reports of each gateway. Messages come while an earlier one
+   * still waits for D1.
+   */
+  readonly #inOrder = createKeyedContinueSerialQueue<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -851,7 +857,7 @@ export class DeviceFleetActor
           devices: message.devices,
           now,
         });
-        this.#send(socket, { type: "welcome", gatewayId });
+        this.#send(socket, { type: "welcome", gatewayId, lateReports: true });
         for (const sourceKey of removed)
           this.#send(socket, { type: "sensor_forget", sourceKey });
         // A device with no capability only reports, and can have limits.
@@ -1039,26 +1045,20 @@ export class DeviceFleetActor
   #forward(runActorId: string, signal: CobotRunSignal): void {
     const namespace = this.#runs();
     if (namespace === undefined) return;
-    const previous = this.#forwards.get(runActorId) ?? Promise.resolve();
-    const next = previous.then(async () => {
-      try {
-        await namespace
-          .get(namespace.idFromString(runActorId))
-          .receiveCobotSignal(signal);
-      } catch (error) {
-        traceWarn("devices.cobot_signal_undelivered", {
-          requestId: newRequestId(),
-          runActorId,
-          kind: signal.kind,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    });
-    this.#forwards.set(runActorId, next);
     this.ctx.waitUntil(
-      next.then(() => {
-        if (this.#forwards.get(runActorId) === next)
-          this.#forwards.delete(runActorId);
+      this.#inOrder.enqueue(`run:${runActorId}`, async () => {
+        try {
+          await namespace
+            .get(namespace.idFromString(runActorId))
+            .receiveCobotSignal(signal);
+        } catch (error) {
+          traceWarn("devices.cobot_signal_undelivered", {
+            requestId: newRequestId(),
+            runActorId,
+            kind: signal.kind,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
       }),
     );
   }
@@ -1144,48 +1144,54 @@ export class DeviceFleetActor
     now: number,
   ): Promise<void> {
     if (reports.length === 0) return;
-    const { changes, refused } = await applyHealthReports(scope.database, {
-      organisationId: scope.organisationId,
-      gatewayId,
-      reports,
-      now,
-    });
-    for (const sourceKey of refused)
-      this.#send(socket, {
-        type: "refused",
-        reason: "unknown_device",
-        sourceKey,
+    await this.#inOrder.enqueue(`health:${gatewayId}`, async () => {
+      const { timelines, refused } = await applyHealthReports(scope.database, {
+        organisationId: scope.organisationId,
+        gatewayId,
+        reports,
+        now,
       });
-    let deliverAgainAt: number | null = null;
-    for (const change of changes) {
-      deliverAgainAt = await syncDeviceHealthAlerts(
+      for (const sourceKey of refused)
+        this.#send(socket, {
+          type: "refused",
+          reason: "unknown_device",
+          sourceKey,
+        });
+      if (timelines.length === 0) return;
+      const deliverAgainAt = await syncDeviceHealthAlerts(
         this.env,
         scope,
-        change.device,
+        timelines,
         now,
       );
-      if (change.device.health === "fault" && change.previous !== "fault")
+      // A run stops, and a camera takes a picture, only for a fault that
+      // stands now, not for one that ended in an outage.
+      for (const { before, changes } of timelines) {
+        const last = changes.at(-1);
+        if (last?.device.health !== "fault" || before.health === "fault")
+          continue;
+        const { device, at } = last;
         for (const runActorId of watchingRuns(this.#sql, gatewayId, [
-          change.device.sourceKey,
+          device.sourceKey,
         ]))
           this.#forward(runActorId, {
             kind: "fault",
-            sourceKey: change.device.sourceKey,
-            faultCode: change.device.faultCode,
-            at: now,
+            sourceKey: device.sourceKey,
+            faultCode: device.faultCode,
+            at,
           });
-      if (change.device.health === "fault" && change.previous !== "fault")
         await requestFaultSnapshots(scope, {
-          device: change.device,
+          device,
           locationId: this.#locationId(),
           now,
           send: (id, message) => this.sendToGateway(id, message),
         });
-    }
-    // A warning waits before its card, and a failed send goes again: the
-    // alarm must not sleep past either.
-    if (deliverAgainAt !== null)
-      await this.#armAlarm(now, scope, deliverAgainAt);
+      }
+      // A warning waits before its card, and a failed send goes again: the
+      // alarm must not sleep past either.
+      if (deliverAgainAt !== null)
+        await this.#armAlarm(now, scope, deliverAgainAt);
+    });
   }
 
   async #applySamples(
@@ -1205,9 +1211,8 @@ export class DeviceFleetActor
         )
       ).map((device) => [device.sourceKey, device.enrollment === "revoked"]),
     );
-    const bucket = Math.floor(now / SAMPLE_BUCKET_MS);
-    // The place of each measure among its device's measures in this message:
-    // a gateway names the most important measure of a device first.
+    // The place of each measure among its device's measures of one minute: a
+    // gateway names the most important measure of a device first.
     const positions = new Map<string, Map<string, number>>();
     for (const sample of samples) {
       const removed = known.get(sample.sourceKey);
@@ -1219,17 +1224,26 @@ export class DeviceFleetActor
         });
         continue;
       }
-      if (removed) continue;
-      const names =
-        positions.get(sample.sourceKey) ?? new Map<string, number>();
-      positions.set(sample.sourceKey, names);
+      // A sample of an outage goes to its own minute.
+      const at = gatewayReportTime(sample, now);
+      if (removed || at < now - SAMPLE_RETENTION_MS) continue;
+      const bucket = Math.floor(at / SAMPLE_BUCKET_MS);
+      const minute = `${bucket}:${sample.sourceKey}`;
+      const names = positions.get(minute) ?? new Map<string, number>();
+      positions.set(minute, names);
       const position = names.get(sample.name) ?? names.size;
       names.set(sample.name, position);
-      // One sample a minute for each measure. A faster report replaces it.
+      // One sample a minute for each measure. A later one replaces it, and
+      // one that says the same writes nothing.
       this.#sql.exec(
-        `INSERT OR REPLACE INTO device_sample (
+        `INSERT INTO device_sample (
            source_key, gateway_id, name, bucket, value, unit, position
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (gateway_id, source_key, name, bucket) DO UPDATE SET
+           value = excluded.value, unit = excluded.unit,
+           position = excluded.position
+         WHERE value != excluded.value OR unit != excluded.unit
+            OR position != excluded.position`,
         sample.sourceKey,
         gatewayId,
         sample.name,

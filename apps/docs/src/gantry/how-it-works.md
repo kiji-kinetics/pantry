@@ -25,7 +25,8 @@ The gateway is a small program on a computer in the shop: a Mac with Apple silic
 - The gateway opens the connection from the shop **out** to Pantry. You open no port in your
   router.
 - The connection is encrypted. Each gateway has its own key, and you can stop it at any time.
-- When the internet stops, the gateway connects again by itself when it can.
+- When the internet stops, the gateway still reads your sensors. It connects again by itself when
+  it can, and tells Pantry [what happened in between](/gantry/sensors#when-the-internet-is-down).
 
 ## Facts go out
 

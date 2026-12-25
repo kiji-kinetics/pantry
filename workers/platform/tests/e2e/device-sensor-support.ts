@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   parseDeviceActivity,
+  type DeviceActivity,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 
@@ -32,25 +33,31 @@ type Session = Readonly<{ session: IssuedControlSession }>;
 /**
  * The real shop gateway with `sensors.json` and its broker in the relay
  * folder `home`, enrolled for the Organisation and connected: it answers
- * after Pantry's welcome.
+ * after Pantry's welcome. With `network`, it is `shop-gateway run` on a line
+ * that `network/cut` and `network/restore` take away and bring back.
  */
 export async function startSensorGateway(
   organisationId: string,
   owner: Session,
   home: string,
   sensors: Record<string, unknown>,
+  options: Readonly<{ network?: boolean }> = {},
 ) {
-  await shopGatewayAdapter("sensors/start", home, { sensors });
+  await shopGatewayAdapter("sensors/start", home, { sensors, ...options });
   const started = await startGateway(
     organisationId,
     owner.session,
     "Kitchen gateway",
   );
-  const gateway = await connectGateway(
-    await credentialOf(
-      await enrollGateway(organisationId, started.gatewayId, started.code),
-    ),
+  const credential = await credentialOf(
+    await enrollGateway(organisationId, started.gatewayId, started.code),
   );
+  return { credential, ...(await joinSensorGateway(credential, home)) };
+}
+
+/** Gives the gateway's connection a socket of Pantry, until the welcome. */
+export async function joinSensorGateway(credential: string, home: string) {
+  const gateway = await connectGateway(credential);
   const pump = new GatewayRelayPump(gateway, home);
   await expect
     .poll(() => gateway.received.some((item) => item.type === "welcome"), {
@@ -100,22 +107,26 @@ export function sensorReads(
   staff: Session,
   confirmed: Record<string, string>,
 ) {
+  const activity = async (name: string): Promise<DeviceActivity> => {
+    const answer = await send(
+      `${controlBase(organisationId)}/devices/${confirmed[name]}/activity`,
+      staff.session,
+      "GET",
+    );
+    const read = parseDeviceActivity(answer.body);
+    if (read === null) throw new Error(JSON.stringify(answer.body));
+    return read;
+  };
   return {
+    activity,
     device: async (name: string): Promise<KitchenDeviceView> =>
       requireKitchenDevice(
         await readDeviceList(organisationId, staff.session),
         name,
       ),
     latest: async (name: string): Promise<Record<string, string>> => {
-      const answer = await send(
-        `${controlBase(organisationId)}/devices/${confirmed[name]}/activity`,
-        staff.session,
-        "GET",
-      );
-      const activity = parseDeviceActivity(answer.body);
-      if (activity === null) throw new Error(JSON.stringify(answer.body));
       const values: Record<string, string> = {};
-      for (const sample of [...activity.samples].reverse())
+      for (const sample of [...(await activity(name)).samples].reverse())
         values[sample.name] = `${sample.value} ${sample.unit}`;
       return values;
     },

@@ -272,6 +272,7 @@ export {
   parseDeviceList,
   parseDeviceSnapshotList,
   parseDeviceStationId,
+  gatewayReportTime,
   parseGatewayMessage,
   parseSensorLimits,
   type DeviceActivity,

@@ -6,6 +6,7 @@
 
 const NOTICE_PREFIX = "device_alert_notice_";
 const UPDATE_PREFIX = "device_alert_update_";
+const PAST_PREFIX = "device_alert_past_";
 
 export function deviceAlertNoticeDeliveryId(alertId: string): string {
   return `${NOTICE_PREFIX}${alertId}`;
@@ -15,9 +16,17 @@ export function deviceAlertUpdateDeliveryId(alertId: string): string {
   return `${UPDATE_PREFIX}${alertId}`;
 }
 
+/**
+ * The one card of an incident that ended before its notice went out. It has
+ * its own id: the Connector refuses a notice that comes again with other words.
+ */
+export function deviceAlertPastDeliveryId(alertId: string): string {
+  return `${PAST_PREFIX}${alertId}`;
+}
+
 export function isDeviceAlertDelivery(deliveryId: string): boolean {
-  return (
-    deliveryId.startsWith(NOTICE_PREFIX) || deliveryId.startsWith(UPDATE_PREFIX)
+  return [NOTICE_PREFIX, UPDATE_PREFIX, PAST_PREFIX].some((prefix) =>
+    deliveryId.startsWith(prefix),
   );
 }
 

@@ -196,7 +196,21 @@ async function runKitchenDeviceCommand(
         await syncDeviceHealthAlerts(
           run.env,
           scope,
-          { ...device, enrollment: "active", name: command.name },
+          [
+            {
+              before: device,
+              changes: [
+                {
+                  device: {
+                    ...device,
+                    enrollment: "active",
+                    name: command.name,
+                  },
+                  at: now,
+                },
+              ],
+            },
+          ],
           now,
         );
       return done(receiptId);

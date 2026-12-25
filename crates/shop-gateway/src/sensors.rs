@@ -16,29 +16,26 @@
 //! hello, so that the board waits on the Devices page for a person. When a
 //! person removes a sensor there, Pantry says so (`sensor_forget`), and the
 //! library forgets a sensor that it found.
+//!
+//! The session reads the sensors on every tick, connected or not
+//! ([`Sensors::watch`]), so a limit counts its minutes also during an outage.
+//! What the sensors did waits in a [`Backlog`] with its time until Pantry has
+//! it.
 
 use std::path::Path;
+use std::time::Instant;
 
-use iot_sensors::{Event, Health, Limit, SensorInfo, SensorLimits};
+use iot_sensors::{Event, Limit, SensorInfo, SensorLimits};
 use serde_json::{Value, json};
 
-/// The protocol takes at most this many samples in one message.
-const SAMPLES_PER_MESSAGE: usize = 256;
+use crate::backlog::{Backlog, Reading, health_report};
 
 #[derive(Default)]
 pub struct Sensors {
     sensors: Option<iot_sensors::Sensors>,
-    /// The library found a sensor since the last hello.
+    /// The library found a sensor that no hello has named yet.
     found: bool,
-}
-
-fn report(sensor: &str, health: &Health) -> Value {
-    json!({
-        "sourceKey": sensor,
-        "health": health.state.as_str(),
-        "faultCode": health.code,
-        "faultText": health.text,
-    })
+    backlog: Backlog,
 }
 
 fn found_device(sensor: &SensorInfo) -> Value {
@@ -156,18 +153,20 @@ impl Sensors {
             return;
         };
         match sensors.forget(sensor) {
-            Ok(true) => eprintln!(
-                "Kiji Pantry removed the sensor {sensor}. Its board is not read from now on."
-            ),
+            Ok(true) => {
+                self.backlog.forget(sensor);
+                eprintln!(
+                    "Kiji Pantry removed the sensor {sensor}. Its board is not read from now on."
+                );
+            }
             Ok(false) => {}
             Err(error) => eprintln!("Kiji Pantry removed a sensor, and {error}."),
         }
     }
 
-    /// True one time after the library found a sensor: the hello has a new
-    /// device.
-    pub fn take_found(&mut self) -> bool {
-        std::mem::take(&mut self.found)
+    /// True while the library holds a sensor that no hello has named.
+    pub fn found_new(&self) -> bool {
+        self.found
     }
 
     /// The sensors of `sensors.json` in the gateway's folder, with those that
@@ -175,78 +174,92 @@ impl Sensors {
     pub fn load(folder: &Path) -> Result<Self, String> {
         Ok(Self {
             sensors: iot_sensors::Sensors::from_folder(folder)?,
-            found: false,
+            ..Self::default()
         })
     }
 
     /// Each sensor, in the shape of the hello.
-    pub fn found_devices(&self) -> Vec<Value> {
+    pub fn found_devices(&mut self) -> Vec<Value> {
+        self.found = false;
         self.sensors
             .as_ref()
             .map(|sensors| sensors.sensors().iter().map(found_device).collect())
             .unwrap_or_default()
     }
 
-    /// Each sensor's health now, for the hello: Pantry learns the state
-    /// again after each connection.
-    pub fn health_reports(&mut self) -> Vec<Value> {
+    /// The health now of each sensor whose changes Pantry has, for the hello:
+    /// Pantry learns the state again after each connection. The changes that
+    /// wait follow the welcome, with their times.
+    pub fn health_reports(&self) -> Vec<Value> {
         self.sensors
-            .as_mut()
+            .as_ref()
             .map(|sensors| {
                 sensors
                     .health_now()
                     .iter()
-                    .map(|(sensor, health)| report(sensor, health))
+                    .filter(|(sensor, _)| !self.backlog.holds_change(sensor))
+                    .map(|(sensor, health)| health_report(sensor, health))
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    /// The samples of each uplink and node update since the last tick, and
-    /// each changed health. Called only while Pantry is connected.
-    pub fn tick(&mut self) -> Vec<Value> {
+    /// Reads what the sensors sent since the last call, and judges their
+    /// limits. The session calls it on every tick, connected or not.
+    pub fn watch(&mut self) {
         let Some(sensors) = self.sensors.as_mut() else {
-            return Vec::new();
+            return;
         };
-        let mut samples = Vec::new();
-        let mut reports = Vec::new();
-        let mut found: Vec<String> = Vec::new();
+        let now = Instant::now();
+        let mut update: Option<(String, Vec<Reading>)> = None;
         for event in sensors.poll() {
             match event {
                 Event::Found { sensor } => {
                     eprintln!(
                         "The sensor broker found {sensor}. It waits on the Devices page of Kiji Pantry."
                     );
-                    found.push(sensor);
+                    self.found = true;
                 }
-                // Pantry does not know a found sensor before the next hello,
-                // which holds each sensor's health.
-                Event::Health { sensor, .. } if found.contains(&sensor) => {}
                 Event::Reading {
                     sensor,
                     measure,
                     value,
                     unit,
-                } => samples.push(json!({
-                    "sourceKey": sensor,
-                    "name": measure,
-                    "value": value,
-                    "unit": unit,
-                })),
-                Event::Health { sensor, health } => reports.push(report(&sensor, &health)),
+                } => {
+                    let reading = Reading {
+                        measure,
+                        value,
+                        unit,
+                    };
+                    // Two uplinks of one sensor in one tick are two updates.
+                    match &mut update {
+                        Some((known, readings))
+                            if *known == sensor
+                                && readings.iter().all(|had| had.measure != reading.measure) =>
+                        {
+                            readings.push(reading);
+                        }
+                        _ => {
+                            if let Some((known, readings)) = update.replace((sensor, vec![reading]))
+                            {
+                                self.backlog.read(known, readings, now);
+                            }
+                        }
+                    }
+                }
+                Event::Health { sensor, health } => self.backlog.changed(sensor, health, now),
                 Event::Skipped { topic, reason } => {
                     eprintln!("A sensor message on {topic} is skipped: {reason}");
                 }
             }
         }
-        self.found |= !found.is_empty();
-        let mut messages: Vec<Value> = samples
-            .chunks(SAMPLES_PER_MESSAGE)
-            .map(|chunk| json!({ "type": "samples", "samples": chunk }))
-            .collect();
-        if !reports.is_empty() {
-            messages.push(json!({ "type": "health", "reports": reports }));
+        if let Some((sensor, readings)) = update {
+            self.backlog.read(sensor, readings, now);
         }
-        messages
+    }
+
+    /// What waits for Pantry. The session keeps it until Pantry has it.
+    pub fn backlog(&mut self) -> &mut Backlog {
+        &mut self.backlog
     }
 }
