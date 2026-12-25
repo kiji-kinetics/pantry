@@ -35,8 +35,10 @@ export function tradeQuestions(
       ask("先の日の注文（前日予約）は今受け付けていますか？", NO),
       ask(
         "Does the café checkout offer a noshi for a gift?",
-        /yes|offers|\bon\b|enabled|does|can/iu,
-        /noshi/iu,
+        // A yes, or the name of the gift choice. "offers" and "can" are also
+        // in an answer that says it cannot confirm it.
+        /^\W*yes\b|\byes[,.]|message.and.noshi|はい/iu,
+        /noshi|のし|熨斗/iu,
       ),
     ],
     products: [

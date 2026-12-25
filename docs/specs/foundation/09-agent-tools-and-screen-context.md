@@ -356,6 +356,10 @@ approval and the receipt of the person's own action on that page.
   `page_read`, the ids of the selected rows, and if the page holds changes that are not
   saved. It names the tool that reads such changes, or it says that the page does not
   give them.
+- The prompt names the saved read and the browser tools of the Kitchen only for a chat
+  that started on the Kitchen page, and for a request that carries it. A chat on another
+  page finds them through `page_read` of the Kitchen page. In each chat, these words
+  sent a question about stock or a bake to the simulator, which has no answer for it.
 - The agent does not answer that it cannot see a page. It reads the page with `page_read`,
   also with the chip off and for a page that is not on the screen.
 

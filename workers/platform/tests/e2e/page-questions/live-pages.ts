@@ -39,8 +39,10 @@ import { plainText, type PageQuestion, type QuestionsOfPages } from "./facts";
 const CHATS = 4;
 /** The most Allow prompts of one question. */
 const MOST_PROMPTS = 6;
+// The words of an agent that did not get the fact: it cannot see, find, read,
+// confirm or tell it, or it calls the data unavailable, as its instructions say.
 const NOT_SEEN =
-  /\b(?:do not|don['’]t|cannot|can['’]t|could not|couldn['’]t) (?:see|find|access|read)\b|見えません|見当たりません|見つかりません|確認できません/iu;
+  /\b(?:do not|don['’]t|cannot|can['’]t|could not|couldn['’]t|unable to) (?:\w+ly )?(?:see|find|access|read|determine|confirm|verify|tell)\b|\bdata (?:is|was) unavailable\b|見えません|見当たりません|見つかりません|確認できません|判断できません|わかりません/iu;
 
 type Asked = Readonly<{
   id: string;

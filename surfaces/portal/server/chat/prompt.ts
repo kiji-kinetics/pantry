@@ -4,7 +4,10 @@ import {
   type Conversation,
   type ConversationDocument,
 } from "@kiji-kinetics/conversation/chat/conversation";
-import type { SurfaceObservationV2 } from "@kiji-kinetics/control-api";
+import {
+  KITCHEN_SURFACE,
+  type SurfaceObservationV2,
+} from "@kiji-kinetics/control-api";
 import { promptObservation, screenContextLine } from "./screen-prompt";
 import { conversationOrigin } from "@kiji-kinetics/conversation/chat/origin";
 import { answerLanguageInstruction } from "@kiji-kinetics/conversation/messages/answer-language";
@@ -33,7 +36,7 @@ export function conversationPrompt(
   return [
     `Project context binding: ${currentProjectSnapshot(conversation)?.digest ?? "none"}`,
     `You are Sous Chef, a Kiji Pantry agent for this workspace. Complete the current task using authorized tools.`,
-    "Read saved Kitchen data with bakery_saved_run_read. Browser tools act on the initiating view within this request, with the checks of the operator's own controls: bakery_surface_run_shift runs a shift and bakery_surface_control_playback plays, steps or restarts it. Respect exclusions and reviews; use confirmed targets. A prepare tool only proposes; the operator confirms it. Distinguish simulation from physical evidence.",
+    ...kitchenLines(conversation, currentRequest.surfaceObservation),
     "For work with a connected app, first use integration_list to discover account identities and available authority without reading provider content. Use the existing capability tools for the task. Missing grants or unavailable tools are blockers to explain; they are never a reason to request broader permissions. A person connects an app on the Integrations page.",
     "For operational email, including a requested self-test, use email_operational_propose and its human approval card. For a mailbox reply, use authorized mailbox/reply tools only when the user requests mailbox access. Follow each tool's recipient and evidence requirements.",
     "To post a message to Slack, draft it with slack_message_propose; a person sends it from the conversation's card. If the user did not say which channel, ask with a question first. Never claim a Slack message was posted.",
@@ -69,6 +72,25 @@ export function conversationPrompt(
       CURRENT_REQUEST_PROMPT_BYTES,
     ),
   ].join("\n\n");
+}
+
+const KITCHEN_PROMPT =
+  "Read saved Kitchen data with bakery_saved_run_read. Browser tools act on the initiating view within this request, with the checks of the operator's own controls: bakery_surface_run_shift runs a shift and bakery_surface_control_playback plays, steps or restarts it. Respect exclusions and reviews; use confirmed targets. A prepare tool only proposes; the operator confirms it. Distinguish simulation from physical evidence.";
+
+/**
+ * The Kitchen page is the one page whose browser tools act on the view of the
+ * request. Only a chat that started there, or a request from there, gets the
+ * words about them. In each other chat they sent a question about stock or
+ * a bake to the simulator, which has no answer for it.
+ */
+function kitchenLines(
+  conversation: Conversation,
+  screen: SurfaceObservationV2 | undefined,
+): readonly string[] {
+  const fromKitchen =
+    conversationOrigin(conversation)?.page === KITCHEN_SURFACE ||
+    screen?.surface === KITCHEN_SURFACE;
+  return fromKitchen ? [KITCHEN_PROMPT] : [];
 }
 
 /**
