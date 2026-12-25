@@ -1,6 +1,7 @@
 import React from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   CircleAlert,
   CircleCheck,
   ListTodo,
@@ -87,6 +88,8 @@ type ReceiptEvent = Variant<ChatTimelineView, "receipt">;
 
 type TurnItem =
   | Readonly<{ kind: "note"; eventId: string; progress: boolean; text: string }>
+  /** A source that the turn read, such as "Read Commerce context." */
+  | Readonly<{ kind: "read"; eventId: string; text: string }>
   | Readonly<{ kind: "tools"; destination: string; events: ToolEvent[] }>
   | Readonly<{ kind: "approval"; event: ApprovalEvent }>
   | Readonly<{ kind: "receipt"; event: ReceiptEvent }>;
@@ -97,8 +100,8 @@ export type TurnActivity = Readonly<{
   /** The line takes the place of the turn's first folded event. */
   firstEventId: string;
   items: readonly TurnItem[];
-  startedAt: number;
-  endedAt: number;
+  /** The time that the turn worked; a wait for a retry does not count. */
+  workedMs: number;
 }>;
 
 export type ChatTurns = Readonly<{
@@ -108,8 +111,9 @@ export type ChatTurns = Readonly<{
 }>;
 
 /**
- * Folds the work of each turn into one line: progress notes, tool steps,
- * decided approvals and recorded receipts. An approval that still waits and a
+ * Folds the work of each turn into one line: progress notes, the sources that
+ * it read, tool steps, decided approvals and recorded receipts. A source
+ * that the turn read several times shows one time. An approval that still waits and a
  * receipt with a failed or unknown outcome stay in the timeline, in view.
  */
 export function collectChatTurns(
@@ -117,21 +121,12 @@ export function collectChatTurns(
 ): ChatTurns {
   const settledTools = new Set<string>();
   const settledApprovals = new Set<string>();
-  const bounds = new Map<string, { start: number; end: number }>();
+  const stretches = new Map<string, WorkStretch>();
   for (const event of events) {
     if (event.kind === "tool_settled") settledTools.add(toolKey(event));
     if (event.kind === "approval" && event.approval.kind === "settled")
       settledApprovals.add(event.approval.approvalId);
-    const bound = bounds.get(event.requestId);
-    if (bound === undefined)
-      bounds.set(event.requestId, {
-        start: event.createdAt,
-        end: event.createdAt,
-      });
-    else {
-      bound.start = Math.min(bound.start, event.createdAt);
-      bound.end = Math.max(bound.end, event.createdAt);
-    }
+    countWork(stretches, event);
   }
   const building = new Map<
     string,
@@ -148,6 +143,8 @@ export function collectChatTurns(
       turn = { firstEventId: event.eventId, items: [] };
       building.set(event.requestId, turn);
     }
+    if (item.kind === "read" && turn.items.some(sameRead.bind(null, item)))
+      continue;
     const last = turn.items.at(-1);
     if (
       item.kind === "tools" &&
@@ -159,16 +156,66 @@ export function collectChatTurns(
   }
   const turns = new Map<string, TurnActivity>();
   for (const [requestId, turn] of building) {
-    const bound = bounds.get(requestId);
+    const stretch = stretches.get(requestId);
     turns.set(requestId, {
       requestId,
       firstEventId: turn.firstEventId,
       items: turn.items,
-      startedAt: bound?.start ?? 0,
-      endedAt: bound?.end ?? 0,
+      workedMs:
+        stretch === undefined
+          ? 0
+          : stretch.before + stretch.end - stretch.start,
     });
   }
   return { turns, folded };
+}
+
+/** The work time of one turn: the stretches before a retry, and the open one. */
+type WorkStretch = {
+  before: number;
+  start: number;
+  end: number;
+  over: boolean;
+};
+
+/**
+ * Adds an event to the work time of its turn. A run that failed or that a
+ * person stopped ends a stretch; the first event after a retry starts the
+ * next one, so the wait between them does not count.
+ */
+function countWork(
+  stretches: Map<string, WorkStretch>,
+  event: ChatTimelineView,
+): void {
+  const at = event.createdAt;
+  const stretch = stretches.get(event.requestId);
+  if (stretch === undefined)
+    stretches.set(event.requestId, {
+      before: 0,
+      start: at,
+      end: at,
+      over: runEnded(event),
+    });
+  else if (stretch.over) {
+    stretch.before += stretch.end - stretch.start;
+    stretch.start = at;
+    stretch.end = at;
+    stretch.over = runEnded(event);
+  } else {
+    stretch.start = Math.min(stretch.start, at);
+    stretch.end = Math.max(stretch.end, at);
+    stretch.over = runEnded(event);
+  }
+}
+
+function runEnded(event: ChatTimelineView): boolean {
+  return event.kind === "run_failed" || event.kind === "run_cancelled";
+}
+
+function sameRead(item: TurnItem, other: TurnItem): boolean {
+  return (
+    other.kind === "read" && item.kind === "read" && other.text === item.text
+  );
 }
 
 /**
@@ -190,6 +237,8 @@ function turnItem(
         progress: event.kind === "progress",
         text: event.text,
       };
+    case "context":
+      return { kind: "read", eventId: event.eventId, text: event.text };
     case "tool_started":
       return settledTools.has(toolKey(event))
         ? null
@@ -244,10 +293,7 @@ export function ChatTurnActivity(props: {
     0,
   );
   // A turn takes at least a second; a faster one still reads "1s".
-  const seconds = Math.max(
-    1,
-    Math.round((turn.endedAt - turn.startedAt) / 1000),
-  );
+  const seconds = Math.max(1, Math.round(turn.workedMs / 1000));
   return (
     <Trace className="chat-turn-activity">
       <TraceCollapsible>
@@ -329,6 +375,15 @@ function renderItem(
             <p>{CHAT_TEXTS.in(language, item.text)}</p>
           </TraceCollapsibleContent>
         </TraceCollapsible>
+      );
+    case "read":
+      return (
+        <TraceLine key={item.eventId} status="completed">
+          <TraceIcon>
+            <BookOpen />
+          </TraceIcon>
+          <TraceTitle>{CHAT_TEXTS.in(language, item.text)}</TraceTitle>
+        </TraceLine>
       );
     case "tools":
       return (
