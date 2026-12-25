@@ -2,7 +2,6 @@ import {
   parseBakeAuthorityInput,
   parseBakeDecisionInput,
   parseBakeRunActionInput,
-  parseBakeStockLevelInput,
   parseHandBakeInput,
   parseBakePlanAcceptInput,
   parseBakePlanDismissInput,
@@ -22,10 +21,7 @@ import type {
 } from "../../bakes/commands";
 import { setBakeAuthority } from "../../bakes/authority";
 import { handRecordView } from "../../bakes/hand-records";
-import {
-  readBakePlanForPage,
-  saveBakeStockLevel,
-} from "../../bakes/deadline-card";
+import { readBakePlanForPage } from "../../bakes/deadline-card";
 import { changeCounterStock } from "../../bakes/counter-stock";
 import { readSellOutBoard } from "../../bakes/sell-outs";
 import {
@@ -61,7 +57,8 @@ import {
 /**
  * The Bakes page of Kitchen (Plan 24 S1): the stock level of each fresh
  * product and the bake proposals. Every member reads them. An admin or the
- * owner sets a level. A decision goes to the Organisation Actor, which runs the
+ * owner sets a level with the operation `bake_level.set` (FND-12), not with
+ * a route of this page. A decision goes to the Organisation Actor, which runs the
  * same check as a Slack click: a viewer is refused there, with the reason.
  * An admin or the owner also sets the authority of each kitchen location
  * (Plan 24 S5): shadow mode, the default, or approval mode. A person with the
@@ -81,7 +78,6 @@ export type BakeControlRoute = Readonly<{
     | Readonly<{ kind: "close_day" }>
     | Readonly<{ kind: "shop_day" }>
     | Readonly<{ kind: "shop_day_close" }>
-    | Readonly<{ kind: "level" }>
     | Readonly<{ kind: "authority" }>
     | Readonly<{ kind: "decision"; proposalId: string }>
     | Readonly<{ kind: "run"; proposalId: string }>
@@ -89,7 +85,7 @@ export type BakeControlRoute = Readonly<{
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority|sell-outs|close-day|shop-day|shop-day\/close|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(authority|sell-outs|close-day|shop-day|shop-day\/close|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
 
 const PLAN_TARGETS = new Map<
   string,
@@ -107,8 +103,6 @@ export function matchBakeControlRoute(
   const match = BAKES.exec(pathname);
   if (match === null) return null;
   const organisationIdRaw = match[1] ?? "";
-  if (match[2] === "levels")
-    return { kind: "bakes", organisationIdRaw, target: { kind: "level" } };
   if (match[2] === "authority")
     return { kind: "bakes", organisationIdRaw, target: { kind: "authority" } };
   if (match[2] === "sell-outs")
@@ -180,8 +174,6 @@ export function handleBakeControlRoute(
       );
     case "shop_day_close":
       return closeShopDay(request, env, route.organisationIdRaw);
-    case "level":
-      return putLevel(request, env, route.organisationIdRaw);
     case "authority":
       return putAuthority(request, env, route.organisationIdRaw);
     case "decision":
@@ -645,7 +637,7 @@ async function viewerRefusal(
 /**
  * One person's write on the Bakes page: it checks the role, parses the body,
  * admits the mutation, writes and keeps its receipt. An admin or the owner
- * sets a stock level or the authority of a kitchen location (Plan 24 S5);
+ * sets the authority of a kitchen location (Plan 24 S5);
  * every other write is a bake command that the Organisation Actor checks, as
  * it checks a Slack click or the agent's request.
  */
@@ -709,39 +701,6 @@ async function bakeWrite<Input>(
     Date.now(),
   );
   return controlJson(responseBody);
-}
-
-function putLevel(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "PUT",
-    role: "admin",
-    path: "levels",
-    parse: parseBakeStockLevelInput,
-    invalid: "bake_level_invalid",
-    operation: () => "kitchen.bake_level.set",
-    write: async (authorized, input) => {
-      const set = await saveBakeStockLevel(
-        env,
-        authorized.executionScope.database,
-        authorized.organisationId,
-        input,
-        authorized.authenticated.session.userId,
-        Date.now(),
-      );
-      return set.ok
-        ? { ok: true, body: { level: set.value.level } }
-        : {
-            ok: false,
-            code: set.error.code,
-            message: set.error.message,
-            status: set.error.code === "bake_level_stale" ? 409 : 422,
-          };
-    },
-  });
 }
 
 /** Plan 24 S5: an admin sets a kitchen location's shadow or approval mode. */

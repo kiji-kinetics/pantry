@@ -26,7 +26,6 @@ export {
   bakeRead,
   bakeRunPause,
   bakeRunRead,
-  bakeStockLevelProposal,
   handBakeProposal,
   sellOutReportRead,
 } from "./bakes";

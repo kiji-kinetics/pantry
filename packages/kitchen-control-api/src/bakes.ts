@@ -15,9 +15,10 @@ import {
 const id = textLimit(Type.String({ minLength: 1, maxLength: 255 }));
 const name = textLimit(Type.String({ minLength: 1, maxLength: 120 }));
 const workflowId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
-const kitchenLocation = Type.String({
-  pattern: "^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,63}$",
-});
+/** A kitchen location as a person names it: letters, digits, space, _ and -. */
+const KITCHEN_LOCATION = "^[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,63}$";
+export const KITCHEN_LOCATION_PATTERN = new RegExp(KITCHEN_LOCATION, "u");
+const kitchenLocation = Type.String({ pattern: KITCHEN_LOCATION });
 const pieces = Type.Integer({ minimum: 1, maximum: 10_000 });
 const time = NonNegativeInteger;
 const role = Type.Union([
@@ -33,56 +34,87 @@ const role = Type.Union([
  */
 const decideByMinute = Type.Integer({ minimum: -1440, maximum: 1439 });
 
-const stockLevelInput = {
-  inventoryItemId: id,
-  productName: name,
-  levelPieces: pieces,
-  piecesPerGroup: Type.Integer({ minimum: 1, maximum: 1_000 }),
-  /** The revision that the person saw, or null for a new level. */
-  expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
-  /** Plan 106 D8; left out keeps the current value, null removes it. */
-  decideByMinute: Type.Optional(Type.Union([decideByMinute, Type.Null()])),
-  /** Plan 106 D12: the most pieces in one day; left out keeps it, null removes it. */
-  limitPieces: Type.Optional(Type.Union([pieces, Type.Null()])),
-  /**
-   * Plan 106 phase 2: with `day`, `levelPieces` is the level of one weekday
-   * from `firstDate`, an accepted step of the bake plan; the one level and
-   * the other fields stay as they are.
-   */
-  day: Type.Optional(
-    Type.Object(
-      {
-        /** 0 is Sunday. */
-        weekday: Type.Integer({ minimum: 0, maximum: 6 }),
-        firstDate: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
-        timeZone: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
-        /** The level of that day that the person saw. */
-        fromPieces: pieces,
-        reasonText: textLimit(Type.String({ minLength: 1, maxLength: 500 })),
-      },
-      { additionalProperties: false },
-    ),
-  ),
-};
+const weekdayLevel = Type.Object(
+  {
+    /** 0 is Sunday. */
+    weekday: Type.Integer({ minimum: 0, maximum: 6 }),
+    firstDate: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+    timeZone: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+    /** The level of that day that the person saw. */
+    fromPieces: pieces,
+    reasonText: textLimit(Type.String({ minLength: 1, maxLength: 500 })),
+  },
+  { additionalProperties: false },
+);
+
 /**
- * A robot kitchen bakes the product with a recipe workflow, or a person bakes
- * it by hand: then the workflow and the kitchen are both null.
+ * What a person or an agent asks of the level of one fresh product (the
+ * operation `bake_level.set`, FND-12). A part that is null keeps the value
+ * that the level has, so the item and the pieces alone change a level. A new
+ * level needs the name, the pieces of one tray and who bakes it.
  */
-const stockLevelInputSchema = Type.Union([
-  Type.Object(
-    { ...stockLevelInput, workflowId, kitchenLocation },
-    { additionalProperties: false },
-  ),
-  Type.Object(
-    {
-      ...stockLevelInput,
-      workflowId: Type.Null(),
-      kitchenLocation: Type.Null(),
-    },
-    { additionalProperties: false },
-  ),
-]);
-export type BakeStockLevelInput = Static<typeof stockLevelInputSchema>;
+export const bakeLevelChangeSchema = Type.Object(
+  {
+    inventoryItemId: id,
+    /** The one level, or with `day` the level of that weekday. */
+    levelPieces: pieces,
+    productName: Type.Union([name, Type.Null()]),
+    piecesPerGroup: Type.Union([
+      Type.Integer({ minimum: 1, maximum: 1_000 }),
+      Type.Null(),
+    ]),
+    /**
+     * A robot kitchen bakes the product with a recipe workflow, or a person
+     * bakes it by hand. The location is the name of a kitchen.
+     */
+    baker: Type.Union([
+      Type.Object(
+        { kind: Type.Literal("hand") },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        {
+          kind: Type.Literal("robots"),
+          workflowId,
+          kitchenLocation: textLimit(
+            Type.String({ minLength: 1, maxLength: 64 }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    /** Plan 106 D8. `{ minute: null }` removes the deadline. */
+    decideBy: Type.Union([
+      Type.Object(
+        { minute: Type.Union([decideByMinute, Type.Null()]) },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    /** Plan 106 D12: the most pieces in one day. `{ pieces: null }` removes it. */
+    limit: Type.Union([
+      Type.Object(
+        { pieces: Type.Union([pieces, Type.Null()]) },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    /**
+     * Plan 106 phase 2: with `day`, `levelPieces` is the level of one weekday
+     * from `firstDate`, an accepted step of the bake plan. The one level and
+     * the other parts stay as they are.
+     */
+    day: Type.Union([weekdayLevel, Type.Null()]),
+    /**
+     * The revision that a page read: 0 for a product with no level. Null: the
+     * level of now.
+     */
+    expectedRevision: Type.Union([NonNegativeInteger, Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+export type BakeLevelChange = Static<typeof bakeLevelChangeSchema>;
 
 const decisionInputSchema = Type.Union([
   Type.Object(
@@ -395,21 +427,12 @@ export type BakeBoard = Static<typeof boardSchema>;
 /** The board without the reader's access, as the Organisation Actor reads it. */
 export type BakeBoardRecords = Omit<BakeBoard, "access">;
 
-const decodeLevelInput = recordParser(stockLevelInputSchema);
 const decodeAuthorityInput = recordParser(authorityInputSchema);
 const decodeDecisionInput = recordParser(decisionInputSchema);
 const decodeBoard = recordParser(boardSchema);
 const decodeHandBakeInput = recordParser(handBakeInputSchema);
 const decodeHandBakeDraft = recordParser(handBakeDraftSchema);
 const decodeHandBakeAnswer = recordParser(handBakeAnswerSchema);
-
-/** Null when the body is not a stock level. */
-export function parseBakeStockLevelInput(
-  value: unknown,
-): BakeStockLevelInput | null {
-  const result = decodeLevelInput(value);
-  return result.ok ? result.value : null;
-}
 
 /** Null when the body is not an authority mode. */
 export function parseBakeAuthorityInput(

@@ -21,7 +21,7 @@ import {
   type BakeRunActionInput,
   type BakeRunRead,
   type BakeDecisionInput,
-  type BakeStockLevelInput,
+  type BakeLevelChange,
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -37,6 +37,7 @@ import {
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { BAKES_MESSAGES } from "./bakes-messages";
 
 /**
@@ -252,17 +253,17 @@ export async function discardLeftovers(
   );
 }
 
+/** Sets a stock level, through its operation (FND-12). */
 export async function saveBakeLevel(
   organisationId: string,
-  level: BakeStockLevelInput,
+  level: BakeLevelChange,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "bakes/levels"),
-    "PUT",
+  await requestOperation(
+    organisationId,
+    "bake_level.set",
     level,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }
 
@@ -379,15 +380,21 @@ export function endIsUnknown(error: unknown): boolean {
 }
 
 /**
- * The Platform's words for a refused write in the person's language
- * (`BAKE_TEXTS`, or `ORDER_TEXTS` for the refusal of a menu price), or a
- * general sentence.
+ * The Platform's words for a refused write in the person's language: the
+ * words of an operation (FND-12), a sentence of `BAKE_TEXTS`, or of
+ * `ORDER_TEXTS` for the refusal of a menu price. Else a general sentence.
  */
 export function refusalText(
   language: Language,
   error: unknown,
   general = BAKES_MESSAGES[language].notSavedTryAgain,
 ): string {
+  const words =
+    error instanceof ControlApiError && isRecord(error.details)
+      ? error.details.words
+      : null;
+  if (isRecord(words) && typeof words[language] === "string")
+    return words[language];
   const message = refusalMessage(error);
   if (message === null) return general;
   return serverTextIn(language, message, [BAKE_TEXTS, ORDER_TEXTS]);

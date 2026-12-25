@@ -20,7 +20,6 @@ import type {
 import type { PageViewCommand } from "@kiji-kinetics/control-api";
 import type {
   AnalyticsScenarioRunRequest,
-  BakeStockLevelInput,
   HandBakeDraft,
   KitchenSimulationJobTarget,
   SellOutWindowDays,
@@ -52,14 +51,8 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
-/**
- * The bake stock level and the hand bake that the agent stages, for the drafts
- * of another area.
- */
-export type {
-  BakeStockLevelInput,
-  HandBakeDraft,
-} from "@kiji-kinetics/kitchen-control-api";
+/** The hand bake that the agent stages, for the drafts of another area. */
+export type { HandBakeDraft } from "@kiji-kinetics/kitchen-control-api";
 
 export type HarnessBakerySurfaceToolRequest =
   | Readonly<{ kind: "file_action"; action: BakeryFileAction }>
@@ -331,9 +324,6 @@ export type SellOutReadRequest = Readonly<{
 }>;
 type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
-type BakeStockLevelProposeTool = (
-  request: BakeStockLevelInput,
-) => Promise<unknown>;
 
 /** A hand bake as the agent names it. Pantry adds the name of the product. */
 export type HandBakeProposeRequest = Omit<HandBakeDraft, "productName">;
@@ -512,7 +502,6 @@ export type KitchenToolServices = {
   readonly readBakes: BakeReadTool;
   readonly readSellOuts: SellOutReadTool;
   readonly proposeBake: BakeProposeTool;
-  readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;
   readonly proposeShopDayClose: ShopDayCloseProposeTool;
   readonly readBakeRun: BakeRunReadTool;

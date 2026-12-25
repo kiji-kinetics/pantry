@@ -7,8 +7,8 @@ import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import {
   parseBakeBoard,
   type BakeBoard,
+  type BakeLevelChange,
   type BakeProposalView,
-  type BakeStockLevelInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -31,6 +31,7 @@ import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import type { Member, MemoryFixture } from "./memory-support";
 import { allowAsPortal } from "./permission-request-support";
+import { approvalFollowUpInput } from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -363,17 +364,87 @@ export function levelOf(inventoryItemId: string) {
   };
 }
 
+/**
+ * A level as a journey names it: each part of the one level, and the revision
+ * that the page read (null: the product has no level yet).
+ */
+export type JourneyLevel = Readonly<{
+  inventoryItemId: string;
+  productName: string;
+  levelPieces: number;
+  piecesPerGroup: number;
+  workflowId: string | null;
+  kitchenLocation: string | null;
+  expectedRevision: number | null;
+  /** Left out keeps the deadline or the limit that the level has. */
+  decideByMinute?: number | null;
+  limitPieces?: number | null;
+}>;
+
+/** The input of `bake_level.set` that the level drawer sends for a level. */
+export function levelChange(level: JourneyLevel): BakeLevelChange {
+  return {
+    inventoryItemId: level.inventoryItemId,
+    levelPieces: level.levelPieces,
+    productName: level.productName,
+    piecesPerGroup: level.piecesPerGroup,
+    baker:
+      level.workflowId === null || level.kitchenLocation === null
+        ? { kind: "hand" }
+        : {
+            kind: "robots",
+            workflowId: level.workflowId,
+            kitchenLocation: level.kitchenLocation,
+          },
+    decideBy:
+      level.decideByMinute === undefined
+        ? null
+        : { minute: level.decideByMinute },
+    limit:
+      level.limitPieces === undefined ? null : { pieces: level.limitPieces },
+    day: null,
+    expectedRevision: level.expectedRevision ?? 0,
+  };
+}
+
+/** What an agent sends to change the pieces of a level that exists. */
+export function piecesAlone(
+  inventoryItemId: string,
+  levelPieces: number,
+): BakeLevelChange {
+  return {
+    inventoryItemId,
+    levelPieces,
+    productName: null,
+    piecesPerGroup: null,
+    baker: null,
+    decideBy: null,
+    limit: null,
+    day: null,
+    expectedRevision: null,
+  };
+}
+
+/** Sets a level as the Bakes page does: the operation `bake_level.set`. */
+export function setLevel(
+  organisationId: string,
+  session: IssuedControlSession,
+  input: unknown,
+) {
+  return send(
+    `${controlBase(organisationId)}/operations/bake_level.set`,
+    session,
+    "POST",
+    { input },
+  );
+}
+
 export function putLevel(
   organisationId: string,
   session: IssuedControlSession,
-  level: BakeStockLevelInput,
+  level: JourneyLevel,
 ) {
-  return send(
-    `${controlBase(organisationId)}/bakes/levels`,
-    session,
-    "PUT",
-    level,
-  );
+  return setLevel(organisationId, session, levelChange(level));
 }
 
 export function decide(
@@ -580,6 +651,9 @@ export async function replyToModel(
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   for (const name of offeredToolNames(body)) journey.offered.add(name);
+  // The turn that tells the agent the end of its card has no script.
+  if (approvalFollowUpInput(body) !== null)
+    return reply("I read the end of the card.");
   const all = scripts();
   const word = messageWord(body, ["GETREADY", ...Object.keys(all)]);
   const called = lastCalledTool(body);

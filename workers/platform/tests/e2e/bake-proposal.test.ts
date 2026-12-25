@@ -32,6 +32,7 @@ import {
   openCounterShop,
   productOf,
   proposalOf,
+  piecesAlone,
   putLevel,
   readBoard,
   replyToModel,
@@ -41,7 +42,6 @@ import {
   type Journey,
   type Script,
 } from "./bake-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
   connectGateway,
   controlBase,
@@ -57,6 +57,7 @@ import {
 } from "./device-fleet-support";
 import { installMemoryFixture } from "./memory-support";
 import { network } from "./network";
+import { allowWaitingOperation } from "./operation-support";
 import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
@@ -371,21 +372,24 @@ it(
     // The agent proposes a new level. It changes nothing until the admin who
     // asked confirms the card; a viewer cannot set a level.
     const conversation = await chatDirect(fixture, author, "PROPOSELEVEL");
-    expect(
-      (await readBoard(organisationId, author.session)).levels[0]?.levelPieces,
-    ).toBe(day.level.levelPieces);
-    const draft = await onlyDraft(fixture, author, conversation);
-    const confirmed = await draftAction(
+    const before = (await readBoard(organisationId, author.session)).levels[0];
+    expect(before?.levelPieces).toBe(day.level.levelPieces);
+    const confirmed = await allowWaitingOperation(
       fixture,
       author,
       conversation,
-      draft,
-      "confirm",
     );
-    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    // The agent named the product and the pieces: each other part stays.
     expect(
       (await readBoard(organisationId, author.session)).levels[0],
-    ).toMatchObject({ levelPieces: 14, revision: 2 });
+    ).toMatchObject({
+      levelPieces: 14,
+      revision: 2,
+      piecesPerGroup: before?.piecesPerGroup,
+      workflowId: before?.workflowId,
+      kitchenLocation: before?.kitchenLocation,
+    });
     expect(
       (
         await putLevel(organisationId, viewer.session, {
@@ -447,12 +451,8 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       ask: ["kitchen.bake.propose"],
     },
     PROPOSELEVEL: {
-      tool: "bake_stock_level_propose",
-      args: () => ({
-        ...levelOf(journey.inventoryItemId),
-        levelPieces: 14,
-        expectedRevision: 1,
-      }),
+      tool: "bake_level_set",
+      args: () => piecesAlone(journey.inventoryItemId, 14),
     },
   };
 }

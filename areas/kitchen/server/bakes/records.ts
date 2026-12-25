@@ -23,7 +23,7 @@ import { levelNow, readDayLevels, type BakeDayLevel } from "./plan-records";
  * Who bakes the product of a level: the robots of a kitchen with a recipe
  * workflow, or a person by hand.
  */
-type BakeLevelBaker =
+export type BakeLevelBaker =
   | Readonly<{ workflowId: string; kitchenLocation: string }>
   | Readonly<{ workflowId: null; kitchenLocation: null }>;
 
@@ -273,21 +273,30 @@ export async function readBakeStockLevelsOf(
 }
 
 /**
- * What a person sets: the one level; the weekday levels have their own write.
- * A deadline or a limit that is left out keeps its current value.
+ * What a person sets: each part of the one level. The weekday levels have
+ * their own write.
  */
 export type BakeStockLevelWrite = Omit<
   BakeStockLevelFields,
-  | "revision"
-  | "setBy"
-  | "setAt"
-  | "baseLevelPieces"
-  | "dayLevels"
-  | "decideByMinute"
-  | "limitPieces"
+  "revision" | "setBy" | "setAt" | "baseLevelPieces" | "dayLevels"
 > &
-  BakeLevelBaker &
-  Readonly<{ decideByMinute?: number | null; limitPieces?: number | null }>;
+  BakeLevelBaker;
+
+/** True when the level has each value of the write already. */
+export function holdsLevel(
+  current: BakeStockLevel,
+  level: BakeStockLevelWrite,
+): boolean {
+  return (
+    current.productName === level.productName &&
+    current.baseLevelPieces === level.levelPieces &&
+    current.piecesPerGroup === level.piecesPerGroup &&
+    current.decideByMinute === level.decideByMinute &&
+    current.limitPieces === level.limitPieces &&
+    current.workflowId === level.workflowId &&
+    current.kitchenLocation === level.kitchenLocation
+  );
+}
 
 /**
  * Sets one level. `expectedRevision` is the revision that the person saw, or
@@ -313,24 +322,8 @@ export async function writeBakeStockLevel(
   );
   if ((current?.revision ?? null) !== expectedRevision)
     return { kind: "stale", current };
-  const decideByMinute =
-    level.decideByMinute === undefined
-      ? (current?.decideByMinute ?? null)
-      : level.decideByMinute;
-  const limitPieces =
-    level.limitPieces === undefined
-      ? (current?.limitPieces ?? null)
-      : level.limitPieces;
-  if (
-    current !== null &&
-    current.productName === level.productName &&
-    current.baseLevelPieces === level.levelPieces &&
-    current.piecesPerGroup === level.piecesPerGroup &&
-    current.decideByMinute === decideByMinute &&
-    current.limitPieces === limitPieces &&
-    current.workflowId === level.workflowId &&
-    current.kitchenLocation === level.kitchenLocation
-  )
+  const { decideByMinute, limitPieces } = level;
+  if (current !== null && holdsLevel(current, level))
     return { kind: "unchanged", level: current };
   const revision = (current?.revision ?? 0) + 1;
   const written = await db

@@ -34,10 +34,12 @@ import {
   onlyProposal,
   openCounterShop,
   productOf,
+  levelChange,
   putLevel,
   readBoard,
   reconcileFeed,
   replyToModel,
+  setLevel,
   toolValue,
   writeArtifact,
   type Artifact,
@@ -54,6 +56,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { allowWaitingOperation } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -113,12 +116,14 @@ it(
     const opening = await board();
     expect(opening.kitchenLocations).toEqual([]);
     const { inventoryItemId } = productOf(opening);
-    const half = await send(
-      `${controlBase(organisationId)}/bakes/levels`,
-      author.session,
-      "PUT",
-      { ...handLevel(inventoryItemId), workflowId: day.level.workflowId },
-    );
+    const half = await setLevel(organisationId, author.session, {
+      ...levelChange(handLevel(inventoryItemId)),
+      baker: {
+        kind: "robots",
+        workflowId: day.level.workflowId,
+        kitchenLocation: null,
+      },
+    });
     expect(half.status).toBe(422);
     const set = await putLevel(
       organisationId,
@@ -489,13 +494,14 @@ it(
       await readBoard(organisationId, author.session),
     ).inventoryItemId;
 
-    // 1. The agent proposes a hand level, which the admin who asked confirms.
+    // 1. The agent asks for a hand level, which the admin who asked confirms
+    //    on its card.
     const levelChat = await chatThrough(fixture, reviewer, "HANDLEVEL");
-    const levelDraft = await onlyDraft(fixture, reviewer, levelChat);
-    expect(levelDraft).toMatchObject({ staffMayConfirm: false });
+    expect((await readBoard(organisationId, reviewer.session)).levels).toEqual(
+      [],
+    );
     expect(
-      (await draftAction(fixture, reviewer, levelChat, levelDraft, "confirm"))
-        .status,
+      (await allowWaitingOperation(fixture, reviewer, levelChat)).status,
     ).toBe(200);
     await shop.runUntil("low");
     expect(
@@ -754,8 +760,11 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
   };
   return {
     HANDLEVEL: {
-      tool: "bake_stock_level_propose",
-      args: () => handLevel(journey.inventoryItemId),
+      tool: "bake_level_set",
+      args: () => ({
+        ...levelChange(handLevel(journey.inventoryItemId)),
+        expectedRevision: null,
+      }),
       ask,
     },
     READHAND: {

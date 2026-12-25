@@ -22,10 +22,9 @@ import type { BakePlan } from "@kiji-kinetics/kitchen-control-api";
 import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { setBakeStockLevel } from "./levels";
+import { writeBakeLevel, type BakeLevelPlan } from "./levels";
 import { readBakePlan, readBakePlanFacts } from "./plan-commands";
 import { listBakeStockLevels } from "./records";
 
@@ -213,17 +212,25 @@ export async function readBakePlanForPage(
   return plan;
 }
 
-/** A person saves a level; a level with a deadline arms the card. */
-export async function saveBakeStockLevel(
+/** A person saves a planned level; a level with a deadline arms the card. */
+export async function saveBakeLevel(
   env: Env,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  input: BakeStockLevelInput,
+  plan: BakeLevelPlan,
+  stepId: string,
   setBy: string,
   now: number,
-): ReturnType<typeof setBakeStockLevel> {
-  const set = await setBakeStockLevel(db, organisationId, input, setBy, now);
-  if (set.ok && set.value.level.decideByMinute !== null)
+): ReturnType<typeof writeBakeLevel> {
+  const set = await writeBakeLevel(
+    db,
+    organisationId,
+    plan,
+    stepId,
+    setBy,
+    now,
+  );
+  if (set.ok && set.value.decideByMinute !== null)
     await armDeadlineCards(env, organisationId);
   return set;
 }

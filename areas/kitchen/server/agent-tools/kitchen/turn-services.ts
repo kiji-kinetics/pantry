@@ -17,7 +17,6 @@ import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { executePageViewForHarness } from "../bakery/page-view-handler";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import { verifyKitchenPhysicsForEmbeddedHarness } from "./physics-verify-handlers";
 import {
   pauseBakeRunForEmbeddedHarness,
@@ -159,11 +158,6 @@ export function kitchenToolServices(
     readBakes: tool(readBakesForEmbeddedHarness),
     readSellOuts: tool(readSellOutsForEmbeddedHarness),
     proposeBake: tool(proposeBakeForEmbeddedHarness),
-    proposeBakeStockLevel: proposeBakeStockLevelForEmbeddedHarness.bind(
-      null,
-      turn,
-      stageConfigurationDraft,
-    ),
     proposeHandBake: proposeHandBakeForEmbeddedHarness.bind(
       null,
       turn,
@@ -196,8 +190,8 @@ export function kitchenToolServices(
 }
 
 /**
- * Plan 24: stages a bake card for the person who asked to confirm: a stock
- * level, a hand bake or the close of the day. Only a person whose role may
+ * Plan 24: stages a bake card for the person who asked to confirm: a hand
+ * bake or the close of the day. Only a person whose role may
  * make the change on the Bakes page may ask for it. The confirmation checks
  * the role again.
  */
@@ -225,22 +219,6 @@ async function stageBakeCard(
     portalChat: true,
   });
   return stageConfigurationDraft(staging, await card.command(member), {});
-}
-
-/** Plan 24 S1: a stock level that an admin or the owner confirms. */
-function proposeBakeStockLevelForEmbeddedHarness(
-  turn: ToolTurnContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: BakeStockLevelInput,
-): Promise<unknown> {
-  return stageBakeCard(turn, stageConfigurationDraft, {
-    label: "bake stock level proposal",
-    may: roleMayConfigure,
-    refusal:
-      "Only an admin or the owner sets a stock level, and the person who asked cannot. Nothing changed. Tell the person to ask an admin.",
-    command: () =>
-      Promise.resolve({ family: "bake_stock_level", level: request }),
-  });
 }
 
 /**
