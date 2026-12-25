@@ -25,8 +25,7 @@ const MESSAGES = defineMessages({
     role: "Your role",
     roleNote: (role: string) => `${role}. The app sees what this role sees.`,
     reads: "What it can read",
-    readsNote:
-      "Sales, bank payouts, discounts, stock, recipes, costs, the bake plan, opening hours and shifts.",
+    readsNote: (reads: readonly string[]) => `${reads.join(", ")}.`,
     never: "What it never gets",
     neverNote:
       "Customer data, mail, chats, payroll and the Vault. What it reads goes to your account at the maker of the app, under the terms of that account.",
@@ -78,8 +77,7 @@ const MESSAGES = defineMessages({
     roleNote: (role) =>
       `${role}。アプリに見えるのは、この役割で見えるものだけです。`,
     reads: "読めるもの",
-    readsNote:
-      "売上、銀行への入金、割引、在庫、レシピ、原価、製造計画、営業時間、シフト。",
+    readsNote: (reads) => `${reads.join("、")}。`,
     never: "渡さないもの",
     neverNote:
       "お客様の情報、メール、チャット、給与、Vault。読んだ内容は、アプリの提供元にあるあなたのアカウントに渡り、そのアカウントの規約が適用されます。",
@@ -137,6 +135,8 @@ export function consentPage(
     shop: string;
     /** Who the page asks. The answer counts only from the same person. */
     member: Readonly<{ userId: UserId; role: ControlRole }>;
+    /** The names of what this role can read from the app. */
+    reads: readonly string[];
     /** Where the browser goes after the answer. */
     redirect: Readonly<{ host: string; uri: string; isLoopback: boolean }>;
     handle: string;
@@ -155,7 +155,7 @@ export function consentPage(
     detail: `<p class="card-copy">${escapeHtml(messages.intro(app))}</p>
         <dl class="card-facts">
           ${fact(messages.role, messages.roleNote(roleName(member.role, language)))}
-          ${fact(messages.reads, messages.readsNote)}
+          ${fact(messages.reads, messages.readsNote(consent.reads))}
           ${fact(messages.never, messages.neverNote)}
           ${fact(
             messages.returns,

@@ -24,6 +24,7 @@ import {
 } from "@kiji-kinetics/operations/read";
 import { readRefusal } from "@kiji-kinetics/operations/read-refusal";
 import type { ReadRegistry } from "@kiji-kinetics/operations/read-registry";
+import type { Language } from "@kiji-kinetics/std/language";
 import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -35,7 +36,7 @@ import { Value } from "typebox/value";
  */
 export type OutsideAppTool = Readonly<{
   name: string;
-  title: string;
+  title: Read["title"];
   description: string;
   input: TSchema;
   /** A member with this role or a higher one sees the tool. */
@@ -47,7 +48,7 @@ export type OutsideAppTool = Readonly<{
 export const PAGE_TOOL_TITLE = {
   en: "Pages of Pantry",
   ja: "Pantryのページ",
-} as const;
+} as const satisfies Read["title"];
 
 const CLOSED =
   "This content does not leave Kiji Pantry. Nothing was read. Tell the person to open it in Kiji Pantry.";
@@ -76,7 +77,7 @@ export function outsideAppTools(
       .filter(({ mayLeave }) => mayLeave)
       .map((read): OutsideAppTool => ({
         name: readToolName(read.id),
-        title: read.title.en,
+        title: read.title,
         description: readToolDescription(read),
         input: read.input,
         role: read.role,
@@ -93,6 +94,17 @@ export function toolsOfRole(
   return tools.filter((tool) => roleReaches(role, tool.role));
 }
 
+/** What a role reads, by name. `page_read` gives only these, so it stays out. */
+export function readNamesOfRole(
+  tools: readonly OutsideAppTool[],
+  role: Read["role"],
+  language: Language,
+): readonly string[] {
+  return toolsOfRole(tools, role)
+    .filter(({ name }) => name !== PAGE_READ_TOOL_NAME)
+    .map(({ title }) => title[language]);
+}
+
 function pageTool(pages: PageContents<Env>): OutsideAppTool {
   // A page with nothing that may leave is no choice of the tool.
   const open = (Object.keys(pages) as PortalHomePage[]).filter((page) =>
@@ -104,7 +116,7 @@ function pageTool(pages: PageContents<Env>): OutsideAppTool {
   );
   return {
     name: PAGE_READ_TOOL_NAME,
-    title: PAGE_TOOL_TITLE.en,
+    title: PAGE_TOOL_TITLE,
     description:
       "Read what one page of Kiji Pantry shows to the person who asks: overview is the Today page, with the sales, the payouts, the bake plan and the roster of today. " +
       "record, tab and filter are null when there is none. answers holds the content of the page, and notRead says why one of them is missing. tools names the tools that read more of the page with an input of your own. " +

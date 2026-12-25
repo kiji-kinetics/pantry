@@ -97,11 +97,11 @@ export async function answerMcpRequest(
 function listed({ name, title, description, input }: OutsideAppTool): Tool {
   return {
     name,
-    title,
+    title: title.en,
     description,
     inputSchema: input as unknown as Tool["inputSchema"],
     annotations: {
-      title,
+      title: title.en,
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,

@@ -20,6 +20,7 @@ import {
 import { errorMessage } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 import { outsideAppName, outsideAppOf, type OutsideAppId } from "../apps";
+import { readNamesOfRole, type OutsideAppTool } from "../mcp/tools";
 import { endConnection, openConnection, readShopPermission } from "../store";
 import { connectRefusalPage, consentPage } from "./consent-page";
 import { READ_SCOPE, shopSignInServer, tokenStore } from "./shop-server";
@@ -34,6 +35,7 @@ export async function handleConnectPage(
   request: Request,
   env: Env,
   organisationId: OrganisationId,
+  tools: readonly OutsideAppTool[],
 ): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST")
     return methodNotAllowed(["GET", "POST"]);
@@ -83,6 +85,7 @@ export async function handleConnectPage(
           app,
           shop: shop.name,
           member: authorized.membership,
+          reads: readNamesOfRole(tools, authorized.membership.role, language),
         })
       : await answerOfPerson(request, env, oauth, authorized, app, language);
   } catch (error) {
@@ -101,7 +104,7 @@ async function askPerson(
   oauth: OAuthHelpers,
   shown: Pick<
     Parameters<typeof consentPage>[0],
-    "language" | "shop" | "member"
+    "language" | "shop" | "member" | "reads"
   > &
     Readonly<{ app: OutsideAppId }>,
 ): Promise<Response> {

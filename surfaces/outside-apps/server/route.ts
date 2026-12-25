@@ -75,7 +75,7 @@ export async function handleOutsideAppsRoute(
   const organisationId = parsed.value;
   switch (route.part) {
     case "connect":
-      return handleConnectPage(request, env, organisationId);
+      return handleConnectPage(request, env, organisationId, tools);
     case "token": {
       const known = await knownAppTokenRequest(request, env);
       return known instanceof Response

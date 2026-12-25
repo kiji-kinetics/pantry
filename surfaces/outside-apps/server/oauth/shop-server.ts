@@ -60,14 +60,20 @@ export function shopSignInServer(
       )
         throw new OAuthError("invalid_grant", {
           description: "The connection ended. Connect the app again.",
+          internal: {
+            category: "token-exchange-callback",
+            reason: "connection_ended",
+          },
         });
     },
-    onError: ({ status, code }) => {
+    onError: ({ status, code, internal }) => {
       traceWarn("outside_apps.sign_in_refused", {
         requestId: newRequestId(),
         organisationId,
         status,
         code,
+        // The name of the check that failed. The app does not get it.
+        reason: internal.reason,
       });
     },
   });

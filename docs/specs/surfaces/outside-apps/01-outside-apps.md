@@ -34,9 +34,9 @@ admin that outside apps may read the shop.
    session, Google signs them in and they come back to the page (FND-06).
 3. The page checks the membership, the permission of the shop and the app, in this order. A
    check that fails gives a page with the reason and with what to do next.
-4. The page names the app, the shop, the role of the person, what the app can read, what it
-   never gets, and where the browser goes next. The person presses **Connect** or **Don't
-   connect**.
+4. The page names the app, the shop, the role of the person, what the app can read with this
+   role, what it never gets, and where the browser goes next. The names of the reads come
+   from the tools of the role. The person presses **Connect** or **Don't connect**.
 5. Pantry opens the connection, writes the activity line `outside_app.connect` and sends the
    browser back to the app. The app gets its tokens and asks with them.
 
@@ -51,6 +51,12 @@ another person signed in to Pantry meanwhile, the answer connects nothing.
 address says which app it is. ChatGPT can also have one document for each connector. Pantry
 shows its own name for the app, not the name in the document. It connects no other app, and
 it has no registration of new clients.
+
+`chatgpt.com` refuses a request with the header `CF-Worker` that does not come from
+Cloudflare. A Worker on the computer of a developer sends this header, so ChatGPT and Codex
+cannot connect to a local shop. In production the Worker reads the documents of the five
+apps (tested on 25 December 2026). A sign-in that fails writes the log line
+`outside_apps.sign_in_refused` with its `reason`.
 
 ### What a connection reads
 

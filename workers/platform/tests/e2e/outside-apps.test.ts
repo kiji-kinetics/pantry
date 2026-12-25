@@ -17,7 +17,7 @@ import {
 } from "@kiji-kinetics/control-api/portal/outside-apps";
 import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { encodeBase64Url, escapeHtml, isRecord } from "@kiji-kinetics/std";
 
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
@@ -200,12 +200,21 @@ it(
     const codex = new OutsideApp("codex", address);
     const local = await codex.connect(new PersonBrowser(viewer.session));
     expect(local).toContain("This computer");
-    const ofOperator = (await claude.tools()).map(({ name }) => name);
+    const operatorTools = await claude.tools();
+    const ofOperator = operatorTools.map(({ name }) => name);
     const ofViewer = (await codex.tools()).map(({ name }) => name);
     expect(ofOperator).toEqual(expect.arrayContaining(OF_AN_OPERATOR));
     expect(
       ofOperator.filter((name) => !ofViewer.includes(name)).sort(),
     ).toEqual(OF_AN_OPERATOR);
+    //    The page that asked each of them named the reads of their own role.
+    for (const { name, title = "" } of operatorTools) {
+      if (name === "page_read") continue;
+      const named = escapeHtml(title);
+      expect(page, name).toContain(named);
+      if (ofViewer.includes(name)) expect(local, name).toContain(named);
+      else expect(local, name).not.toContain(named);
+    }
     for (const app of [claude, codex])
       for (const { annotations } of await app.tools())
         expect(annotations).toMatchObject({ readOnlyHint: true });
