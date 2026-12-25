@@ -38,8 +38,8 @@ watchPostEffect(() => {
           alt=""
         />
         <span class="pantry-sidebar-header__wordmark" aria-hidden="true">
-          <span>Kiji Pantry</span>
-          <small>Bakery operating system</small>
+          <span>Kiji</span>
+          <small>Documentation</small>
         </span>
       </a>
       <button

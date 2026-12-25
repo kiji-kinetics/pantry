@@ -52,7 +52,7 @@ export const WORKER_DOMAINS = {
   pantry: ["pantry.kiji.sh"],
   "pantry-commerce": ["commerce.pantry.kiji.sh", "checkout.kiji.sh"],
   "pantry-slack-ingress": ["slack.pantry.kiji.sh"],
-  "pantry-docs": ["docs.pantry.kiji.sh"],
+  "pantry-docs": ["docs.kiji.sh", "docs.pantry.kiji.sh"],
   "kiji-shop": ["shop.kiji.sh", "menu.kiji.sh"],
 };
 

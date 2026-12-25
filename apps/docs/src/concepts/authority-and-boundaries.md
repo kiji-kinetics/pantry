@@ -10,24 +10,25 @@ of truth for every system it can reach.
 
 ## One authority per resource
 
-Each organisation and environment selects one transaction authority for a given
-commerce resource:
+Each fact has one system of record:
 
-| State                                                         | System of record                                  |
-| ------------------------------------------------------------- | ------------------------------------------------- |
-| Products, inventory, orders, and fulfillment                  | Kiji Checkout                                     |
-| Normalized provider observations                              | Pantry projections, rebuildable from observations |
-| Cases, sessions, proposals, approvals, policies, and receipts | Pantry                                            |
-| Payment execution                                             | Square, KOMOJU or the selected payment provider   |
-| Merchant-agent instructions and skills                        | Sous Chef, installed by Platform                  |
-| Key custody and signing authority                             | Seams SDK                                         |
+| State                                                         | System of record                                |
+| ------------------------------------------------------------- | ----------------------------------------------- |
+| Products, inventory, orders, and fulfillment                  | Kiji Checkout                                   |
+| Low-stock cues and the counter pieces of Kitchen              | Pantry, from the signed feed of the engine      |
+| Cases, sessions, proposals, approvals, policies, and receipts | Pantry                                          |
+| Payment execution                                             | Square, KOMOJU or the selected payment provider |
+| Merchant-agent instructions and skills                        | Sous Chef, installed by Platform                |
+| Provider credentials and sign-ins                             | Kiji Vault                                      |
 
-There is no dual-write mode. A change of authority increments the authority
-revision. Outstanding actions bound to an older revision require rebase.
+Pantry keeps no copy of the products, the stock or the orders. It asks the commerce
+engine, and it follows the signed feed of the engine for the facts that it acts on.
+There is no dual-write mode. An action names the revision that it read, and a changed
+record refuses it.
 
 ## Human, agent, and machine actions
 
-Human operators, agent sessions, and future robot adapters use the same typed
+Human operators, agent sessions, and robot adapters use the same typed
 boundary:
 
 ```text
@@ -51,28 +52,26 @@ checkpoints, or executor storage. The trusted platform resolves an opaque
 credential reference for one authorized operation, injects it into that
 operation, and records metadata-only audit state.
 
-The vault rechecks the exact organisation, account, environment, policy rule,
-credential generation, and revocation state immediately before decryption.
-Missing keys, stale rules, corrupt ciphertext, and ambiguous scope fail
-closed.
+No function gives a secret from a handle alone. Each purpose, such as a provider
+action, a webhook or a model key, has its own resolver. It gives the secret only when
+the current rows of the organisation agree. Missing keys, corrupt ciphertext, and
+ambiguous scope fail closed.
 
-## Seams SDK boundary
+The credentials of Kiji AI are platform secrets. No shop, agent or tool can read
+them.
 
-The Seams SDK provides wallet identity, authentication, and signed action approval at
-the action boundary. Kiji Vault owns provider credentials and organisation ChatGPT
-OAuth profiles. Platform-funded Pi access remains deployment-secret-backed
-through `OPENROUTER_API_KEY`.
+## Devices, robots and safety
 
-## Robot and safety boundary
+The shop gateway enrolls devices and reports their state to Pantry. Pantry owns
+enrollment, capability grants, task identity, approvals, telemetry
+normalization, and receipts. A gateway dials out to Pantry, and it accepts named
+tasks only. No API of Pantry accepts a raw motion command.
 
-Plan 24 introduces a governed robot adapter direction for bakery production.
-Pantry may own enrollment, capability grants, task identity, approvals,
-telemetry normalization, and receipts. A certified machine's local safety
-controller owns emergency stop, guarding, interlocks, speed limits, and safe
-stop behavior.
-
-Remote workflow pause is an operating control. It cannot bypass local machine
-safety authority. The current runtime has no robot controller or fleet service.
+A certified machine's local safety controller owns emergency stop, guarding,
+interlocks, speed limits, and safe stop behavior. A remote pause is an operating
+control. It cannot bypass local machine safety authority. No physical robot works
+through Pantry today: the only robot controller is a simulator. See
+[Robots and safety](/gantry/robots).
 
 ## Provider edge
 

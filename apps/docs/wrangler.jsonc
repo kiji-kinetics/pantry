@@ -1,16 +1,26 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Plan 93: the docs site has one address, its custom domain on kiji.sh.
   "name": "pantry-docs",
+  // The script sends the old address to the new one and gives every other
+  // request to the static files.
+  "main": "./worker/index.ts",
   "account_id": "b381df26ac06e153a7aea0ea5189a23b",
   "compatibility_date": "2026-05-05",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "docs.pantry.kiji.sh", "custom_domain": true }],
+  // `docs.kiji.sh` is the address of the docs. `docs.pantry.kiji.sh` only
+  // redirects. The release guard compares this list with WORKER_DOMAINS.
+  "routes": [
+    { "pattern": "docs.kiji.sh", "custom_domain": true },
+    { "pattern": "docs.pantry.kiji.sh", "custom_domain": true },
+  ],
   "assets": {
     // `vitepress build src --outDir dist` resolves the outDir against the repo
     // package, so the build lands here rather than under src/.
     "directory": "./dist",
+    "binding": "ASSETS",
+    // The script must see each request, because a page exists on both hosts.
+    "run_worker_first": true,
     // VitePress emits cleanUrls pages as `<route>.html`; dropping the trailing
     // slash matches the canonical each page advertises.
     "html_handling": "drop-trailing-slash",

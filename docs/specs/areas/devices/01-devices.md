@@ -203,7 +203,7 @@ a Square problem.
   (`device_enrollment.limits_json`) and sends them to the device's gateway
   (`sensor_limits_set`), at once and again after a hello when the gateway reports other
   limits. The gateway keeps them in `sensor-limits.json` in its folder and judges with
-  them, also while Pantry is not connected. The page says that the limits are not in
+  them while Pantry is connected (see Open work for a lost connection). The page says that the limits are not in
   force until the gateway reports them (`sensor_limits`); an older gateway never does.
   A gateway's `sensors.json` can give a sensor its first limits: Pantry asks for them
   after its welcome (`sensor_limits_read`) and takes them as the record when it holds
@@ -399,6 +399,10 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   Pantry records it at its arrival: the readings that a sensor stores while it is offline
   are skipped, and the readings that arrive during a lost socket wait and land in one
   minute.
+- The gateway judges no limit while it is offline: the `tick` of its sensor adapter runs
+  only with a connection. The messages wait, and the gateway judges them when the
+  connection returns. A Wi-Fi sensor then has only its last value, and the minutes of its
+  limit start at that time. So a problem that starts and ends in an outage makes no alert.
 - An offline gateway outside shop hours tells nobody, also when its sensors watch a
   fridge: a power cut at night reaches Slack only when the shop opens.
 - A person adds a LoRaWAN sensor in the gateway's `sensors.json`, not on the Devices

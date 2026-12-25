@@ -14,7 +14,7 @@ The Vault supports bearer tokens, named header values, OAuth client
 credentials, and website logins. Handles have the form `vault:<name>` and are
 scoped by organisation.
 
-A Vault item (Plan 79) is a website login or a contact profile that people
+A Vault item is a website login or a contact profile that people
 manage on Settings → Vault. Its record lives in `vault_item`. A login's
 username and password are one `website_login` secret with a new handle for
 each generation, for example `vault:website_login:<item>:generation_2`.
@@ -145,7 +145,7 @@ The full rotation, revocation, and root-key rotation procedures are in
 ## 1Password as the item store
 
 An Organisation can keep its Vault items in one 1Password vault instead of
-Kiji Vault (Plan 79). An owner or admin connects a 1Password service account
+Kiji Vault. An owner or admin connects a 1Password service account
 on Settings → Vault; Pantry stores the token as a `bearer` row and nothing else
 from 1Password. The Platform sends each item operation to the 1Password store
 Worker through the `VAULT_ONEPASSWORD` binding, and the Worker runs it with the

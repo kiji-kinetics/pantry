@@ -10,13 +10,12 @@ of provider payloads. Provider shapes end at adapters. The internal domain
 keeps products, offers, stock, orders, payment, preparation, fulfillment, and
 shipping on separate lifecycles.
 
-Plans 22 and 23 define the accepted café, patisserie, packaged-goods, and
-flavored export paths. The full model is the commerce domain spec,
+The full model is the commerce domain spec,
 `docs/specs/areas/commerce/01-commerce-domain.md` (COM-01).
 
 ## Domain principles
 
-1. Each active organisation selects exactly one commerce authority for a resource.
+1. Each organisation has one commerce system: Kiji Checkout, on the commerce engine.
 2. Every durable fact has one named writer.
 3. Inventory movements and allocations are authoritative; balances are
    derived transactionally.
@@ -24,7 +23,7 @@ flavored export paths. The full model is the commerce domain spec,
    commercial snapshot.
 5. Fulfillment method determines the valid fulfillment lifecycle.
 6. Provider capability gaps remain explicit typed branches.
-7. Read projections are rebuildable from ordered provider observations.
+7. Pantry keeps no copy of the records. It asks the engine and follows its signed feed.
 
 ## Commerce layers
 
@@ -34,10 +33,8 @@ flowchart TB
     Inventory["Inventory, receiving, and production"] --> Selling
     Selling --> Order["Order and payment"]
     Order --> Fulfillment["Pickup, shipping, and tracking"]
-    Authority["Commerce engine"] --> Observations["Signed observations"]
-    Observations --> Projections["Pantry projections"]
-    Projections --> Cases["Cases and governed actions"]
-    Cases --> Authority
+    Engine["Commerce engine"] -->|"signed feed"| Cases["Cases and governed actions"]
+    Cases -->|"typed actions"| Engine
 ```
 
 ## Core aggregates
@@ -78,5 +75,4 @@ destination-specific customs facts, carrier rates, tax and duty quotes, label
 purchase, and tracking. Flavored products preserve the product and variant
 identity while binding packaging and customs requirements to the export offer.
 
-See [Commerce operations](/guides/commerce-operations) for the operating view of
-these aggregates.
+See [Menus, orders and payments](/pantry/selling) for the view of the shop.

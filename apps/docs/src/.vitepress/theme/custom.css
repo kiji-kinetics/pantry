@@ -382,16 +382,60 @@ summary:focus-visible {
   margin-inline: auto;
 }
 
-.mermaid-figure figcaption,
-.mermaid-figure details {
+/* Mermaid measures a label outside the page text. With the line height of the
+   page, a label of two lines is taller than its box and loses its last line. */
+.mermaid foreignObject p {
+  line-height: inherit;
+}
+
+/* The pictures of the product: a quiet frame, so that a light screen does not
+   run into the white page. */
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  width: 100%;
+  height: auto;
+}
+
+/* The two products on the home page. */
+.docs-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+  margin: 28px 0;
+}
+
+.vp-doc .docs-products__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--vp-c-text-1);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.docs-products__card img {
+  margin-bottom: 8px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+  transition: border-color 0.25s;
+}
+
+.docs-products__card strong {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.docs-products__card span {
   color: var(--vp-c-text-2);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.mermaid-figure summary {
-  cursor: pointer;
-}
-
-.mermaid-figure details div[class*="language-"] {
-  max-height: 24rem;
+@media (hover: hover) {
+  .docs-products__card:hover img {
+    border-color: var(--vp-c-text-2);
+  }
 }

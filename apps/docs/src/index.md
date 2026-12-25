@@ -1,93 +1,44 @@
 ---
-title: Kiji Pantry
-titleTemplate: ":title docs"
-subtitle: Bakery operating system
-description: "Kiji Pantry: the operating system for modern bakeries & cafés."
+title: Kiji documentation
+description: How Kiji Pantry and Kiji Gantry work, for the people who run a bakery or a café.
 ---
 
-# Kiji Pantry
+# Kiji documentation
 
-People and Sous Chef agents operate Kiji Pantry through the Portal and Slack.
-The product direction covers the full bakery and café business: demand,
-purchasing, recipes, production, quality checks, packaging, inventory, sales,
-distribution, and customer service.
+Kiji makes two products for bakeries and cafés. **Kiji Pantry** runs the shop: the menu,
+the orders, the kitchen, the mail and the books. **Kiji Gantry** joins the machines of the
+kitchen: devices, sensors, a simulator and, later, robots.
 
-Kitchen is the production orchestration area within Pantry. Pantry connects
-that work to commerce and daily operations. Agentic ecommerce means agents can
-investigate records, prepare changes, and execute authorized commerce actions
-with policy checks, approvals, and durable receipts.
+Both are in one place, the Portal at [pantry.kiji.sh](https://pantry.kiji.sh/). People
+work in it, and so does **Sous Chef**, the agent of Pantry.
 
-The business reference is a pâtisserie selling fresh products and packaged gifts
-through shops and online channels, such as Noix de Beurre or Lenôtre. These are
-product and distribution references. Kiji Kinetics makes no claim about their use of
-robotic production.
+<div class="docs-products">
+  <a class="docs-products__card" href="/pantry/">
+    <img src="/screens/today.webp" alt="" width="1600" height="1000" />
+    <strong>Kiji Pantry</strong>
+    <span>Menus, orders, payments, recipes, mail and books, with an agent that asks before it acts.</span>
+  </a>
+  <a class="docs-products__card" href="/gantry/">
+    <img src="/screens/gantry-oven-load.webp" alt="" width="1600" height="900" />
+    <strong>Kiji Gantry</strong>
+    <span>Devices, sensors and alerts today. A simulator of your shift. Robots later.</span>
+  </a>
+</div>
 
-People, agents, and future machines use the same authorization, approval,
-receipt, and replay boundaries. An accepted simulation never authorizes a
-physical machine action.
+## Start here
 
-## The system at a glance
+| If you want to                       | Read                                          |
+| ------------------------------------ | --------------------------------------------- |
+| See Pantry with no account           | [The demo shop](https://pantry.kiji.sh/demo)  |
+| Open your own shop in Pantry         | [Set up your shop](/pantry/get-started)       |
+| Know what the agent can do by itself | [How Pantry works](/pantry/how-it-works)      |
+| Take an order and a payment          | [Menus, orders and payments](/pantry/selling) |
+| Watch the temperature of a fridge    | [Sensors and alerts](/gantry/sensors)         |
+| Test a shift before it starts        | [Simulator](/gantry/simulator)                |
+| Know what the robots can do now      | [Robots and safety](/gantry/robots)           |
+| Build on Pantry or review it         | [Architecture](/concepts/architecture)        |
 
-```mermaid
-flowchart LR
-    Operator["Operator"] --> Portal["Pantry Portal"]
-    Slack["Slack"] --> Worker["Platform Worker"]
-    Provider["Commerce provider"] --> Worker
-    Portal --> Worker
-    Worker --> Connector["ConnectorActor"]
-    Connector --> Case["CaseActor"]
-    Case --> Session["AgentSessionActor"]
-    Session --> Tools["Typed tools and policy"]
-    Session --> Executor["Workspace executor"]
-    Worker --> Projections["Commerce Read Layer"]
-    Tools --> Provider
-```
+## What these pages promise
 
-The production Worker is `pantry`, on its one address `pantry.kiji.sh`. The
-documentation app is a
-separate VitePress site under `apps/docs`.
-
-## What to read first
-
-1. [Architecture](/concepts/architecture) explains ownership, runtime
-   boundaries, and deployment shape.
-2. [Runtime request flow](/concepts/runtime-request-flow) follows one piece of
-   work from Slack ingress through durable output delivery.
-3. [Commerce domain](/concepts/commerce-domain) describes merchant-native
-   products, inventory, orders, fulfillment, and provider authority.
-4. [First operating path](/guides/first-operating-path) connects the concepts
-   to the café, patisserie, and export workflows of Pantry.
-5. [Local development](/operate/local-development) gets the repository running.
-
-## Run the repository
-
-```bash
-corepack enable
-pnpm install
-cargo check --workspace
-pnpm portal:build
-pnpm --filter @kiji-kinetics/docs dev
-```
-
-The docs site runs at `http://docs.localhost:3005`. To start the platform and its
-local resources, use `pnpm --filter @kiji-kinetics/platform dev` in another terminal. The
-full local surface is described in [Local development](/operate/local-development).
-
-## Current product boundary
-
-- Plans 22 and 23 establish accepted café, pâtisserie, packaged-goods, and export commerce paths.
-- Plan 42 provides bounded Kitchen orchestration and native simulation. Plans
-  42E/F close the selected local control and shared orchestration scope.
-- Plan 42G automatic context loading passed production Pi and Codex acceptance.
-  Plan 42H still has integrated file and production release gates.
-- Plan 60A equipment models are in progress. Plans 61A–E describe draft recipe
-  workflows and a combined café shift. Physical calibration remains pending.
-- Plan 24 owns planned physical robot integration. The runtime has no physical
-  robot controller or fleet service.
-- Inference has three pinned routes, all on Pi: the organisation's ChatGPT
-  subscription, organisation OpenAI API keys, and Kiji-funded OpenRouter. Failure preserves the selected funding authority.
-- Plan 40 product drafting is accepted. Plan 40B, the collaborative menu
-  editor, is proposed. General desktop filesystem synchronization remains deferred.
-
-Use the [reference](/reference/) for the source ownership map and the plans
-that define these boundaries.
+These pages say what works today. If a part is not open to each shop yet, its page says so at
+the top.

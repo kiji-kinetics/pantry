@@ -89,9 +89,14 @@
       "entry": [
         "src/.vitepress/config.ts",
         "src/.vitepress/theme/index.ts",
+        "worker/index.ts",
         "scripts/*.mjs"
       ],
-      "project": ["src/.vitepress/**/*.{ts,vue}", "scripts/*.mjs"]
+      "project": [
+        "src/.vitepress/**/*.{ts,vue}",
+        "worker/**/*.ts",
+        "scripts/*.mjs"
+      ]
     },
     "areas/*/contract": {
       "project": ["**/*.{ts,tsx}"],

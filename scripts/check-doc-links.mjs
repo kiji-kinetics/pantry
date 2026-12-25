@@ -8,7 +8,8 @@
 // marks is not a link. A file of repo-binaries.json is in R2 and counts as in
 // the tree. So does a file in a folder of LOCAL_FOLDERS: a build makes it on
 // the author's computer, and .gitignore keeps it out of git and out of R2.
-// A link that starts with "/" in apps/docs is a route of that site.
+// A link that starts with "/" in apps/docs is a route of that site, or a file
+// of its `public` folder.
 //
 // scripts/doc-links-ratchet.json lists the links that were broken when the
 // check started. A new broken link is refused. Correct a listed link, then run
@@ -93,7 +94,12 @@ for (const page of pages) {
       let found;
       if (path.startsWith("/") && page.startsWith(DOCS_SITE)) {
         const route = DOCS_SITE + path.slice(1).replace(/\/$/, "");
-        found = [route, `${route}.md`, `${route}/index.md`].some(exists);
+        found = [
+          route,
+          `${route}.md`,
+          `${route}/index.md`,
+          `${DOCS_SITE}public${path}`,
+        ].some(exists);
       } else {
         const resolved = path.startsWith("/")
           ? path.slice(1)
