@@ -62,8 +62,9 @@ export async function orderFlour(shop: PlanJourney) {
   });
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
   await shop.write("/purchasing/activate", {});
-  await shop.write("/suppliers", {
-    supplierId: "supplier_flour",
+  // The name gives the supplier its id: acceptance-mill.
+  const supplier = await operate(shop, shop, "supplier.create", {
+    invoiceRegistrationNumber: null,
     displayName: "Acceptance mill",
     legalName: "Acceptance mill",
     countryCode: "JP",
@@ -76,6 +77,7 @@ export async function orderFlour(shop: PlanJourney) {
     purchasingNotes: null,
     inventoryItemIds: [item.id],
   });
+  expect(supplier.status, JSON.stringify(supplier.body)).toBe(200);
   const purchase = async () => {
     const { purchases } = await context();
     const entry = purchases.kind === "ready" ? purchases.entries[0] : undefined;

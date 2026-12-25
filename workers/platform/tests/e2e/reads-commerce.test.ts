@@ -140,7 +140,7 @@ it(
       {
         deliveryId: page[0]?.id,
         item: flour.name,
-        supplierId: "supplier_flour",
+        supplierId: "acceptance-mill",
         status: "partial",
         ordered: Number(page[0]?.required),
         arrived: Number(page[0]?.received),
