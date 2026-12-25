@@ -195,17 +195,85 @@ it("refunds an order only after an owner approves the exact money", async () => 
   });
 }, 120_000);
 
-it("runs two approved refunds of one order in the order of their approvals", async () => {
+it("refunds a part of an order with one line from the amount alone", async () => {
   await installSlackActorFixture().then(async (fixture) => {
     const slack = slackSimulator();
     const requests: Record<string, unknown>[] = [];
-    const lines = { orderId: "", orderRevision: 0, cookie: "", taro: "" };
+    const refunds: RefundScript[] = [];
     network.use(
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
         answeringApprovalFollowUps(
-          respondTwoRefunds.bind(null, requests, lines),
+          respondRefunds.bind(null, requests, refunds),
+        ),
+      ),
+    );
+    const session = await installEffectAuthority(
+      fixture.selectedIntegrationAccountId,
+      "plugin",
+    );
+    await givePortalHandles(ORGANISATION_ID);
+    await discoverSlackChannel("public_channel", Date.now() - 60_000);
+    await provisionShop();
+    await publishCafeMenu(MERCHANT);
+    const placed = await placeCafeOrder(MERCHANT, ["item_cookie"]);
+    const order = await readOrder(placed);
+    expect(order.lineItems).toHaveLength(1);
+    // No read gives the agent the id of the line: it names the money only.
+    refunds.push({
+      name: "PART",
+      orderId: order.id,
+      orderRevision: order.revision,
+      refundLines: null,
+      amountMinor: 100,
+    });
+    await sendListingMessage(
+      "app_mention",
+      "EvPiRefundPart",
+      ROOT_TS,
+      "<@U0PANTRY> One cookie was broken. Refund 100 yen of the order.",
+    );
+    await expect
+      .poll(delivered.bind(null, slack), { timeout: 20_000 })
+      .toContain("PI_PART_WAITING");
+    const nonce = listingNonce(requests);
+    const card = parseCommerceActionRecordResponse(
+      await (
+        await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
+          headers: mutationHeaders(session),
+        })
+      ).json(),
+    );
+    if (card.details.kind !== "refund_order")
+      throw new Error(`Unexpected card ${card.details.kind}`);
+    expect(card.details.amountMinor).toBe(100);
+    expect(card.details.wholeOrder).toBe(false);
+    expect(card.details.lines.map((line) => line.title)).toEqual(
+      order.lineItems.map((line) => line.title),
+    );
+    // No money moves before the approval, and then exactly 100 yen go back.
+    expect((await readPayment(placed)).lifecycle.state).toBe("captured");
+    const result = await approveAndExecute(session, nonce, "part-refund");
+    expect(result).toMatchObject({ ok: true, action: { state: "confirmed" } });
+    expect((await readPayment(placed)).lifecycle).toMatchObject({
+      state: "partially_refunded",
+      refundedAmount: { amountMinor: 100 },
+    });
+  });
+}, 120_000);
+
+it("runs two approved refunds of one order in the order of their approvals", async () => {
+  await installSlackActorFixture().then(async (fixture) => {
+    const slack = slackSimulator();
+    const requests: Record<string, unknown>[] = [];
+    const refunds: RefundScript[] = [];
+    network.use(
+      slack.handler,
+      http.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        answeringApprovalFollowUps(
+          respondRefunds.bind(null, requests, refunds),
         ),
       ),
     );
@@ -219,17 +287,21 @@ it("runs two approved refunds of one order in the order of their approvals", asy
     await publishCafeMenu(MERCHANT);
     const placed = await placeCafeOrder(MERCHANT);
     const order = await readOrder(placed);
-    const lineId = (title: string): string => {
+    const refundOf = (name: string, title: string): RefundScript => {
       const line = order.lineItems.find((item) => item.title === title);
       if (line === undefined) throw new Error(`No ${title} line`);
-      return line.id;
+      return {
+        name,
+        orderId: order.id,
+        orderRevision: order.revision,
+        refundLines: [{ orderLineId: line.id, amountMinor: null }],
+        amountMinor: null,
+      };
     };
-    Object.assign(lines, {
-      orderId: order.id,
-      orderRevision: order.revision,
-      cookie: lineId("Taro Cookie"),
-      taro: lineId("Taro Milk Tea"),
-    });
+    refunds.push(
+      refundOf("COOKIE", "Taro Cookie"),
+      refundOf("TARO", "Taro Milk Tea"),
+    );
 
     // The agent proposes one refund in each of two threads.
     await sendListingMessage(
@@ -1116,22 +1188,32 @@ async function respond(
   }
 }
 
-/** The model of the two-refund journey: one refund in each thread. */
-async function respondTwoRefunds(
+/** One refund that the scripted model proposes in a thread of its own. */
+type RefundScript = Readonly<{
+  /** The word of the answer: PI_<name>_WAITING. */
+  name: string;
+  orderId: string;
+  orderRevision: number;
+  refundLines:
+    | readonly Readonly<{ orderLineId: string; amountMinor: number | null }>[]
+    | null;
+  amountMinor: number | null;
+}>;
+
+/** The model of the refund journeys: one refund in each thread, in five steps. */
+async function respondRefunds(
   requests: Record<string, unknown>[],
-  lines: Readonly<{
-    orderId: string;
-    orderRevision: number;
-    cookie: string;
-    taro: string;
-  }>,
+  refunds: readonly RefundScript[],
   { request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
   const body: unknown = await request.json();
   if (!isRecord(body)) throw new Error("Invalid refund model request");
   requests.push(body);
   const last = toolOutput(body);
-  const thread = requests.length <= 5 ? "cookie" : "taro";
+  const refund = refunds[Math.floor((requests.length - 1) / 5)];
+  if (refund === undefined)
+    throw new Error(`Unexpected model request ${requests.length}`);
+  const thread = refund.name.toLowerCase();
   switch ((requests.length - 1) % 5) {
     case 0:
       return openRouterToolCall(
@@ -1146,28 +1228,26 @@ async function respondTwoRefunds(
         `pi_${thread}_discover`,
       );
     case 2:
-      return readEntities([["order", lines.orderId]], `pi_${thread}_read`);
+      return readEntities([["order", refund.orderId]], `pi_${thread}_read`);
     case 3:
       expect(last).toContain("entities=1");
       return openRouterToolCall(
         "commerce_propose_refund",
         {
-          orderId: lines.orderId,
-          expectedRevision: lines.orderRevision,
+          orderId: refund.orderId,
+          expectedRevision: refund.orderRevision,
           reason: `The ${thread} was spoilt.`,
-          refundLines: [{ orderLineId: lines[thread], amountMinor: null }],
-          amountMinor: null,
+          refundLines: refund.refundLines,
+          amountMinor: refund.amountMinor,
         },
         `pi_${thread}_refund`,
       );
-    case 4:
+    default:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText(
-        thread === "cookie" ? "PI_COOKIE_WAITING" : "PI_TARO_WAITING",
+        `PI_${refund.name}_WAITING`,
         `pi_${thread}_waiting`,
       );
-    default:
-      throw new Error(`Unexpected model request ${requests.length}`);
   }
 }
 
