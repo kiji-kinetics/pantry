@@ -115,6 +115,32 @@ type CommerceCancellationDraftError =
   | CommerceActionError;
 
 /**
+ * A refusal before the proposal exists: nothing changed. The agent gets the
+ * reason in words, and its action record gets a failed step. A plain error
+ * tells the agent that nobody knows the outcome of the step (FND-09), which
+ * is true only after the Case took the proposal.
+ */
+function notProposed(reason: string): ToolRequestError {
+  return new ToolRequestError(
+    `Nothing was proposed, and nothing changed. ${reason}`,
+  );
+}
+
+/** A part that the proposal needs did not answer. One more call can succeed. */
+function notReached(part: string): ToolRequestError {
+  return notProposed(
+    `${part} did not answer. Call this tool one more time. If it fails again, tell the person that it is not available now.`,
+  );
+}
+
+const CHECKOUT = "Kiji Checkout";
+const SHOP_CONNECTION = "The commerce connection of the shop";
+const NO_CHECKOUT =
+  "This shop does not sell through Kiji Checkout, so Pantry cannot propose this change here. Tell the person.";
+const NO_SUCH_ORDER =
+  "This order id is not an id of this shop. Read the order first, and give its id.";
+
+/**
  * Proposes one governed action on records that the session read: a product
  * description, a listing, an offer price, an order cancellation or a
  * tracking attachment. It reads the records from the commerce engine now, so
@@ -127,7 +153,9 @@ export async function proposeCommerceActionForHarness(
 ): Promise<unknown> {
   await requireSessionExecution(input.execution, input.lease);
   if (!isGovernedActionRequest(proposed))
-    throw new Error("commerce proposal kind is not a governed action");
+    throw notProposed(
+      "This tool does not propose that kind of change. Use a kind that its description names.",
+    );
   const observed = observedGovernedRequest(input, proposed);
   const {
     organisationId,
@@ -135,18 +163,20 @@ export async function proposeCommerceActionForHarness(
     commerceAuthority,
     merchantId,
     client,
-  } = await openMerchantProposal(input, "commerce proposal");
+  } = await openMerchantProposal(input);
   await requireSessionExecution(input.execution, input.lease);
   const snapshot = await client.readSnapshot(merchantId);
   await requireSessionExecution(input.execution, input.lease);
-  if (!snapshot.ok) throw new Error("commerce proposal snapshot unavailable");
+  if (!snapshot.ok) throw notReached(CHECKOUT);
   const request =
     observed.kind === "attach_tracking"
       ? await agentTrackingRequest(observed, snapshot.value)
       : observed;
   const target = checkGovernedActionTarget(snapshot.value, request);
   if (!target.ok)
-    throw new Error(`commerce proposal target is stale: ${target.error.code}`);
+    throw notProposed(
+      `The shop does not hold this record at the revision that you gave (${target.error.code}). Read the record again, and propose the change with the revision of that read.`,
+    );
   const changeFacts = await proposalChangeFacts(input, request, target.value);
   return recordCommerceProposal(input, origin, {
     organisation,
@@ -163,8 +193,7 @@ export async function proposeCommerceActionForHarness(
         merchantId,
         request.resourceId,
       );
-      if (orderId === null)
-        throw new Error("commerce proposal order id is invalid");
+      if (orderId === null) throw notProposed(NO_SUCH_ORDER);
       await requireSessionExecution(input.execution, input.lease);
       const authority = await resolveCommerceCancellationAuthority({
         client,
@@ -234,7 +263,9 @@ function observedGovernedRequest(
       revision,
     });
     if (id === null)
-      throw new Error("commerce proposal target was not observed in this Case");
+      throw notProposed(
+        `This turn has not read the ${entityType} ${entityId} at revision ${String(revision)}. Read it first with commerce_entity_context. Then call this tool again with the id and the revision of that read.`,
+      );
     return id;
   };
   switch (request.kind) {
@@ -313,7 +344,9 @@ async function agentTrackingRequest(
 ): Promise<Variant<CommerceActionRequest, "attach_tracking">> {
   const orderId = trackingOrderId(snapshot, request.fulfillmentId);
   if (orderId === null)
-    throw new Error("tracking proposal fulfillment is gone");
+    throw notProposed(
+      "The shop no longer has this fulfillment. Read the order again.",
+    );
   const digest = await sha256Hex(
     JSON.stringify([
       request.fulfillmentId,
@@ -335,10 +368,7 @@ async function agentTrackingRequest(
  * The start of an agent proposal: the session still runs, and the active
  * Organisation sells through Kiji Checkout.
  */
-async function openCommerceProposal(
-  input: AgentProposalInput,
-  purpose: string,
-) {
+async function openCommerceProposal(input: AgentProposalInput) {
   await requireSessionExecution(input.execution, input.lease);
   const organisationId = input.execution.scope.organisationId;
   const organisation = await requireActiveOrganisationActor({
@@ -351,7 +381,7 @@ async function openCommerceProposal(
     organisationId,
   });
   if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
-    throw new Error(`${purpose} needs Kiji Checkout`);
+    throw notProposed(NO_CHECKOUT);
   return {
     organisationId,
     organisation,
@@ -360,18 +390,14 @@ async function openCommerceProposal(
 }
 
 /** As `openCommerceProposal`, with the merchant and a Commerce client. */
-async function openMerchantProposal(
-  input: AgentProposalInput,
-  purpose: string,
-) {
-  const opened = await openCommerceProposal(input, purpose);
+async function openMerchantProposal(input: AgentProposalInput) {
+  const opened = await openCommerceProposal(input);
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId: opened.organisationId,
     integrationAccountId: opened.commerceAuthority.integrationAccountId,
   });
-  if (!merchantBinding.ok)
-    throw new Error(`${purpose} merchant binding unavailable`);
+  if (!merchantBinding.ok) throw notReached(SHOP_CONNECTION);
   const client = createCommerceClient(
     input.env,
     admittedSessionOperation(
@@ -381,7 +407,7 @@ async function openMerchantProposal(
     ),
     { kind: "organisation", organisationId: String(opened.organisationId) },
   );
-  if (client === null) throw new Error(`${purpose} Commerce unavailable`);
+  if (client === null) throw notReached(CHECKOUT);
   return { ...opened, merchantId: merchantBinding.value.merchantId, client };
 }
 
@@ -401,12 +427,14 @@ export async function proposeCafeMenuPublicationForHarness(
     commerceAuthority,
     merchantId,
     client,
-  } = await openMerchantProposal(input, "menu publication proposal");
+  } = await openMerchantProposal(input);
   await requireSessionExecution(input.execution, input.lease);
   const stored = await organisation.readMenuDraft({ organisationId });
   await requireSessionExecution(input.execution, input.lease);
   if (!stored.ok)
-    throw new Error(`menu draft unavailable: ${stored.error.code}`);
+    throw notProposed(
+      `Pantry could not read the menu draft (${stored.error.code}). Read the draft with menu_draft_read first.`,
+    );
   if (stored.value.revision !== request.documentRevision)
     throw new MenuDraftRequestError(
       `The menu changed since that read: it is now at revision ${stored.value.revision}. Read it again and check the changes before you propose a publication.`,
@@ -416,7 +444,7 @@ export async function proposeCafeMenuPublicationForHarness(
     client.readStockSnapshot(merchantId),
   ]);
   await requireSessionExecution(input.execution, input.lease);
-  if (!stock.ok) throw new Error("menu publication stock read failed");
+  if (!stock.ok) throw notReached(CHECKOUT);
   if (!storefront.ok || storefront.value.fulfillment.kind !== "pickup")
     throw new MenuDraftRequestError(
       "This shop has no café storefront, so the menu cannot be published.",
@@ -466,7 +494,10 @@ export async function proposeCafeMenuPublicationForHarness(
   // Plan 108 D3: the agent names each option price change to the person.
   return plan.priceChanges.length === 0
     ? recorded
-    : { ...recorded, optionPriceChanges: plan.priceChanges.map(priceChangeText) };
+    : {
+        ...recorded,
+        optionPriceChanges: plan.priceChanges.map(priceChangeText),
+      };
 }
 
 /**
@@ -486,7 +517,7 @@ export async function proposeMenuPriceForHarness(
     commerceAuthority,
     merchantId,
     client,
-  } = await openMerchantProposal(input, "menu price proposal");
+  } = await openMerchantProposal(input);
   await requireSessionExecution(input.execution, input.lease);
   const [item, draft] = await Promise.all([
     readMenuPriceItem(client, merchantId, request.itemId),
@@ -569,42 +600,14 @@ export async function proposeOrderRefundForHarness(
     throw new OrderRefundRequestError(
       "Read this order with commerce_entity_context first. Give its id and the revision that you read.",
     );
-  const organisation = await requireActiveOrganisationActor({
-    env: input.env,
-    organisationId,
-    now: Date.now(),
-  });
-  const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId,
-  });
-  if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
-    throw new Error("order refund proposal needs Kiji Checkout");
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-  });
-  if (!merchantBinding.ok)
-    throw new Error("order refund merchant binding unavailable");
-  const merchantId = merchantBinding.value.merchantId;
+  const { organisation, commerceAuthority, merchantId, client } =
+    await openMerchantProposal(input);
   const providerOrderId = commerceProviderResourceId(merchantId, orderId);
-  if (providerOrderId === null)
-    throw new Error("order refund order id is invalid");
-  const client = createCommerceClient(
-    input.env,
-    admittedSessionOperation(
-      input.execution,
-      input.lease,
-      input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-    ),
-    { kind: "organisation", organisationId: String(organisationId) },
-  );
-  if (client === null) throw new Error("order refund Commerce unavailable");
+  if (providerOrderId === null) throw notProposed(NO_SUCH_ORDER);
   await requireSessionExecution(input.execution, input.lease);
   const snapshot = await client.readSnapshot(merchantId);
   await requireSessionExecution(input.execution, input.lease);
-  if (!snapshot.ok) throw new Error("order refund snapshot unavailable");
+  if (!snapshot.ok) throw notReached(CHECKOUT);
   const order = snapshot.value.resources.orders.find(
     (candidate) => candidate.id === providerOrderId,
   );
@@ -632,8 +635,8 @@ export async function proposeOrderRefundForHarness(
   return recordCommerceProposal(input, origin, {
     organisation,
     request: action,
-    integrationAccountId: commerceAuthority.value.integrationAccountId,
-    commerceAuthority: commerceAuthority.value,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
     provenance: null,
     resourceId: orderId,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
@@ -652,14 +655,13 @@ export async function proposeStockActionForHarness(
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
   const { organisationId, organisation, commerceAuthority } =
-    await openCommerceProposal(input, "stock proposal");
+    await openCommerceProposal(input);
   const merchantBinding = await resolveCommerceMerchantBinding({
     db: input.execution.scope.database,
     organisationId,
     integrationAccountId: commerceAuthority.integrationAccountId,
   });
-  if (!merchantBinding.ok)
-    throw new Error("stock proposal merchant binding unavailable");
+  if (!merchantBinding.ok) throw notReached(SHOP_CONNECTION);
   const merchantId = merchantBinding.value.merchantId;
   const fetcher = admittedSessionOperation(
     input.execution,
@@ -672,12 +674,11 @@ export async function proposeStockActionForHarness(
   } as const;
   const client = createCommerceClient(input.env, fetcher, caller);
   const plane = createCommerceEntityPlaneClient(input.env, fetcher, caller);
-  if (client === null || plane === null)
-    throw new Error("stock proposal Commerce unavailable");
+  if (client === null || plane === null) throw notReached(CHECKOUT);
   await requireSessionExecution(input.execution, input.lease);
   const snapshot = await client.readStockSnapshot(merchantId);
   await requireSessionExecution(input.execution, input.lease);
-  if (!snapshot.ok) throw new Error("stock proposal snapshot unavailable");
+  if (!snapshot.ok) throw notReached(CHECKOUT);
   const action = await planStockOperation(
     {
       organisationId: String(organisationId),
@@ -771,10 +772,7 @@ export async function recordBuiltinCommerceProposal(
     >;
   }>,
 ): ReturnType<typeof recordCommerceProposal> {
-  const { organisation, commerceAuthority } = await openCommerceProposal(
-    input,
-    `${proposal.request.kind} proposal`,
-  );
+  const { organisation, commerceAuthority } = await openCommerceProposal(input);
   return recordCommerceProposal(input, origin, {
     organisation,
     request: proposal.request,
@@ -857,23 +855,19 @@ async function recordCommerceProposal(
     caseId: caseId.value,
     now: Date.now(),
   });
-  if (!caseActor.ok)
-    throw new Error(
-      `commerce proposal Case unavailable: ${caseActor.error.code}`,
-    );
+  if (!caseActor.ok) throw notReached("The record of this chat");
   await requireSessionExecution(input.execution, input.lease);
   const inspected = await caseActor.value.inspect();
   await requireSessionExecution(input.execution, input.lease);
-  if (!inspected.ok)
-    throw new Error(
-      `commerce proposal Case unavailable: ${inspected.error.code}`,
-    );
+  if (!inspected.ok) throw notReached("The record of this chat");
   const proposalDigest = await sha256Hex(JSON.stringify(shared.request));
   const proposalId = `proposal_agent_${input.assignment.assignmentId}_${proposalDigest.slice(0, 24)}`;
   const actionNow = Date.now();
   const draft = await shared.buildDraft(actionNow);
   if (!draft.ok)
-    throw new Error(`commerce proposal draft invalid: ${draft.error.code}`);
+    throw notProposed(
+      `The shop cannot make this change as you gave it (${draft.error.code}). Do not send the same step again: check the record and the values first.`,
+    );
   const requiredCapability: ProviderCapabilityDefinition = {
     kind: "provider_resource",
     capabilityId: "commerce.action.propose",
@@ -895,8 +889,8 @@ async function recordCommerceProposal(
     request: { capabilities: [requiredCapability] },
   });
   if (!providerAuthority.ok) {
-    throw new Error(
-      `commerce proposal authority rejected: ${providerAuthority.error.code}`,
+    throw notProposed(
+      `The access rules of the shop do not allow this proposal for the person who asked (${providerAuthority.error.code}). Tell the person that an owner or admin allows it on the Access page. Do not try this step again in this turn.`,
     );
   }
   const informationFlow = await readPersistedSessionTurnFlowBinding(
@@ -913,7 +907,7 @@ async function recordCommerceProposal(
     informationFlow.value.authorityPartitionDigest !==
       input.lease.authorityPartitionDigest
   ) {
-    throw new Error("commerce proposal information-flow binding unavailable");
+    throw notReached("The record of this turn");
   }
   const flowBinding = informationFlow.value.binding.toJSON();
   await requireSessionExecution(input.execution, input.lease);
@@ -959,7 +953,9 @@ async function recordCommerceProposal(
       "This chat already has an approval card that waits for a decision, and a chat holds one card at a time. Nothing was proposed. Tell the person that the waiting card must be decided before you propose another change. Do not try this proposal again in this turn.",
     );
   if (!accepted.ok)
-    throw new Error(`commerce proposal rejected: ${accepted.error.code}`);
+    throw notProposed(
+      `This chat could not take the proposal (${accepted.error.code}).`,
+    );
   await requireSessionExecution(input.execution, input.lease);
   const ledger = await shared.organisation.proposeAction({
     execution: sessionActionMutationExecution(
@@ -1009,17 +1005,15 @@ async function recordCommerceProposal(
     // A Slack thread gets this notice whatever the agent writes.
     notice: {
       kind: "text",
-      text: commerceApprovalCardTexts
-        .use()
-        .waitingCardText(
-          // A cancellation's refund way and amount are in its signed path.
-          shared.request.kind === "cancel_order"
-            ? commerceApprovalCardTexts.use().actionSummary(ledger.value.action)
-            : commerceApprovalCardTexts
-                .use()
-                .changeSummary(shared.request, shared.changeFacts),
-          slackMayApproveAction(ledger.value.action),
-        ),
+      text: commerceApprovalCardTexts.use().waitingCardText(
+        // A cancellation's refund way and amount are in its signed path.
+        shared.request.kind === "cancel_order"
+          ? commerceApprovalCardTexts.use().actionSummary(ledger.value.action)
+          : commerceApprovalCardTexts
+              .use()
+              .changeSummary(shared.request, shared.changeFacts),
+        slackMayApproveAction(ledger.value.action),
+      ),
     },
   });
   await requireSessionExecution(input.execution, input.lease);

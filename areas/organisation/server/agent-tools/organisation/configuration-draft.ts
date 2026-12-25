@@ -1,4 +1,5 @@
 import { sha256Hex } from "@kiji-kinetics/std";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import {
   OPERATOR_DRAFT_TTL_MS,
   type ProposalStaging,
@@ -74,7 +75,11 @@ export async function stageConfigurationDraft(
     expiresAt: staging.now + OPERATOR_DRAFT_TTL_MS,
   });
   if (!created.ok) {
-    throw new Error(`configuration draft refused: ${created.error.code}`);
+    // No draft exists, so nothing changed: the agent gets the reason in words,
+    // and its action record a failed step (FND-09).
+    throw new ToolRequestError(
+      `No setup change was staged, and nothing changed (${created.error.code}). This tool stages only the commands that its description names. If no tool makes the change that the person asked for, say so, and name the page where the person makes it.`,
+    );
   }
   await requireSessionExecution(input.execution, input.lease);
   const presented = ports.present(created.value.command);

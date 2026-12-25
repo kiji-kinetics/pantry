@@ -189,6 +189,13 @@ also holds the changes of people and workflows.
   prepared effect. A second call is a new operation, so it can make the change two
   times. The `unconfirmedFailure` text of a tool replaces each of the two texts. A call
   that the run budget refuses tells the agent not to try again.
+- A handler that refuses before its first write throws a `ToolRequestError`, because
+  nothing changed there. The proposals of commerce and the setup drafts do this: "Nothing
+  was proposed, and nothing changed", with the reason. The reasons are a record that the
+  turn did not read, a revision that the shop does not hold, access rules that do not
+  allow the proposal, a setup change that Pantry does not have, and a part that did not
+  answer. The line of the action record is then `failed`. Only an error after the Case
+  took the proposal leaves the outcome not known.
 - A direct call whose read no grant admits asks a person for the read grant
   (`requestDeniedRead`). The person gets an Allow prompt, not a denial. In a script,
   the refusal text tells the agent to call `request_permission`.

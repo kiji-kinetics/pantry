@@ -10,15 +10,16 @@
 // counter sale is cancelled the same way (Plan 90 Phase 6): the card names
 // the cash that goes back, and the sale leaves the barista's queue. A price
 // allowance staged in a Portal chat changes nothing until the person who
-// asked confirms it on the card.
+// asked confirms it on the card. A setup change that Pantry does not have, and
+// a price of an offer that the turn did not read, are refused before a
+// proposal exists: the agent reads that nothing changed and why, and its
+// action record holds each step as failed, not as a step with no outcome.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
-import {
-  parseCommerceActionRecordResponse,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -32,9 +33,14 @@ import {
 import {
   FakeChatGpt,
   textAnswer,
+  toolOutputs,
   type ChatGptAnswer,
 } from "./chatgpt-subscription-support";
-import { placeCafeOrder, publishCafeMenu, required } from "./cafe-order-support";
+import {
+  placeCafeOrder,
+  publishCafeMenu,
+  required,
+} from "./cafe-order-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
@@ -198,7 +204,9 @@ it("runs two approved refunds of one order in the order of their approvals", asy
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        answeringApprovalFollowUps(respondTwoRefunds.bind(null, requests, lines)),
+        answeringApprovalFollowUps(
+          respondTwoRefunds.bind(null, requests, lines),
+        ),
       ),
     );
     const session = await installEffectAuthority(
@@ -667,6 +675,30 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
           },
           "pi_allowance_second",
         );
+      case 7:
+        return toolCall(
+          "tool_search",
+          { query: "configuration_propose commerce_propose_action", limit: 2 },
+          "pi_refused_discover",
+        );
+      case 8:
+        // Pantry has no such setup change.
+        return toolCall(
+          "configuration_propose",
+          {
+            request: {
+              command: { kind: "set_two_step_sign_in", enabled: true },
+            },
+          },
+          "pi_refused_setup",
+        );
+      case 9:
+        // The turn did not read the offer.
+        return toolCall(
+          "commerce_propose_action",
+          { request: unreadPriceProposal(offer.id) },
+          "pi_refused_price",
+        );
       default:
         return textAnswer(
           JSON.stringify({ kind: "reply", text: "Check the new card." }),
@@ -725,6 +757,32 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   const again = await decide(session, String(second?.draftId), "confirm");
   expect(again.status).toBe(200);
   expect(await allowance(owner, offer.id)).toEqual(set);
+
+  // Two steps that Pantry refuses before a proposal exists.
+  const drafts = (await readDrafts(session)).length;
+  expect((await chat(session, 3)).status).toBe(200);
+  await expect
+    .poll(readWork.bind(null, session), { timeout: 20_000 })
+    .toBe("ready");
+  const answered = chatgpt.modelRequests.at(-1);
+  if (answered === undefined) throw new Error("The model got no request");
+  const told = toolOutputs(answered);
+  expect(told.at(-2)).toContain(
+    "No setup change was staged, and nothing changed (agent_operation_invalid).",
+  );
+  expect(told.at(-1)).toContain(
+    `Nothing was proposed, and nothing changed. This turn has not read the offer ${offer.id}`,
+  );
+  expect(told.join("\n")).not.toContain(
+    "cannot confirm if the change happened",
+  );
+  // The record of the agent's own actions: the next message reads it.
+  expect((await agentSteps()).slice(-2)).toEqual([
+    { tool: "configuration_propose", status: "failed" },
+    { tool: "commerce_propose_action", status: "failed" },
+  ]);
+  expect(await readDrafts(session)).toHaveLength(drafts);
+  expect(await allowance(owner, offer.id)).toEqual(set);
 }, 120_000);
 
 function toolCall(
@@ -733,6 +791,51 @@ function toolCall(
   callId: string,
 ): ChatGptAnswer {
   return { kind: "tool_call", name, arguments: args, callId };
+}
+
+/** A new price for an offer, with revisions that the turn did not read. */
+function unreadPriceProposal(offerId: string): Record<string, unknown> {
+  return {
+    kind: "adjust_offer_price",
+    productId: null,
+    productRevision: null,
+    variantId: null,
+    variantRevision: null,
+    offerId,
+    offerRevision: null,
+    expectedOfferRevision: 1,
+    expectedPolicyRevision: 1,
+    proposedPriceMinor: 460,
+    currency: "JPY",
+    salesChannelId: null,
+    salesChannelRevision: null,
+    resourceId: null,
+    expectedRevision: null,
+    reason: null,
+    refund: null,
+    restock: null,
+    notifyCustomer: null,
+    note: null,
+    description: null,
+    fulfillmentId: null,
+    fulfillmentRevision: null,
+    shipmentId: null,
+    shipmentRevision: null,
+    trackingNumber: null,
+  };
+}
+
+/** The change steps of the agent in the activity record, oldest first. */
+async function agentSteps(): Promise<
+  readonly Readonly<{ tool: string; status: string }>[]
+> {
+  const lines = await fixtureDatabase()
+    .prepare(
+      "SELECT tool, status FROM activity WHERE organisation_id = ? AND caller = 'agent' AND tool IS NOT NULL ORDER BY started_at, activity_id",
+    )
+    .bind(ORGANISATION_ID)
+    .all<{ tool: string; status: string }>();
+  return lines.results;
 }
 
 async function readDrafts(
