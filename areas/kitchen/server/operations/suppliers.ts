@@ -29,6 +29,7 @@ import {
   readDirectorySuppliers,
   setSupplierInvoiceRegistration,
 } from "../purchasing/supplier-invoice-registration";
+import { NONE, PURCHASING_INACTIVE } from "./stock-parts";
 
 /** The Supplier Directory (Suppliers page), as operations (FND-12). */
 
@@ -44,17 +45,6 @@ const DIRECTORY = {
 
 /** A T-number as a person writes it: the operation stores the plain form. */
 const T_NUMBER_INPUT = textLimit({ type: ["string", "null"], maxLength: 64 });
-
-const NONE = { en: "None", ja: "なし" } as const;
-
-const PURCHASING_INACTIVE = {
-  status: 409,
-  words: {
-    en: "Purchasing is not on in this shop, so it has no supplier directory. An admin turns it on with Activate purchasing on the Suppliers page.",
-    ja: "この店舗では仕入れが有効になっていないため、仕入れ先一覧がありません。管理者が仕入れ先ページの「仕入れを有効にする」で有効にします。",
-  },
-  agent: "Tell the person. Do not call the tool again in this turn.",
-} as const;
 
 const SUPPLIER_REFUSED = {
   status: 409,

@@ -97,6 +97,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Receive, count and adjust stock": "在庫の入荷、数、調整を記録する",
   "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.":
     "スタッフが「在庫」のページで行うように、入荷、数えた数量、廃棄・破損・修正による在庫の変更を記録します。依頼した人が、変更ごとにカードで確認します。お金は動きません。このページでこの操作ができる人だけが使えます。",
+  "Request production and record purchases": "製造を依頼し、発注を記録する",
+  "Ask the kitchen to make a product, accept or schedule such a request, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.":
+    "スタッフが「製造依頼」と「仕入れ」のページで行うように、商品の製造をキッチンに依頼し、その依頼を受け付けるか予定に入れ、仕入れ先に発注したことを記録します。依頼した人が、変更ごとにカードで確認します。仕入れ先に注文は送らず、お金も動きません。このページでこの操作ができる人だけが使えます。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。エージェントは制限または再開を提案することもでき、人がそれを確定します。",

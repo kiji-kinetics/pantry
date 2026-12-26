@@ -42,6 +42,7 @@ import {
   saveOrganisationLotInvoiceCost,
 } from "../cost-plan-store";
 import { amountWithUnit } from "../quantity-text";
+import { NONE } from "./stock-parts";
 
 /**
  * The single saves of Costs & margins, as operations (FND-12): the pack terms
@@ -51,7 +52,6 @@ import { amountWithUnit } from "../quantity-text";
 
 const ID_PATTERN = "^[A-Za-z0-9_:-]{1,128}$";
 const UNITS = ["each", "gram", "kilogram", "milliliter", "liter"] as const;
-const NONE = { en: "None", ja: "なし" } as const;
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceSupplyCostSave,

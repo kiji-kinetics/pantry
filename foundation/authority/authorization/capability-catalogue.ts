@@ -40,6 +40,7 @@ export const CAPABILITY_KEYS = {
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
   commerceStockChange: "commerce.stock.change",
+  commerceStockRequestChange: "commerce.stock_request.change",
   commerceWorkflowCanvasMove: "commerce.workflow_canvas.move",
   commerceActionPropose: "commerce.action.propose",
   commerceCatalogPublish: "commerce.catalog.publish",
@@ -434,6 +435,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Receive, count and adjust stock"),
     description: capabilityText(
       "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceStockRequestChange]: {
+    label: capabilityText("Request production and record purchases"),
+    description: capabilityText(
+      "Ask the kitchen to make a product, accept or schedule such a request, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

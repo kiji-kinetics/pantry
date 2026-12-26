@@ -93,7 +93,7 @@ export type OperationSubject = Readonly<{ type: string; id: string | null }>;
 /** One line of the decision card: a value before and after the change. */
 export type OperationFact = PendingOperationFact;
 
-type OperationRefusal = Readonly<{
+export type OperationRefusal = Readonly<{
   /** The HTTP status of a page's request. */
   status: 404 | 409 | 422;
   /** What a person reads or hears. */
@@ -161,10 +161,20 @@ export type OperationRun<Outcome, Refusal extends string> =
   | Readonly<{ kind: "unavailable" }>;
 
 /** A step that the store refuses today, known before the change. */
-type OperationRefused<Refusal extends string> = Variant<
+export type OperationRefused<Refusal extends string> = Variant<
   OperationRun<never, Refusal>,
   "refused"
 >;
+
+/** The refusal of a step, with what the caller needs to correct it. */
+export function refused<Refusal extends string>(
+  code: Refusal,
+  detail?: OperationRefusalDetail,
+): OperationRefused<Refusal> {
+  return detail === undefined
+    ? { kind: "refused", code }
+    : { kind: "refused", code, detail };
+}
 
 /**
  * What the card shows, or the refusal that the step gets today: nobody then

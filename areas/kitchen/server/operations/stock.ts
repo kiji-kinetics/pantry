@@ -23,7 +23,6 @@ import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
-  parseInventoryQuantityText,
   type StockAdjustInput,
   type StockCountInput,
   type StockReceiveInput,
@@ -34,13 +33,28 @@ import {
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
-  type OperationRefusalDetail,
+  type OperationRefused,
   type OperationRun,
   type Words,
+  refused,
 } from "@kiji-kinetics/operations/operation";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { listEntryText } from "../purchasing/purchasing-lists";
+import {
+  DECIMAL,
+  PLACE_LABELS,
+  PLACE_REFUSALS,
+  READ_AGAIN,
+  RECORD_ID,
+  STOCK_CONTENT,
+  TIME,
+  placeOf,
+  quantityOf,
+  timeOf,
+  written,
+  type StockPlaceName,
+} from "./stock-parts";
 
 /**
  * The stock of the shop (the Stock page), as operations (FND-12): a delivery,
@@ -49,18 +63,12 @@ import { listEntryText } from "../purchasing/purchasing-lists";
  * and each revision from the stock of now.
  */
 
-const RECORD_ID = "^[A-Za-z0-9_:.-]{1,128}$";
-const DECIMAL = "^\\d{1,12}(?:\\.\\d{1,6})?$";
-/** A time with its offset, such as 2027-06-30T23:59:59+09:00. */
-const TIME =
-  "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d\\d:\\d\\d)$";
-
 const UNITS = ["each", "gram", "kilogram", "milliliter", "liter"] as const;
 
 type ReceiveInput = StockReceiveInput;
 type CountInput = StockCountInput;
 type AdjustInput = StockAdjustInput;
-type Place = Pick<CountInput, "inventoryItemId" | "locationId">;
+type Place = StockPlaceName;
 
 const PLACE_PROPERTIES = {
   inventoryItemId: { type: "string", pattern: RECORD_ID },
@@ -110,34 +118,8 @@ type StockOutcome = Readonly<{
   onHand: Quantity | null;
 }>;
 
-const READ_AGAIN = "Call inventory_read, and use what it shows.";
-
 const REFUSALS = {
-  stock_item_not_found: {
-    status: 404,
-    words: {
-      en: "The shop has no stock item with that id.",
-      ja: "そのIDの在庫品目はありません。",
-    },
-    agent: "Call inventory_read, and give an inventoryItemId from it.",
-  },
-  stock_location_needed: {
-    status: 422,
-    words: {
-      en: "The shop keeps this item at more than one location. Name the location.",
-      ja: "この品目は複数の場所にあります。場所を指定してください。",
-    },
-    agent:
-      "The detail lists the location ids. inventory_read shows their names. Ask the person which one, and give locationId.",
-  },
-  stock_position_not_found: {
-    status: 404,
-    words: {
-      en: "The shop does not keep this item at that location.",
-      ja: "その場所にこの品目の在庫はありません。",
-    },
-    agent: READ_AGAIN,
-  },
+  ...PLACE_REFUSALS,
   stock_item_inactive: {
     status: 409,
     words: {
@@ -186,23 +168,6 @@ const REFUSALS = {
     },
     agent: "Ask the person for the date, and give lotExpiresAt.",
   },
-  stock_quantity_invalid: {
-    status: 422,
-    words: {
-      en: "The quantity is not valid for this item.",
-      ja: "この品目には使えない数量です。",
-    },
-    agent:
-      "Give a decimal number in the unit of the detail. An item in pieces takes a whole number. A delivery and an adjustment are more than zero.",
-  },
-  stock_time_invalid: {
-    status: 422,
-    words: {
-      en: "The date or the time is not valid.",
-      ja: "日付または時刻が正しくありません。",
-    },
-    agent: "Give a real date and time with an offset.",
-  },
   stock_not_enough: {
     status: 409,
     words: {
@@ -246,14 +211,6 @@ const REFUSALS = {
     agent:
       "Set purchaseRequestEntryId to null, or give the id of an open purchase request of this item.",
   },
-  stock_changed: {
-    status: 409,
-    words: {
-      en: "The stock changed at that moment. Nothing was saved. Look at the stock and try again.",
-      ja: "ちょうど在庫が変わったため、保存していません。在庫を確認して、もう一度お試しください。",
-    },
-    agent: "Call inventory_read, then call the tool one more time.",
-  },
   stock_reserved_short: {
     status: 409,
     words: {
@@ -275,29 +232,12 @@ const REFUSALS = {
 
 type StockRefusal = keyof typeof REFUSALS;
 
-type Refused = Readonly<{
-  kind: "refused";
-  code: StockRefusal;
-  detail?: OperationRefusalDetail;
-}>;
-
-function refused(code: StockRefusal, detail?: OperationRefusalDetail): Refused {
-  return detail === undefined
-    ? { kind: "refused", code }
-    : { kind: "refused", code, detail };
-}
+type Refused = OperationRefused<StockRefusal>;
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceStockChange,
   role: "operator",
   readRole: "viewer",
-} as const;
-
-/** A lot code and a note are text that each member reads on the Stock page. */
-const CONTENT = {
-  scope: "kitchen:stock",
-  reaches: "organisation",
-  readers: "every_member",
 } as const;
 
 // The engine signs its receipt for the stock position, so the line names the
@@ -359,7 +299,7 @@ export const stockReceive = defineOperation({
   refusals: REFUSALS,
   subject,
   authority: AUTHORITY,
-  content: CONTENT,
+  content: STOCK_CONTENT,
   // A delivery changes what the shop can sell and what the books count.
   level: 2,
   repeat: "key",
@@ -410,7 +350,7 @@ export const stockCount = defineOperation({
   refusals: REFUSALS,
   subject,
   authority: AUTHORITY,
-  content: CONTENT,
+  content: STOCK_CONTENT,
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -463,7 +403,7 @@ export const stockAdjust = defineOperation({
   refusals: REFUSALS,
   subject,
   authority: AUTHORITY,
-  content: CONTENT,
+  content: STOCK_CONTENT,
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -479,7 +419,6 @@ export const stockAdjust = defineOperation({
 });
 
 type Resources = CommerceStockSnapshot["commerce"]["resources"];
-type Item = Resources["inventoryItems"][number];
 type Position = Resources["inventoryPositions"][number];
 
 type Shop = OperationShop;
@@ -498,40 +437,6 @@ type Planned = Readonly<{
 /** Null: the shop did not answer, and nothing changed. */
 type Plan = Planned | Refused | null;
 
-/** The item at its location, from the stock of now. */
-function placeOf({ commerce }: CommerceStockSnapshot, place: Place) {
-  const { inventoryItems, inventoryPositions, locations } = commerce.resources;
-  const item = inventoryItems.find(({ id }) => id === place.inventoryItemId);
-  if (item === undefined) return refused("stock_item_not_found");
-  const held = inventoryPositions.filter(
-    ({ inventoryItemId }) => inventoryItemId === item.id,
-  );
-  const locationIds = held.map(({ locationId }) => String(locationId));
-  if (place.locationId === null && held.length > 1)
-    return refused("stock_location_needed", { locationIds });
-  const position =
-    place.locationId === null
-      ? held[0]
-      : held.find(({ locationId }) => locationId === place.locationId);
-  const location = locations.find(({ id }) => id === position?.locationId);
-  return position === undefined || location === undefined
-    ? refused("stock_position_not_found", { locationIds })
-    : ({ kind: "place", item, position, location } as const);
-}
-
-function quantityOf(text: string, item: Item, allowZero: boolean) {
-  try {
-    return parseInventoryQuantityText(text, item.baseUnit, allowZero);
-  } catch {
-    return refused("stock_quantity_invalid", { unit: item.baseUnit });
-  }
-}
-
-function timeOf(text: string): string | null {
-  const time = Date.parse(text);
-  return Number.isFinite(time) ? new Date(time).toISOString() : null;
-}
-
 /** `left` plus or minus `right`, in the finer scale of the two. */
 function combine(left: Quantity, right: Quantity, sign: 1 | -1): Quantity {
   const scale = Math.max(left.scale, right.scale);
@@ -549,8 +454,7 @@ function onHandOf(position: Position): Quantity | null {
 }
 
 const LABELS = {
-  item: { en: "Item", ja: "品目" },
-  location: { en: "Location", ja: "場所" },
+  ...PLACE_LABELS,
   lot: { en: "Lot", ja: "ロット" },
   received: { en: "Delivery", ja: "入荷" },
   onHand: { en: "On hand", ja: "現在庫" },
@@ -571,11 +475,6 @@ const NAMED_BY_PANTRY: Words = {
   en: "Pantry names it",
   ja: "Pantryが付けます",
 };
-
-/** A name or a code that a person wrote: only the card shows it. */
-function written(label: Words, text: string): OperationFact {
-  return { label, before: null, after: text, written: true };
-}
 
 /**
  * A delivery. `nonce` names the delivery when its slip has no number. The

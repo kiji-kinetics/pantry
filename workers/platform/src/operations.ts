@@ -14,6 +14,11 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/operations/costs";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import {
+  productionRequestAdvance,
+  productionRequestCreate,
+  purchaseRequestUpdate,
+} from "@kiji-kinetics/area-kitchen/server/operations/requests";
+import {
   stockAdjust,
   stockCount,
   stockReceive,
@@ -43,6 +48,9 @@ export const AGENT_OPERATIONS = [
   stockReceive,
   stockCount,
   stockAdjust,
+  productionRequestCreate,
+  productionRequestAdvance,
+  purchaseRequestUpdate,
   supplierCreate,
   supplierInvoiceRegistrationSet,
   supplyCostSave,
