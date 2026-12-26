@@ -132,4 +132,16 @@ export const KITCHEN_QUESTIONS = {
       "今日、返金はありましたか？",
     ],
   },
+  "production_requests.read": {
+    en: [
+      "What is the kitchen asked to make this week?",
+      "Which production requests did the kitchen not accept yet?",
+      "Is the request for the sesame cookies scheduled?",
+    ],
+    ja: [
+      "今週、キッチンは何を作るよう依頼されていますか？",
+      "まだ受け付けていない製造依頼はどれですか？",
+      "ごまクッキーの製造依頼は予定に入っていますか？",
+    ],
+  },
 } as const;

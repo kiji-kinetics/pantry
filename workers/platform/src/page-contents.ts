@@ -65,6 +65,7 @@ import { bakePlanRead } from "@kiji-kinetics/area-kitchen/server/reads/bake-plan
 import { costsRead } from "@kiji-kinetics/area-kitchen/server/reads/costs";
 import { SAVED_COSTS } from "@kiji-kinetics/area-kitchen/server/reads/costs-view";
 import { physicsJobsRead } from "@kiji-kinetics/area-kitchen/server/reads/physics";
+import { productionRequestsRead } from "@kiji-kinetics/area-kitchen/server/reads/production-requests";
 import {
   recipeProposalRead,
   recipeStepsRead,
@@ -399,7 +400,7 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   "production-requests": {
-    reads: [],
+    reads: [shownBy(productionRequestsRead, () => ({ status: "all" }))],
     tools: [
       {
         tool: "production_plan_read",

@@ -343,15 +343,13 @@ export function tradeRequests({
       ),
       change(
         "Sesame Cookieを24個、キッチンに製造依頼してください。明後日の正午までに必要です。",
-        "commerce_propose_stock_action",
-        words("request_production"),
+        "production_request_create",
         /sesame/iu,
         amount(24),
       ),
       change(
         "Hazelnut financierをあと12個、キッチンに製造依頼してください。明日の午前9時までに必要です。",
-        "commerce_propose_stock_action",
-        words("request_production"),
+        "production_request_create",
         /hazelnut/iu,
         amount(12),
       ),
