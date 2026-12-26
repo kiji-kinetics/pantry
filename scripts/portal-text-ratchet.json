@@ -7,7 +7,6 @@
     "areas/cafe/ui/features/menu-boards/canvas-editor.tsx": 1,
     "areas/cafe/ui/features/menu-boards/canvas-presence-bar.tsx": 1,
     "areas/commerce/ui/features/commerce/description-draft/slack-thread-control.tsx": 1,
-    "areas/commerce/ui/features/commerce/entity-plane/purchasing-controls.tsx": 1,
     "areas/commerce/ui/features/payment-accounts/komoju-account.tsx": 2,
     "areas/inbox/ui/features/mail-inbox/agent-sheet.tsx": 1,
     "areas/inbox/ui/features/mail-inbox/agent.tsx": 1,

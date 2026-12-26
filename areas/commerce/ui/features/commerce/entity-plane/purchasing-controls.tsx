@@ -15,10 +15,8 @@ import {
   entityTypePageQuery,
   readCommerceGraph,
   reconcilePurchasing,
-  updatePurchaseRequest,
   type CommerceGraphFetch,
   type CommerceMutationTransport,
-  type PurchaseRequestUpdate,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type {
   CommerceCollectionRow,
@@ -36,7 +34,13 @@ import {
   supplierIdFromName,
   type PermissionRequired,
 } from "@kiji-kinetics/control-api";
-import { createSupplier, type SupplierFields } from "../requests";
+import type { PurchaseRequestUpdateInput } from "@kiji-kinetics/kitchen-control-api";
+import {
+  createSupplier,
+  updatePurchaseRequest,
+  type SupplierFields,
+} from "../requests";
+import { stockFailure } from "../stock-change";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
@@ -603,16 +607,6 @@ function isNotOrderFormFact(fact: CommerceBoardListFact): boolean {
   return !ORDER_FORM_FACTS.has(fact.id);
 }
 
-/**
- * The purchase request needs a stable identifier, but an operator has no way to
- * know one. An existing request keeps its identifier; a new one takes the
- * queue entry's, which is already unique per requirement.
- */
-function purchaseRequestIdFor(entry: CommerceListEntry): string {
-  const existing = listEntryText(entry, "purchase_request_id");
-  return existing.length > 0 ? existing : `pr-${String(entry.entryId)}`;
-}
-
 async function activatePurchasingFromPanel(
   props: PurchasingControlsProps,
   setIntent: React.Dispatch<React.SetStateAction<PurchasingControlIntent>>,
@@ -689,13 +683,12 @@ async function submitPurchaseRequestCard(
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   event.preventDefault();
-  const list = props.model.list;
-  if (list === null || props.mutate === undefined) return;
-  let update: PurchaseRequestUpdate;
+  if (props.model.list === null || props.mutate === undefined) return;
+  let update: PurchaseRequestUpdateInput;
   try {
     update = purchaseRequestUpdateFromForm(
       new FormData(event.currentTarget),
-      purchaseRequestIdFor(props.row.entry),
+      props.row.entry,
     );
   } catch (error) {
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
@@ -707,18 +700,14 @@ async function submitPurchaseRequestCard(
 async function savePurchaseRequest(
   props: Parameters<typeof submitPurchaseRequestCard>[0],
   setIntent: React.Dispatch<React.SetStateAction<PurchasingControlIntent>>,
-  update: PurchaseRequestUpdate,
+  update: PurchaseRequestUpdateInput,
 ): Promise<void> {
-  const list = props.model.list;
-  if (list === null || props.mutate === undefined) return;
   setIntent({ kind: "saving", action: "reconcile" });
   try {
     await updatePurchaseRequest(
       props.organisationId,
-      list,
-      props.row.entry,
       update,
-      props.mutate,
+      `portal-${crypto.randomUUID()}`,
     );
     setIntent({ kind: "idle" });
     props.saved();
@@ -746,7 +735,7 @@ async function savePurchaseRequest(
 function retryPurchaseRequest(
   props: Parameters<typeof submitPurchaseRequestCard>[0],
   setIntent: React.Dispatch<React.SetStateAction<PurchasingControlIntent>>,
-  update: PurchaseRequestUpdate,
+  update: PurchaseRequestUpdateInput,
 ): void {
   void savePurchaseRequest(props, setIntent, update);
 }
@@ -805,22 +794,28 @@ function supplierFieldsFromForm(form: FormData): SupplierFields {
   };
 }
 
+/**
+ * The order of the form for `purchase_request.update`. The operation keeps
+ * the number of the request, or gives it one, and refuses the save when the
+ * request changed since the page showed this revision.
+ */
 function purchaseRequestUpdateFromForm(
   form: FormData,
-  purchaseRequestId: string,
-): PurchaseRequestUpdate {
+  entry: CommerceListEntry,
+): PurchaseRequestUpdateInput {
   const expectedDelivery = optionalFormText(form, "expectedDeliveryAt");
   const expectedDeliveryAt =
     expectedDelivery === null ? null : new Date(expectedDelivery).toISOString();
   return {
+    requestId: String(entry.entryId),
     owner: requiredFormText(
       form,
       "owner",
       entityPlaneText().purchasing.enterOwner,
     ),
-    purchaseRequestId,
     expectedDeliveryAt,
     notes: optionalFormText(form, "notes"),
+    expectedRevision: Number(entry.revision),
   };
 }
 
@@ -921,8 +916,7 @@ function renderPurchasingIntent(
   );
 }
 
+/** The words of the operation that refused, or the sentence of the error. */
 function purchasingErrorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : entityPlaneText().purchasing.notUpdated;
+  return stockFailure(error, entityPlaneText().purchasing.notUpdated);
 }

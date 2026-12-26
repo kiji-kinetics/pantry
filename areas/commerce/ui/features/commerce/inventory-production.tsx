@@ -6,11 +6,11 @@ import { Link } from "react-router";
 import {
   parseInventoryQuantityText,
   parseProductionDemand,
-  type InventoryProductionCreation,
-  type InventoryProductionTransition,
   type InventoryProductionContext,
   type InventoryProductionRecipe,
   type InventoryProductionRequest,
+  type ProductionRequestAdvanceInput,
+  type ProductionRequestCreateInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
@@ -20,6 +20,8 @@ import {
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
+  advanceProductionRequest,
+  createProductionRequest,
   productionPath,
   readAllProductionRequests,
   readProductionContext,
@@ -30,8 +32,6 @@ import {
   readProductionSubmission,
   storeProductionSubmission,
   clearProductionSubmission,
-  productionFailure,
-  productionReceipt,
   type ProductionSubmission,
   type ProductionSubmissionScope,
 } from "./inventory-production-submission";
@@ -44,6 +44,7 @@ import {
 } from "./stock-form";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ProductionPlanPanel } from "./production-plan";
+import { stockFailure, stockRefused } from "./stock-change";
 import {
   defaultNeededByDate,
   formatNeededBy,
@@ -82,7 +83,7 @@ type State =
     }>
   | Readonly<{
       kind: "uncertain" | "submitting";
-      submission: ProductionSubmission<InventoryProductionCreation>;
+      submission: ProductionSubmission<ProductionRequestCreateInput>;
       message: string;
     }>
   | Readonly<{ kind: "requested" }>;
@@ -328,29 +329,21 @@ export class InventoryProductionForm extends React.Component<Props, State> {
       if (recipe === undefined) {
         throw new Error(productionText().linkRecipeFirst);
       }
-      const quantity = parseInventoryQuantityText(
-        draft.quantity,
-        recipe.yield.unit,
-      );
+      const quantity = draft.quantity.trim();
+      parseInventoryQuantityText(quantity, recipe.yield.unit);
       const neededBy = neededByTimestamp(draft.neededBy);
       if (context.demand.kind !== "ready") {
         throw new Error(productionText().setUpFirst);
       }
-      const submission: ProductionSubmission<InventoryProductionCreation> = {
-        idempotencyKey: `production:${crypto.randomUUID()}`,
-        body: {
-          kind: "create",
-          requestedAt: this.requestedAt,
-          merchantRevision: context.merchantRevision,
-          listRevision: context.demand.listRevision,
-          positionId: context.inventoryPositionId,
-          positionRevision: context.inventoryPositionRevision,
+      // The operation reads the position, the recipe and each revision.
+      const submission: ProductionSubmission<ProductionRequestCreateInput> = {
+        idempotencyKey: `portal-${crypto.randomUUID()}`,
+        input: {
           inventoryItemId: context.inventoryItemId,
           locationId: context.locationId,
-          recipeId: recipe.id,
-          recipeRevision: recipe.revision,
           quantity,
           neededBy,
+          recipeId: recipe.id,
         },
       };
       storeProductionSubmission(this.scope(), submission);
@@ -373,7 +366,7 @@ export class InventoryProductionForm extends React.Component<Props, State> {
     }
   }
   private async sendSubmission(
-    submission: ProductionSubmission<InventoryProductionCreation>,
+    submission: ProductionSubmission<ProductionRequestCreateInput>,
   ) {
     this.setState({
       kind: "submitting",
@@ -381,28 +374,21 @@ export class InventoryProductionForm extends React.Component<Props, State> {
       message: productionText().checking,
     });
     try {
-      const response = await this.props.mutate(
-        productionPath(this.props.organisationId),
-        submission.body,
-        { kind: "prepared", idempotencyKey: submission.idempotencyKey },
+      await createProductionRequest(
+        this.props.organisationId,
+        submission.input,
+        submission.idempotencyKey,
       );
-      const requestId = productionReceipt(response);
-      if (requestId !== `production_request_${submission.idempotencyKey}`) {
-        throw new Error(productionText().receiptMismatch);
-      }
       clearProductionSubmission(this.scope());
       this.dirty = false;
       if (this.active) {
         this.setState({ kind: "requested" });
       }
     } catch (error) {
-      if (
-        productionFailure(error) === "rejected" &&
-        submission.body.kind === "create"
-      ) {
+      if (stockRefused(error)) {
         try {
           clearProductionSubmission(this.scope());
-          await this.loadContext(creationDraft(submission.body));
+          await this.loadContext(creationDraft(submission.input));
           if (this.active && this.state.kind === "editing") {
             this.setState({
               kind: "editing",
@@ -738,7 +724,7 @@ type RequestsWork =
   | Readonly<{
       kind: "pending";
       requestId: string;
-      submission: ProductionSubmission<InventoryProductionTransition>;
+      submission: ProductionSubmission<ProductionRequestAdvanceInput>;
     }>
   | Readonly<{ kind: "settled"; requestId: string }>;
 
@@ -950,31 +936,14 @@ export class InventoryProductionRequestsPage extends React.Component<
         await this.sendTransition(request.id, pending);
         return;
       }
-      const updated = await this.readRequest(request.id);
-      const target = updated.requests[0];
-      if (
-        target === undefined ||
-        target.id !== request.id ||
-        target.revision !== request.revision ||
-        target.status !== request.status ||
-        target.status === "scheduled"
-      ) {
-        throw new Error(requestsText().requestChanged);
-      }
-      const submission: ProductionSubmission<InventoryProductionTransition> = {
-        idempotencyKey: `production:${crypto.randomUUID()}`,
-        body: {
-          kind: target.status === "requested" ? "accept" : "schedule",
-          requestedAt: new Date().toISOString(),
-          merchantRevision: updated.merchantRevision,
-          listRevision: updated.listRevision,
-          requestId: target.id,
-          requestRevision: target.revision,
-          recipeId: target.recipeId,
-          recipeRevision: target.recipeRevision,
-          locationId: target.locationId,
-          quantity: target.quantity,
-          neededBy: target.neededBy,
+      // The operation refuses the step when the request changed since the
+      // page showed this revision.
+      const submission: ProductionSubmission<ProductionRequestAdvanceInput> = {
+        idempotencyKey: `portal-${crypto.randomUUID()}`,
+        input: {
+          requestId: request.id,
+          status: request.status === "requested" ? "accepted" : "scheduled",
+          expectedRevision: request.revision,
         },
       };
       storeProductionSubmission(this.scope(request.id), submission);
@@ -1006,7 +975,7 @@ export class InventoryProductionRequestsPage extends React.Component<
   }
   private async sendTransition(
     id: string,
-    submission: ProductionSubmission<InventoryProductionTransition>,
+    submission: ProductionSubmission<ProductionRequestAdvanceInput>,
   ) {
     if (this.state.kind !== "ready") {
       return;
@@ -1020,17 +989,14 @@ export class InventoryProductionRequestsPage extends React.Component<
       message: null,
     });
     try {
-      const response = await this.props.mutate(
-        productionPath(this.props.organisationId),
-        submission.body,
-        { kind: "prepared", idempotencyKey: submission.idempotencyKey },
+      await advanceProductionRequest(
+        this.props.organisationId,
+        submission.input,
+        submission.idempotencyKey,
       );
-      if (productionReceipt(response) !== id) {
-        throw new Error(productionText().receiptMismatch);
-      }
       clearProductionSubmission(this.scope(id));
     } catch (error) {
-      if (productionFailure(error) === "rejected") {
+      if (stockRefused(error)) {
         try {
           clearProductionSubmission(this.scope(id));
           if (this.active) {
@@ -1339,8 +1305,9 @@ function productionRequestStatus(
   }
 }
 
+/** The words of the operation that refused, or the sentence of the error. */
 function productionError(error: unknown): string {
-  return error instanceof Error ? error.message : productionText().failed;
+  return stockFailure(error, productionText().failed);
 }
 
 function recipeMatches(id: string, recipe: InventoryProductionRecipe): boolean {
@@ -1496,11 +1463,11 @@ function replaceProductionRequest(
   return current.id === updated.id ? updated : current;
 }
 
-function creationDraft(body: InventoryProductionCreation): Draft {
+function creationDraft(input: ProductionRequestCreateInput): Draft {
   return {
-    recipe: body.recipeId,
-    quantity: String(body.quantity.amount / 10 ** body.quantity.scale),
-    neededBy: neededByDateInput(new Date(body.neededBy)),
+    recipe: input.recipeId ?? "",
+    quantity: input.quantity,
+    neededBy: neededByDateInput(new Date(input.neededBy)),
   };
 }
 

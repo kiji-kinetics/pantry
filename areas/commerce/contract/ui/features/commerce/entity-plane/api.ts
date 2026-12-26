@@ -6,9 +6,6 @@ import {
   parseEntityPlanePublishedResourceMetadataResponse,
   parsePurchasingPresetPublishResponse,
   parsePurchasingReconcileResponse,
-  purchaseRequestAttributeValues,
-  REPLENISHMENT_QUEUE_LIST_ID,
-  type PurchaseRequestUpdate,
   type CommerceEntityPlaneChanges,
   type CommerceEntityPlanePublishedResourceMetadataResponse,
 } from "@kiji-kinetics/commerce-client";
@@ -97,8 +94,6 @@ export type CommercePublishedResourceMetadata = Variant<
   CommerceEntityPlanePublishedResourceMetadataResponse,
   "enumerated"
 >;
-
-export type { PurchaseRequestUpdate };
 
 export async function readCommerceGraph(
   organisationId: string,
@@ -224,50 +219,6 @@ export async function reconcilePurchasing(
   if (!isRecord(response) || response.ok !== true)
     throw new Error("Purchasing reconciliation failed.");
   parsePurchasingReconcileResponse(response.reconciliation);
-}
-
-export async function updatePurchaseRequest(
-  organisationId: string,
-  list: CommerceList,
-  entry: CommerceListEntry,
-  update: PurchaseRequestUpdate,
-  mutate: CommerceMutationTransport,
-): Promise<CommerceMutationReceiptV1> {
-  if (
-    list.listId !== REPLENISHMENT_QUEUE_LIST_ID ||
-    entry.listId !== list.listId
-  ) {
-    throw new Error("The purchase request is outside the Replenishment Queue.");
-  }
-  const attributeValues = purchaseRequestAttributeValues(list, entry, update);
-  const command = buildCommerceListEntryStatusPatchCommand(
-    list,
-    entry,
-    attributeValues,
-  );
-  const response = await mutate(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/list-entries/${encodeURIComponent(String(entry.entryId))}/patch`,
-    command,
-    `commerce-purchase-request:${String(entry.entryId)}:${Number(entry.revision)}:${update.purchaseRequestId}`,
-  );
-  if (!isRecord(response) || response.ok !== true || !("receipt" in response)) {
-    throw new Error("The purchase-request response is invalid.");
-  }
-  const result = parseEntityPlaneCommandResult({
-    status: "accepted",
-    receipt: response.receipt,
-  });
-  if (
-    result.status !== "accepted" ||
-    result.receipt.target.kind !== "commerce_list_entry" ||
-    result.receipt.target.entry.entryId !== entry.entryId ||
-    Number(result.receipt.target.entry.revision) !== Number(entry.revision) + 1
-  ) {
-    throw new Error(
-      "The purchase-request receipt does not match the requested entry.",
-    );
-  }
-  return result.receipt;
 }
 
 export async function patchCommerceListEntryStatus(
