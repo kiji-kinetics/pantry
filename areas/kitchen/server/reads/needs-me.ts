@@ -1,7 +1,4 @@
-import {
-  openMemberEntityPlane,
-  openMemberMerchant,
-} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 import { connectedStockOverview } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import {
@@ -17,6 +14,7 @@ import {
 import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listBakeProposals } from "../bakes/records";
+import { openShopLists } from "./shop-lists";
 
 /** The most purchase requests that one read looks at. */
 const PURCHASES = 50;
@@ -78,25 +76,11 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
     readers: "page_roles",
     outsideApps: "may_read",
     run: async (context) => {
-      const opened = await openMemberEntityPlane(
-        context.env,
-        readerOf(context),
-      );
-      if (!opened.ok) return partOfNoMerchant(opened.error, "suppliers");
-      const { merchantId, plane } = opened.value;
-      const published = await plane.publishedResourceMetadata({
-        kind: "enumerate",
-        organisationId: context.scope.organisationId,
-        merchantId,
-      });
-      if (!published.ok || published.value.kind !== "enumerated")
-        return { kind: "unavailable" };
+      const lists = await openShopLists(context);
+      if (!lists.ok) return partOfNoMerchant(lists.error, "suppliers");
+      const { merchantId, plane } = lists;
       // The shop has no purchasing until an administrator turns it on.
-      if (
-        !published.value.lists.some(
-          ({ listId }) => String(listId) === REPLENISHMENT_QUEUE_LIST_ID,
-        )
-      )
+      if (!lists.published(REPLENISHMENT_QUEUE_LIST_ID))
         return needsMe("suppliers", false, []);
       const page = await plane.query(
         merchantId,

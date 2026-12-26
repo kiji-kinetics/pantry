@@ -180,7 +180,7 @@
         "inventory-operations",
         "chat-agent-recipes-suppliers",
         "chat-agent-stock-report",
-        "pi-stock-actions",
+        "request-operations",
         "stock-operations",
         "sell-outs",
         "analytics-scenario-replay",

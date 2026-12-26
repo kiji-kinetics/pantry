@@ -15,7 +15,7 @@ receipt. An observation grants no authority and proves no saved record.
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 254 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 258 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
@@ -703,7 +703,7 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   `chat-agent-order-queue.test.ts`, `chat-agent-order-queue-recovery.test.ts`,
   `chat-agent-order-read.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
   `chat-agent-permission-request.test.ts`, `pi-cafe-menu-publication.test.ts`,
-  `pi-commerce-actions.test.ts`, `pi-stock-actions.test.ts`,
+  `pi-commerce-actions.test.ts`, `request-operations.test.ts`,
   `costs-and-margins.test.ts` (the hold of the costs saves at the exit check) and the
   `durable-codemode-*.test.ts` journeys.
 - Browser journeys in `scripts/plan-81/`: `browser-kitchen-run.js`, which

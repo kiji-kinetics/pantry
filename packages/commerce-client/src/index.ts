@@ -475,7 +475,6 @@ export {
 } from "./production-request.ts";
 export {
   purchaseRequestAttributeValues,
-  type PurchaseRequestUpdate,
 } from "./purchase-request.ts";
 export { parseRecipeRevision } from "./food-service.ts";
 

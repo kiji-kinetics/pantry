@@ -136,28 +136,31 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The eighteen changes
+### The twenty-one changes
 
-| Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                  |
-| ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ---------------------------------- |
-| `discount.create`                   | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04)      |
-| `discount.turn_off`                 | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04)      |
-| `product_price.change`              | `commerce.product_price.change`   | Admin       |     3 | Final                               | `value` | Products › Edit product (COM-05)   |
-| `recipe.save`                       | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins           |
-| `bake_level.set`                    | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `key`   | Bakes › level drawer (KIT-05)      |
-| `stock.receive`                     | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Receive supplies (COM-03)   |
-| `stock.count`                       | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Count stock (COM-03)        |
-| `stock.adjust`                      | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Adjust stock (COM-03)       |
-| `supplier.create`                   | `commerce.supplier.create`        | Operator    |     2 | Final                               | `key`   | Suppliers (COM-05)                 |
-| `supplier.invoice_registration_set` | `commerce.supplier.create`        | Admin       |     2 | Itself, with the number before      | `value` | Suppliers (COM-05)                 |
-| `supply_cost.save`                  | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)       |
-| `lot_cost.save`                     | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)       |
-| `costs_plan.save`                   | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)       |
-| `roster.shifts_set`                 | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)           |
-| `shop_hours.change`                 | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)           |
-| `menu_board.publish`                | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)         |
-| `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01) |
-| `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01) |
+| Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                   |
+| ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------------- |
+| `discount.create`                   | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04)       |
+| `discount.turn_off`                 | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04)       |
+| `product_price.change`              | `commerce.product_price.change`   | Admin       |     3 | Final                               | `value` | Products › Edit product (COM-05)    |
+| `recipe.save`                       | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins            |
+| `bake_level.set`                    | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `key`   | Bakes › level drawer (KIT-05)       |
+| `stock.receive`                     | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Receive supplies (COM-03)    |
+| `stock.count`                       | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Count stock (COM-03)         |
+| `stock.adjust`                      | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Adjust stock (COM-03)        |
+| `production_request.create`         | `commerce.stock_request.change`   | Operator    |     2 | Final                               | `key`   | Stock: Request production (COM-03)  |
+| `production_request.advance`        | `commerce.stock_request.change`   | Operator    |     2 | Final                               | `value` | Production requests (COM-03)        |
+| `purchase_request.update`           | `commerce.stock_request.change`   | Operator    |     2 | Final                               | `value` | Purchasing: the order form (COM-05) |
+| `supplier.create`                   | `commerce.supplier.create`        | Operator    |     2 | Final                               | `key`   | Suppliers (COM-05)                  |
+| `supplier.invoice_registration_set` | `commerce.supplier.create`        | Admin       |     2 | Itself, with the number before      | `value` | Suppliers (COM-05)                  |
+| `supply_cost.save`                  | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)        |
+| `lot_cost.save`                     | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)        |
+| `costs_plan.save`                   | `commerce.supply_cost.save`       | Operator    |     2 | Final                               | `value` | The agent, a script (KIT-04)        |
+| `roster.shifts_set`                 | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)            |
+| `shop_hours.change`                 | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)            |
+| `menu_board.publish`                | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)          |
+| `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
+| `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 

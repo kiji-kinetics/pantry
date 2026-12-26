@@ -288,11 +288,37 @@ section 9.4 lost through the older tools.
   state: a supplier has no delete, and a cost with no saved value cannot return to none.
 - The refund keeps its strong sign-in, so it stays in the action ledger (level 4, wave 5). Its
   proposal now takes the amount alone for an order with one line, and a refusal lists the lines.
-- Three kinds of `commerce_propose_stock_action` stay for the next slice: a production request,
-  its advance and a purchase request.
+- Three kinds of `commerce_propose_stock_action` stayed for the second slice: a production
+  request, its advance and a purchase request.
 - Two new capabilities are off for an Organisation that exists: `commerce.product_price.change`
   and `commerce.stock.change`. Apply `scripts/capability-policy-backfill-sql.mjs` before the
   release. The agent then asks for each one time in the chat.
+
+**The second slice (26 December 2026): three operations.** The tool
+`commerce_propose_stock_action` is gone. A card that waited before the release can still be
+approved and run.
+
+| Operation                    | Level | Who asks | What the agent gives                                  |
+| ---------------------------- | ----: | -------- | ----------------------------------------------------- |
+| `production_request.create`  |     2 | Operator | The item, the quantity and the time that it is needed |
+| `production_request.advance` |     2 | Operator | The request and its next status                       |
+| `purchase_request.update`    |     2 | Operator | The request, who ordered, the delivery day and notes  |
+
+- Plan 200 gave them level 1. They have level 2, because no step takes a request or its status
+  back. The older tool needed an owner or an admin for each one. Now the person who asked
+  confirms, as on the page.
+- `production_requests_read` is new: each member reads the requests with the id that the next
+  step takes. The Production requests page had no read for the chat before.
+- One new capability is off for an Organisation that exists: `commerce.stock_request.change`.
+  Apply `scripts/capability-policy-backfill-sql.mjs` before the release.
+- The shared parts came first, as the measurement asked: one read of the shop for each operation
+  (five copies before), one helper for a refusal, and one file for how a caller names an item at
+  its location, with the refusals and the card texts of that name.
+- **Measured:** 2,700 changed lines for the slice. 650 of them remove the older tool, and about
+  400 are the shared parts. The three definitions are 920 lines, so one has about 300.
+- **Open:** the route of the Production requests page keeps its branches for create, accept and
+  schedule. No page calls them, but four journeys do. Wave 7 removes them with those journeys.
+  No browser check of the three dialogs with a real sign-in.
 
 ### Wave 4 — The office
 

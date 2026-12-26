@@ -670,7 +670,7 @@ Neighbours:
     `schedule-runs`.
   - Brief and reports: `order-attention`, `chat-agent-stock-report` and
     `chat-agent-order-read`.
-  - Purchasing: `inventory-operations`, `pi-stock-actions` and
+  - Purchasing: `inventory-operations`, `request-operations` and
     `chat-agent-recipes-suppliers`.
 - Engine tests in `services/commerce/tests/`: `purchasing-replenishment.test.ts`,
   `commerce-authority.test.ts` (the flavored placement and quotes), and the fixture

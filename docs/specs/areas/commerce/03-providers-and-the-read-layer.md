@@ -213,12 +213,14 @@ of that moment, and it sends the engine command.
 The tools are in `areas/commerce/server/agent-tools/commerce/`. A turn offers a tool when
 it holds the capability.
 
-| Tool                          | Capability                      | Effect    | What it does                                                                                                                                                     |
-| ----------------------------- | ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commerce_entity_context`     | `commerce.entity_plane.context` | Read      | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)     |
-| `commerce_merchant_report`    | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views    |
-| `stock_receive`               | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12) |
-| `stock_count`, `stock_adjust` | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                          |
+| Tool                                                      | Capability                      | Effect    | What it does                                                                                                                                                                                  |
+| --------------------------------------------------------- | ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commerce_entity_context`                                 | `commerce.entity_plane.context` | Read      | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)                                  |
+| `commerce_merchant_report`                                | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                                 |
+| `stock_receive`                                           | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12)                              |
+| `stock_count`, `stock_adjust`                             | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                                                       |
+| `production_request_create`, `production_request_advance` | `commerce.stock_request.change` | Operation | A request to the kitchen for a finished good, and its step to accepted or to scheduled. The server finds the position, the recipe and each revision. `production_requests_read` gives the ids |
+| `purchase_request_update`                                 | `commerce.stock_request.change` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
 `payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`
@@ -336,7 +338,7 @@ Neighbours:
   `commerce-read-copy-upgrade.test.ts` (an Actor from before step 5),
   `inventory-operations.test.ts`, `stock-operations.test.ts`,
   `chat-agent-stock-report.test.ts`,
-  `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
+  `request-operations.test.ts`, `chat-agent-order-read.test.ts`,
   `chat-agent-order-lifecycle.test.ts`, `paid-receipt-outbox.test.ts`,
   `commerce-low-stock-slack.test.ts` and `description-draft-publish.test.ts` (the readers
   that read the engine, Refactor 19 step 4).

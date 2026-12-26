@@ -1,4 +1,3 @@
-import { openMemberEntityPlane } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   parseCommerceGraphQuery,
   parseProductionRequestFields,
@@ -15,8 +14,8 @@ import {
   writtenText,
   type ReadContext,
 } from "@kiji-kinetics/operations/read";
-import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { Type } from "typebox";
+import { openShopLists } from "./shop-lists";
 
 const LIST = "production_requests";
 const REQUESTS = 60;
@@ -59,17 +58,10 @@ export const productionRequestsRead = defineRead({
     ),
   }),
   run: async (context: ReadContext<Env>, input) => {
-    const opened = await openMemberEntityPlane(context.env, readerOf(context));
-    if (!opened.ok) return { kind: "unavailable" };
-    const { merchantId, plane } = opened.value;
-    const published = await plane.publishedResourceMetadata({
-      kind: "enumerate",
-      organisationId: context.scope.organisationId,
-      merchantId,
-    });
-    if (!published.ok || published.value.kind !== "enumerated")
-      return { kind: "unavailable" };
-    if (!published.value.lists.some(({ listId }) => String(listId) === LIST))
+    const lists = await openShopLists(context);
+    if (!lists.ok) return { kind: "unavailable" };
+    const { merchantId, plane } = lists;
+    if (!lists.published(LIST))
       return {
         kind: "found",
         view: { production: false, requests: [], more: false },
