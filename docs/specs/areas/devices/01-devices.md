@@ -98,7 +98,9 @@ the page and dispatch cannot disagree. Telemetry can block work, but it cannot c
 task. A row needs attention when a kitchen device is blocked (not revoked), an active
 gateway is not connected or is below `DEVICE_GATEWAY_MINIMUM_VERSION` (`0.1.0`), a menu
 screen or an enrolled shop Mac is not connected, or a payment terminal is blocked or has
-a Square problem.
+a Square problem. `readDeviceList` (`devices/device-list.ts`) builds the list of the page
+with this mark. "What needs me" (FND-12) reads the same list, so Today and the agent
+name the same devices as the **Needs attention** filter.
 
 ### Observability and alerts
 

@@ -674,15 +674,15 @@ async function handlePictureRoute(
 /** The Organisation's screens for the Devices page, or null if unread. */
 export async function readMenuScreenList(
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  organisation: Pick<AuthorizedOrganisationRequest, "organisationId">,
 ): Promise<readonly MenuScreenSummary[] | null> {
-  const listed = await command(env, authorized, { kind: "list_screens" });
+  const listed = await command(env, organisation, { kind: "list_screens" });
   return listed.ok ? listed.value.screens : null;
 }
 
 async function command<C extends MenuBoardCommand>(
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  authorized: Pick<AuthorizedOrganisationRequest, "organisationId">,
   input: C,
 ): Promise<MenuBoardCommandReply<C>> {
   try {

@@ -60,7 +60,7 @@ type ResolveCafeBuyer = (
 
 type ReadMenuScreenList = (
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  organisation: Pick<AuthorizedOrganisationRequest, "organisationId">,
 ) => Promise<readonly MenuScreenSummary[] | null>;
 
 type ReadTerminalOperations = (

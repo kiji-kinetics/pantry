@@ -4,21 +4,16 @@ import {
   parseDeviceStationId,
   parseSensorLimits,
   type DeviceAlertSetting,
-  type DeviceConnection,
   type DeviceGatewayStart,
-  type DeviceKind,
   type DeviceList,
   type DeviceSnapshotList,
   type DeviceStationId,
-  type DeviceView,
 } from "@kiji-kinetics/control-api";
-import { type MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
 
 import {
   roleMayConfigure,
   roleMayOperate,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   DEVICE_COMMAND_ROLE,
   runDeviceCommand,
@@ -39,13 +34,12 @@ import {
   startGatewayEnrollment,
   writeDeviceAlertSetting,
 } from "../../store";
-import { readKitchenDeviceViews } from "../../views";
+import { readDeviceList } from "../../device-list";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
-import { shopMacDevices } from "../../contract/shop-mac-devices";
 import {
   memberHasCapability,
   authorizeOrganisationRequest,
@@ -515,33 +509,21 @@ async function readList(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
 ): Promise<Response> {
-  const requestId = newRequestId();
-  const now = Date.now();
-  const reads = await Promise.allSettled([
-    readScreens(env, authorized),
-    readMacs(env, authorized, now),
-    readTerminals(authorized, now),
-    readKitchen(env, authorized, now),
-  ]);
-  const kinds: readonly (readonly DeviceKind[])[] = [
-    ["menu_screen"],
-    ["shop_mac"],
-    ["payment_terminal"],
-    ["gateway", "kitchen_device"],
-  ];
-  const devices: DeviceView[] = [];
-  const unavailableKinds: DeviceKind[] = [];
-  reads.forEach((read, index) => {
-    const named = kinds[index] ?? [];
-    if (read.status === "fulfilled") devices.push(...read.value.devices);
-    if (read.status === "fulfilled" && read.value.complete) return;
-    unavailableKinds.push(...named);
+  const { devices, unavailableKinds } = await readDeviceList(
+    env,
+    authorized.executionScope,
+    {
+      mayReadFaultText: roleMayOperate(authorized.membership.role),
+      mayReadNetwork: roleMayConfigure(authorized.membership.role),
+      now: Date.now(),
+    },
+  );
+  if (unavailableKinds.length > 0)
     traceWarn("control.device_read_failed", {
-      requestId,
+      requestId: newRequestId(),
       organisationId: authorized.organisationId,
-      kinds: named,
+      kinds: unavailableKinds,
     });
-  });
   const locations = new Set<string>();
   for (const device of devices) {
     if (device.kind === "gateway") locations.add(device.locationId);
@@ -549,99 +531,12 @@ async function readList(
   }
   return controlJson({
     ok: true,
-    devices,
-    unavailableKinds,
+    devices: [...devices],
+    unavailableKinds: [...unavailableKinds],
     locations: [...locations],
     snapshotsEnabled: await snapshotsAreEnabled(
       authorized.executionScope.database,
       authorized.organisationId,
     ).catch(() => false),
   } satisfies DeviceList);
-}
-
-type DeviceRead = Readonly<{
-  devices: readonly DeviceView[];
-  complete: boolean;
-}>;
-
-async function readKitchen(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  now: number,
-): Promise<DeviceRead> {
-  const views = await readKitchenDeviceViews(env, authorized.executionScope, {
-    mayReadFaultText: roleMayOperate(authorized.membership.role),
-    now,
-  });
-  return { devices: [...views.gateways, ...views.devices], complete: true };
-}
-
-async function readScreens(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-): Promise<DeviceRead> {
-  const screens = await cafeServices.use().readMenuScreenList(env, authorized);
-  return screens === null
-    ? { devices: [], complete: false }
-    : { devices: screens.map(screenView), complete: true };
-}
-
-function screenView(screen: MenuScreenSummary): DeviceView {
-  const connection: DeviceConnection =
-    screen.lastSeenAt === null
-      ? { state: "never_connected" }
-      : screen.connected
-        ? { state: "connected", lastHeardAt: screen.lastSeenAt }
-        : { state: "offline", lastHeardAt: screen.lastSeenAt };
-  return {
-    kind: "menu_screen",
-    deviceId: screen.screenId,
-    name: screen.name,
-    connection,
-    needsAttention: connection.state !== "connected",
-    pairedAt: screen.pairedAt,
-  };
-}
-
-async function readMacs(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  now: number,
-): Promise<DeviceRead> {
-  const macs = await shopMacDevices
-    .use()
-    .readShopMacDevices(
-      env,
-      authorized.executionScope.database,
-      authorized.organisationId,
-      { mayReadNetwork: roleMayConfigure(authorized.membership.role), now },
-    );
-  return { devices: macs.map((mac) => mac.view), complete: true };
-}
-
-async function readTerminals(
-  authorized: AuthorizedOrganisationRequest,
-  now: number,
-): Promise<DeviceRead> {
-  // This page does not use `paymentsLinked`, so it makes no Commerce call.
-  const operations = await cafeServices.use().readTerminalOperations({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    now,
-    linkedLocationIds: new Set(),
-  });
-  return {
-    devices: operations.counters.map((counter) => ({
-      kind: "payment_terminal",
-      deviceId: counter.assignment.assignmentId,
-      name: counter.pantryLocationId,
-      connection: { state: "managed_by_provider" },
-      needsAttention:
-        counter.blockedReason !== null || counter.credentialHealth !== "active",
-      simulated: counter.assignment.targetKind === "sandbox_simulated",
-      blocked: counter.blockedReason !== null,
-      credentialHealth: counter.credentialHealth,
-    })),
-    complete: operations.unreadableAssignments === 0,
-  };
 }

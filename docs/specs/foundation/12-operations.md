@@ -128,6 +128,10 @@ stock, purchases to order, device faults and failed connections.
   has an id, a few words, the time since it waits and the day when it is due. `atLeast`
   says that the store holds more than the read looked at, so the count is a lower bound.
 - A held step and a permission request name the Access page, which takes the answer.
+- `device_fault` holds each device that the Devices page marks **Needs attention**, of
+  each kind (DEV-01): the read and the page use one list (`readDeviceList`), so the two
+  counts agree. When a kind of device did not answer, `atLeast` is true; with no device
+  to name, the kind is in `notRead`.
 - Today lists seven kinds from this read, one row for each (PRT-01). The list of the
   kinds and the view of a page are in `@kiji-kinetics/control-api/portal/needs-me`.
 - The order of the kinds is fixed (`NEEDS_ME_KINDS`): decisions first, then faults, orders,

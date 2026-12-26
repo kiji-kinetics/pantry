@@ -2,16 +2,22 @@
 // agent answers from one read over the whole shop: an order to pack, a
 // declined payment, a device fault, a stock item below its reorder point, a
 // receipt for the books, a held step and a card of the person's own chats.
+// The devices are the ones that the Devices page marks, of each kind: here a
+// cobot with a fault and a menu screen that never connected.
 // The answer is what the person's own pages show: staff get no books and
 // nothing of another person's chats, and a viewer gets no payment. The page route gives the
 // same answer, and a shop can switch the reads of its agents off. Today lists
 // the work of the other pages from that answer, one row for each kind.
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import {
+  parseMenuBoardSummaries,
+  parseMenuScreenPairing,
+} from "@kiji-kinetics/cafe-control-api";
 import { parseNeedsMeView } from "@kiji-kinetics/control-api/portal/needs-me";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -62,6 +68,7 @@ it(
     const declined = await declineCafeOrder(shop.merchantId);
     await shop.countOatMilk(7_000);
     const cobot = await faultyCobot(author);
+    await pairCounterScreen(author);
     await setUpBooks({ organisationId, owner: author });
     const receipt = await addReceipt(
       fixture,
@@ -120,8 +127,19 @@ it(
     expect(ownerKinds.device_fault).toMatchObject({
       page: "devices",
       youMayAct: true,
-      items: [{ id: cobot.deviceId, what: "Tray cobot: fault (E7)" }],
+      count: 2,
+      items: [
+        { what: "Menu screen Counter TV: never connected" },
+        { id: cobot.deviceId, what: "Tray cobot: fault (E7)" },
+      ],
     });
+    // The Devices page marks the same devices, so its count is the same.
+    const marked = (
+      await readDeviceList(organisationId, author.session)
+    ).devices.filter(({ needsAttention }) => needsAttention);
+    expect(ids(ownerKinds.device_fault)).toEqual(
+      marked.map(({ deviceId }) => deviceId),
+    );
     expect(JSON.stringify(ownerKinds.low_stock)).toContain("Oat milk is low");
     expect(owner.answer).toMatchObject({ notRead: [], notShownHere: null });
     // The device's own words and the buyer's address stay out.
@@ -175,13 +193,13 @@ it(
       "Approve | Agent steps to allow or deny | 1 | /portal/shop/main/access",
       "Approve | Cards to confirm in your chats | 1 | /portal/shop/main/chat",
       "Check | Entries of the books to check | 1 | /portal/shop/main/books",
-      "Problem | Devices that need attention | 1 | /portal/shop/main/devices",
+      "Problem | Devices that need attention | 2 | /portal/shop/main/devices",
     ]);
     expect(today.staff).toEqual([
-      "Problem | Devices that need attention | 1 | /portal/shop/main/devices",
+      "Problem | Devices that need attention | 2 | /portal/shop/main/devices",
     ]);
     expect(today.viewer).toEqual([
-      "Problem | Devices that need attention | 1 | /portal/shop/main/devices | Another person must do this. Your role can only read it.",
+      "Problem | Devices that need attention | 2 | /portal/shop/main/devices | Another person must do this. Your role can only read it.",
     ]);
 
     // 4. The other administrator sees the books and the payment, and nothing
@@ -240,6 +258,33 @@ it(
     expect(written.status).toBe(200);
   },
 );
+
+/** A menu screen that the owner pairs. It never connects. */
+async function pairCounterScreen(owner: Member): Promise<void> {
+  const base = controlBase(owner.organisationId);
+  const board = await send(`${base}/menu-boards`, owner.session, "POST", {
+    title: "Drinks",
+    layout: "three_columns",
+  });
+  expect(board.status, JSON.stringify(board.body)).toBe(201);
+  const boards = await send(`${base}/menu-boards`, owner.session, "GET");
+  const boardId = isRecord(boards.body)
+    ? parseMenuBoardSummaries(boards.body.boards)?.[0]?.boardId
+    : undefined;
+  if (boardId === undefined) throw new Error("No board");
+  const started = await exports.default.fetch(
+    `${new URL(base).origin}/v1/screens/pairings`,
+    { method: "POST" },
+  );
+  const pairing = parseMenuScreenPairing(await started.json());
+  if (pairing === null) throw new Error("No pairing");
+  const paired = await send(`${base}/menu-screens`, owner.session, "POST", {
+    code: pairing.code,
+    name: "Counter TV",
+    boardId,
+  });
+  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+}
 
 /** A confirmed cobot that reports a fault, with an order for the agent in it. */
 async function faultyCobot(owner: Member) {
