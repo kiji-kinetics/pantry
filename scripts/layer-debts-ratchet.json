@@ -17,7 +17,7 @@
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 70
+      "imports": 69
     }
   },
   "kinds": {
@@ -159,7 +159,7 @@
         "imports areas/integrations -> foundation/control": 1,
         "imports areas/integrations -> foundation/tenancy": 2,
         "imports areas/integrations -> foundation/ui": 4,
-        "imports areas/kitchen -> foundation/agent-tools": 3,
+        "imports areas/kitchen -> foundation/agent-tools": 2,
         "imports areas/kitchen -> foundation/control": 4,
         "imports areas/organisation -> foundation/control": 3,
         "imports areas/organisation -> foundation/ui": 3

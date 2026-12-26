@@ -31,7 +31,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
 | `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
 | `change_checkout_design`                                   | `commerce_propose_checkout_design`                   | Engine (COM-04)     | No             |
-| `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
+| `stock_operation`                                          | Nobody (see the text below)                          | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
 
 The first five kinds are the governed actions. They are engine actions, as all the
@@ -42,13 +42,15 @@ from the engine and never from the read copy (COM-03).
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
 `commerce_action_path_invalid`, so only an agent proposes them. No agent tool proposes
-a payout. "Engine" is the commerce engine of Kiji Checkout. A `stock_operation` that an
-agent proposes is a new production request, the advance of a production request or a
-purchase request update (`kitchen/contract/stock-action-plan.ts`). A delivery, a count
-and an adjustment are the operations `stock.receive`, `stock.count` and `stock.adjust`
-(FND-12, COM-03): nobody proposes them to the ledger. The ledger still shows and runs
-an entry of these kinds from before the operations, and a bake run still counts the
-counter stock with the same engine command (COM-01).
+a payout. "Engine" is the commerce engine of Kiji Checkout. No tool proposes a
+`stock_operation` any more. A new production request, the advance of a production
+request and a purchase request update are the operations `production_request.create`,
+`production_request.advance` and `purchase_request.update`. A delivery, a count and an
+adjustment are the operations `stock.receive`, `stock.count` and `stock.adjust`
+(FND-12, COM-03). Nobody proposes one of these six changes to the ledger. The ledger
+still shows and runs a `stock_operation` entry from before the operations
+(`kitchen/contract/stock-action.ts`, `stock-action-execution.ts`), and a bake run still
+counts the counter stock with the same engine command (COM-01).
 
 "Slack approval" is `SLACK_APPROVABLE_ACTION_KINDS`. A Slack Approve makes approval
 evidence of kind `slack_verified_link`, and the ledger refuses that evidence for a kind
@@ -430,8 +432,8 @@ the optional attribute `invoice_registration_number` of revision 2 of the
 3. The entry starts in `needs_review`, with the available, reorder, target and required
    quantities. An operator records the owner, the expected delivery and notes, and the
    Portal makes the request id `pr-<entryId>`. The entry is `requested`, or `expected`
-   with a date. An agent proposes the same change with the kind
-   `update_purchase_request` of `commerce_propose_stock_action`.
+   with a date. An agent makes the same change with the operation
+   `purchase_request.update` (FND-12).
 4. A stock receipt names the entry and its revision (`commerce.receive-inventory.v3`).
    The next reconcile sums the linked receipts and sets `partial`, `received` or `late`.
    A person's board move can also set one of these states, if the expected delivery
@@ -552,15 +554,15 @@ same two operations, with the capability `commerce.supplier.create`.
 
 ## Rules and limits
 
-| Action                                                   | Viewer | Operator | Admin and owner | Agent                                                                               |
-| -------------------------------------------------------- | ------ | -------- | --------------- | ----------------------------------------------------------------------------------- |
-| See approvals, activity and the configuration            | Yes    | Yes      | Yes             | No tool                                                                             |
-| Propose a commerce change                                | No     | No       | Yes             | Proposal tools                                                                      |
-| Approve, reject or run a change                          | No     | No       | Yes             | No                                                                                  |
-| Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                                                             |
-| Activate Purchasing                                      | No     | No       | Yes             | No                                                                                  |
-| Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create`, with a card for the person who asked; a proposal for the request |
-| Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`, with a card for the admin who asked            |
+| Action                                                   | Viewer | Operator | Admin and owner | Agent                                                                                 |
+| -------------------------------------------------------- | ------ | -------- | --------------- | ------------------------------------------------------------------------------------- |
+| See approvals, activity and the configuration            | Yes    | Yes      | Yes             | No tool                                                                               |
+| Propose a commerce change                                | No     | No       | Yes             | Proposal tools                                                                        |
+| Approve, reject or run a change                          | No     | No       | Yes             | No                                                                                    |
+| Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                                                               |
+| Activate Purchasing                                      | No     | No       | Yes             | No                                                                                    |
+| Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create` and `purchase_request_update`, with a card for the person who asked |
+| Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`, with a card for the admin who asked              |
 
 | Limit                               | Value                                       | Constant                                                                            |
 | ----------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |

@@ -1,7 +1,8 @@
-// The governed stock actions that Commerce approves and commits: receive and
-// count stock, and change a production request or a purchase request (Plan 81
-// slice 6). The Kitchen tools propose them; the proposal freezes what the
-// approval card shows, and Commerce checks the revisions at commit.
+// The stock changes that Commerce commits: receive and count stock, and change
+// a production request or a purchase request (Plan 81 slice 6). An operation
+// (FND-12) builds one from the records of now and runs it. The action ledger
+// holds one from before the operations: its frozen change is what the approval
+// card shows, and Commerce checks the revisions at commit.
 import type {
   ListEntryAttributeValue,
   Quantity,

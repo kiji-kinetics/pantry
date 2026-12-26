@@ -1,6 +1,5 @@
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import { type OrderRefundLineRequest } from "../../order-refund-action";
-import type { StockProposalRequest } from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
 import {
   parseCommerceActionRequest,
   type CommerceActionRequest,
@@ -10,13 +9,7 @@ import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { HarnessConfigurationProposalRequest } from "./services";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCommerceTool } from "./services";
-import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
-
-export type StockActionProposal = (
-  request: StockProposalRequest,
-  origin?: CommerceActionProposalOrigin,
-) => Promise<unknown>;
 
 export const configurationProposal = defineCommerceTool({
   name: "configuration_propose",
@@ -295,105 +288,6 @@ export const orderRefundProposal = defineCommerceTool({
           proposeOrderRefund(request, { toolCallId: call.callId }),
 });
 
-const STOCK_ACTION_KINDS: readonly StockProposalRequest["kind"][] = [
-  "request_production",
-  "advance_production_request",
-  "update_purchase_request",
-];
-
-export const stockActionProposal = defineCommerceTool({
-  name: "commerce_propose_stock_action",
-  description:
-    "Propose a new production request, the next step of one, or the update of a purchase request, with the person's words as the reason. " +
-    "Read the record with commerce_entity_context first. For a stock position, read system type inventory_position. " +
-    "For a list entry, use a selector with query { kind: 'commerce_list_page', listId, filter: { kind: 'all' }, sorts: [], pagination: { limit: 10, cursor: null } }; " +
-    "listId is production_requests or replenishment_queue. expectedRevision is the revision that you read. " +
-    "request_production asks the kitchen to make a finished good: give inventoryPositionId, quantity and neededBy; recipeId only if the person named one. " +
-    "advance_production_request moves a request from requested to accepted, or from accepted to scheduled: give entryId and status. " +
-    "update_purchase_request records a purchase: give entryId, owner and purchaseRequestId; expectedDeliveryAt and notes if known. " +
-    "quantity is a decimal number in the item's base unit, as text. Times are ISO 8601. Set every field that the kind does not use to null. " +
-    "This records a proposal for approval and changes nothing. An owner or admin approves the exact change on a card under Operations in the Portal. " +
-    "Never say that the request changed before the approval. " +
-    "A delivery, a count, waste, damage and a correction of stock are not here: use stock_receive, stock_count and stock_adjust.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      request: {
-        type: "object",
-        properties: {
-          kind: {
-            type: "string",
-            enum: STOCK_ACTION_KINDS,
-          },
-          reason: textLimit({ type: "string", minLength: 1, maxLength: 256 }),
-          expectedRevision: { type: "integer", minimum: 1 },
-          inventoryPositionId: { type: ["string", "null"], minLength: 1 },
-          entryId: { type: ["string", "null"], minLength: 1 },
-          quantity: textLimit({
-            type: ["string", "null"],
-            minLength: 1,
-            maxLength: 32,
-          }),
-          recipeId: { type: ["string", "null"], minLength: 1 },
-          neededBy: { type: ["string", "null"], minLength: 1 },
-          status: {
-            type: ["string", "null"],
-            enum: ["accepted", "scheduled", null],
-          },
-          owner: textLimit({
-            type: ["string", "null"],
-            minLength: 1,
-            maxLength: 256,
-          }),
-          purchaseRequestId: textLimit({
-            type: ["string", "null"],
-            minLength: 1,
-            maxLength: 256,
-          }),
-          expectedDeliveryAt: { type: ["string", "null"], minLength: 1 },
-          notes: textLimit({ type: ["string", "null"], maxLength: 1000 }),
-        },
-        required: [
-          "kind",
-          "reason",
-          "expectedRevision",
-          "inventoryPositionId",
-          "entryId",
-          "quantity",
-          "recipeId",
-          "neededBy",
-          "status",
-          "owner",
-          "purchaseRequestId",
-          "expectedDeliveryAt",
-          "notes",
-        ],
-        additionalProperties: false,
-      },
-    },
-    required: ["request"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: (input) => parseStockActionProposalArgs([input]),
-  effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "A proposal has one identity for one assignment and one request, so a repeated call gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
-  unavailable: "stock action proposal is unavailable",
-  handler: ({ proposeStockAction }) =>
-    proposeStockAction === undefined
-      ? undefined
-      : (request, call) =>
-          proposeStockAction(request, { toolCallId: call.callId }),
-});
-
 function parseMenuPublicationProposalArgs(
   args: readonly unknown[],
 ): Readonly<{ documentRevision: number }> {
@@ -411,62 +305,6 @@ function parseMenuPublicationProposalArgs(
     );
   }
   return { documentRevision: raw.documentRevision };
-}
-
-const STOCK_ACTION_TEXT_FIELDS = [
-  "inventoryPositionId",
-  "entryId",
-  "quantity",
-  "recipeId",
-  "neededBy",
-  "owner",
-  "purchaseRequestId",
-  "expectedDeliveryAt",
-  "notes",
-] as const;
-
-function parseStockActionProposalArgs(
-  args: readonly unknown[],
-): StockProposalRequest {
-  const raw = args[0];
-  const invalid = () =>
-    new TypeError("commerce_propose_stock_action arguments are invalid");
-  if (
-    args.length !== 1 ||
-    !isRecord(raw) ||
-    !isRecord(raw.request) ||
-    !hasExactKeys(raw, ["request"])
-  ) {
-    throw invalid();
-  }
-  const request = raw.request;
-  if (
-    !hasExactKeys(request, [
-      "kind",
-      "reason",
-      "expectedRevision",
-      "status",
-      ...STOCK_ACTION_TEXT_FIELDS,
-    ]) ||
-    !STOCK_ACTION_KINDS.includes(
-      request.kind as StockProposalRequest["kind"],
-    ) ||
-    typeof request.reason !== "string" ||
-    request.reason.trim().length === 0 ||
-    request.reason.length > 256 ||
-    typeof request.expectedRevision !== "number" ||
-    !Number.isSafeInteger(request.expectedRevision) ||
-    request.expectedRevision < 1 ||
-    (request.status !== null &&
-      request.status !== "accepted" &&
-      request.status !== "scheduled") ||
-    STOCK_ACTION_TEXT_FIELDS.some(
-      (field) => request[field] !== null && typeof request[field] !== "string",
-    )
-  ) {
-    throw invalid();
-  }
-  return request as unknown as StockProposalRequest;
 }
 
 function parseOrderRefundProposalArgs(args: readonly unknown[]) {

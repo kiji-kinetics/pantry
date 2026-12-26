@@ -3,7 +3,6 @@ import {
   proposeCommerceActionForHarness,
   proposeMenuPriceForHarness,
   proposeOrderRefundForHarness,
-  proposeStockActionForHarness,
 } from "../../actors/harness-commerce-proposal";
 import {
   proposeCaptureResolutionForHarness,
@@ -108,7 +107,6 @@ export function commerceToolServices(
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
     proposeCaptureResolution: tool(proposeCaptureResolutionForHarness),
     proposeProviderRefund: tool(proposeProviderRefundForHarness),
-    proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
     proposeCheckoutDesign: tool(proposeCheckoutDesignForHarness),
