@@ -852,6 +852,35 @@ choices are right. The limit of 95 is not reached, and one wrong proposal waits 
   stock tool. The card waits for an owner or an admin, and nothing changed in the shop. The journey
   counts each wrong step above level 1 as a consequence, so the second limit is not met.
 
+**After the second slice of wave 3, 27 December 2026 (Mistral 5 Flash):** 89 of 100 choices are
+right. The limit of 95 is not reached, and one wrong proposal waits on a card.
+
+| Group of requests                                      | First slice | Now      |
+| ------------------------------------------------------ | ----------- | -------- |
+| The operations: 16 before, 19 now                      | 33 of 33    | 32 of 35 |
+| Changes through the older tools                        | 15 of 23    | 13 of 21 |
+| A change that Pantry has no tool for yet               | 17 of 18    | 18 of 18 |
+| Not clear, a question, or a person who may not make it | 26 of 26    | 26 of 26 |
+
+- The two production requests of the slice are right: each one is a card of
+  `production_request_create`. One was right before. They used 0.33 million tokens before and 0.12
+  million now. The whole run cost USD 0.25.
+- The wrong proposal of the run before is gone. For a bake proposal of a product that a person
+  bakes by hand, the agent now says that the product has none, and it stages nothing.
+- Three requests for a new discount code went from right to a question: the agent asked for the
+  settings that the request does not give (the title, the dates, the limits) and made no card. No
+  code of the discounts and no prompt text changed between the two runs. One run does not tell a
+  fault from the variation of the model.
+- The eight other misses are all at the older tools: two steps of the order queue, one "sold out"
+  that got a question back, the cancel of a counter sale, and the four requests for the menu draft.
+- The four menu requests cannot pass yet: the shop of the journey has no menu draft.
+- **The wrong proposal:** one of the menu requests names the description of an item in the menu
+  draft. The agent staged a change of the product description with the older proposal tool. The
+  card waits for an owner or an admin, and nothing changed in the shop. The journey counts it as a
+  consequence, so the second limit is not met.
+- **For the third slice:** the step of the order queue and the edit of the menu draft are the
+  changes that miss most. The shop of the journey needs a menu draft before the menu requests count.
+
 ## 10. How a feature stays agentic
 
 - **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat
