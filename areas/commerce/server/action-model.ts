@@ -38,7 +38,6 @@ import {
   stockOperationResourceId,
   stockOperationVerb,
 } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
-import type { StockOperationAction } from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
 import {
   CAFE_MENU_PUBLISH_VERB,
   cafeMenuActionPath,
@@ -450,12 +449,6 @@ export function buildCheckoutChangeActionDraft(
 /** A resolution moves no money: the provider already took or returned it. */
 export function buildUnplacedCaptureActionDraft(
   request: ResolveUnplacedCaptureAction,
-): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
-  return buildActionRequestDraft(request);
-}
-
-export function buildStockOperationActionDraft(
-  request: StockOperationAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   return buildActionRequestDraft(request);
 }

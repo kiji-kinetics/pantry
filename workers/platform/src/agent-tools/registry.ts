@@ -56,7 +56,6 @@ import {
   configurationProposal,
   menuPublicationProposal,
   orderRefundProposal,
-  stockActionProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/proposals";
 import { REGISTER_VIEW_TOOLS } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/register-view";
 import { merchantReport } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/reports";
@@ -241,7 +240,6 @@ export const TOOLS = [
   commerceActionProposal,
   menuPublicationProposal,
   orderRefundProposal,
-  stockActionProposal,
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,

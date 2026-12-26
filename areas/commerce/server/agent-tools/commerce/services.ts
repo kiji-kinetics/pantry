@@ -28,7 +28,6 @@ import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog
 import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
-import type { StockActionProposal } from "./proposals";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type {
   DeliverySchedulePatch,
@@ -146,7 +145,6 @@ export type CommerceToolServices = {
   readonly readOrdersNeedingReview: () => Promise<OrdersNeedingReview>;
   readonly proposeCaptureResolution: CaptureResolutionProposal;
   readonly proposeProviderRefund: ProviderRefundProposal;
-  readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
   readonly proposeCheckoutDesign: CheckoutDesignProposal;

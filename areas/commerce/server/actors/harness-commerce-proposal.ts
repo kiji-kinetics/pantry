@@ -38,7 +38,6 @@ import {
   buildCafeMenuActionDraft,
   buildMenuPriceActionDraft,
   buildOrderRefundActionDraft,
-  buildStockOperationActionDraft,
   buildCommerceCancellationActionDraft,
   actionResourceId,
   slackMayApproveAction,
@@ -63,10 +62,7 @@ import {
   type CommerceSystemProviderAuthority,
 } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
-import {
-  createCommerceClient,
-  createCommerceEntityPlaneClient,
-} from "@kiji-kinetics/area-commerce-contract/server/client";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { deliverCommerceCaseOutput } from "../case-commerce-delivery";
 import {
   CAFE_MENU_ID,
@@ -86,11 +82,6 @@ import {
   planOrderRefund,
   type OrderRefundRequest,
 } from "../order-refund-action";
-import {
-  planStockOperation,
-  type StockProposalRequest,
-} from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
-import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   commerceCancellationRefusalCode,
@@ -638,73 +629,6 @@ export async function proposeOrderRefundForHarness(
     resourceId: orderId,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildOrderRefundActionDraft(action),
-  });
-}
-
-/**
- * Proposes a stock, production request or purchase request change on records
- * that the session read. It reads them now and freezes the exact change, so
- * that the card shows what the approval signs. No stock moves here.
- */
-export async function proposeStockActionForHarness(
-  input: AgentProposalInput,
-  request: StockProposalRequest,
-  origin?: CommerceActionProposalOrigin,
-): Promise<unknown> {
-  const { organisationId, organisation, commerceAuthority } =
-    await openCommerceProposal(input);
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: commerceAuthority.integrationAccountId,
-  });
-  if (!merchantBinding.ok) throw notReached(SHOP_CONNECTION);
-  const merchantId = merchantBinding.value.merchantId;
-  const fetcher = admittedSessionOperation(
-    input.execution,
-    input.lease,
-    input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-  );
-  const caller = {
-    kind: "organisation",
-    organisationId: String(organisationId),
-  } as const;
-  const client = createCommerceClient(input.env, fetcher, caller);
-  const plane = createCommerceEntityPlaneClient(input.env, fetcher, caller);
-  if (client === null || plane === null) throw notReached(CHECKOUT);
-  await requireSessionExecution(input.execution, input.lease);
-  const snapshot = await client.readStockSnapshot(merchantId);
-  await requireSessionExecution(input.execution, input.lease);
-  if (!snapshot.ok) throw notReached(CHECKOUT);
-  const action = await planStockOperation(
-    {
-      organisationId: String(organisationId),
-      merchantId,
-      snapshot: snapshot.value,
-      plane,
-      observed: (entityType, entityId, revision) =>
-        sessionObservedCommerceEntityId({
-          sql: input.storage.sql,
-          organisationId: String(organisationId),
-          sessionId: String(input.assignment.sessionId),
-          entityType,
-          entityId,
-          revision,
-        }) !== null,
-      providerId: (id) => commerceProviderResourceId(merchantId, id) ?? id,
-    },
-    request,
-  );
-  await requireSessionExecution(input.execution, input.lease);
-  return recordCommerceProposal(input, origin, {
-    organisation,
-    request: action,
-    integrationAccountId: commerceAuthority.integrationAccountId,
-    commerceAuthority,
-    provenance: null,
-    resourceId: stockOperationResourceId(action.operation),
-    changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
-    buildDraft: () => buildStockOperationActionDraft(action),
   });
 }
 

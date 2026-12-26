@@ -1,19 +1,18 @@
 // The governed actions that change stock, production requests and purchase
-// requests (Plan 81 slice 6). The proposal freezes what the card shows in the
-// action path, so an approval signs that exact change. Commerce checks the
-// revisions at commit.
+// requests (Plan 81 slice 6). The action path holds the frozen change that
+// the card shows, so an approval signs that exact change. Commerce checks the
+// revisions at commit. No agent proposes such an action any more: these
+// changes are operations (FND-12, `areas/kitchen/server/operations/`). This
+// file reads the actions that the ledger holds, for a card that waits and
+// for the history.
 import { isRecord } from "@kiji-kinetics/std";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 
-import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   StockOperation,
   StockOperationAction,
 } from "@kiji-kinetics/area-commerce-contract/server/stock-operations";
-
-/** A refusal that the agent can act on, returned as the tool's words. */
-export class StockActionRequestError extends ToolRequestError {}
 
 const STOCK_VERBS = {
   receive_stock: "commerce.stock.receive",
