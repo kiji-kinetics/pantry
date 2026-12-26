@@ -1,5 +1,9 @@
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
-import { operationMerchant } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
+import {
+  cardShop,
+  operationShop,
+  type OperationShop,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -137,10 +141,10 @@ export const productPriceChange = defineOperation({
     input,
   ): Promise<OperationRun<Static<typeof priceOutcome>, PriceRefusal>> => {
     const { env, scope } = context;
-    const merchant = await operationMerchant(context);
-    if (merchant === null) return { kind: "unavailable" };
-    const read = await saleOfToday(merchant, input);
-    if (read === null) return { kind: "unavailable" };
+    const shop = await operationShop(context);
+    if (shop === null) return { kind: "unavailable" };
+    const { merchant } = shop;
+    const read = saleOfToday(shop, input);
     if (read.kind !== "sale") return read;
     const { sale } = read;
     const change = await changeProductPrice(
@@ -188,27 +192,14 @@ export const productPriceChange = defineOperation({
   },
 });
 
-type Merchant = NonNullable<Awaited<ReturnType<typeof operationMerchant>>>;
-
-/**
- * The product of the input in the records of now, or its refusal. Null:
- * Commerce gave no answer, and nothing changed.
- */
-async function saleOfToday(
-  merchant: Merchant,
+/** The product of the input in the records of now, or its refusal. */
+function saleOfToday(
+  { snapshot }: OperationShop,
   input: Static<typeof priceInput>,
-): Promise<
+):
   | Readonly<{ kind: "sale"; sale: ProductSale }>
-  | Variant<OperationCard<PriceRefusal>, "refused">
-  | null
-> {
-  const snapshot = await merchant.client.readStockSnapshot(merchant.merchantId);
-  if (
-    !snapshot.ok ||
-    snapshot.value.commerce.merchantId !== merchant.merchantId
-  )
-    return null;
-  const read = readProductSale(snapshot.value, input);
+  | Variant<OperationCard<PriceRefusal>, "refused"> {
+  const read = readProductSale(snapshot, input);
   if (read.ok) return { kind: "sale", sale: read.value };
   switch (read.code) {
     case "product_variant_needed":
@@ -233,9 +224,7 @@ async function priceCard(
   context: OperationCardContext<Env>,
   input: Static<typeof priceInput>,
 ): Promise<OperationCard<PriceRefusal>> {
-  const merchant = await operationMerchant(context);
-  const read = merchant === null ? null : await saleOfToday(merchant, input);
-  if (read === null) throw new Error("Commerce gave no products");
+  const read = saleOfToday(await cardShop(context), input);
   if (read.kind !== "sale") return read;
   const { sale } = read;
   const name =

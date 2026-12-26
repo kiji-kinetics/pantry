@@ -1,6 +1,7 @@
 import type {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
+  CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
@@ -32,6 +33,35 @@ export function operationMerchant(
   context: StepContext,
 ): Promise<Merchant<CommerceAdminClient> | null> {
   return merchantOf(context, createCommerceClient);
+}
+
+/** The merchant with its records of now: stock, products and recipes. */
+export type OperationShop = Readonly<{
+  merchant: Merchant<CommerceAdminClient>;
+  snapshot: CommerceStockSnapshot;
+}>;
+
+/**
+ * The shop for the run of an operation. Null: the Organisation has no
+ * merchant, or Commerce gave no records of this merchant. Nothing changed.
+ */
+export async function operationShop(
+  context: StepContext,
+): Promise<OperationShop | null> {
+  const merchant = await operationMerchant(context);
+  if (merchant === null) return null;
+  const snapshot = await merchant.client.readStockSnapshot(merchant.merchantId);
+  return snapshot.ok &&
+    snapshot.value.commerce.merchantId === merchant.merchantId
+    ? { merchant, snapshot: snapshot.value }
+    : null;
+}
+
+/** The shop for a card. An error: a card with no read shows nothing. */
+export async function cardShop(context: StepContext): Promise<OperationShop> {
+  const shop = await operationShop(context);
+  if (shop === null) throw new Error("Commerce gave no records of the shop");
+  return shop;
 }
 
 /** The same merchant through the entity plane: its lists and its records. */

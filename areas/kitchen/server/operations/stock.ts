@@ -2,7 +2,8 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import {
   operationListClient,
-  operationMerchant,
+  operationShop,
+  type OperationShop,
 } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import type {
   StockCountOperation,
@@ -477,12 +478,11 @@ export const stockAdjust = defineOperation({
     runStock(context, input, (shop) => planReconcile(shop, input, input)),
 });
 
-type Merchant = NonNullable<Awaited<ReturnType<typeof operationMerchant>>>;
 type Resources = CommerceStockSnapshot["commerce"]["resources"];
 type Item = Resources["inventoryItems"][number];
 type Position = Resources["inventoryPositions"][number];
 
-type Shop = Readonly<{ merchant: Merchant; snapshot: CommerceStockSnapshot }>;
+type Shop = OperationShop;
 
 /** The step as the stock of now allows it: the change and its card. */
 type Planned = Readonly<{
@@ -497,18 +497,6 @@ type Planned = Readonly<{
 
 /** Null: the shop did not answer, and nothing changed. */
 type Plan = Planned | Refused | null;
-
-async function openShop(
-  context: OperationCardContext<Env>,
-): Promise<Shop | null> {
-  const merchant = await operationMerchant(context);
-  if (merchant === null) return null;
-  const snapshot = await merchant.client.readStockSnapshot(merchant.merchantId);
-  return snapshot.ok &&
-    snapshot.value.commerce.merchantId === merchant.merchantId
-    ? { merchant, snapshot: snapshot.value }
-    : null;
-}
 
 /** The item at its location, from the stock of now. */
 function placeOf({ commerce }: CommerceStockSnapshot, place: Place) {
@@ -799,7 +787,7 @@ async function cardOf(
   context: OperationCardContext<Env>,
   plan: (shop: Shop) => Plan | Promise<Plan>,
 ): Promise<OperationCard<StockRefusal>> {
-  const shop = await openShop(context);
+  const shop = await operationShop(context);
   const planned = shop === null ? null : await plan(shop);
   if (planned === null) throw new Error("Commerce gave no stock");
   return planned.kind === "refused"
@@ -820,7 +808,7 @@ async function runStock(
 ): Promise<OperationRun<StockOutcome, StockRefusal>> {
   const { env, scope, actor, now } = context;
   const nonce = (await sha256Hex(context.key)).slice(0, 32);
-  const shop = await openShop(context);
+  const shop = await operationShop(context);
   const lists = operationListClient(context);
   if (shop === null || lists === null) return { kind: "unavailable" };
   const { merchant, snapshot } = shop;

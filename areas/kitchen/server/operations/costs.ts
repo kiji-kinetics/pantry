@@ -1,10 +1,11 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import {
+  cardShop,
   operationEntityPlane,
   operationMerchant,
+  operationShop,
 } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
-import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -73,23 +74,6 @@ function moneyText(amountMinor: number, currency: string): string {
 function textOrNull(value: string | null): string | null {
   const text = value?.trim() ?? "";
   return text === "" ? null : text;
-}
-
-/** The snapshot of the shop, or an error: a card with no read shows nothing. */
-async function shopSnapshot(
-  context: OperationCardContext<Env>,
-): Promise<CommerceStockSnapshot> {
-  const merchant = await operationMerchant(context);
-  const snapshot = await merchant?.client.readStockSnapshot(
-    merchant.merchantId,
-  );
-  if (
-    merchant === null ||
-    snapshot?.ok !== true ||
-    snapshot.value.commerce.merchantId !== merchant.merchantId
-  )
-    throw new Error("Commerce gave no stock snapshot");
-  return snapshot.value;
 }
 
 type SupplyCostInput = Readonly<{
@@ -255,8 +239,8 @@ export const supplyCostSave = defineOperation({
     input,
   ): Promise<OperationCard<SupplyCostRefusal>> => {
     const terms = supplyTerms(input);
-    const [snapshot, plane] = await Promise.all([
-      shopSnapshot(context),
+    const [{ snapshot }, plane] = await Promise.all([
+      cardShop(context),
       operationEntityPlane(context),
     ]);
     if (plane === null) throw new Error("Commerce is not configured");
@@ -531,8 +515,8 @@ export const lotCostSave = defineOperation({
   ): Promise<OperationCard<LotCostRefusal>> => {
     const invoice = lotInvoice(input);
     const { scope } = context;
-    const [snapshot, saved] = await Promise.all([
-      shopSnapshot(context),
+    const [{ snapshot }, saved] = await Promise.all([
+      cardShop(context),
       readOrganisationLotInvoiceCosts(
         scope.database,
         String(scope.organisationId),
@@ -603,23 +587,15 @@ export const lotCostSave = defineOperation({
   > => {
     const { env, scope, actor, now } = context;
     const invoice = lotInvoice(input);
-    const merchant = await operationMerchant(context);
-    const snapshot = await merchant?.client.readStockSnapshot(
-      merchant.merchantId,
-    );
-    if (
-      merchant === null ||
-      snapshot?.ok !== true ||
-      snapshot.value.commerce.merchantId !== merchant.merchantId
-    )
-      return { kind: "unavailable" };
+    const shop = await operationShop(context);
+    if (shop === null) return { kind: "unavailable" };
     const saved = await saveOrganisationLotInvoiceCost({
       db: scope.database,
       organisationId: String(scope.organisationId),
       updatedBy: actor.member.userId,
       nowMs: now,
       write: invoice,
-      knownLotsById: knownLotsOfSnapshot(snapshot.value),
+      knownLotsById: knownLotsOfSnapshot(shop.snapshot),
     });
     if (saved.ok) {
       await costsSheetChanged(env, scope);
@@ -850,8 +826,8 @@ export const costsPlanSave = defineOperation({
     input,
   ): Promise<OperationCard<CostsPlanRefusal>> => {
     const { scope } = context;
-    const [snapshot, plan] = await Promise.all([
-      shopSnapshot(context),
+    const [{ snapshot }, plan] = await Promise.all([
+      cardShop(context),
       readOrganisationCostPlan(scope.database, String(scope.organisationId)),
     ]);
     if (plan.revision !== input.expectedPlanRevision)
@@ -955,16 +931,8 @@ export const costsPlanSave = defineOperation({
     OperationRun<Readonly<{ planRevision: number }>, CostsPlanRefusal>
   > => {
     const { env, scope, actor, now } = context;
-    const merchant = await operationMerchant(context);
-    const snapshot = await merchant?.client.readStockSnapshot(
-      merchant.merchantId,
-    );
-    if (
-      merchant === null ||
-      snapshot?.ok !== true ||
-      snapshot.value.commerce.merchantId !== merchant.merchantId
-    )
-      return { kind: "unavailable" };
+    const shop = await operationShop(context);
+    if (shop === null) return { kind: "unavailable" };
     const saved = await saveOrganisationCostPlan({
       db: scope.database,
       organisationId: String(scope.organisationId),
@@ -987,7 +955,7 @@ export const costsPlanSave = defineOperation({
         : { forecast: normalizeCostForecastPlan(input.forecast) }),
       replaceAllProducts: false,
       knownProductIds: new Set(
-        snapshot.value.commerce.resources.products
+        shop.snapshot.commerce.resources.products
           .filter((product) => product.status === "active")
           .map((product) => product.id),
       ),

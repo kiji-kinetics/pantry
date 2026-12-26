@@ -1,6 +1,9 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
-import { operationMerchant } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
+import {
+  cardShop,
+  operationMerchant,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import type { RecipeDraft } from "@kiji-kinetics/area-kitchen-contract/server/recipe-draft";
 import {
   RECIPE_FLAVOUR_LIMITS,
@@ -314,12 +317,8 @@ async function recipeCard(
   input: unknown,
 ): Promise<OperationCard<"recipe_changed">> {
   const draft = parseRecipeSave(input);
-  const merchant = await operationMerchant(context);
-  const snapshot = await merchant?.client.readStockSnapshot(
-    merchant.merchantId,
-  );
-  if (snapshot?.ok !== true) throw new Error("Commerce gave no recipes");
-  const { recipes, items } = recipeCollectionOf(snapshot.value);
+  const { snapshot } = await cardShop(context);
+  const { recipes, items } = recipeCollectionOf(snapshot);
   const current = recipes.find((recipe) => recipe.recipeId === draft.recipeId);
   if ((current?.revision ?? null) !== draft.expectedRecipeRevision)
     return {

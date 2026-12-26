@@ -1,8 +1,8 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import {
+  cardShop,
   operationEntityPlane,
-  operationMerchant,
 } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import { textLimit } from "@kiji-kinetics/contract-schema";
@@ -304,31 +304,26 @@ async function supplierCard(
   >
 > {
   const supplier = requireSupplier(input);
-  const [plane, merchant] = await Promise.all([
-    operationEntityPlane(context),
-    operationMerchant(context),
-  ]);
-  if (plane === null || merchant === null)
-    throw new Error("Commerce is not configured");
-  const [directory, snapshot] = await Promise.all([
+  const plane = await operationEntityPlane(context);
+  if (plane === null) throw new Error("Commerce is not configured");
+  const [directory, { snapshot }] = await Promise.all([
     readDirectorySuppliers(
       plane.client,
       String(context.scope.organisationId),
       plane.merchantId,
     ),
-    merchant.client.readStockSnapshot(merchant.merchantId),
+    cardShop(context),
   ]);
   if (!directory.ok) {
     if (directory.error === "purchasing_inactive")
       return { kind: "refused", code: "purchasing_inactive" };
     throw new Error("Commerce gave no supplier directory");
   }
-  if (!snapshot.ok) throw new Error("Commerce gave no stock items");
   if (
     directory.value.some((listed) => listed.supplierId === supplier.supplierId)
   )
     return { kind: "refused", code: "supplier_exists" };
-  const items = snapshot.value.commerce.resources.inventoryItems;
+  const items = snapshot.commerce.resources.inventoryItems;
   const names: string[] = [];
   const unknown: string[] = [];
   for (const itemId of supplier.inventoryItemIds) {
