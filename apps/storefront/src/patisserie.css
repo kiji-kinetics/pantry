@@ -46,6 +46,13 @@
   justify-content: flex-end;
   padding-block: 0.35rem;
 }
+/* The header holds only the language list. A narrow screen stacks a header
+   and puts its actions in two columns (styles.css, 22rem): here the list
+   stays at the end of its row. */
+.storefront-patisserie-menu .site-actions {
+  display: flex;
+  justify-content: flex-end;
+}
 .storefront-shop .wordmark-copy strong {
   font-family: var(--pat-serif);
   font-size: 1.6rem;
@@ -119,8 +126,16 @@
 .patisserie-hours-pill[data-open="false"] .patisserie-hours-dot {
   background: var(--pat-amber);
 }
+/* The one column is as wide as the page column, never as wide as its
+   content. The section bar and the bands reach the screen edges with
+   `margin-inline: calc(50% - 50vw)`, a margin that grows with the column. On
+   a screen narrower than the section bar (320 px: an iPhone in Display Zoom),
+   a column that takes its width from its content grew at each layout, and
+   each photograph grew with it. The order menu (order-menu.css) has the same
+   column for the same reason. */
 .patisserie-menu {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 /* The section bar runs the full width of the screen and stays at the top
    once the masthead scrolls away; the header above it scrolls away. */

@@ -24,8 +24,10 @@
 .storefront-order-menu .patisserie-shell {
   padding-block-start: 0;
 }
+/* The column keeps the page width: see `.patisserie-menu` in patisserie.css. */
 .order-menu {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 .order-menu-masthead {
