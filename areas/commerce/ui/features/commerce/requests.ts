@@ -3,6 +3,9 @@ import {
   parseInventoryReceiptContext,
   type InventoryProductionContext,
   type InventoryReceiptContext,
+  type ProductionRequestAdvanceInput,
+  type ProductionRequestCreateInput,
+  type PurchaseRequestUpdateInput,
   type StockAdjustInput,
   type StockCountInput,
   type StockReceiveInput,
@@ -98,6 +101,48 @@ export async function reconcileStock(
   idempotencyKey: string,
 ): Promise<void> {
   await requestOperation(organisationId, operation, input, idempotencyKey);
+}
+
+/** Asks the kitchen to make a finished good (`production_request.create`). */
+export async function createProductionRequest(
+  organisationId: string,
+  input: ProductionRequestCreateInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "production_request.create",
+    input,
+    idempotencyKey,
+  );
+}
+
+/** Accepts a production request, or marks an accepted one as scheduled. */
+export async function advanceProductionRequest(
+  organisationId: string,
+  input: ProductionRequestAdvanceInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "production_request.advance",
+    input,
+    idempotencyKey,
+  );
+}
+
+/** Records the order of one purchase request (`purchase_request.update`). */
+export async function updatePurchaseRequest(
+  organisationId: string,
+  input: PurchaseRequestUpdateInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "purchase_request.update",
+    input,
+    idempotencyKey,
+  );
 }
 
 export function readInventory(organisationId: string): Promise<unknown> {

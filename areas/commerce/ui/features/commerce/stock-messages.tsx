@@ -292,7 +292,6 @@ export const STOCK_MESSAGES = defineMessages({
       linkRecipeFirst: "Link a recipe that produces this stock item.",
       setUpFirst: "Set up production requests before submitting.",
       checking: "Checking the production request…",
-      receiptMismatch: "The production receipt does not match this request.",
       loading: "Loading recipes and ingredient availability…",
       savedInTab:
         "The submitted request is saved in this tab. Checking it reuses the same request and quantity.",
@@ -340,13 +339,10 @@ export const STOCK_MESSAGES = defineMessages({
       mismatch: "The pending production update does not match this item.",
       notStored:
         "This browser could not save the production update for recovery. Enable tab storage before submitting.",
-      receiptUnavailable: "The production receipt is unavailable.",
     },
     requests: {
       unavailable: "Production requests are unavailable.",
       changedWhileLoading: "Requests changed while loading.",
-      requestChanged:
-        "This request changed. Refresh requests before continuing.",
       notReloaded: "The updated request could not be loaded.",
       acceptedThen: (message: string) => `The update was accepted. ${message}`,
       needed: (date: string) => `Needed ${date}`,
@@ -633,7 +629,6 @@ export const STOCK_MESSAGES = defineMessages({
       linkRecipeFirst: "この在庫品目を作るレシピをリンクしてください。",
       setUpFirst: "送信する前に、製造依頼を設定してください。",
       checking: "製造依頼を確認中…",
-      receiptMismatch: "製造の受付結果が、この依頼と一致しません。",
       loading: "レシピと材料の在庫を読み込み中…",
       savedInTab:
         "送信した依頼はこのタブに保存されています。確認すると、同じ依頼と数量をもう一度使います。",
@@ -679,13 +674,10 @@ export const STOCK_MESSAGES = defineMessages({
       mismatch: "保留中の製造の更新が、この品目と一致しません。",
       notStored:
         "このブラウザーでは、復元用に製造の更新を保存できませんでした。送信する前に、タブのストレージを有効にしてください。",
-      receiptUnavailable: "製造の受付結果を確認できません。",
     },
     requests: {
       unavailable: "製造依頼を利用できません。",
       changedWhileLoading: "読み込み中に依頼が変更されました。",
-      requestChanged:
-        "この依頼は変更されました。続ける前に依頼を更新してください。",
       notReloaded: "更新した依頼を読み込めませんでした。",
       acceptedThen: (message) => `更新は受け付けられました。${message}`,
       needed: (date) => `${date}までに必要`,
