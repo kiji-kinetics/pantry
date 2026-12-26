@@ -184,3 +184,8 @@ export {
   type SimulationProductOutcomeInput,
 } from "./simulation-costs.ts";
 export * from "./bake-plan.ts";
+export type {
+  ProductionRequestAdvanceInput,
+  ProductionRequestCreateInput,
+  PurchaseRequestUpdateInput,
+} from "./stock-requests.ts";
