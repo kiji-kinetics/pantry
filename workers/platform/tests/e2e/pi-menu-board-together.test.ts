@@ -29,6 +29,7 @@ import {
   feed,
   installBoardJourney,
   menuDraftEditArgs,
+  menuDraftReadCall,
   menuRevision,
   offer,
   pairScreen,
@@ -330,7 +331,7 @@ async function respond(
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_draft_edit", limit: 1 },
+        { query: "menu_draft_edit menu_draft_read", limit: 2 },
         "tg_discover_draft",
       );
     case 2:
@@ -340,16 +341,19 @@ async function respond(
         "tg_add_taro",
       );
     case 3:
-      script.itemIds[TARO] = draftItemId(last, TARO);
       return openRouterToolCall(
         "menu_draft_edit",
         addItem(script, MATCHA),
         "tg_add_matcha",
       );
+    // An edit answers with its record. The read gives the two new items.
     case 4:
+      return menuDraftReadCall("tg_read_draft");
+    case 5:
+      script.itemIds[TARO] = draftItemId(last, TARO);
       script.itemIds[MATCHA] = draftItemId(last, MATCHA);
       return openRouterText("TG_ITEMS_IN_DRAFT", "tg_items_done");
-    case 5:
+    case 6:
       return openRouterToolCall(
         "tool_search",
         {
@@ -358,13 +362,13 @@ async function respond(
         },
         "tg_discover_boards",
       );
-    case 6:
+    case 7:
       return openRouterToolCall(
         "menu_board_read",
         { boardId: null },
         "tg_read",
       );
-    case 7: {
+    case 8: {
       const read: unknown = JSON.parse(last);
       if (
         !isRecord(read) ||
@@ -396,7 +400,7 @@ async function respond(
         "tg_title",
       );
     }
-    case 8:
+    case 9:
       expect(JSON.parse(last)).toMatchObject({
         change: { after: { kind: "heading", title: MERCHANT_AGENT_TITLE } },
       });
@@ -409,7 +413,7 @@ async function respond(
         }),
         "tg_place",
       );
-    case 9:
+    case 10:
       expect(JSON.parse(last)).toMatchObject({
         change: {
           after: {
@@ -426,7 +430,7 @@ async function respond(
         { itemId: script.itemIds[MATCHA], priceMinor: 550, deal: false },
         "tg_price",
       );
-    case 10:
+    case 11:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("TG_PRICE_WAITING", "tg_waiting");
     default:

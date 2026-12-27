@@ -26,6 +26,7 @@ import {
   feed,
   installBoardJourney,
   menuDraftEditArgs,
+  menuDraftReadCall,
   menuRevision,
   offer,
   pairScreen,
@@ -268,7 +269,7 @@ async function respond(
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_draft_edit", limit: 1 },
+        { query: "menu_draft_edit menu_draft_read", limit: 2 },
         "pb_discover_draft",
       );
     case 2:
@@ -283,10 +284,13 @@ async function respond(
         }),
         "pb_add_item",
       );
+    // An edit answers with its record. The read gives the new item.
     case 3:
+      return menuDraftReadCall("pb_read_draft");
+    case 4:
       script.itemId = draftItemId(last, ITEM);
       return openRouterText("PB_ITEM_IN_DRAFT", "pb_item_done");
-    case 4:
+    case 5:
       return openRouterToolCall(
         "tool_search",
         {
@@ -295,13 +299,13 @@ async function respond(
         },
         "pb_discover_boards",
       );
-    case 5:
+    case 6:
       return openRouterToolCall(
         "menu_board_read",
         { boardId: null },
         "pb_read_boards",
       );
-    case 6: {
+    case 7: {
       const read = boardRead(last);
       expect(read.items).toContainEqual(
         expect.objectContaining({
@@ -321,7 +325,7 @@ async function respond(
         "pb_edit_stale",
       );
     }
-    case 7:
+    case 8:
       expect(last).toContain("Someone changed that text");
       expect(last).toContain(FEATURED_LABEL);
       return openRouterToolCall(
@@ -329,7 +333,7 @@ async function respond(
         boardEdit(script, { before: FEATURED_LABEL }),
         "pb_edit",
       );
-    case 8: {
+    case 9: {
       const edited: unknown = JSON.parse(last);
       expect(edited).toMatchObject({
         boardId: script.boardId,
@@ -346,14 +350,14 @@ async function respond(
         "pb_deal_higher",
       );
     }
-    case 9:
+    case 10:
       expect(last).toContain("A deal price must be lower");
       return openRouterToolCall(
         "menu_board_propose_price",
         { itemId: script.itemId, priceMinor: 600, deal: true },
         "pb_deal",
       );
-    case 10:
+    case 11:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PB_DEAL_WAITING", "pb_deal_waiting");
     default:

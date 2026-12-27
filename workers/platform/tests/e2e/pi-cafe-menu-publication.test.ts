@@ -22,11 +22,14 @@ import {
 } from "./cafe-menu-journey-support";
 import {
   menuDraftEditArgs,
+  menuDraftReadCall,
   toolOutput,
 } from "./menu-board-journey-support";
 import { network } from "./network";
+import { decideOperation, waitingOperations } from "./operation-support";
 import { givePortalHandles } from "./permission-request-support";
 import {
+  LISTING_OUTCOME_REPLY,
   MERCHANT,
   installEffectAuthority,
   listingNonce,
@@ -96,17 +99,23 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
   );
   await givePortalHandles(ORGANISATION_ID);
   await discoverSlackChannel("public_channel", Date.now() - 60_000);
-  await enableCapability(ORGANISATION_ID, session, "commerce.menu_draft.edit");
-  await createRequiredGrant({
-    grantId: "grant_pi_menu_edit",
-    subject: { kind: "organisation_role", role: "owner" },
-    target: {
-      kind: "platform_capability",
-      capabilityId: "commerce.menu_draft.edit",
-      capabilityVersion: 1,
-    },
-    now: Date.now(),
-  });
+  // An edit answers with its record, so the agent also reads the draft.
+  for (const capabilityId of [
+    "commerce.menu_draft.read",
+    "commerce.menu_draft.edit",
+  ] as const) {
+    await enableCapability(ORGANISATION_ID, session, capabilityId);
+    await createRequiredGrant({
+      grantId: `grant_pi_${capabilityId.replaceAll(".", "_")}`,
+      subject: { kind: "organisation_role", role: "owner" },
+      target: {
+        kind: "platform_capability",
+        capabilityId,
+        capabilityVersion: 1,
+      },
+      now: Date.now(),
+    });
+  }
   const shop = await providerClient().provisionDemo({
     schemaVersion: "commerce.provision-demo.v2",
     externalReference: ORGANISATION_ID,
@@ -265,9 +274,9 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
   expect(afterAgent?.validity).toEqual({ kind: "schedule", ...SERVING_HOURS });
 }, 120_000);
 
-// A private channel is private content (Plan 27C): the edit asks a person and
-// the shared menu stays as it is.
-it("asks a person before content of a private channel enters the shared menu", async () => {
+// A private channel is private content (Plan 27C): the edit asks the person
+// on one card, and the shared menu stays as it is until the person allows it.
+it("asks a person on one card before content of a private channel enters the shared menu", async () => {
   const fixture = await installSlackActorFixture();
   const slack = slackSimulator();
   const outputs: string[] = [];
@@ -303,13 +312,40 @@ it("asks a person before content of a private channel enters the shared menu", a
   await expect
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_ASKED");
-  expect(outputs.join("\n")).toContain("Kiji Pantry stopped this step");
-  const response = await exports.default.fetch(
-    `${BASE}/collaboration/menu-draft`,
-    { headers: mutationHeaders(session) },
-  );
+  expect(outputs.join("\n")).toContain("operation_staged");
+  const draftText = async (): Promise<string> => {
+    const response = await exports.default.fetch(
+      `${BASE}/collaboration/menu-draft`,
+      { headers: mutationHeaders(session) },
+    );
+    return response.text();
+  };
   // No edit ran, so the Organisation still has no draft to read.
-  expect(await response.text()).not.toContain("Secret menu");
+  expect(await draftText()).not.toContain("Secret menu");
+  // The person allows the one card, and the server runs the edit. Nobody
+  // asks the agent again.
+  const shop = { organisationId: ORGANISATION_ID };
+  const [card, ...others] = await waitingOperations(shop, { session });
+  expect(others).toEqual([]);
+  expect(card).toMatchObject({
+    operation: "menu_draft.edit",
+    facts: [
+      { label: { en: "Change" }, after: { en: "Rename the menu" } },
+      { label: { en: "Title" }, after: "Secret menu", written: true },
+    ],
+  });
+  if (card === undefined) throw new Error("No card waits");
+  const answered = slack.messages.length;
+  const allowed = await decideOperation(shop, { session }, card, "allow");
+  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  expect(allowed.body).toMatchObject({ outcome: { changed: true } });
+  expect(await draftText()).toContain("Secret menu");
+  expect(await waitingOperations(shop, { session })).toEqual([]);
+  // The agent learns the end of the card and answers in the thread.
+  await expect
+    .poll(() => slack.messages.at(-1)?.text, { timeout: 20_000 })
+    .toContain(LISTING_OUTCOME_REPLY);
+  expect(slack.messages).toHaveLength(answered + 1);
 }, 60_000);
 
 async function respondPrivate(
@@ -402,7 +438,11 @@ async function respond(
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_draft_edit commerce_propose_menu_publication", limit: 2 },
+        {
+          query:
+            "menu_draft_edit menu_draft_read commerce_propose_menu_publication",
+          limit: 3,
+        },
         "pi_menu_discover",
       );
     case 2:
@@ -424,7 +464,6 @@ async function respond(
         "pi_menu_add_cookie",
       );
     case 4:
-      script.cookieItemId = itemIdNamed(last, "Sesame cookie");
       return openRouterToolCall(
         "menu_draft_edit",
         menuDraftEditArgs({
@@ -436,15 +475,19 @@ async function respond(
         }),
         "pi_menu_add_not_sold",
       );
+    // An edit answers with its record. The read gives the two new items.
     case 5:
+      return menuDraftReadCall("pi_menu_read");
+    case 6:
+      script.cookieItemId = itemIdNamed(last, "Sesame cookie");
       script.notSoldItemId = itemIdNamed(last, "Not sold here");
-      // One revision behind what the last edit returned.
+      // One revision behind what the read returned.
       return openRouterToolCall(
         "commerce_propose_menu_publication",
         { documentRevision: revisionIn(last) - 1 },
         "pi_menu_propose_stale",
       );
-    case 6: {
+    case 7: {
       expect(last).toContain("The menu changed since that read");
       const current = last.match(/at revision (\d+)/u)?.[1];
       return openRouterToolCall(
@@ -453,7 +496,7 @@ async function respond(
         "pi_menu_propose_not_sold",
       );
     }
-    case 7:
+    case 8:
       expect(last).toContain("The café cannot sell these items now");
       expect(last).toContain("Not sold here");
       return openRouterToolCall(
@@ -461,23 +504,23 @@ async function respond(
         menuDraftEditArgs({ kind: "remove_item", itemId: script.notSoldItemId }),
         "pi_menu_remove",
       );
-    case 8:
+    case 9:
       return openRouterToolCall(
         "commerce_propose_menu_publication",
         { documentRevision: revisionIn(last) },
         "pi_menu_propose",
       );
-    case 9:
+    case 10:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PI_MENU_AWAITING_APPROVAL", "pi_menu_waiting");
-    case 10:
+    case 11:
       // The later thread is a new Session, with its own discovery.
       return openRouterToolCall(
         "tool_search",
         { query: "menu_draft_edit commerce_propose_menu_publication", limit: 2 },
         "pi_menu_discover_later",
       );
-    case 11:
+    case 12:
       return openRouterToolCall(
         "menu_draft_edit",
         menuDraftEditArgs({
@@ -489,25 +532,25 @@ async function respond(
         }),
         "pi_menu_add_latte",
       );
-    case 12:
-      return openRouterText("PI_MENU_LATTE_IN_DRAFT", "pi_menu_later");
     case 13:
+      return openRouterText("PI_MENU_LATTE_IN_DRAFT", "pi_menu_later");
+    case 14:
       script.draftRevision = revisionIn(last);
       return openRouterToolCall(
         "commerce_propose_menu_publication",
         { documentRevision: script.draftRevision },
         "pi_menu_propose_second",
       );
-    case 14:
+    case 15:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PI_MENU_SECOND_WAITING", "pi_menu_second");
-    case 15:
+    case 16:
       return openRouterToolCall(
         "commerce_propose_menu_publication",
         { documentRevision: script.draftRevision },
         "pi_menu_propose_third",
       );
-    case 16:
+    case 17:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PI_MENU_THIRD_WAITING", "pi_menu_third");
     default:

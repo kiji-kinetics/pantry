@@ -151,6 +151,7 @@ export const menuDraftRead = defineMenuTool({
     "optionGroups lists the option groups (id, name, minimum, maximum and options with id, name, price, the price change in the minor unit, and stock), and each item names its groups in optionGroupIds; optionGroups is null until the menu has options. " +
     "An option's stock is its stock effect: a list of { kind, inventoryItemId, quantity, unit }, where reduce means that the option uses less of a stock item and add means that it uses more, and quantity is a decimal text in the item's unit; as_published means that the option keeps the stock effect of the live option. " +
     "Give stockItems true to also get stockItems, the shop's active stock items (id, name and unit), for menu_draft_edit set_option_stock; else leave it out. " +
+    "The result of menu_draft_edit names its edit and the new revision, not the menu: read here for the id of a new section, item, option group or option. " +
     "Use a fresh read after human edits or a conversation fork.",
   input: jsonSchema({
     type: "object",

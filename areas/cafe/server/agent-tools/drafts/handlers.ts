@@ -103,9 +103,11 @@ export async function readMenuStockItemsForEmbeddedHarness(
 }
 
 /**
- * An agent's change of the shared menu. It passes the check of a person who
- * can edit, and the exit check for content that goes into a shared draft. It
- * has no commerce effect: publication is a separate approved action.
+ * The translations that an agent writes into the shared menu (Plan 103). The
+ * call passes the check of a person who can edit, and the exit check for
+ * content that goes into a shared draft. Each other change of the menu is the
+ * operation `menu_draft.edit` (FND-12). It has no commerce effect:
+ * publication is a separate approved action.
  */
 export async function editMenuDraftForEmbeddedHarness(
   context: SessionToolContext,

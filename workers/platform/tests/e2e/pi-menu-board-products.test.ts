@@ -23,6 +23,7 @@ import {
   feed,
   installBoardJourney,
   menuDraftEditArgs,
+  menuDraftReadCall,
   menuRevision,
   pairScreen,
   publishBoard,
@@ -201,10 +202,13 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   if (last.length > 0) script.outputs.push(last);
   switch (script.steps) {
     case 1:
-      return openRouterToolCall("tool_search", { query: "menu_draft_edit", limit: 1 }, "pd_discover_draft");
+      return openRouterToolCall("tool_search", { query: "menu_draft_edit menu_draft_read", limit: 2 }, "pd_discover_draft");
     case 2:
       return openRouterToolCall("menu_draft_edit", menuDraftEditArgs({ kind: "add_section", title: "Drinks" }), "pd_drinks");
+    // An edit answers with its record. The read gives the new section.
     case 3:
+      return menuDraftReadCall("pd_sections");
+    case 4:
       return openRouterToolCall(
         "menu_draft_edit",
         menuDraftEditArgs({
@@ -216,17 +220,19 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         }),
         "pd_taro",
       );
-    case 4:
+    case 5:
+      return menuDraftReadCall("pd_items");
+    case 6:
       script.taroId = draftItemId(last, TARO);
       return openRouterText("PD_MENU_READY", "pd_menu_done");
-    case 5:
-      return openRouterToolCall("tool_search", { query: "menu_board_read menu_board_edit", limit: 8 }, "pd_discover_boards");
-    case 6:
-      return openRouterToolCall("menu_board_edit", boardEdit(script, { kind: "add_item", itemId: script.taroId, text: "poster" }), "pd_bad_look");
     case 7:
+      return openRouterToolCall("tool_search", { query: "menu_board_read menu_board_edit", limit: 8 }, "pd_discover_boards");
+    case 8:
+      return openRouterToolCall("menu_board_edit", boardEdit(script, { kind: "add_item", itemId: script.taroId, text: "poster" }), "pd_bad_look");
+    case 9:
       expect(last).toContain("must be a look: card, row, tile, price");
       return openRouterToolCall("menu_board_edit", boardEdit(script, { kind: "add_item", itemId: script.taroId, text: "tile" }), "pd_tile");
-    case 8: {
+    case 10: {
       const result: unknown = JSON.parse(last);
       const after = isRecord(result) && isRecord(result.change) && isRecord(result.change.after) ? result.change.after : null;
       script.elementId = isRecord(result) && isRecord(result.change) && typeof result.change.elementId === "string"
@@ -239,7 +245,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "pd_price",
       );
     }
-    case 9:
+    case 11:
       return openRouterText("PD_DONE", "pd_done");
     default:
       throw new Error(`Unexpected products model request ${script.steps}`);

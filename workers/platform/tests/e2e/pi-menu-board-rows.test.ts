@@ -22,6 +22,7 @@ import {
   feed,
   installBoardJourney,
   menuDraftEditArgs,
+  menuDraftReadCall,
   menuRevision,
   pairScreen,
   publishBoard,
@@ -200,7 +201,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_draft_edit", limit: 1 },
+        { query: "menu_draft_edit menu_draft_read", limit: 2 },
         "rw_discover_draft",
       );
     case 2:
@@ -215,7 +216,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         menuDraftEditArgs({ kind: "add_section", title: "Pastries" }),
         "rw_pastries",
       );
+    // An edit answers with its record. The read gives the new sections.
     case 4:
+      return menuDraftReadCall("rw_sections");
+    case 5:
+      sectionIdOf(last, "Pastries");
       return openRouterToolCall(
         "menu_draft_edit",
         menuDraftEditArgs({
@@ -227,23 +232,29 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         }),
         "rw_taro",
       );
-    case 5:
-      draftItemId(last, TARO);
+    case 6:
+      expect(JSON.parse(last)).toMatchObject({
+        kind: "operation_done",
+        outcome: { changed: true },
+      });
       return openRouterToolCall(
         "menu_draft_edit",
         menuDraftEditArgs({
           kind: "add_item",
-          sectionId: sectionIdOf(last, "Pastries"),
+          sectionId: SECTION_IDS.pastries,
           productId: script.products.get(FINANCIER),
           title: FINANCIER,
           description: "Brown butter and toasted sesame.",
         }),
         "rw_financier",
       );
-    case 6:
+    case 7:
+      return menuDraftReadCall("rw_items");
+    case 8:
+      draftItemId(last, TARO);
       draftItemId(last, FINANCIER);
       return openRouterText("RW_MENU_READY", "rw_menu_done");
-    case 7:
+    case 9:
       return openRouterToolCall(
         "tool_search",
         {
@@ -252,13 +263,13 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         },
         "rw_discover_boards",
       );
-    case 8:
+    case 10:
       return openRouterToolCall(
         "menu_board_read",
         { boardId: null },
         "rw_read",
       );
-    case 9: {
+    case 11: {
       const read: unknown = JSON.parse(last);
       const board =
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
@@ -271,14 +282,14 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "rw_bad_row",
       );
     }
-    case 10:
+    case 12:
       expect(last).toContain("price_first");
       return openRouterToolCall(
         "menu_board_edit",
         rowEdit(script, "price_first"),
         "rw_row",
       );
-    case 11:
+    case 13:
       expect(JSON.parse(last)).toMatchObject({
         change: { after: { kind: "section", row: "price_first" } },
       });
@@ -357,7 +368,7 @@ function rowOf(
 
 /**
  * The menu draft lists two items with the same order key in the order of
- * their random IDs, in a draft edit's result and in menu_board_read; the
+ * their IDs, in the result of menu_draft_read and of menu_board_read; the
  * evidence lists them by name, so that it repeats.
  */
 function sortDraftItems(text: string): string {

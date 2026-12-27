@@ -54,6 +54,7 @@ import {
   createRequiredGrant,
   discoverSlackChannel,
   installSlackActorFixture,
+  openRouterToolCall,
   slackSimulator,
 } from "./slack-journey-support";
 import { controlBase } from "./device-fleet-support";
@@ -371,6 +372,14 @@ export function menuDraftEditArgs(
     stock: null,
     ...fields,
   };
+}
+
+/**
+ * A model's read of the menu draft. An edit answers with its record, so the
+ * model reads the draft for the ids of the sections and the items.
+ */
+export function menuDraftReadCall(callId: string): Response {
+  return openRouterToolCall("menu_draft_read", { stockItems: null }, callId);
 }
 
 /** The text that the tool returned, without the model request's wrapper. */
