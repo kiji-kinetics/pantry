@@ -417,6 +417,32 @@ Built for the menu draft:
 - **Open:** the five other drafts, the translations of the menu, an undo button in the
   Menu Designer and a spoken undo.
 
+**The fifth slice (27 December 2026): the edit of a menu board.**
+
+A board is the second draft on the undo of the fourth slice. The agent's work on a board
+is different from its work on the menu: one request makes many changes, a person sees the
+agent on the canvas, and the board shows a change while the model writes it.
+
+- **One call holds all changes of one request.** `menu_board.edit` takes a board and a list
+  of 1 to 20 changes. Either each change is made, or none. The older tools made one change
+  in each call, so a board of 20 elements cost 20 model calls. In a private chat, a call
+  for each change would also put 20 cards before the person. Now the request has one
+  call, one card, one record and one undo.
+- **The changes of the list** are the 15 kinds of the older tool `menu_board_edit` and the
+  4 kinds of `menu_board_stack`. Both tools are gone. Comments, versions, a new board, the
+  archive and the translations keep their tools.
+- **The agent stays on the canvas.** The gate gives a step the agent of its turn: the
+  session, the Case and the assignment. So the room shows the name and the colour of that
+  agent on the element of the change, and the change takes the place of its preview.
+- **The preview** reads the change that the model writes now, in the list.
+- **The answer** holds the id of the edit and the id of the element of each change. It
+  holds no text of the board: `menu_board_read` and `menu_board_screenshot` show it.
+
+| Operation              | Level | Who asks | What the agent gives              | Undo                   |
+| ---------------------- | ----: | -------- | --------------------------------- | ---------------------- |
+| `menu_board.edit`      |     1 | Operator | The board and the list of changes | `menu_board.edit_undo` |
+| `menu_board.edit_undo` |     1 | Operator | The board and the id of the edit  | Itself: the edit again |
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
