@@ -130,6 +130,7 @@
       "journeys": [
         "cafe-*",
         "menu-board-*",
+        "menu-draft-*",
         "pi-menu-*",
         "pi-cafe-*",
         "chat-menu-board-*",

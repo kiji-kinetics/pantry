@@ -316,6 +316,39 @@ has no document, no sync and no storage.
 - A canvas room adds an action, a colour and a preview of an edit to this activity
   (CAFE-01).
 
+### The change of an operation and its undo
+
+- An operation (FND-12) changes a draft through the same room and the same stored state
+  (`CollaborationRoom.mutate`), with the origin `operation`. Its gate checked the role,
+  the information flow and the decision. The room admits the change for a current member
+  with a role above viewer, and checks the Organisation before and after the write. When
+  an agent made the call, each participant sees the name of the default agent on the
+  target.
+- The room keeps a record of each change that writes (`worker/draft-edits.ts`, the table
+  `collaboration_draft_edit` for each draft kind): the id
+  (`edit_` and 32 hex characters, from the key of the call), the digest of the input, the
+  document before the change, the Yjs update of the change, the revision after it, the
+  person and the time. One transaction of Actor storage holds the change and its record.
+- The undo of a change is `undo(before, edit)` of the document base class
+  (`src/shared-doc.ts`). A replay document gets the state before the change and then the
+  change, which a Yjs undo manager records. The replay then gets the state of today, and
+  the manager undoes the change there. The result is one update for the document of
+  today, which passes the shape check on a copy first.
+- The undo takes back each value that the change added, changed or removed, with the
+  parts below it. Each later change of a person stays. Where a person changed the same
+  value after the change, the value of the person stays, and an undo that finds nothing
+  to take back writes nothing.
+- A change is taken back one time: its record names the record of its undo, and a second
+  undo has the first answer. An undo is a change with a record of its own, so the undo of
+  an undo is the change again.
+- A change whose value the draft has already writes nothing. When the draft still has
+  the revision that the first call with the same input left, the answer names the record
+  of that call.
+- A draft keeps its 20 newest records, for 7 days. The write of a new record deletes the
+  older ones. No alarm runs, so a draft that nobody changes writes nothing.
+- The menu draft is the first draft with these operations (CAFE-01). No draft of this
+  spec has them yet.
+
 ### The product description draft
 
 - Each product of the commerce engine has at most one description draft in an
@@ -400,8 +433,8 @@ has no document, no sync and no storage.
   `presence-room.ts` (a room of presence only), `organisation-rooms.ts` (one room for
   each Organisation), `room-signal.ts` (the Worker's side of a room of presence only),
   `collaboration-room-dispatch.ts` (the route and socket dispatch),
-  `collaboration-agent.ts` (the agent name) and `collaboration-slack-thread.ts` (the
-  Slack thread link). `commerce-collaboration-rooms.ts` and
+  `collaboration-agent.ts` (the agent name), `draft-edits.ts` (the records of the
+  changes of operations) and `collaboration-slack-thread.ts` (the Slack thread link). `commerce-collaboration-rooms.ts` and
   `inbox-collaboration-rooms.ts` join the two drafts of this spec to the dispatch.
   `product-description-draft.ts` and `email-draft.ts` hold their storage and rules.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
@@ -500,6 +533,7 @@ Portal origin (`PANTRY_PUBLIC_ORIGIN`). The role "Admin" includes the owner.
 | `email_draft`                         | The one row: `schema_version`, `encoded_state`, `revision`, `updated_by_app_user` and the times                                                |
 | `email_draft_operation`               | The receipt of each agent edit of the last 7 days: the request, the revision, the result and the time                                          |
 | `email_draft_review`                  | The latest frozen review: the revision, the three texts, the person and the time                                                               |
+| `collaboration_draft_edit`            | The record of each change that an operation made, for each draft kind: the document before, the update, the input digest, the person, the time |
 | `email_draft_thread`                  | The connected Slack thread, as for a product                                                                                                   |
 
 `hibernatable_socket_sweep` holds the time of the next sweep (FND-02).
@@ -546,6 +580,8 @@ prompt (`PERMISSION_REQUESTABLE`).
 | Product projection as the draft source                          | 15 minutes                                                                                                      | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                                      |
 | Agent edit                                                      | The turn lease, or 30 s if that is sooner. In a Code Mode script: the deadline of the script                    | `CODE_MODE_PILOT_BUDGET.maxDurationMs`                                                    |
 | Receipt of an agent edit                                        | 7 days                                                                                                          | `AGENT_EDIT_RECEIPT_RETENTION_MS`                                                         |
+| Records of the changes of operations in one draft; their life   | 20; 7 days                                                                                                      | `KEPT_DRAFT_EDITS`, `AGENT_EDIT_RECEIPT_RETENTION_MS`                                     |
+| The change of an operation in the room                          | 30 s                                                                                                            | `OPERATION_EDIT_MS`                                                                       |
 
 - The limits are constants, not Organisation settings. A document that reaches a limit
   fails with its code, for example `state_too_large`. No code resets or compacts a

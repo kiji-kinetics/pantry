@@ -58,6 +58,8 @@ import { readLiveMenuOptions } from "../menu-option-import";
 const OPTION_IMPORT_MS = 15_000;
 
 const MENU_DRAFT_ID = "cafe-menu";
+/** The draft as the records of its changes name it. */
+const MENU_DRAFT = { kind: "menu_draft", key: MENU_DRAFT_ID } as const;
 type StoredMenuDraft = Readonly<{ document: MenuDraftDoc; revision: number }>;
 type MenuRoom = CollaborationRoom<
   MenuDraftUpdate,
@@ -74,7 +76,6 @@ export type MenuDraftRead = Readonly<{
   observedAt: number;
   draft: MenuDraftSnapshot;
 }>;
-
 
 /** One change that an agent makes to the shared menu. */
 export type MenuDraftEdit =
@@ -119,7 +120,12 @@ export type MenuOptionEdit =
       maximum: number | null;
     }>
   | Readonly<{ kind: "remove_option_group"; groupId: string }>
-  | Readonly<{ kind: "add_option"; groupId: string; name: string; price: number }>
+  | Readonly<{
+      kind: "add_option";
+      groupId: string;
+      name: string;
+      price: number;
+    }>
   | Readonly<{
       kind: "edit_option";
       groupId: string;
@@ -128,7 +134,11 @@ export type MenuOptionEdit =
       price: number | null;
     }>
   | Readonly<{ kind: "remove_option"; groupId: string; optionId: string }>
-  | Readonly<{ kind: "set_item_option_groups"; itemId: string; groupIds: readonly string[] }>
+  | Readonly<{
+      kind: "set_item_option_groups";
+      itemId: string;
+      groupIds: readonly string[];
+    }>
   /** Phase 3: the whole stock effect of an option; [] means none. */
   | Readonly<{
       kind: "set_option_stock";
@@ -207,7 +217,11 @@ export class MenuDraftRooms {
     // changes nothing.
     if (authorized.membership.role !== "viewer") {
       const created = this.#storage.transactionSync(
-        initializeMenuDraft.bind(null, this.#storage.sql, authorized.authenticated.session.userId),
+        initializeMenuDraft.bind(
+          null,
+          this.#storage.sql,
+          authorized.authenticated.session.userId,
+        ),
       );
       if (created.ok) {
         created.value.document.destroy();
@@ -651,8 +665,8 @@ function applyMenuChange(
   const { change, editId, inputDigest } = input;
   const now = Date.now();
   /** The record of the same ask, if the draft is as that ask left it. */
-  const first = repeatedDraftEdit(sql, "menu_draft_edit", {
-    documentKey: MENU_DRAFT_ID,
+  const first = repeatedDraftEdit(sql, {
+    document: MENU_DRAFT,
     inputDigest,
     revision,
   });
@@ -677,8 +691,8 @@ function applyMenuChange(
           : edited;
       update = edited.value;
     } else {
-      const record = readDraftEdit(sql, "menu_draft_edit", {
-        documentKey: MENU_DRAFT_ID,
+      const record = readDraftEdit(sql, {
+        document: MENU_DRAFT,
         editId: change.editId,
         now,
       });
@@ -694,16 +708,16 @@ function applyMenuChange(
       // Nothing of the edit is left: people changed each value after it.
       if (undone.value === null) return unchanged(change.editId);
       update = undone.value;
-      markDraftEditUndone(sql, "menu_draft_edit", {
-        documentKey: MENU_DRAFT_ID,
+      markDraftEditUndone(sql, {
+        document: MENU_DRAFT,
         editId: change.editId,
         undoneBy: editId,
       });
     }
     const persisted = persistMenuDraft(sql, document, input.userId);
     if (!persisted.ok) return persisted;
-    recordDraftEdit(sql, "menu_draft_edit", {
-      documentKey: MENU_DRAFT_ID,
+    recordDraftEdit(sql, {
+      document: MENU_DRAFT,
       editId,
       inputDigest,
       before: before.value.encode(),
@@ -790,7 +804,10 @@ function menuEditUpdate(
         name: edit.name,
         price: edit.price,
         order: nextOrder(
-          (draft.optionGroups?.find((group) => group.id === edit.groupId)?.options ?? []).map(orderOf),
+          (
+            draft.optionGroups?.find((group) => group.id === edit.groupId)
+              ?.options ?? []
+          ).map(orderOf),
         ),
       });
     case "edit_option":
@@ -823,7 +840,8 @@ function applyOptionImport(
   try {
     const update = document.takeLiveOptions(live);
     if (!update.ok) return update;
-    if (update.value === null) return { ok: true, value: { value: null, update: null } };
+    if (update.value === null)
+      return { ok: true, value: { value: null, update: null } };
     persistMenuDraft(sql, document, userId);
     return { ok: true, value: { value: null, update: update.value } };
   } finally {
@@ -843,7 +861,11 @@ function persistMenuDraft(
   return { ok: true, value: null };
 }
 
-function writeMenuDraftState(sql: SqlStorage, state: Uint8Array, userId: UserId): void {
+function writeMenuDraftState(
+  sql: SqlStorage,
+  state: Uint8Array,
+  userId: UserId,
+): void {
   sql.exec(
     `UPDATE menu_draft
      SET encoded_state = ?, revision = revision + 1, updated_by_app_user = ?, updated_at = ?
@@ -873,7 +895,7 @@ function createMenuDraftSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
-  createDraftEditSchema(sql, "menu_draft_edit");
+  createDraftEditSchema(sql);
   sql.exec(`CREATE TABLE IF NOT EXISTS menu_draft_review (
     review_id TEXT PRIMARY KEY,
     document_revision INTEGER NOT NULL,

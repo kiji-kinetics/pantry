@@ -44,6 +44,11 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
+- A change by an operation (FND-12): `menu_draft.edit` makes one change of the draft, and
+  `menu_draft.edit_undo` takes one change back from its record (FND-10). The agent and a
+  script call them. People change the draft through the socket of its room. A new
+  section, item, option group or option of `menu_draft.edit` takes its id from the digest
+  of the input, so the same change a second time adds nothing.
 - The Menu Designer page (`menus`) opens on the board canvas. **Menu items**, **Screens**,
   **Google Maps** and **Checkout** (`?tab=checkout`) open sheets in the `SideDrawer`. The
   Checkout sheet is the checkout builder of Commerce (COM-04). The Portal passes it to the
@@ -629,12 +634,15 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
-Four changes are operations (`areas/cafe/server/operations/`, FND-12):
-`shop_hours.change`, `roster.shifts_set`, `menu_board.publish` and `order_queue.advance`.
+Six changes are operations (`areas/cafe/server/operations/`, FND-12):
+`shop_hours.change`, `roster.shifts_set`, `menu_board.publish`, `order_queue.advance`,
+`menu_draft.edit` and `menu_draft.edit_undo`.
 The page, the agent, a script and a schedule make them through one gate. The shifts run
 at once for the agent, because their undo gives the days back exactly. The hours, the
 board and the step of an order wait for the person who asked: a buyer reads the hours,
-the guests see the board, and the buyer of the order sees its step.
+the guests see the board, and the buyer of the order sees its step. A change of the menu
+draft runs at once, because its undo takes it back. In a private chat the person who
+asked allows one card first, because each member reads the draft.
 
 Four reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
 `shop_hours.read` gives the shop hours to each member. `roster.read` gives the roster of
@@ -648,7 +656,6 @@ or restore a person.
 | Tool                                | Capability                        | Effect    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------------------- | --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `menu_draft_read`                   | `commerce.menu_draft.read`        | Read      | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items. Before a person opens the Menu Designer there is no draft; the tool then says so and names `menu_publication_read` |
-| `menu_draft_edit`                   | `commerce.menu_draft.edit`        | Draft     | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit)                                                  |
 | `commerce_propose_menu_publication` | `commerce.action.propose`         | Proposal  | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                                                                                                                                                                                    |
 | `menu_board_read`                   | `commerce.menu_draft.read`        | Read      | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                            |
 | `menu_board_screenshot`             | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                              |
@@ -754,6 +761,7 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 | Table                              | Owner file                      | Holds                                                                             |
 | ---------------------------------- | ------------------------------- | --------------------------------------------------------------------------------- |
 | `menu_draft`, `menu_draft_review`  | `actors/menu-draft.ts`          | The one draft (`cafe-menu`, at most 768 KiB) and each staff review snapshot       |
+| `menu_draft_edit`                  | `actors/menu-draft.ts`          | The records of the changes that operations made, for their undo (FND-10)          |
 | `menu_board`, `menu_board_release` | `actors/menu-boards.ts`         | Each board (at most 256 KiB, with `archived_at`) and each release with its digest |
 | `menu_board_comment`               | `actors/menu-board-comments.ts` | Comments; the Actor writes the author kind (`person` or `agent`), name and time   |
 | `menu_board_version`               | `actors/menu-board-versions.ts` | Frozen copies: `created`, `named`, `published`, `before_restore`, `auto`          |
@@ -856,8 +864,13 @@ retention: an archive deletes nothing, and no route deletes a board. The gallery
 **Delete** is an archive: a permanent delete would destroy the draft, the versions, the
 comments and the releases, and no person asked for that.
 
+The records of the changes that operations made in the menu draft are in
+`collaboration_draft_edit`, the table of the room module (FND-10).
+
 - **Information flow.** Every member reads a draft, so an agent edit is an exit into a
-  shared draft. `passSharedDraftExit` checks the turn's flow binding with the scope
+  shared draft. A change of the menu draft is an operation: its gate makes the check, the
+  person who asked allows one card, and the server then makes the change (FND-12). For a
+  translation and a board edit, `passSharedDraftExit` checks the turn's flow binding with the scope
   `menu-draft:cafe-menu`, `menu-board:<boardId>` or `menu-board:new`. If an edit carries
   content that a member may not read, the check stops the step and stores a permission
   request (`ExitApprovalRequestedError`). The agent tells the person, and the person
@@ -935,7 +948,7 @@ comments and the releases, and no person asked for that.
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,

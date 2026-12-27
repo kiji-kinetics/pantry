@@ -19,7 +19,7 @@ import {
 
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 
-export const MENU_DRAFT_EDIT_KINDS = [
+const MENU_DRAFT_EDIT_KINDS = [
   "rename_menu",
   "add_section",
   "add_item",
