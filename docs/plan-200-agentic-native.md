@@ -392,6 +392,27 @@ the mail draft and the marketing mail. The slice builds it for the menu draft.
 - **Not in the design:** an undo button on the page, a spoken undo, and the edits of people.
   The record of an edit gives the first two all that they need.
 
+Built for the menu draft:
+
+| Operation              | Level | Who asks | What the agent gives                    |
+| ---------------------- | ----: | -------- | --------------------------------------- |
+| `menu_draft.edit`      |     1 | Operator | One change, with the fields of its kind |
+| `menu_draft.edit_undo` |     1 | Operator | The id of the change                    |
+
+- The older tool `menu_draft_edit` is gone. The operation has its name, so the agent
+  calls the same tool. Its answer holds the id of the change and no text of the draft.
+- A change is taken back one time. A second undo has the answer of the first one.
+- The records of all draft kinds are in one table of the room module,
+  `collaboration_draft_edit`. A draft kind adds no table for them.
+- The journey shows the design at work: the agent renames an item, removes one and renames
+  the menu. A person then writes a description and gives the menu another name. The undo
+  gives the first name and the removed item back, with each field. The description and the
+  name of the person stay.
+- No new capability: `commerce.menu_draft.edit` exists in each shop. The release needs no
+  data patch.
+- **Open:** the five other drafts, the translations of the menu, an undo button in the
+  Menu Designer and a spoken undo.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
