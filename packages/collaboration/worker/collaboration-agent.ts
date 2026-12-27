@@ -11,7 +11,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
  * The assignment of the agent: of a turn (`CaseAssignment`), or as the gate
  * of an operation gives it (FND-12).
  */
-export type AgentAssignment = Readonly<{
+type AgentAssignment = Readonly<{
   sessionId: string;
   assignmentId: string;
   caseId: string;

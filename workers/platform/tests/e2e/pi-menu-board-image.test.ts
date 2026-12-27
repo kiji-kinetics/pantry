@@ -27,6 +27,8 @@ import {
   redactIds,
   send,
   toolOutput,
+  boardEditElements,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, ROOT_TS, openRouterText, openRouterToolCall } from "./slack-journey-support";
@@ -195,9 +197,8 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       expect(last).toContain("That image is not in the shop's library");
       return openRouterToolCall("menu_board_edit", edit(script, { kind: "add_image", itemId: script.mediaId, text: ALT, ...RECT }), "im_add");
     case 5: {
-      const result: unknown = JSON.parse(last);
-      const change = isRecord(result) && isRecord(result.change) ? result.change : null;
-      script.elementId = change !== null && typeof change.elementId === "string" ? change.elementId : "";
+      // The answer names the new element of the change.
+      script.elementId = boardEditElements(last)[0] ?? "";
       expect(script.elementId).not.toBe("");
       return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_fit", elementId: script.elementId, text: "contain" }), "im_fit");
     }
@@ -220,21 +221,5 @@ function respond(script: Script, body: Record<string, unknown>): Response {
 }
 
 function edit(script: Script, fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return {
-    kind: "add_image",
-    boardId: script.boardId,
-    elementId: null,
-    prop: null,
-    before: null,
-    text: null,
-    title: null,
-    itemId: null,
-    frameId: null,
-    order: null,
-    x: null,
-    y: null,
-    width: null,
-    height: null,
-    ...fields,
-  };
+  return menuBoardEditArgs(script.boardId, { kind: "add_image", ...fields });
 }

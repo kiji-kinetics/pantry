@@ -22,6 +22,7 @@ import {
   redactIds,
   send,
   toolOutput,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, ROOT_TS, openRouterText, openRouterToolCall } from "./slack-journey-support";
@@ -212,19 +213,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         : undefined;
       script.mediaId = isRecord(found) && typeof found.mediaId === "string" ? found.mediaId : "";
       expect(script.mediaId).toMatch(/^media_[0-9a-f]{32}$/u);
-      return openRouterToolCall("menu_board_edit", {
-        kind: "add_image",
-        boardId: script.boardId,
-        elementId: null,
-        prop: null,
-        before: null,
-        text: ALT,
-        title: null,
-        itemId: script.mediaId,
-        frameId: null,
-        order: null,
-        ...RECT,
-      }, "ia_add");
+      return openRouterToolCall(
+        "menu_board_edit",
+        menuBoardEditArgs(script.boardId, { kind: "add_image", text: ALT, itemId: script.mediaId, ...RECT }),
+        "ia_add",
+      );
     }
     case 4:
       return openRouterToolCall("menu_board_archive", { boardId: script.boardId, archived: true }, "ia_archive_refused");

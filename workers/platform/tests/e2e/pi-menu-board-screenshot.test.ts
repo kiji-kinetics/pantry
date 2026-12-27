@@ -35,6 +35,8 @@ import {
   send,
   toolOutput,
   type BoardJourney,
+  boardEditElements,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -397,9 +399,8 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         ...BAD_PLACE,
       });
     case 5: {
-      const edited: unknown = JSON.parse(last);
-      const change = isRecord(edited) ? edited.change : null;
-      script.noticeId = isRecord(change) ? String(change.elementId) : "";
+      // The answer names the new element of the change.
+      script.noticeId = boardEditElements(last)[0] ?? "";
       return lookAtBoard(script.boardId, "lk_look");
     }
     case 6:
@@ -456,18 +457,7 @@ function editBoard(
 ): Response {
   return openRouterToolCall(
     "menu_board_edit",
-    {
-      boardId: script.boardId,
-      elementId: null,
-      prop: null,
-      before: null,
-      text: null,
-      title: null,
-      itemId: null,
-      frameId: null,
-      order: null,
-      ...fields,
-    },
+    menuBoardEditArgs(script.boardId, fields),
     callId,
   );
 }

@@ -23,6 +23,7 @@ import {
   redactIds,
   send,
   toolOutput,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -277,19 +278,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       });
       return openRouterToolCall(
         "menu_board_edit",
-        {
+        menuBoardEditArgs(script.boardId, {
           kind: "place_on_canvas",
-          boardId: script.boardId,
           elementId: script.qrId,
-          prop: null,
-          before: null,
-          text: null,
-          title: null,
-          itemId: null,
-          frameId: null,
-          order: null,
           ...BIGGER,
-        },
+        }),
         "cm_place",
       );
     }

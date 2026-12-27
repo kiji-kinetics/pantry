@@ -30,6 +30,7 @@ import {
   redactIds,
   send,
   toolOutput,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -290,8 +291,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "rw_row",
       );
     case 13:
+      // The answer names the section. The room holds its row: the owner's
+      // editor shows it.
       expect(JSON.parse(last)).toMatchObject({
-        change: { after: { kind: "section", row: "price_first" } },
+        kind: "operation_done",
+        outcome: { changed: true, elements: [script.pastriesElementId] },
       });
       return openRouterText("RW_ROW_SET", "rw_done");
     default:
@@ -327,22 +331,11 @@ const SECTION_IDS: { drinks: string; pastries: string } = {
 };
 
 function rowEdit(script: Script, row: string): Record<string, unknown> {
-  return {
+  return menuBoardEditArgs(script.boardId, {
     kind: "set_row",
-    boardId: script.boardId,
     elementId: script.pastriesElementId,
-    prop: null,
-    before: null,
     text: row,
-    title: null,
-    itemId: null,
-    frameId: null,
-    order: null,
-    x: null,
-    y: null,
-    width: null,
-    height: null,
-  };
+  });
 }
 
 function sectionOf(

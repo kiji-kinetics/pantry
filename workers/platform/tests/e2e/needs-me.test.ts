@@ -84,25 +84,17 @@ it(
       CAPABILITY_KEYS.commerceMenuDraftEdit,
       CAPABILITY_KEYS.deviceRead,
     );
-    // The edit of a board draft is a tool that the information flow holds.
+    // A comment on a board is a tool that the information flow holds. An
+    // edit of the board is an operation, and it waits on a card instead.
     const held = await agent.ask(fixture, author, {
-      question: "Call the board Secret board.",
-      tool: "menu_board_edit",
+      question: "Leave a comment on the board: Secret note.",
+      tool: "menu_board_comment",
       input: {
-        kind: "rename_board",
+        kind: "add_comment",
         boardId: "board_secret",
-        title: "Secret board",
-        elementId: null,
-        prop: null,
-        before: null,
-        text: null,
-        itemId: null,
-        frameId: null,
-        order: null,
-        x: null,
-        y: null,
-        width: null,
-        height: null,
+        elementId: "element_secret",
+        commentId: null,
+        text: "Secret note",
       },
     });
     expect(held.text).toContain("Kiji Pantry stopped this step");

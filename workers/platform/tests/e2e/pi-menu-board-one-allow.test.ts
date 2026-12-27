@@ -1,17 +1,17 @@
-// Plan 40B phase 7: one Allow covers one request. The owner asks the Portal
-// chat agent to change a text on a board and to add a note under it. The
-// private chat's content may not reach the shared board, so the first edit
-// is held, and the board does not change. The owner allows it, as the
-// Portal's prompt does, and asks again. In that one request the agent makes
-// both edits: the change and the new note reach the open editor, and no
-// second permission request waits. A later request of the owner to change
-// the note is held again: the earlier Allow does not cover it. The new note
-// streams its arguments in small parts, as real models do, and the open
-// editor sees the agent's draft of it before the note lands.
+// Plan 40B phase 7 and FND-12: one card covers the changes of one request.
+// The owner asks the Portal chat agent to change a text on a board and to
+// add a note under it. The agent gives both changes in one call. The private
+// chat's content may not reach the shared board, so the call waits on one
+// card, the board does not change, and no draft of the agent shows on it.
+// The owner allows the card, and the server makes both changes: the new text
+// and the new note reach the open editor, and nothing else waits. A later
+// request of the owner to change the note gets a new card: the earlier allow
+// does not cover it.
 //
-// Not covered here: an edit whose content grows inside the request (a
-// private read between two edits). The label check that asks again for it
-// is in `passUse` (src/actors/harness-follow-up.ts).
+// In the shop's Slack channel the content may reach the board. There the
+// agent adds a second note with no card. Its arguments arrive in small parts,
+// as real models write them, and the open editor sees the agent's draft of
+// the note before the note lands.
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId, type SurfaceObservationV2 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -19,15 +19,20 @@ import { encodeMenuBoardClientMessage, parseMenuBoardServerMessage } from "@kiji
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
+  BOARD_SHOP,
   BoardPeer,
   boardIdOf,
+  delivered,
   installBoardJourney,
+  menuBoardEditArgs,
   redactIds,
   send,
   toolOutput,
 } from "./menu-board-journey-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import { LISTING_OUTCOME_REPLY, sendListingMessage } from "./pi-sdk-effect-support";
 import { HttpResponse } from "msw";
-import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import { ROOT_TS, openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { offeredToolNames } from "./model-request-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
@@ -42,13 +47,14 @@ const AFTER = "Oat milk is free today";
 const NOTE = "Ask us about the yuzu tart";
 const NOTE_LATER = "The yuzu tart is sold out";
 const TEXT_ID = "element_soymilknote";
-const HELD = "permission request";
+const CHANNEL_NOTE = "Fresh scones at eleven";
+const STAGED = "operation_staged";
 
 type Step = (body: Record<string, unknown>) => Response;
 type Script = { steps: Step[]; outputs: string[]; prompts: string[]; calls: number };
 
 it(
-  "lets one Allow cover the later board edits of the same request, and asks again for a later request",
+  "puts the board changes of one request on one card, asks again for a later request, and shows the agent's draft where the content may reach the board",
   { timeout: 300_000 },
   async ({ task }: TestContext): Promise<void> => {
     const script: Script = { steps: [], outputs: [], prompts: [], calls: 0 };
@@ -70,7 +76,7 @@ it(
     ownerPeer.socket.addEventListener("message", (event: MessageEvent) => {
       const text = String(event.data);
       if (!parseMenuBoardServerMessage(event.data).ok || text.includes('"kind":"failure"')) refused.push(text);
-      if (text.includes("presence_changed") && text.includes('"state":"pending"') && text.includes("Ask us"))
+      if (text.includes("presence_changed") && text.includes('"state":"pending"') && (text.includes("Ask us") || text.includes("Fresh")))
         drafts.push(text);
     });
     try {
@@ -123,54 +129,58 @@ it(
           browserContext: { kind: "unavailable" },
           surfaceObservation: screen,
         });
-      const changeText = setText(boardId, TEXT_ID, BEFORE, AFTER);
-      const addNote = addText(boardId, NOTE);
+      const person = { session: journey.owner };
+      const waiting = () => waitingOperations(BOARD_SHOP, person);
 
-      // 1. The first edit is held, and the board keeps its text.
-      script.steps.push(changeText("first"), reply("PR_PERMISSION"));
+      // 1. One call holds both changes. It waits on one card, the board
+      // keeps its text, and no draft of the agent shows on the board.
+      script.steps.push(
+        streamedEdit(boardId, "first", [
+          setTextChange(TEXT_ID, BEFORE, AFTER),
+          addTextChange(NOTE, 560),
+        ]),
+        reply("PR_CARD"),
+      );
       const ask = `Make it say "${AFTER}" and add a note under it: "${NOTE}"`;
       expect((await message("first", ask)).status).toBe(200);
       await expect
         .poll(() => lastAnswer(journey.owner, conversationId), { timeout: 60_000 })
-        .toBe("PR_PERMISSION");
-      expect(script.outputs.at(-1)).toContain(HELD);
+        .toBe("PR_CARD");
+      expect(script.outputs.at(-1)).toContain(STAGED);
       expect(textOf(ownerPeer, TEXT_ID)).toBe(BEFORE);
+      expect(noteOf(ownerPeer)).toBeNull();
+      expect(drafts).toEqual([]);
       // The model knows which element "it" is only through the mark of the
       // page, and the mark holds no text of the board.
       expect(script.prompts[0]).toContain(TEXT_ID);
       expect(script.prompts[0]).toContain(boardId);
       expect(script.prompts[0]).not.toContain(BEFORE);
-      const firstHeld = await pending(journey.owner);
-      expect(firstHeld).toHaveLength(1);
-      expect(firstHeld[0]).toMatchObject({
-        reason: "private_source",
-        effect: "Edit the shared menu draft",
-        conversationId,
-      });
+      // One card for the whole call, with the values of both changes. The
+      // older permission request has no part in it.
+      const firstCards = await waiting();
+      expect(firstCards).toMatchObject([
+        {
+          operation: "menu_board.edit",
+          level: 1,
+          facts: [
+            {
+              label: { en: "Change a text" },
+              before: BEFORE,
+              after: AFTER,
+              written: true,
+            },
+            { label: { en: "Add a text" }, after: NOTE, written: true },
+          ],
+        },
+      ]);
+      expect(await pending(journey.owner)).toHaveLength(0);
+      const [firstCard] = firstCards;
+      if (firstCard === undefined) throw new Error("No card waits");
 
-      // 2. The owner allows it and asks again. The model writes both edits
-      // in one message, so they run at the same time, as Claude does in
-      // production. Both reach the board, and nothing else waits for the
-      // owner.
-      // The prompt says that the Allow is for one request, not for one step.
-      const prompt = await send(
-        `${BASE}/access-control/held-outputs/${String(firstHeld[0]?.requestId)}`,
-        journey.owner,
-        "GET",
-      );
-      expect(prompt.body).toMatchObject({ covers: "request", status: "pending" });
-      const allowed = await send(
-        `${BASE}/access-control/held-outputs/${String(firstHeld[0]?.requestId)}/decision`,
-        journey.owner,
-        "POST",
-        { decision: "allow" },
-      );
-      expect(allowed.status, JSON.stringify(allowed.body).slice(0, 400)).toBe(200);
-      script.steps.push(
-        addNote("again", setTextArgs(boardId, TEXT_ID, BEFORE, AFTER)),
-        reply("PR_DONE"),
-      );
-      // The owner moves the pointer over the board while the agent works,
+      // 2. The owner allows the card. The server makes both changes, the
+      // agent learns the end of the card in a turn of its own, and nothing
+      // else waits for the owner.
+      // The owner moves the pointer over the board while the change lands,
       // at the rate of the Portal's board client.
       let tick = 0;
       const pointer = setInterval(() => {
@@ -181,51 +191,82 @@ it(
           position: { x: (tick % 100) / 100, y: 0.5 },
         }));
       }, 50);
-      expect((await message("again", ask)).status).toBe(200);
+      const allowed = await decideOperation(BOARD_SHOP, person, firstCard, "allow");
+      expect(allowed.status, JSON.stringify(allowed.body).slice(0, 400)).toBe(200);
+      expect(allowed.body).toMatchObject({
+        outcome: {
+          changed: true,
+          elements: [TEXT_ID, expect.stringMatching(/^element_[0-9a-f]{16}$/u)],
+        },
+      });
       await expect
         .poll(() => lastAnswer(journey.owner, conversationId), { timeout: 60_000 })
-        .toBe("PR_DONE");
+        .toBe(LISTING_OUTCOME_REPLY);
       clearInterval(pointer);
-      expect(script.outputs.at(-1)).not.toContain(HELD);
       expect(refused).toEqual([]);
       await expect.poll(() => textOf(ownerPeer, TEXT_ID), { timeout: 10_000 }).toBe(AFTER);
       await expect.poll(() => noteOf(ownerPeer)?.text ?? null, { timeout: 10_000 }).toBe(NOTE);
-      // The draft of the streamed note showed while its text grew.
-      expect(drafts.length).toBeGreaterThan(0);
-      expect(refused).toEqual([]);
+      expect(await waiting()).toEqual([]);
       expect(await pending(journey.owner)).toHaveLength(0);
       const noteId = noteOf(ownerPeer)?.id ?? "";
 
-      // 3. A later request to change the note needs a new Allow.
+      // 3. A later request to change the note gets a new card.
       script.steps.push(
-        setText(boardId, noteId, NOTE, NOTE_LATER)("later"),
-        reply("PR_PERMISSION"),
+        streamedEdit(boardId, "later", [setTextChange(noteId, NOTE, NOTE_LATER)]),
+        reply("PR_CARD_AGAIN"),
       );
       expect((await message("later", `Make the note say "${NOTE_LATER}"`)).status).toBe(200);
       await expect
-        .poll(() => script.steps.length, { timeout: 60_000 })
-        .toBe(0);
-      await expect
         .poll(() => lastAnswer(journey.owner, conversationId), { timeout: 60_000 })
-        .toBe("PR_PERMISSION");
-      expect(script.outputs.at(-1)).toContain(HELD);
+        .toBe("PR_CARD_AGAIN");
+      expect(script.outputs.at(-1)).toContain(STAGED);
       expect(noteOf(ownerPeer)?.text).toBe(NOTE);
-      expect(await pending(journey.owner)).toHaveLength(1);
+      expect(await waiting()).toMatchObject([
+        {
+          operation: "menu_board.edit",
+          facts: [{ before: NOTE, after: NOTE_LATER }],
+        },
+      ]);
+
+      // 4. The shop's channel. The content of the channel may reach the
+      // board, so the agent adds a note with no card. The open editor sees
+      // the draft of the note while the model writes it.
+      expect(drafts).toEqual([]);
+      script.steps.push(
+        streamedEdit(boardId, "channel", [addTextChange(CHANNEL_NOTE, 700)]),
+        () => openRouterText("PR_CHANNEL_DONE", "oa_channel_done"),
+      );
+      await sendListingMessage(
+        "app_mention",
+        "EvOneAllowChannel",
+        ROOT_TS,
+        `<@U0PANTRY> Add a note to the Drinks board: "${CHANNEL_NOTE}"`,
+      );
+      await expect
+        .poll(delivered.bind(null, journey.slack), { timeout: 60_000 })
+        .toContain("PR_CHANNEL_DONE");
+      await expect
+        .poll(() => textsOf(ownerPeer), { timeout: 10_000 })
+        .toContain(CHANNEL_NOTE);
+      expect(drafts.length).toBeGreaterThan(0);
+      expect(refused).toEqual([]);
+      expect(await waiting()).toHaveLength(1);
 
       task.meta.menuBoardOneAllow = {
         substituted: ["model provider (deterministic OpenRouter transport)"],
         real: [
-          "Pantry Worker, the Portal chat route, the exit check and the board room",
+          "Pantry Worker, the Portal chat route, the gate of the operation and the board room",
+          "Slack events route (signed events)",
         ],
-        firstRequest: { held: true, boardText: BEFORE },
+        firstRequest: { card: firstCard.facts, boardText: BEFORE, draftFrames: 0 },
         afterOneAllow: {
-          edits: 2,
+          changes: 2,
           boardText: textOf(ownerPeer, TEXT_ID),
           note: NOTE,
-          pendingAfter: 0,
-          noteDraftFrames: drafts.length,
+          cardsAfter: 0,
         },
-        laterRequest: { held: true, note: noteOf(ownerPeer)?.text, pendingAfter: 1 },
+        laterRequest: { card: true, note: noteOf(ownerPeer)?.text, cardsAfter: 1 },
+        channel: { card: false, note: CHANNEL_NOTE, noteDraftFrames: drafts.length },
         toolOutputs: script.outputs.map(redactIds),
       };
     } finally {
@@ -251,119 +292,62 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   return step(body);
 }
 
-const EMPTY_EDIT = {
-  title: null,
-  itemId: null,
-  frameId: null,
-  order: null,
-  elementId: null,
-  prop: null,
-  before: null,
-  x: null,
-  y: null,
-  width: null,
-  height: null,
-} as const;
-
-function setTextArgs(boardId: string, elementId: string, before: string, text: string) {
-  return { ...EMPTY_EDIT, kind: "set_text", boardId, elementId, prop: "text", before, text };
+function setTextChange(elementId: string, before: string, text: string) {
+  return { kind: "set_text", elementId, prop: "text", before, text };
 }
 
-function setText(boardId: string, elementId: string, before: string, text: string) {
-  return (label: string): Step =>
-    () =>
-      openRouterToolCall(
-        "menu_board_edit",
-        setTextArgs(boardId, elementId, before, text),
-        `oa_set_${label}_${elementId}`,
-      );
+/** A new note on the canvas. The rect comes before the text, as a model writes it. */
+function addTextChange(text: string, y: number) {
+  return { kind: "add_text", frameId: "canvas", x: 200, y, width: 500, height: 96, text };
 }
 
 /**
- * A new note whose arguments arrive in parts of 12 characters, 40 ms apart:
- * the real routes take 0.3 to 2 s for such a call (docs/evidence/
- * plan-40b-phase-7/real-routes). An `alongside` edit comes first in the same
- * message, whole.
+ * One menu_board_edit call with the changes of a request. Its arguments
+ * arrive in parts of 12 characters, 40 ms apart: the real routes take 0.3 to
+ * 2 s for such a call (docs/evidence/plan-40b-phase-7/real-routes).
  */
-function addText(boardId: string, text: string) {
-  return (label: string, alongside?: Record<string, unknown>): Step =>
-    () => {
-      const callId = `oa_add_${label}`;
-      const args = JSON.stringify({
-        kind: "add_text",
-        boardId,
-        frameId: "canvas",
-        x: 200,
-        y: 560,
-        width: 500,
-        height: 96,
-        text,
-        ...EMPTY_EDIT_REST,
-      });
-      const parts: string[] = [];
-      for (let at = 0; at < args.length; at += 12) parts.push(args.slice(at, at + 12));
-      const chunk = (delta: Record<string, unknown>, finish: string | null) => ({
-        id: `chatcmpl_${callId}`,
-        object: "chat.completion.chunk",
-        created: 1_787_500_000,
-        model: PLATFORM_DEFAULT_PI_MODEL,
-        choices: [{ index: 0, delta, finish_reason: finish }],
-      });
-      const index = alongside === undefined ? 0 : 1;
-      const first =
-        alongside === undefined
-          ? []
-          : [
-              chunk(
-                {
-                  role: "assistant",
-                  tool_calls: [
-                    {
-                      index: 0,
-                      id: `oa_alongside_${label}`,
-                      type: "function",
-                      function: { name: "menu_board_edit", arguments: JSON.stringify(alongside) },
-                    },
-                  ],
-                },
-                null,
-              ),
-            ];
-      const events = [
-        ...first,
-        chunk(
-          {
-            role: "assistant",
-            tool_calls: [{ index, id: callId, type: "function", function: { name: "menu_board_edit", arguments: "" } }],
-          },
-          null,
-        ),
-        ...parts.map((part) => chunk({ tool_calls: [{ index, function: { arguments: part } }] }, null)),
-        chunk({}, "tool_calls"),
-      ].map((event) => `data: ${JSON.stringify(event)}\n\n`);
-      events.push("data: [DONE]\n\n");
-      const encoder = new TextEncoder();
-      const body = new ReadableStream<Uint8Array>({
-        async start(controller) {
-          for (const event of events) {
-            controller.enqueue(encoder.encode(event));
-            await new Promise((resolve) => setTimeout(resolve, 40));
-          }
-          controller.close();
+function streamedEdit(
+  boardId: string,
+  label: string,
+  changes: readonly Record<string, unknown>[],
+): Step {
+  return () => {
+    const callId = `oa_edit_${label}`;
+    const args = JSON.stringify(menuBoardEditArgs(boardId, ...changes));
+    const parts: string[] = [];
+    for (let at = 0; at < args.length; at += 12) parts.push(args.slice(at, at + 12));
+    const chunk = (delta: Record<string, unknown>, finish: string | null) => ({
+      id: `chatcmpl_${callId}`,
+      object: "chat.completion.chunk",
+      created: 1_787_500_000,
+      model: PLATFORM_DEFAULT_PI_MODEL,
+      choices: [{ index: 0, delta, finish_reason: finish }],
+    });
+    const events = [
+      chunk(
+        {
+          role: "assistant",
+          tool_calls: [{ index: 0, id: callId, type: "function", function: { name: "menu_board_edit", arguments: "" } }],
         },
-      });
-      return new HttpResponse(body, { status: 200, headers: { "content-type": "text/event-stream" } });
-    };
+        null,
+      ),
+      ...parts.map((part) => chunk({ tool_calls: [{ index: 0, function: { arguments: part } }] }, null)),
+      chunk({}, "tool_calls"),
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`);
+    events.push("data: [DONE]\n\n");
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        for (const event of events) {
+          controller.enqueue(encoder.encode(event));
+          await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        controller.close();
+      },
+    });
+    return new HttpResponse(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  };
 }
-
-const EMPTY_EDIT_REST = {
-  title: null,
-  itemId: null,
-  order: null,
-  elementId: null,
-  prop: null,
-  before: null,
-} as const;
 
 function reply(text: string): Step {
   return () => openRouterText(JSON.stringify({ kind: "reply", text }), `oa_${text}_${Date.now()}`);
@@ -394,6 +378,10 @@ async function lastAnswer(
 function textOf(peer: BoardPeer, id: string): string | null {
   const element = peer.read().elements.find((candidate) => candidate.id === id);
   return element?.kind === "text" ? element.text : null;
+}
+
+function textsOf(peer: BoardPeer): readonly string[] {
+  return peer.read().elements.flatMap((element) => (element.kind === "text" ? [element.text] : []));
 }
 
 function noteOf(peer: BoardPeer): Readonly<{ id: string; text: string }> | null {

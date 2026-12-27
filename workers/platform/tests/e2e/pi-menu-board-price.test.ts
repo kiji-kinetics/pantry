@@ -34,6 +34,7 @@ import {
   readHeaders,
   send,
   toolOutput,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import {
   OWNER,
@@ -326,22 +327,27 @@ async function respond(
       );
     }
     case 8:
-      expect(last).toContain("Someone changed that text");
-      expect(last).toContain(FEATURED_LABEL);
+      // The refusal names the change and holds no text of the board. The
+      // agent reads the board again for the text of today.
+      expect(last).toContain("A person changed that text after you read it");
+      expect(last).toContain('"index":0');
+      return openRouterToolCall(
+        "menu_board_read",
+        { boardId: null },
+        "pb_read_again",
+      );
+    case 9:
       return openRouterToolCall(
         "menu_board_edit",
-        boardEdit(script, { before: FEATURED_LABEL }),
+        boardEdit(script, { before: boardRead(last).featured.label }),
         "pb_edit",
       );
-    case 9: {
-      const edited: unknown = JSON.parse(last);
-      expect(edited).toMatchObject({
-        boardId: script.boardId,
-        change: {
-          elementId: script.featuredId,
-          before: { kind: "featured", label: FEATURED_LABEL },
-          after: { kind: "featured", label: NEW_LABEL },
-        },
+    case 10: {
+      // The answer names the element. The screen shows the new label after
+      // the next publication.
+      expect(JSON.parse(last)).toMatchObject({
+        kind: "operation_done",
+        outcome: { changed: true, elements: [script.featuredId] },
       });
       // A deal must be lower than the price that it replaces.
       return openRouterToolCall(
@@ -350,14 +356,14 @@ async function respond(
         "pb_deal_higher",
       );
     }
-    case 10:
+    case 11:
       expect(last).toContain("A deal price must be lower");
       return openRouterToolCall(
         "menu_board_propose_price",
         { itemId: script.itemId, priceMinor: 600, deal: true },
         "pb_deal",
       );
-    case 11:
+    case 12:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("PB_DEAL_WAITING", "pb_deal_waiting");
     default:
@@ -369,22 +375,13 @@ function boardEdit(
   script: Script,
   fields: Readonly<{ before: string }>,
 ): Record<string, unknown> {
-  return {
+  return menuBoardEditArgs(script.boardId, {
     kind: "set_text",
-    boardId: script.boardId,
     elementId: script.featuredId,
     prop: "label",
     before: fields.before,
     text: NEW_LABEL,
-    title: null,
-    itemId: null,
-    frameId: null,
-    order: null,
-    x: null,
-    y: null,
-    width: null,
-    height: null,
-  };
+  });
 }
 
 function boardRead(toolText: string): Readonly<{
