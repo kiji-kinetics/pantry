@@ -338,6 +338,10 @@ approved and run.
   that nothing changed.
 - No new capability: `commerce.order_queue.advance` exists in each shop. An Organisation
   can now set it to "with approval".
+- **Measured:** about 920 changed source lines for the slice, 520 new and 400 removed. The
+  definition of the operation is 260 lines, and the read is 115. The older tools, their
+  handlers and the route of the step are gone, with one journey that only proved the older
+  path.
 - **Not in this slice: the edit of the menu draft.** The evaluation showed its cause: the
   edit of a room that each member reads stops at the information flow when the turn read
   other content, and the person must allow and then ask again. An operation waits on one
