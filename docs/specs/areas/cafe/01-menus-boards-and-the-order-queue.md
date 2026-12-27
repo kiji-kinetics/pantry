@@ -937,7 +937,7 @@ comments and the releases, and no person asked for that.
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
   `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
-  `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
+  the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
 - In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts` and
