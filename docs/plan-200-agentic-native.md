@@ -410,6 +410,10 @@ Built for the menu draft:
   name of the person stay.
 - No new capability: `commerce.menu_draft.edit` exists in each shop. The release needs no
   data patch.
+- **Measured:** about 1,500 changed source lines, 1,290 new and 210 removed. The two
+  definitions are 590 lines, because the card names each of the 15 kinds of change. The
+  undo in the document module is 70 lines, and the records are 170. A next draft needs its
+  two definitions and no undo code.
 - **Open:** the five other drafts, the translations of the menu, an undo button in the
   Menu Designer and a spoken undo.
 
