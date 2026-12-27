@@ -229,7 +229,11 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     ),
   );
   const complete = await journey.context(flour.inventoryItemId);
-  expect(complete.purchases).toEqual({ kind: "ready", entries: [] });
+  expect(complete.purchases).toEqual({
+    kind: "ready",
+    purchasing: true,
+    entries: [],
+  });
 
   const lot = complete.lots.find((each) => each.code === "flour-partial");
   if (lot === undefined) throw new Error("Received flour lot missing");
@@ -1106,6 +1110,7 @@ async function verifySecondPurchasingCycle(
   expect(await journey.stock()).toEqual(settled);
   expect((await journey.context(itemId)).purchases).toEqual({
     kind: "ready",
+    purchasing: true,
     entries: [],
   });
   const history = await journey.graph({

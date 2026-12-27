@@ -812,7 +812,7 @@ export function TodayPreviewPage(props: {
           bake: <TodayBakes bakesHref={pageHref("bakes")} />,
           order: (
             <TodayStock
-              purchasingHref={pageHref("suppliers")}
+              stockHref={pageHref("inventory")}
               productsHref={pageHref("products")}
             />
           ),
