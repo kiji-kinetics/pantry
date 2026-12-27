@@ -42,7 +42,11 @@ import {
 import { placePickupOrder } from "./cafe-order-support";
 import { commerceHeaders } from "./commerce-support";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
-import { menuDraftEditArgs, toolOutput } from "./menu-board-journey-support";
+import {
+  menuDraftEditArgs,
+  menuDraftReadCall,
+  toolOutput,
+} from "./menu-board-journey-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
@@ -436,7 +440,10 @@ async function respond(
         maximum: 1,
       });
     }
+    // An edit answers with its record. A read gives each new id.
     case 4:
+      return menuDraftReadCall("pi_menu_option_stock_read_group");
+    case 5:
       script.groupId = groupNamed(last, "ミルクの種類").id;
       return editCall("pi_menu_option_stock_option", {
         kind: "add_option",
@@ -444,7 +451,9 @@ async function respond(
         title: "オーツミルク",
         price: 100,
       });
-    case 5: {
+    case 6:
+      return menuDraftReadCall("pi_menu_option_stock_read_option");
+    case 7: {
       const option = groupNamed(last, "ミルクの種類").options.find(
         (candidate) => candidate.name === "オーツミルク",
       );
@@ -470,19 +479,25 @@ async function respond(
         ],
       });
     }
-    case 6:
+    case 8:
       return editCall("pi_menu_option_stock_link", {
         kind: "set_item_option_groups",
         itemId: LATTE,
         groupIds: [script.groupId],
       });
-    case 7:
+    case 9:
+      expect(JSON.parse(last)).toMatchObject({
+        kind: "operation_done",
+        outcome: { changed: true },
+      });
+      return menuDraftReadCall("pi_menu_option_stock_read_link");
+    case 10:
       expect(last).toContain(script.groupId);
       return openRouterText(
         "PI_MENU_OPTION_STOCK_READY",
         "pi_menu_option_stock_done",
       );
-    case 8:
+    case 11:
       return editCall("pi_menu_option_stock_grams", {
         kind: "set_option_stock",
         groupId: script.groupId,
@@ -502,7 +517,7 @@ async function respond(
           },
         ],
       });
-    case 9:
+    case 12:
       return openRouterText(
         "PI_MENU_OPTION_GRAMS_SET",
         "pi_menu_option_grams_done",
@@ -523,7 +538,7 @@ function editCall(
   );
 }
 
-/** A group of the draft that an edit returned, by its name. */
+/** A group of the draft that a read returned, by its name. */
 function groupNamed(
   toolText: string,
   name: string,

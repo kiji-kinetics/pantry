@@ -42,7 +42,6 @@ import {
   send,
   startGateway,
 } from "./device-fleet-support";
-import { menuDraftEditArgs } from "./menu-board-journey-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -85,10 +84,26 @@ it(
       CAPABILITY_KEYS.commerceMenuDraftEdit,
       CAPABILITY_KEYS.deviceRead,
     );
+    // The edit of a board draft is a tool that the information flow holds.
     const held = await agent.ask(fixture, author, {
-      question: "Call the menu Secret menu.",
-      tool: "menu_draft_edit",
-      input: menuDraftEditArgs({ kind: "rename_menu", title: "Secret menu" }),
+      question: "Call the board Secret board.",
+      tool: "menu_board_edit",
+      input: {
+        kind: "rename_board",
+        boardId: "board_secret",
+        title: "Secret board",
+        elementId: null,
+        prop: null,
+        before: null,
+        text: null,
+        itemId: null,
+        frameId: null,
+        order: null,
+        x: null,
+        y: null,
+        width: null,
+        height: null,
+      },
     });
     expect(held.text).toContain("Kiji Pantry stopped this step");
     const proposed = await agent.ask(fixture, author, {
