@@ -40,7 +40,7 @@ import {
   updatePurchaseRequest,
   type SupplierFields,
 } from "../requests";
-import { stockFailure } from "../stock-change";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
@@ -918,5 +918,5 @@ function renderPurchasingIntent(
 
 /** The words of the operation that refused, or the sentence of the error. */
 function purchasingErrorMessage(error: unknown): string {
-  return stockFailure(error, entityPlaneText().purchasing.notUpdated);
+  return operationFailure(error, entityPlaneText().purchasing.notUpdated);
 }

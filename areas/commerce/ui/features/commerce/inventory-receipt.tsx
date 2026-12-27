@@ -16,7 +16,10 @@ import {
   StockFormRetry,
   stockSelectItem,
 } from "./stock-form";
-import { stockFailure, stockRefused } from "./stock-change";
+import {
+  operationFailure,
+  operationRefused,
+} from "@kiji-kinetics/ui/operation-failure";
 import {
   forgetDelivery,
   keepDelivery,
@@ -145,12 +148,18 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
           preserved === null
             ? {
                 kind: "unavailable",
-                message: stockFailure(error, stockText().receipt.notRecorded),
+                message: operationFailure(
+                  error,
+                  stockText().receipt.notRecorded,
+                ),
               }
             : {
                 ...preserved,
                 kind: "editing",
-                message: stockFailure(error, stockText().receipt.notRecorded),
+                message: operationFailure(
+                  error,
+                  stockText().receipt.notRecorded,
+                ),
               },
         );
       }
@@ -189,7 +198,7 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
         kind: "editing",
         context,
         draft,
-        message: stockFailure(error, stockText().receipt.notRecorded),
+        message: operationFailure(error, stockText().receipt.notRecorded),
       });
       return;
     }
@@ -202,7 +211,7 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
         this.setState({ kind: "received" });
       }
     } catch (error) {
-      const refused = stockRefused(error);
+      const refused = operationRefused(error);
       if (refused) forgetDelivery(scope);
       if (this.active) {
         this.setState({
@@ -210,7 +219,7 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
           context,
           draft,
           message: refused
-            ? stockFailure(error, stockText().receipt.notRecorded)
+            ? operationFailure(error, stockText().receipt.notRecorded)
             : stockText().receipt.unknownOutcome,
         });
       }

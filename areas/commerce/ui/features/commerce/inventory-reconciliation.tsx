@@ -18,7 +18,10 @@ import {
   StockFormRetry,
   stockSelectItem,
 } from "./stock-form";
-import { stockFailure, stockRefused } from "./stock-change";
+import {
+  operationFailure,
+  operationRefused,
+} from "@kiji-kinetics/ui/operation-failure";
 
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -254,7 +257,7 @@ export class InventoryReconciliationForm extends React.Component<
         this.setState({ kind: "saved" });
       }
     } catch (error) {
-      if (stockRefused(error)) {
+      if (operationRefused(error)) {
         try {
           clearReconciliationSubmission(this.scope());
           if (this.active) {
@@ -711,5 +714,5 @@ function previewNumber(value: number): string {
 }
 
 function reconciliationError(error: unknown): string {
-  return stockFailure(error, reconciliationText().failed);
+  return operationFailure(error, reconciliationText().failed);
 }

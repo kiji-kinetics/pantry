@@ -44,7 +44,10 @@ import {
 } from "./stock-form";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ProductionPlanPanel } from "./production-plan";
-import { stockFailure, stockRefused } from "./stock-change";
+import {
+  operationFailure,
+  operationRefused,
+} from "@kiji-kinetics/ui/operation-failure";
 import {
   defaultNeededByDate,
   formatNeededBy,
@@ -385,7 +388,7 @@ export class InventoryProductionForm extends React.Component<Props, State> {
         this.setState({ kind: "requested" });
       }
     } catch (error) {
-      if (stockRefused(error)) {
+      if (operationRefused(error)) {
         try {
           clearProductionSubmission(this.scope());
           await this.loadContext(creationDraft(submission.input));
@@ -996,7 +999,7 @@ export class InventoryProductionRequestsPage extends React.Component<
       );
       clearProductionSubmission(this.scope(id));
     } catch (error) {
-      if (stockRefused(error)) {
+      if (operationRefused(error)) {
         try {
           clearProductionSubmission(this.scope(id));
           if (this.active) {
@@ -1307,7 +1310,7 @@ function productionRequestStatus(
 
 /** The words of the operation that refused, or the sentence of the error. */
 function productionError(error: unknown): string {
-  return stockFailure(error, productionText().failed);
+  return operationFailure(error, productionText().failed);
 }
 
 function recipeMatches(id: string, recipe: InventoryProductionRecipe): boolean {

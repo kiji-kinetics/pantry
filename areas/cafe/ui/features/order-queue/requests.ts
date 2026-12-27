@@ -1,7 +1,7 @@
 import {
   parseOrderQueueEntries,
   parseSoldOutItems,
-  type OrderQueueAction,
+  type OrderQueueAdvanceInput,
   type OrderQueueEntry,
   type SoldOutItem,
 } from "@kiji-kinetics/control-api";
@@ -12,6 +12,7 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /** The order queue's calls to the Platform. */
 
@@ -46,18 +47,20 @@ export async function readOrderQueue(
   return entries;
 }
 
-export function advanceOrder(
+/**
+ * Starts an order, marks it ready or hands it over, through the operation
+ * `order_queue.advance` (FND-12).
+ */
+export async function advanceOrder(
   organisationId: string,
-  fulfillmentId: string,
-  action: OrderQueueAction,
+  input: OrderQueueAdvanceInput,
   idempotencyKey: string,
-): Promise<unknown> {
-  return controlMutation(
-    `${queuePath(organisationId)}/${encodeURIComponent(fulfillmentId)}/advance`,
-    "POST",
-    { action },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "order_queue.advance",
+    input,
+    idempotencyKey,
     AbortSignal.timeout(MOVE_LIMIT_MS),
   );
 }

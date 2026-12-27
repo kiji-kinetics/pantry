@@ -24,7 +24,7 @@
     "areas/cafe/ui/features/menu-boards/prompt-edit.tsx": 1,
     "areas/cafe/ui/features/menu-boards/screens-panel.tsx": 2,
     "areas/cafe/ui/features/menu-boards/start-board.tsx": 1,
-    "areas/cafe/ui/features/order-queue/requests.ts": 2,
+    "areas/cafe/ui/features/order-queue/requests.ts": 1,
     "areas/cafe/ui/features/register/receipt-requests.ts": 1,
     "areas/cafe/ui/features/register/sold-out-ask-requests.ts": 2,
     "areas/cafe/ui/features/shop-hours/requests.ts": 1,

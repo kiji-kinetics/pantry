@@ -3,14 +3,13 @@ import type {
   OrderQueueAction,
   OrderQueueEntry,
 } from "@kiji-kinetics/control-api";
-import { isRecord } from "@kiji-kinetics/std";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   useLatestRead,
   useMutation,
   useNow,
   type Mutation,
 } from "@kiji-kinetics/ui/index";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { useOrderQueueSignals } from "./order-queue-signals";
 import { orderQueueMessages } from "./order-queue-messages";
 import { advanceOrder, readOrderQueue } from "./requests";
@@ -25,7 +24,7 @@ const LOST_AFTER_MS = 12_000;
 export type OrderQueue = Readonly<{
   read: ReturnType<typeof useLatestRead<readonly OrderQueueEntry[]>>["read"];
   /** One move for each order at a time; the key is the fulfillment ID. */
-  advance: Mutation<string, OrderQueueAction, unknown>;
+  advance: Mutation<string, OrderQueueAction, void>;
   now: number;
   /** When the last answer came, if the page no longer gets answers; else null. */
   lostSince: number | null;
@@ -64,7 +63,7 @@ export function useOrderQueue(organisationId: string): OrderQueue {
   if (failed !== readFailed) setFailed(readFailed);
   const advance = useMutation(
     (action: OrderQueueAction, idempotencyKey: string, fulfillmentId: string) =>
-      advanceOrder(organisationId, fulfillmentId, action, idempotencyKey),
+      advanceOrder(organisationId, { fulfillmentId, action }, idempotencyKey),
     reload,
   );
   const shownOnce = React.useRef(false);
@@ -106,29 +105,7 @@ function onVisibility(changed: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", changed);
 }
 
-/** Why an order did not move, in the words of the page. */
+/** Why an order did not move: the words of the operation, or of the page. */
 export function moveRefusal(error: unknown): string {
-  const code =
-    error instanceof ControlApiError && isRecord(error.details)
-      ? error.details.error
-      : null;
-  const refusal = orderQueueMessages().refusal;
-  switch (code) {
-    case "order_queue_changed":
-      return refusal.changed;
-    case "order_queue_payment_missing":
-      return refusal.paymentMissing;
-    case "order_queue_busy":
-      return refusal.busy;
-    case "order_queue_refused":
-      return error instanceof ControlApiError &&
-        isRecord(error.details) &&
-        error.details.field === "pickupCompletion.lotAvailability"
-        ? refusal.stockExpired
-        : refusal.refused;
-    default:
-      return error instanceof ControlApiError
-        ? error.message
-        : refusal.notMoved;
-  }
+  return operationFailure(error, orderQueueMessages().refusal.notMoved);
 }
