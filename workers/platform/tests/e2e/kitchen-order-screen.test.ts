@@ -78,8 +78,8 @@ async function kitchenOrdersJourney(): Promise<void> {
     entry: OrderQueueEntry,
     action: "ready" | "hand_over",
   ) =>
-    send(`${queuePath}/${entry.fulfillmentId}/advance`, session, "POST", {
-      action,
+    send(`${base}/operations/order_queue.advance`, session, "POST", {
+      input: { fulfillmentId: entry.fulfillmentId, action },
     });
   const find = (
     entries: readonly OrderQueueEntry[],

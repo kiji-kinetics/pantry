@@ -723,10 +723,10 @@ async function sellCookies(
     throw new Error(`No order in the queue: ${JSON.stringify(listed.body)}`);
   for (const action of ["ready", "hand_over"] as const) {
     const moved = await send(
-      `${queue}/${encodeURIComponent(entry.fulfillmentId)}/advance`,
+      `${controlBase(organisationId)}/operations/order_queue.advance`,
       staff.session,
       "POST",
-      { action },
+      { input: { fulfillmentId: entry.fulfillmentId, action } },
     );
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
   }

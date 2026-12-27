@@ -492,7 +492,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
 
   // 5. Staff may not hand over an order before it is ready.
   const early = await advance(
-    queuePath,
+    base,
     staff.session,
     taroEntry.fulfillmentId,
     "hand_over",
@@ -503,7 +503,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   // 6. A viewer may not move an order. Staff start the drink; its code stays
   //    under "Preparing". The same click again changes nothing.
   const viewerMove = await advance(
-    queuePath,
+    base,
     viewer.session,
     taroEntry.fulfillmentId,
     "start",
@@ -513,7 +513,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   });
   const repeatedKey = crypto.randomUUID();
   const started = await advance(
-    queuePath,
+    base,
     staff.session,
     taroEntry.fulfillmentId,
     "start",
@@ -521,7 +521,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   );
   expect(started.status, JSON.stringify(started.body)).toBe(200);
   const repeated = await advance(
-    queuePath,
+    base,
     staff.session,
     taroEntry.fulfillmentId,
     "start",
@@ -535,7 +535,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   // 7. Staff mark the drink ready while a third customer pays. The sale moves
   //    the merchant's revision, and the staff action still lands.
   const [ready, third] = await Promise.all([
-    advance(queuePath, staff.session, taroEntry.fulfillmentId, "ready"),
+    advance(base, staff.session, taroEntry.fulfillmentId, "ready"),
     placeOrder(merchantId, "third", {
       kind: "menu",
       menuId: MENU,
@@ -553,7 +553,7 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
 
   // 8. The cookie needs no making: one action marks it ready.
   const cookieReady = await advance(
-    queuePath,
+    base,
     staff.session,
     cookieEntry.fulfillmentId,
     "ready",
@@ -563,14 +563,14 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   // 9. Staff hand the drink over. It leaves the queue and the board, its
   //    order is fulfilled, and a second tablet's late click is refused.
   const handed = await advance(
-    queuePath,
+    base,
     staff.session,
     taroEntry.fulfillmentId,
     "hand_over",
   );
   expect(handed.status, JSON.stringify(handed.body)).toBe(200);
   const late = await advance(
-    queuePath,
+    base,
     staff.session,
     taroEntry.fulfillmentId,
     "hand_over",
@@ -918,18 +918,19 @@ async function send(
   return { status: response.status, body: await response.json() };
 }
 
+/** One step of an order, as the order queue page sends it (FND-12). */
 function advance(
-  queuePath: string,
+  base: string,
   session: IssuedControlSession,
   fulfillmentId: string,
   action: "start" | "ready" | "hand_over",
   idempotencyKey?: string,
 ): ReturnType<typeof send> {
   return send(
-    `${queuePath}/${encodeURIComponent(fulfillmentId)}/advance`,
+    `${base}/operations/order_queue.advance`,
     session,
     "POST",
-    { action },
+    { input: { fulfillmentId, action } },
     idempotencyKey,
   );
 }

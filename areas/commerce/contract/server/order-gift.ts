@@ -37,7 +37,7 @@ export function presentOrderGift(
  * carry the outside-written label (Plan 89): the fixed words of the noshi,
  * and whether the order has a card and a name.
  */
-export type OrderGiftMark = Readonly<{
+type OrderGiftMark = Readonly<{
   noshi: string | null;
   card: boolean;
   noshiName: boolean;

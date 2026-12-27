@@ -489,7 +489,7 @@ export async function handOverOrder(
     for (const action of [...actions, "hand_over" as const]) {
       const moved = await advanceOrder(
         owner,
-        queuePath,
+        organisationPath,
         entry.fulfillmentId,
         action,
       );
@@ -516,9 +516,10 @@ async function orderQueue(
   return entries;
 }
 
+/** One step of an order, as the order queue page sends it (FND-12). */
 function advanceOrder(
   owner: Member,
-  queuePath: string,
+  organisationPath: string,
   fulfillmentId: string,
   action: OrderQueueAction,
 ): Promise<Response> {
@@ -526,7 +527,11 @@ function advanceOrder(
   headers.set("idempotency-key", crypto.randomUUID());
   headers.set("x-pantry-configuration-version", "1");
   return exports.default.fetch(
-    `https://localhost${queuePath}/${encodeURIComponent(fulfillmentId)}/advance`,
-    { method: "POST", headers, body: JSON.stringify({ action }) },
+    `https://localhost${organisationPath}/operations/order_queue.advance`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ input: { fulfillmentId, action } }),
+    },
   );
 }

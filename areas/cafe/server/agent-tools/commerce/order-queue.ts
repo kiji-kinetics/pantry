@@ -4,8 +4,6 @@ import { isIanaTimezone } from "@kiji-kinetics/control-api";
 import type {
   CounterSaleReadRequest,
   CounterSaleToolRead,
-  OrderQueueAdvanceRequest,
-  OrderQueueToolRead,
   SoldOutMarkRequest,
   SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
@@ -17,22 +15,14 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import {
   defineToolFamily,
   noArguments,
-  stringEnum,
 } from "@kiji-kinetics/agent-tools/define-tool";
 import type { PageViewExecute } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
-type OrderQueueReadTool = () => Promise<OrderQueueToolRead>;
-
 type CounterSaleReadTool = (
   request: CounterSaleReadRequest,
 ) => Promise<CounterSaleToolRead>;
-
-type OrderQueueAdvanceTool = (
-  request: OrderQueueAdvanceRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
 
 type SoldOutReadTool = () => Promise<SoldOutToolRead>;
 
@@ -48,9 +38,7 @@ type SellOutAskRecordTool = (
 
 /** What a turn gives to the order queue and Register tools. */
 export type CafeToolServices = {
-  readonly readOrderQueue: OrderQueueReadTool;
   readonly readCounterSale?: CounterSaleReadTool;
-  readonly advanceOrderQueue: OrderQueueAdvanceTool;
   readonly readSoldOut: SoldOutReadTool;
   readonly markSoldOut: SoldOutMarkTool;
   readonly recordSellOutAsk: SellOutAskRecordTool;
@@ -66,57 +54,6 @@ export type CafeToolServices = {
 export const defineCafeTool = defineToolFamily<CafeToolServices>()("cafe");
 
 const ID_PATTERN = "^[A-Za-z0-9_:-]{1,128}$";
-
-export const orderQueueRead = defineCafeTool({
-  name: "order_queue_read",
-  description:
-    "Read the shop's open pickup orders, as staff see them on the order queue page: each order's pickup code, stage, preparation state, lines and fulfillmentId, when the buyer placed it (placedAt) and when the shop said that it is ready (expectedBy). pickupChosen is true when the buyer chose that time. gift is null, or for a gift order { noshi, card, noshiName }: the words of the noshi band that staff prepare (null: no noshi), and whether the buyer wrote a card message and a name for the noshi. The buyer's text is not here: read the order's gift_message and gift_noshi_name with commerce_entity_context. It names no buyer.",
-  input: noArguments(),
-  decode: () => null,
-  effect: "read",
-  rerun: { kind: "any_caller", reason: "A read changes nothing." },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceEntityPlaneContext,
-  },
-  unavailable: "order queue read is unavailable",
-  handler: ({ readOrderQueue }) =>
-    readOrderQueue === undefined ? undefined : () => readOrderQueue(),
-});
-
-export const orderQueueAdvance = defineCafeTool({
-  name: "order_queue_advance",
-  description:
-    "Move one order through the shop's order queue, as staff do on the order queue page. Use a fulfillmentId from order_queue_read. " +
-    "action start: staff begin to prepare the order. ready: the order waits for pickup. hand_over: the buyer has the order, and it leaves the queue. " +
-    "Hand over only when the person says that the buyer has the order. An order must be ready before it is handed over. This moves no money. A person's order queue page and pickup board show the move.",
-  input: Type.Object(
-    {
-      fulfillmentId: Type.String({ pattern: ID_PATTERN }),
-      action: stringEnum(["start", "ready", "hand_over"]),
-    },
-    { additionalProperties: false },
-  ),
-  decode: (input) => ({
-    fulfillmentId: input.fulfillmentId,
-    action: input.action,
-  }),
-  effect: "receipt",
-  rerun: {
-    kind: "any_caller",
-    reason:
-      "A move has a receipt under the call's key, and the queue's stage refuses a step that already happened, so a repeated call moves nothing twice.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceOrderQueueAdvance,
-  },
-  unavailable: "order queue move is unavailable",
-  prepare: ({ advanceOrderQueue }) =>
-    advanceOrderQueue === undefined
-      ? undefined
-      : (request, call) => advanceOrderQueue(request, call.operationId),
-});
 
 export const soldOutRead = defineCafeTool({
   name: "sold_out_read",

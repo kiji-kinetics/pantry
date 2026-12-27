@@ -218,10 +218,10 @@ async function orderQueueSignalJourney(): Promise<void> {
     if (entry === undefined) throw new Error("No open order");
     await quiet([tablet, counter]);
     const moved = await send(
-      `${queuePath}/${entry.fulfillmentId}/advance`,
+      `${base}/operations/order_queue.advance`,
       staff.session,
       "POST",
-      { action: "ready" },
+      { input: { fulfillmentId: entry.fulfillmentId, action: "ready" } },
     );
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
     await counter.next("orders");

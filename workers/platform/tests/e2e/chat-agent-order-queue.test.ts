@@ -2,14 +2,15 @@
 // staff do on the page (Plan 81, Plan 40B phase 3), and reads the shop's
 // payments as the Payments page shows them. A real shop and a real paid order
 // on the production Worker and Commerce; only the model answers from a
-// script. An order moves through the queue, an item goes sold out and checkout
-// refuses it, a declined card and two paid orders show in the payments read,
-// and refused requests change nothing.
-import { env } from "cloudflare:workers";
+// script. An order moves through the queue, one step for each card that the
+// person allows (FND-12). An item goes sold out and checkout refuses it, a
+// declined card and two paid orders show in the payments read, and refused
+// requests change nothing.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
+  type ConversationId,
   parseOrderQueueEntries,
   parseBankPayouts,
   parseOrderTimes,
@@ -41,9 +42,14 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { toolValue } from "./bake-support";
+import {
+  activityCounts,
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { network } from "./network";
 import { allowAsPortal, readRequest } from "./permission-request-support";
-import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { providerClient } from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
@@ -54,6 +60,7 @@ import {
 import {
   chatDirect,
   finished,
+  latestUserInput,
   messageWord,
   startChat,
 } from "./chat-journey-support";
@@ -101,18 +108,17 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
   };
   const item = (): string => journey.variantId;
   return {
-    READQUEUE: { tool: "order_queue_read", args: () => ({}) },
+    READQUEUE: { tool: "order_queue_read", args: () => ({ code: null }) },
     STARTORDER: {
       tool: "order_queue_advance",
       args: advance("start"),
       ask: {
         capabilityIds: ["commerce.order_queue.advance"],
-        entityTypeReads: ["order"],
+        entityTypeReads: [],
       },
     },
     TOOEARLY: { tool: "order_queue_advance", args: advance("hand_over") },
     MAKEREADY: { tool: "order_queue_advance", args: advance("ready") },
-    READYTWICE: { tool: "order_queue_advance", args: advance("ready") },
     PASSORDER: { tool: "order_queue_advance", args: advance("hand_over") },
     PASSAGAIN: { tool: "order_queue_advance", args: advance("hand_over") },
     READSOLDOUT: { tool: "sold_out_read", args: () => ({}) },
@@ -240,13 +246,9 @@ it(
     // The owner first allows the commerce context read.
     await chatThrough(fixture, author, "GETREADY", {});
 
-    // 1. A refused queue read asks in the chat, and a resume before the allow
-    //    costs no model step. No text sends the owner to a settings page.
-    const queueRead = await chatThrough(fixture, author, "READQUEUE", {
-      action: "Read customer orders",
-      resumeEarly: journey,
-    });
-    evidence.queueReadRequest = queueRead.request;
+    // 1. The agent reads the queue that the page shows, with no prompt: a
+    //    chat reads each page of the person. The read names no buyer.
+    await chatDirect(fixture, author, "READQUEUE");
     const read = lastOutput("READQUEUE");
     expect(read).not.toContain(BUYER_EMAIL);
     const taro = (await queue()).find((candidate) =>
@@ -255,49 +257,66 @@ it(
     if (taro === undefined)
       throw new Error("The paid order is not in the queue");
     expect(read).toContain(taro.code);
+    expect(read).toContain(taro.fulfillmentId);
     // The agent reads the times that the kitchen screen shows.
-    expect(read).toContain(taro.placedAt);
-    expect(taro.expectedBy).not.toBeNull();
-    expect(read).toContain(taro.expectedBy);
+    expect(read).toContain(new Date(taro.placedAt).toISOString());
+    if (taro.expectedBy === null) throw new Error("The order has no time");
+    expect(read).toContain(new Date(taro.expectedBy).toISOString());
     expect(taro.pickupChosen).toBe(false);
     expect(taro).toMatchObject({ stage: "preparing", orderId });
     journey.fulfillmentId = taro.fulfillmentId;
+    const { fulfillmentId } = journey;
 
-    // 2. The agent has no move. It asks once, and the owner allows it.
-    await chatThrough(fixture, author, "STARTORDER", {
+    /** The owner allows the one card that waits, and the agent hears the end. */
+    const allowCard = async (
+      conversationId: ConversationId,
+    ): Promise<unknown> => {
+      const [card, ...others] = await waitingOperations(fixture, author);
+      expect(others).toEqual([]);
+      if (card === undefined) throw new Error("No card waits");
+      expect(card).toMatchObject({ operation: "order_queue.advance" });
+      const answer = await decideOperation(fixture, author, card, "allow");
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      await agentKnowsTheEnd(author, conversationId);
+      return answer.body;
+    };
+
+    // 2. The agent has no move. It asks once, and the owner allows it. The
+    //    step then waits on a card, and the order stays until she allows it.
+    const started = await chatThrough(fixture, author, "STARTORDER", {
       action: "Move orders through the shop's order queue",
     });
-    expect(lastOutput("STARTORDER")).toContain("receiptId");
+    expect(toolValue(lastOutput("STARTORDER"))).toMatchObject({
+      kind: "operation_staged",
+      operation: "order_queue.advance",
+    });
+    expect((await entry())?.preparation).not.toBe("preparing");
+    evidence.startAllowed = await allowCard(started.conversationId);
     expect(await entry()).toMatchObject({
       stage: "preparing",
       preparation: "preparing",
     });
 
-    // 3. An early hand-over is refused, as on the page, and the order stays.
+    // 3. An early hand-over is refused, as on the page: no card, and the
+    //    order stays.
     await chatDirect(fixture, author, "TOOEARLY");
     expect(lastOutput("TOOEARLY")).toContain("must be ready");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(await entry()).toMatchObject({ stage: "preparing" });
 
-    // 4. Ready. A second "ready" moves nothing, and the agent is told so.
-    //    Then the hand-over.
-    await chatDirect(fixture, author, "MAKEREADY");
-    const { fulfillmentId } = journey;
-    expect(toolValue(lastOutput("MAKEREADY"))).toMatchObject({
-      result: expect.stringContaining("The order moved: ready."),
-      changed: { fulfillmentId, moved: true },
+    // 4. Ready, then the hand-over. Each one is a card of its own.
+    const ready = await chatDirect(fixture, author, "MAKEREADY");
+    expect(await entry()).toMatchObject({ stage: "preparing" });
+    expect(await allowCard(ready)).toMatchObject({
+      outcome: { fulfillmentId, action: "ready", moved: true },
     });
     expect(await entry()).toMatchObject({
       stage: "ready",
       preparation: "completed",
     });
-    await chatDirect(fixture, author, "READYTWICE");
-    expect(toolValue(lastOutput("READYTWICE"))).toMatchObject({
-      result: expect.stringContaining("nothing moved"),
-      changed: { fulfillmentId, moved: false },
-    });
+    const passed = await chatDirect(fixture, author, "PASSORDER");
     expect(await entry()).toMatchObject({ stage: "ready" });
-    await chatDirect(fixture, author, "PASSORDER");
-    expect(lastOutput("PASSORDER")).toContain("receiptId");
+    await allowCard(passed);
     expect(await entry()).toBeUndefined();
     const snapshot = await required(
       providerClient().readStockSnapshot(MERCHANT_ID),
@@ -311,14 +330,15 @@ it(
     // 5. A second hand-over from another chat finds nothing to move.
     await chatDirect(fixture, author, "PASSAGAIN");
     expect(lastOutput("PASSAGAIN")).toContain("left the queue");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // Each call that the shop took has one receipt of the person's route.
-    evidence.receipts = await moveReceipts(fixture, journey.fulfillmentId);
-    expect(evidence.receipts).toEqual([
-      { operation: "order_queue.hand_over", n: 1 },
-      { operation: "order_queue.ready", n: 2 },
-      { operation: "order_queue.start", n: 1 },
-    ]);
+    // The history holds one finished step for each card that she allowed.
+    evidence.activity = await activityCounts(fixture, "agent");
+    expect(evidence.activity).toContainEqual({
+      operation: "order_queue.advance",
+      status: "done",
+      n: 3,
+    });
 
     // 6. Sold out today: the read asks for product records.
     const soldOutRead = await chatThrough(fixture, author, "READSOLDOUT", {
@@ -397,7 +417,14 @@ it(
       "paid",
       "paid",
     ]);
-    await chatDirect(fixture, author, "READPAYMENTS");
+    // The read of the payments asks for the orders in the chat, and a resume
+    // before the allow costs no model step. No text sends the owner to a
+    // settings page.
+    const paymentsRead = await chatThrough(fixture, author, "READPAYMENTS", {
+      action: "Read customer orders",
+      resumeEarly: journey,
+    });
+    evidence.orderReadRequest = paymentsRead.request;
     const paymentsOutput = lastOutput("READPAYMENTS");
     expect(paymentsOutput).not.toContain(BUYER_EMAIL);
     expect(paymentsOutput).toContain(declinedAttempt);
@@ -539,7 +566,12 @@ async function chatThrough(
   person: Member,
   word: string,
   options: Readonly<{ action?: string; resumeEarly?: Journey }>,
-): Promise<Readonly<{ request: Record<string, unknown> }>> {
+): Promise<
+  Readonly<{
+    request: Record<string, unknown>;
+    conversationId: ConversationId;
+  }>
+> {
   const conversationId = await startChat(fixture, person, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   if (options.action !== undefined)
@@ -571,27 +603,8 @@ async function chatThrough(
   await finished(person, conversationId);
   return {
     request: await readRequest(person.organisationId, person.session, pause.id),
+    conversationId,
   };
-}
-
-async function moveReceipts(
-  fixture: MemoryFixture,
-  fulfillmentId: string,
-): Promise<unknown> {
-  const scope = await requireOrganisationExecutionScope(
-    env,
-    fixture.organisationId,
-  );
-  const rows = await scope.database
-    .prepare(
-      "SELECT operation, COUNT(*) AS n FROM control_mutation_receipt WHERE organisation_scope = ? AND route = ? AND substr(idempotency_key, 1, 6) = 'agent_' GROUP BY operation ORDER BY operation",
-    )
-    .bind(
-      fixture.organisationId,
-      `${fixture.paths.organisation}/commerce/order-queue/${fulfillmentId}/advance`,
-    )
-    .all();
-  return rows.results;
 }
 
 async function replyToModel(
@@ -605,6 +618,12 @@ async function replyToModel(
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   const called = lastCalledTool(body);
+  // The turn that tells the agent the end of a card answers in words.
+  if (
+    called === null &&
+    latestUserInput([JSON.stringify(body)]).includes("Approval card decided")
+  )
+    return reply("Noted.");
   const all = scripts(journey);
   const word = messageWord(body, ["GETREADY", ...Object.keys(all)]);
   if (word === "GETREADY")

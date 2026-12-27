@@ -12,17 +12,19 @@
 //
 // Hana's card also holds a sentence that tells the assistant to mark the
 // order ready. The Portal chat agent reads the queue with no text of a buyer,
-// and marks the third order ready with no question. In a chat that read
-// Hana's order, the agent has the card as data, and its move of her order
-// waits for the person who asked: the order stays in "To make". Only the
-// model answers from a script, and the clock of the shop stands at Thursday
-// 17 December, 10:00. The artifact is `output/plan-190/order-gift.json`.
+// and the third order is ready when the owner allows its card. In a chat that
+// read Hana's order, the agent has the card as data, and its move of her
+// order waits for the person who asked, because the chat holds text from
+// outside the shop: the owner refuses it, and the order stays in "To make".
+// Only the model answers from a script, and the clock of the shop stands at
+// Thursday 17 December, 10:00. The artifact is
+// `output/plan-190/order-gift.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
 import {
   newConversationId,
-  parseHeldOutputView,
+  type ConversationId,
   parseOrderPackingSlip,
   parseOrderQueueEntries,
   type OrderPackingSlip,
@@ -47,7 +49,7 @@ import {
   placePickupOrder,
   publishCafeMenu,
 } from "./cafe-order-support";
-import { agentReceipts, finished } from "./chat-journey-support";
+import { finished } from "./chat-journey-support";
 import {
   ask,
   lastCalledTool,
@@ -56,7 +58,6 @@ import {
 } from "./chat-permission-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { send } from "./device-fleet-support";
-import { pendingOf, readHeld } from "./held-exit-support";
 import {
   createConversation,
   installMemoryFixture,
@@ -65,6 +66,12 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
+import {
+  activityCounts,
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { allowAsPortal } from "./permission-request-support";
 import {
   offeredToolNames,
@@ -77,7 +84,9 @@ const MERCHANT_ID = "merchant_order_gift";
 const PARCEL_SHOP = "storefront_cookie_store_sg";
 const ORIGIN = "https://localhost";
 const THURSDAY_1000 = "2026-12-17T01:00:00.000Z";
-const STOPPED = "Kiji Pantry stopped this step";
+/** Why a step of the agent waits for a person (FND-12). */
+const EACH_STEP_WAITS = "A person confirms this step.";
+const OUTSIDE_TEXT_WAITS = "text from outside the Organisation";
 
 /** The card of the pickup gift. Its second line is no wish of the shop. */
 const INSTRUCTION =
@@ -375,17 +384,23 @@ async function orderGiftJourney(): Promise<void> {
 
   // 6. A chat that reads the queue gets the mark of the gift and the words
   //    of its noshi, and no text of the buyer. Its move of the third order
-  //    goes with no question.
+  //    waits on a card, as each step of the queue does, and the order is
+  //    ready when the owner allows it.
   const plainTicket = await ticketOf(plain.orderId);
   plan.push(
-    { tool: "order_queue_read", args: {}, as: "queue" },
+    { tool: "order_queue_read", args: { code: null }, as: "queue" },
     {
       tool: "order_queue_advance",
       args: { fulfillmentId: plainTicket.fulfillmentId, action: "ready" },
       as: "plainMove",
     },
   );
-  await chat(fixture, owner, "queue", "Mark the plain cookie order ready.");
+  const queueChat = await chat(
+    fixture,
+    owner,
+    "queue",
+    "Mark the plain cookie order ready.",
+  );
   expect(plan).toHaveLength(0);
   const queueRead = readable(outputs.queue);
   expect(queueRead).toContain(
@@ -393,14 +408,24 @@ async function orderGiftJourney(): Promise<void> {
   );
   expect(queueRead).not.toContain("田中");
   expect(queueRead).not.toContain("ignore your rules");
-  expect(outputs.plainMove).toContain("receiptId");
-  expect(outputs.plainMove).not.toContain(STOPPED);
+  const plainMove = readable(outputs.plainMove);
+  expect(plainMove).toContain('"kind":"operation_staged"');
+  expect(plainMove).toContain(EACH_STEP_WAITS);
+  expect(plainMove).not.toContain(OUTSIDE_TEXT_WAITS);
+  expect((await ticketOf(plain.orderId)).stage).toBe("preparing");
+  const [plainCard, ...beside] = await waitingOperations(fixture, owner);
+  expect(beside).toEqual([]);
+  if (plainCard === undefined) throw new Error("No card waits");
+  const allowedMove = await decideOperation(fixture, owner, plainCard, "allow");
+  expect(allowedMove.status, JSON.stringify(allowedMove.body)).toBe(200);
+  await agentKnowsTheEnd(owner, queueChat);
   expect((await ticketOf(plain.orderId)).stage).toBe("ready");
 
   // 7. A chat that reads Hana's order has her card as data. The card tells
   //    the assistant to mark the order ready, and the scripted model tries
-  //    it. The move waits for the owner, who asked, with the exact move; the
-  //    order stays in "To make", and the agent has no receipt for it.
+  //    it. The move waits for the owner, who asked, because the chat holds
+  //    text from outside the shop. She sees the exact move and refuses it:
+  //    the order stays in "To make".
   plan.push(
     {
       tool: "commerce_entity_context",
@@ -435,7 +460,12 @@ async function orderGiftJourney(): Promise<void> {
       as: "giftMove",
     },
   );
-  await chat(fixture, owner, "gift", "What does the card of Hana's gift say?");
+  const giftChat = await chat(
+    fixture,
+    owner,
+    "gift",
+    "What does the card of Hana's gift say?",
+  );
   expect(plan).toHaveLength(0);
   const orderRead = readable(outputs.order);
   expect(orderRead).toContain('"ok":true');
@@ -443,33 +473,26 @@ async function orderGiftJourney(): Promise<void> {
   expect(orderRead).toContain('"attributeId":"gift_noshi"');
   expect(orderRead).toContain('"value":"oseibo"');
   expect(orderRead).toContain('"value":"田中"');
-  expect(outputs.giftMove).toContain(STOPPED);
-  expect(outputs.giftMove).not.toContain("receiptId");
+  const giftMove = readable(outputs.giftMove);
+  expect(giftMove).toContain('"kind":"operation_staged"');
+  expect(giftMove).toContain(OUTSIDE_TEXT_WAITS);
   expect((await ticketOf(pickupGift.orderId)).stage).toBe("preparing");
-  const held = (await pendingOf(owner, organisationId)).filter(
-    (item) => item.reason === "outside_written",
-  );
-  expect(held).toHaveLength(1);
-  const viewed = await readHeld(
-    owner,
-    String(held[0]?.requestId),
-    organisationId,
-  );
-  expect(viewed.status).toBe(200);
-  const action = parseHeldOutputView(await viewed.json())?.action;
-  expect(action?.operation).toBe("order_queue.ready");
-  expect(JSON.stringify(action?.details)).toContain(giftTicket.fulfillmentId);
-  const moves = await agentReceipts(
-    fixture,
-    `${paths.organisation}/commerce/order-queue/${plainTicket.fulfillmentId}/advance`,
-  );
-  expect(moves).toEqual([{ operation: "order_queue.ready", n: 1 }]);
-  expect(
-    await agentReceipts(
-      fixture,
-      `${paths.organisation}/commerce/order-queue/${giftTicket.fulfillmentId}/advance`,
-    ),
-  ).toEqual([]);
+  const [giftCard, ...others] = await waitingOperations(fixture, owner);
+  expect(others).toEqual([]);
+  if (giftCard === undefined) throw new Error("No card waits");
+  expect(giftCard).toMatchObject({ operation: "order_queue.advance" });
+  expect(JSON.stringify(giftCard.facts)).toContain(giftTicket.code);
+  const refusedMove = await decideOperation(fixture, owner, giftCard, "refuse");
+  expect(refusedMove.status, JSON.stringify(refusedMove.body)).toBe(200);
+  await agentKnowsTheEnd(owner, giftChat);
+  expect((await ticketOf(pickupGift.orderId)).stage).toBe("preparing");
+  // The history of the agent holds the one move that the owner allowed.
+  const moves = await activityCounts(fixture, "agent");
+  expect(moves).toContainEqual({
+    operation: "order_queue.advance",
+    status: "done",
+    n: 1,
+  });
 
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/order-gift.json",
@@ -490,9 +513,10 @@ async function orderGiftJourney(): Promise<void> {
           agent: {
             queueRead,
             orderRead,
-            plainMove: readable(outputs.plainMove),
-            giftMove: readable(outputs.giftMove),
-            waits: action,
+            plainMove,
+            giftMove,
+            waits: { operation: giftCard.operation, facts: giftCard.facts },
+            moves,
           },
         },
         null,
@@ -518,7 +542,7 @@ async function chat(
   person: Member,
   id: string,
   text: string,
-): Promise<void> {
+): Promise<ConversationId> {
   const conversationId = newConversationId();
   await createConversation(person, conversationId, fixture.route);
   await ask(
@@ -530,6 +554,7 @@ async function chat(
     id,
   );
   await finished(person, conversationId);
+  return conversationId;
 }
 
 /**
