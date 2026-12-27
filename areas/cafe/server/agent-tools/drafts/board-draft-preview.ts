@@ -18,7 +18,7 @@ import {
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { requireLiveMenuDraftAuthority } from "./handlers";
-import { draftBoardId, draftEdit } from "./board-draft-edit";
+import { draftBoardId, draftChange } from "./board-draft-edit";
 
 /**
  * Plan 40B phase 7, slices 3 and 4: a board edit shows on the board while
@@ -130,13 +130,16 @@ export function createMenuBoardDraftPreview(
   return {
     observe(input) {
       if (input.name !== "menu_board_edit") return;
-      const draft = draftEdit(input.arguments);
+      const change = draftChange(input.arguments);
       const boardId = draftBoardId(input.arguments, input.complete);
-      if (draft === null || boardId === null) return;
-      let call = calls.get(input.callId);
+      if (change === null || boardId === null) return;
+      const { draft } = change;
+      // Each change of the list has its own preview on the canvas.
+      const key = `${input.callId}:${String(change.index)}`;
+      let call = calls.get(key);
       if (call === undefined) {
         call = {
-          previewId: `draft:${input.callId.slice(0, 200)}`,
+          previewId: `draft:${input.callId.slice(0, 190)}:${String(change.index)}`,
           boardId,
           latest: null,
           checked: null,
@@ -146,7 +149,7 @@ export function createMenuBoardDraftPreview(
           timer: null,
           chain: Promise.resolve(),
         };
-        calls.set(input.callId, call);
+        calls.set(key, call);
       }
       if (call.boardId !== boardId) return;
       call.latest = draft;

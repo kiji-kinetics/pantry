@@ -1,6 +1,6 @@
 /**
  * The part of a streamed `menu_board_edit` call that the canvas can draw
- * before the call ends. It reads only the arguments, so the Plan 40B
+ * before the call ends: one change of its list at a time. It reads only the arguments, so the Plan 40B
  * real-route measurement script runs the same code outside the Worker.
  */
 import { COLLABORATION_AGENT_DRAFT_TEXT_LIMIT } from "@kiji-kinetics/collaboration";
@@ -13,8 +13,26 @@ const DRAFT_KINDS: ReadonlySet<string> = new Set([
   "place_on_canvas",
 ]);
 
-/** The fields of a board edit that the canvas draws, from its arguments. */
-export function draftEdit(
+/**
+ * The change that the model writes now: the last one of the list of a
+ * `menu_board_edit` call, with its place in the list. The changes before it
+ * are finished, and each keeps the last frame that the canvas got for it.
+ */
+export function draftChange(
+  args: Readonly<Record<string, unknown>>,
+): Readonly<{ index: number; draft: MenuBoardDraftEdit }> | null {
+  const edits = args.edits;
+  if (!Array.isArray(edits) || edits.length === 0) return null;
+  const index = edits.length - 1;
+  const last: unknown = edits[index];
+  if (typeof last !== "object" || last === null || Array.isArray(last))
+    return null;
+  const draft = draftEdit(last as Readonly<Record<string, unknown>>);
+  return draft === null ? null : { index, draft };
+}
+
+/** The fields of one change that the canvas draws, from its arguments. */
+function draftEdit(
   args: Readonly<Record<string, unknown>>,
 ): MenuBoardDraftEdit | null {
   const kind = args.kind;

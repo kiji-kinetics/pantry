@@ -1,3 +1,7 @@
+import {
+  menuBoardEdit,
+  menuBoardEditUndo,
+} from "@kiji-kinetics/area-cafe/server/operations/menu-board-edits";
 import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
 import {
   menuDraftEdit,
@@ -67,6 +71,8 @@ export const AGENT_OPERATIONS = [
   orderQueueAdvance,
   menuDraftEdit,
   menuDraftEditUndo,
+  menuBoardEdit,
+  menuBoardEditUndo,
 ] as const satisfies readonly Operation<Env>[];
 
 /** The one list for the control route, the activity and the decisions. */

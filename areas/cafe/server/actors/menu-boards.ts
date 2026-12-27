@@ -9,10 +9,7 @@ import type {
   MenuBoardReleaseSection,
   MenuBoardSummary,
 } from "@kiji-kinetics/cafe-control-api";
-import {
-  releaseItem,
-  releaseSection,
-} from "@kiji-kinetics/cafe-control-api";
+import { releaseItem, releaseSection } from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
@@ -51,6 +48,7 @@ import {
   type MenuBoardStateVector,
   type MenuBoardTranslationWrite,
   type MenuBoardUpdate,
+  menuBoardDocument,
 } from "@kiji-kinetics/menu-board-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import {
@@ -69,6 +67,15 @@ import {
 } from "@kiji-kinetics/collaboration";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  createDraftEditSchema,
+  draftEditId,
+  markDraftEditUndone,
+  readDraftEdit,
+  recordDraftEdit,
+  repeatedDraftEdit,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
 
 import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 
@@ -76,7 +83,10 @@ import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worke
 import { controlError } from "@kiji-kinetics/control/worker/http";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -151,7 +161,6 @@ type MenuBoardCreation = Result<
   MenuBoardSummary,
   Readonly<{ code: "menu_board_limit" | "menu_board_unavailable" }>
 >;
-
 
 /**
  * One change that an agent makes to a board's draft (Plan 40B phase 4). It
@@ -289,7 +298,11 @@ export type MenuBoardStackEdit =
       elementIds: readonly string[];
       settings: MenuBoardStackSettings;
     }>
-  | Readonly<{ kind: "set_stack"; elementId: string; settings: MenuBoardStackSettings }>
+  | Readonly<{
+      kind: "set_stack";
+      elementId: string;
+      settings: MenuBoardStackSettings;
+    }>
   | Readonly<{ kind: "unstack"; elementId: string }>
   | Readonly<{ kind: "move_in_stack"; elementId: string; index: number }>;
 
@@ -365,7 +378,7 @@ export type MenuBoardRead = Readonly<{
 }>;
 
 /** The element that an edit touched, before and after; null where it was none. */
-type MenuBoardChange = Readonly<{
+export type MenuBoardChange = Readonly<{
   elementId: string | null;
   before: MenuBoardChangeSide | null;
   after: MenuBoardChangeSide | null;
@@ -377,6 +390,41 @@ type MenuBoardChangeSide =
   | Readonly<{ kind: "style"; style: MenuBoardStyle }>
   | (MenuBoardElementProps &
       Readonly<{ placement: MenuBoardElement["placement"] }>);
+
+/**
+ * The changes of an operation (FND-12): a list of edits that the room makes as
+ * one change, or the undo of one such change.
+ */
+export type MenuBoardChangeRequest = Readonly<{
+  boardId: string;
+  change:
+    | Readonly<{ kind: "edit"; edits: readonly MenuBoardLayoutEdit[] }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
+  userId: UserId;
+  through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the canvas draws it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
+}>;
+
+/** `editId` names the record that the undo takes. */
+export type MenuBoardChanged = Readonly<{
+  editId: string;
+  changed: boolean;
+  revision: number;
+  /** What each edit of the list did, in its order. An undo has none. */
+  changes: readonly MenuBoardChange[];
+}>;
+
+/** `index`: the edit of the list that the board refused. */
+export type MenuBoardChangeError = Readonly<{
+  code: MenuBoardEditError["code"] | "edit_missing" | "undo_blocked";
+  index?: number;
+}>;
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
 
 export type MenuBoardEditResult = MenuBoardRead &
   Readonly<{ change: MenuBoardChange }>;
@@ -402,6 +450,9 @@ export class MenuBoardRooms {
     );
     ctx.storage.transactionSync(
       createMenuBoardVersionSchema.bind(null, ctx.storage.sql),
+    );
+    ctx.storage.transactionSync(
+      createDraftEditSchema.bind(null, ctx.storage.sql),
     );
   }
 
@@ -519,7 +570,13 @@ export class MenuBoardRooms {
               userId: input.userId,
               name: input.agent.displayName,
             })
-          : applyBoardEdit.bind(null, this.#storage.sql, input, menu, operationId),
+          : applyBoardEdit.bind(
+              null,
+              this.#storage.sql,
+              input,
+              menu,
+              operationId,
+            ),
       agentActivity(
         input.agent,
         operationId,
@@ -538,6 +595,110 @@ export class MenuBoardRooms {
     return read.ok
       ? { ok: true, value: { ...read.value, change: edited.value } }
       : read;
+  }
+
+  /**
+   * What a list of edits does to the board of today, with no write: the card
+   * of the operation shows it, and a list that the board refuses gets no card.
+   */
+  async planChange(
+    boardId: string,
+    edits: readonly MenuBoardLayoutEdit[],
+    menu: MenuDraftSnapshot,
+  ): Promise<Result<readonly MenuBoardChange[], MenuBoardChangeError>> {
+    if (!this.exists(boardId))
+      return { ok: false, error: { code: "menu_board_missing" } };
+    const seeds = await editSeeds(edits);
+    const stored = readBoard(this.#storage.sql, boardId);
+    if (!stored.ok)
+      return { ok: false, error: { code: "menu_board_unavailable" } };
+    try {
+      const planned = applyEdits(stored.value.document, edits, menu, seeds);
+      return planned.ok ? { ok: true, value: planned.value.changes } : planned;
+    } finally {
+      stored.value.document.destroy();
+    }
+  }
+
+  /**
+   * The change of an operation, in the room that people edit: each edit of
+   * the list, or none. Open board editors show it at once. Each change that
+   * writes has a record, which its undo reads.
+   */
+  async change(
+    organisationId: OrganisationId,
+    input: MenuBoardChangeRequest,
+    menu: MenuDraftSnapshot,
+    scope: OrganisationExecutionScope,
+  ): Promise<
+    Result<
+      MenuBoardChanged,
+      | MenuBoardChangeError
+      | Readonly<{
+          code:
+            | "organisation_placement_conflict"
+            | "access_revoked"
+            | "room_full"
+            | "stored_access_ended";
+        }>
+    >
+  > {
+    if (!this.exists(input.boardId))
+      return { ok: false, error: { code: "menu_board_missing" } };
+    const { change } = input;
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? canonicalJson(["edit", change.edits])
+        : canonicalJson(["undo", change.editId]),
+    );
+    const seeds = change.kind === "edit" ? await editSeeds(change.edits) : [];
+    const editId = draftEditId(await sha256Hex(input.key));
+    // The canvas shows the agent at the last edit of the list.
+    const last = change.kind === "edit" ? change.edits.at(-1) : undefined;
+    const agent =
+      input.through !== "agent"
+        ? null
+        : (input.agent ?? {
+            sessionId: `operation_${editId}`,
+            displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+          });
+    return this.#room(organisationId, input.boardId).mutate(
+      {
+        scope,
+        origin: { kind: "operation", through: input.through },
+        userId: input.userId,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
+      },
+      applyBoardChange.bind(
+        null,
+        this.#storage.sql,
+        {
+          boardId: input.boardId,
+          change,
+          editId,
+          inputDigest,
+          seeds,
+          userId: input.userId,
+        },
+        menu,
+      ),
+      agent === null
+        ? null
+        : last === undefined
+          ? { agent, operationId: editId, target: "board" }
+          : agentActivity(
+              agent,
+              editId,
+              boardEditTarget(last),
+              boardEditAction(
+                last,
+                seeds.at(-1) ?? editId,
+                last.kind === "place_on_canvas"
+                  ? this.#canvasRect(input.boardId, last.elementId)
+                  : null,
+              ),
+            ),
+    );
   }
 
   /**
@@ -653,8 +814,12 @@ export class MenuBoardRooms {
   ): Promise<Result<readonly MenuBoardVersionSummary[], MenuBoardEditError>> {
     if (!this.exists(input.boardId))
       return { ok: false, error: { code: "menu_board_missing" } };
-    const identity = await resolveUser({ db: this.#env.DB, userId: input.userId });
-    if (identity === null) return { ok: false, error: { code: "access_revoked" } };
+    const identity = await resolveUser({
+      db: this.#env.DB,
+      userId: input.userId,
+    });
+    if (identity === null)
+      return { ok: false, error: { code: "access_revoked" } };
     const operationId = await sha256Hex(
       JSON.stringify([input.userId, input.operationId]),
     );
@@ -721,8 +886,12 @@ export class MenuBoardRooms {
       (input.elementId === null || !elements.value.has(input.elementId))
     )
       return { ok: false, error: { code: "menu_board_element_missing" } };
-    const identity = await resolveUser({ db: this.#env.DB, userId: input.userId });
-    if (identity === null) return { ok: false, error: { code: "access_revoked" } };
+    const identity = await resolveUser({
+      db: this.#env.DB,
+      userId: input.userId,
+    });
+    if (identity === null)
+      return { ok: false, error: { code: "access_revoked" } };
     const commentId = `comment_${(
       await sha256Hex(JSON.stringify([input.userId, input.operationId]))
     ).slice(0, 20)}`;
@@ -755,8 +924,12 @@ export class MenuBoardRooms {
   ): Promise<Result<readonly MenuBoardCommentThread[], MenuBoardEditError>> {
     if (!this.exists(input.boardId))
       return { ok: false, error: { code: "menu_board_missing" } };
-    const identity = await resolveUser({ db: this.#env.DB, userId: input.userId });
-    if (identity === null) return { ok: false, error: { code: "access_revoked" } };
+    const identity = await resolveUser({
+      db: this.#env.DB,
+      userId: input.userId,
+    });
+    if (identity === null)
+      return { ok: false, error: { code: "access_revoked" } };
     const resolved = resolveMenuBoardComment(this.#storage.sql, {
       boardId: input.boardId,
       threadId: input.threadId,
@@ -854,7 +1027,12 @@ export class MenuBoardRooms {
     // The route refuses a start that does not fit the layout.
     if (!menuBoardStartFits(start, input.layout))
       return { ok: false, error: { code: "menu_board_unavailable" } };
-    const document = templateBoard(input.title, input.layout, input.menu, start);
+    const document = templateBoard(
+      input.title,
+      input.layout,
+      input.menu,
+      start,
+    );
     if (!document.ok)
       return { ok: false, error: { code: "menu_board_unavailable" } };
     try {
@@ -970,7 +1148,9 @@ export class MenuBoardRooms {
     const copy = releaseCopy(snapshot, input.menu);
     if (!copy.ok) return copy;
     // Only a release with an image names where the shop serves its media.
-    const hasImage = snapshot.elements.some((element) => element.kind === "image");
+    const hasImage = snapshot.elements.some(
+      (element) => element.kind === "image",
+    );
     const mediaBase = hasImage ? await input.mediaBase() : null;
     if (hasImage && mediaBase === null)
       return { ok: false, error: { code: "menu_board_media_unavailable" } };
@@ -1046,9 +1226,11 @@ export class MenuBoardRooms {
       .toArray();
     return rows.some((row) => {
       const release = parseStoredRelease(row.release_json);
-      return release?.elements.some(
-        (element) => element.kind === "image" && element.mediaId === mediaId,
-      ) ?? false;
+      return (
+        release?.elements.some(
+          (element) => element.kind === "image" && element.mediaId === mediaId,
+        ) ?? false
+      );
     });
   }
 
@@ -1068,8 +1250,12 @@ export class MenuBoardRooms {
         title: row.archived_at === null ? row.title : `${row.title} (archived)`,
       }));
     return rows.flatMap((row) => {
-      const shows = (elements: readonly MenuBoardElement[] | undefined): boolean =>
-        elements?.some((element) => element.kind === "image" && element.mediaId === mediaId) ?? false;
+      const shows = (
+        elements: readonly MenuBoardElement[] | undefined,
+      ): boolean =>
+        elements?.some(
+          (element) => element.kind === "image" && element.mediaId === mediaId,
+        ) ?? false;
       if (shows(this.latestRelease(row.board_id)?.elements)) return [row.title];
       const stored = readBoard(this.#storage.sql, row.board_id);
       if (!stored.ok) return [];
@@ -1113,7 +1299,9 @@ export class MenuBoardRooms {
           at: input.now,
           userId: input.userId,
         });
-        await this.#room(input.organisationId, input.boardId).end("access_revoked");
+        await this.#room(input.organisationId, input.boardId).end(
+          "access_revoked",
+        );
       }
     } else if (state === "archived") {
       const active = this.#storage.sql
@@ -1615,7 +1803,8 @@ function applyHistoryEdit(
       input.edit.versionId,
     );
     const parsed = bytes === null ? null : parseMenuBoardState(bytes);
-    const target = parsed?.ok === true ? MenuBoardDoc.restore(parsed.value) : null;
+    const target =
+      parsed?.ok === true ? MenuBoardDoc.restore(parsed.value) : null;
     if (target === null || !target.ok)
       return { ok: false, error: { code: "menu_board_version_missing" } };
     let snapshot: MenuBoardSnapshot;
@@ -1642,7 +1831,9 @@ function applyHistoryEdit(
       elementId: null,
       before: before === null ? null : { kind: "version", version: before },
       after:
-        restoredFrom === null ? null : { kind: "version", version: restoredFrom },
+        restoredFrom === null
+          ? null
+          : { kind: "version", version: restoredFrom },
     };
     const update = document.restoreTo(snapshot);
     if (!update.ok) {
@@ -1724,7 +1915,10 @@ function applyAgentComment(
         value: {
           elementId: before.elementId,
           before: { kind: "comment_thread", thread: before },
-          after: after === undefined ? null : { kind: "comment_thread", thread: after },
+          after:
+            after === undefined
+              ? null
+              : { kind: "comment_thread", thread: after },
         },
         update: null,
       },
@@ -1756,7 +1950,10 @@ function applyAgentComment(
           before === undefined || added.value.replayed
             ? null
             : { kind: "comment_thread", thread: before },
-        after: after === undefined ? null : { kind: "comment_thread", thread: after },
+        after:
+          after === undefined
+            ? null
+            : { kind: "comment_thread", thread: after },
       },
       update: null,
     },
@@ -1800,6 +1997,148 @@ function applyBoardEdit(
     return storeEditedBoard(sql, input, document)
       ? { ok: true, value: planned.value }
       : { ok: false, error: { code: "menu_board_unavailable" } };
+  } finally {
+    document.destroy();
+  }
+}
+
+/**
+ * The seed of each edit of a list: a new element takes its id from it. It
+ * comes from the edits and their places, so the same list names the same
+ * elements, and two equal edits of one list name two elements.
+ */
+function editSeeds(
+  edits: readonly MenuBoardLayoutEdit[],
+): Promise<readonly string[]> {
+  return Promise.all(
+    edits.map((edit, index) => sha256Hex(canonicalJson([index, edit]))),
+  );
+}
+
+/** Makes each edit of a list in the document, in order, or stops at one. */
+function applyEdits(
+  document: MenuBoardDoc,
+  edits: readonly MenuBoardLayoutEdit[],
+  menu: MenuDraftSnapshot,
+  seeds: readonly string[],
+): Result<
+  Readonly<{ changes: readonly MenuBoardChange[]; wrote: boolean }>,
+  MenuBoardChangeError
+> {
+  const changes: MenuBoardChange[] = [];
+  let wrote = false;
+  for (const [index, edit] of edits.entries()) {
+    const planned = boardEditUpdate(document, edit, menu, seeds[index] ?? "");
+    if (!planned.ok)
+      return { ok: false, error: { code: planned.error.code, index } };
+    changes.push(planned.value.value);
+    wrote ||= planned.value.update !== null;
+  }
+  return { ok: true, value: { changes, wrote } };
+}
+
+/**
+ * The change of an operation, with its record: the edits of a list as one
+ * update, or the undo of the change that a record names.
+ */
+function applyBoardChange(
+  sql: SqlStorage,
+  input: Readonly<{
+    boardId: string;
+    change: MenuBoardChangeRequest["change"];
+    editId: string;
+    inputDigest: string;
+    seeds: readonly string[];
+    userId: UserId;
+  }>,
+  menu: MenuDraftSnapshot,
+): Result<
+  Readonly<{ value: MenuBoardChanged; update: MenuBoardUpdate | null }>,
+  MenuBoardChangeError
+> {
+  const stored = readBoard(sql, input.boardId);
+  if (!stored.ok)
+    return { ok: false, error: { code: "menu_board_unavailable" } };
+  const { document, revision } = stored.value;
+  const { change, editId, inputDigest } = input;
+  const board = { kind: "menu_board", key: input.boardId } as const;
+  const now = Date.now();
+  const unavailable = {
+    ok: false,
+    error: { code: "menu_board_unavailable" },
+  } as const;
+  /** The record of the same ask, if the board is as that ask left it. */
+  const first = repeatedDraftEdit(sql, {
+    document: board,
+    inputDigest,
+    revision,
+  });
+  const unchanged = (recordId: string, changes: readonly MenuBoardChange[]) =>
+    ({
+      ok: true,
+      value: {
+        value: { editId: recordId, changed: false, revision, changes },
+        update: null,
+      },
+    }) as const;
+  try {
+    const before = document.state();
+    const vector = document.stateVector();
+    if (!before.ok || !vector.ok) return unavailable;
+    let update: MenuBoardUpdate;
+    let changes: readonly MenuBoardChange[] = [];
+    if (change.kind === "edit") {
+      const applied = applyEdits(document, change.edits, menu, input.seeds);
+      if (!applied.ok) return applied;
+      changes = applied.value.changes;
+      // The board has each value already: the answer of the call that wrote.
+      if (!applied.value.wrote) return unchanged(first ?? editId, changes);
+      const made = document.syncUpdate(vector.value);
+      if (!made.ok) return unavailable;
+      update = made.value;
+    } else {
+      const record = readDraftEdit(sql, {
+        document: board,
+        editId: change.editId,
+        now,
+      });
+      const state = record === null ? null : parseMenuBoardState(record.before);
+      const edit =
+        record === null ? null : menuBoardDocument.parseUpdate(record.update);
+      if (record === null || state?.ok !== true || edit?.ok !== true)
+        return { ok: false, error: { code: "edit_missing" } };
+      // A change is taken back one time: a second undo has the first answer.
+      if (record.undoneBy !== null) return unchanged(record.undoneBy, []);
+      const undone = document.undo(state.value, edit.value);
+      // The board of today with the change taken back breaks a rule.
+      if (!undone.ok) return { ok: false, error: { code: "undo_blocked" } };
+      // Nothing of the change is left: people changed each value after it.
+      if (undone.value === null) return unchanged(change.editId, []);
+      update = undone.value;
+      markDraftEditUndone(sql, {
+        document: board,
+        editId: change.editId,
+        undoneBy: editId,
+      });
+    }
+    if (!storeEditedBoard(sql, input, document)) return unavailable;
+    recordDraftEdit(sql, {
+      document: board,
+      editId,
+      inputDigest,
+      before: before.value.encode(),
+      update: update.encode(),
+      revisionAfter: revision + 1,
+      userId: input.userId,
+      now,
+    });
+    return {
+      ok: true,
+      value: {
+        value: { editId, changed: true, revision: revision + 1, changes },
+        update,
+      },
+    };
   } finally {
     document.destroy();
   }
@@ -2335,7 +2674,12 @@ function boardEditUpdate(
       update = document.placeElements(
         siblings.flatMap((child, order) =>
           child.placement.frameId === "stack"
-            ? [{ elementId: child.id, placement: { ...child.placement, order } }]
+            ? [
+                {
+                  elementId: child.id,
+                  placement: { ...child.placement, order },
+                },
+              ]
             : [],
         ),
       );
@@ -2390,8 +2734,11 @@ function stackProps(settings: MenuBoardStackSettings): Record<string, string> {
 }
 
 /** Each element's rect as the board's shape draws it, stacks placed. */
-function canvasRectsOf(snapshot: MenuBoardSnapshot): Map<string, MenuBoardRect> {
-  const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[snapshot.layout].shape];
+function canvasRectsOf(
+  snapshot: MenuBoardSnapshot,
+): Map<string, MenuBoardRect> {
+  const size =
+    MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[snapshot.layout].shape];
   return menuBoardCanvasRects(
     [...snapshot.elements, ...snapshot.unplaced],
     size,
@@ -2431,7 +2778,13 @@ function stackEditUpdate(
     member !== undefined &&
     member.kind !== "stack" &&
     member.placement.frameId === "canvas"
-      ? [{ id: member.id, order: member.placement.order, rect: member.placement.rect }]
+      ? [
+          {
+            id: member.id,
+            order: member.placement.order,
+            rect: member.placement.rect,
+          },
+        ]
       : [],
   );
   if (placed.length !== edit.elementIds.length)

@@ -165,6 +165,8 @@ export type MenuDraftChange = Readonly<{
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the room names it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
 }>;
 
 /** `editId` names the record that the undo takes. */
@@ -380,7 +382,7 @@ export class MenuDraftRooms {
       }),
       input.through === "agent"
         ? {
-            agent: {
+            agent: input.agent ?? {
               sessionId: `operation_${editId}`,
               displayName: DEFAULT_COLLABORATION_AGENT_NAME,
             },

@@ -1,4 +1,3 @@
-import type { CaseAssignment } from "@kiji-kinetics/contracts";
 import {
   COLLABORATION_AGENT_COLOR_KEYS,
   isShortProtocolText,
@@ -8,6 +7,16 @@ import {
 import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
+/**
+ * The assignment of the agent: of a turn (`CaseAssignment`), or as the gate
+ * of an operation gives it (FND-12).
+ */
+export type AgentAssignment = Readonly<{
+  sessionId: string;
+  assignmentId: string;
+  caseId: string;
+}>;
+
 /** The name of an agent with no pinned definition, and of an operation. */
 export const DEFAULT_COLLABORATION_AGENT_NAME = "Sous Chef";
 
@@ -15,14 +24,14 @@ export const DEFAULT_COLLABORATION_AGENT_NAME = "Sous Chef";
 /** The agent's name, as the label of its command on a page shows it. */
 export async function collaborationAgentLabel(
   scope: OrganisationExecutionScope,
-  assignment: CaseAssignment,
+  assignment: AgentAssignment,
 ): Promise<string> {
   return (await resolveCollaborationAgent(scope, assignment)).displayName;
 }
 
 export async function resolveCollaborationAgent(
   scope: OrganisationExecutionScope,
-  assignment: CaseAssignment,
+  assignment: AgentAssignment,
 ): Promise<CollaborationAgent> {
   const pinned = await readAgentPin(scope, assignment);
   return { sessionId: assignment.sessionId, displayName: pinned.displayName };
@@ -35,7 +44,7 @@ export async function resolveCollaborationAgent(
  */
 export async function resolveCanvasCollaborationAgent(
   scope: OrganisationExecutionScope,
-  assignment: CaseAssignment,
+  assignment: AgentAssignment,
 ): Promise<CollaborationAgent> {
   const pinned = await readAgentPin(scope, assignment);
   return {
@@ -50,7 +59,7 @@ export async function resolveCanvasCollaborationAgent(
 
 async function readAgentPin(
   scope: OrganisationExecutionScope,
-  assignment: CaseAssignment,
+  assignment: AgentAssignment,
 ): Promise<Readonly<{ displayName: string; definitionId: string | null }>> {
   const row = await scope.database
     .prepare(

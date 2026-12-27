@@ -115,6 +115,8 @@ import {
 import {
   MenuBoardRooms,
   type MenuBoardAgentEdit,
+  type MenuBoardChangeRequest,
+  type MenuBoardLayoutEdit,
   type MenuBoardAgentPreview,
   type MenuBoardAgentTranslation,
   type OrganisationMenuBoardPreviewRpc,
@@ -2347,6 +2349,38 @@ export class OrganisationDO
         input,
         this.#menuDrafts.currentDraft(),
         scope,
+      ),
+    );
+  }
+
+  /** FND-12: the edits of an operation in one board's draft, or their undo. */
+  async changeMenuBoard(
+    input: MenuBoardChangeRequest &
+      Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#menuBoards.change(
+        input.organisationId,
+        input,
+        this.#menuDrafts.currentDraft(),
+        scope,
+      ),
+    );
+  }
+
+  /** FND-12: what a list of edits does to one board of today, with no write. */
+  async planMenuBoardChange(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      boardId: string;
+      edits: readonly MenuBoardLayoutEdit[];
+    }>,
+  ) {
+    return this.#roomCommand(input.organisationId, () =>
+      this.#menuBoards.planChange(
+        input.boardId,
+        input.edits,
+        this.#menuDrafts.currentDraft(),
       ),
     );
   }

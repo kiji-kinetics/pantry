@@ -1,6 +1,7 @@
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import { DRAFT_EDIT_ID_PATTERN } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -421,6 +422,10 @@ async function changeDraft(
     key: context.key,
     userId: context.actor.member.userId,
     through: context.actor.through,
+    agent:
+      context.agent === undefined
+        ? null
+        : await resolveCollaborationAgent(context.scope, context.agent),
   });
 }
 

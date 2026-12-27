@@ -62,6 +62,17 @@ export type OperationActor =
 /** A person who acts, or for whom the agent acts. */
 export type PersonActor = Variant<OperationActor, "person">;
 
+/**
+ * The agent of the turn that makes the call. A room shows this agent on the
+ * record that it changes (FND-10). It grants nothing: the gate checks the
+ * person for whom the agent acts.
+ */
+export type OperationAgent = Readonly<{
+  sessionId: string;
+  caseId: string;
+  assignmentId: string;
+}>;
+
 /** What the card needs: a read of the record as it is today. */
 export type OperationCardContext<Bindings> = Readonly<{
   env: Bindings;
@@ -74,6 +85,11 @@ export type OperationCardContext<Bindings> = Readonly<{
    * its lease sends nothing more. A page gives the function back as it is.
    */
   guard: (call: typeof fetch) => typeof fetch;
+  /**
+   * Absent for a page, a voice and a step that the server runs after an
+   * allow: no turn of an agent runs then.
+   */
+  agent?: OperationAgent;
 }>;
 
 export type OperationContext<Bindings> = Omit<

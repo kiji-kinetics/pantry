@@ -58,6 +58,11 @@ export async function runOperationForEmbeddedHarness(
       key: `${String(lease.session.sessionId)}:${String(lease.turn.turnId)}:${call.operationId}`,
       now: Date.now(),
       guard: (outbound) => admittedSessionOperation(execution, lease, outbound),
+      agent: {
+        sessionId: String(assignment.sessionId),
+        caseId: String(assignment.caseId),
+        assignmentId: String(assignment.assignmentId),
+      },
     },
     readerKey: activityReaderKey(lease.requestAuthority),
     turn: {
