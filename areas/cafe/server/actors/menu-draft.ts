@@ -47,7 +47,7 @@ import {
   recordDraftEdit,
   repeatedDraftEdit,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -156,10 +156,13 @@ export type MenuDraftAgentEdit = Readonly<{
   deadlineAt: number;
 }>;
 
-/** One change of the menu by an operation (FND-12): an edit, or its undo. */
+/**
+ * The changes of the menu by an operation (FND-12): a list of edits that the
+ * room makes as one change, or the undo of one such change.
+ */
 export type MenuDraftChange = Readonly<{
   change:
-    | Readonly<{ kind: "edit"; edit: MenuDraftEdit }>
+    | Readonly<{ kind: "edit"; edits: readonly MenuDraftEdit[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
   /** The key of the call: the same call names the same record. */
   key: string;
@@ -174,9 +177,32 @@ export type MenuDraftChanged = Readonly<{
   editId: string;
   changed: boolean;
   revision: number;
+  /** The record that each edit of the list added, or null. An undo has none. */
+  records: readonly (string | null)[];
 }>;
 
 type MenuDraftChangeCode = MenuDraftCrdtError["code"] | "edit_missing";
+
+/** `index`: the edit of the list that the draft refused. */
+export type MenuDraftChangeError = Readonly<{
+  code: MenuDraftChangeCode;
+  index?: number;
+}>;
+
+/**
+ * What one edit of a list reads for its card: the edit with its real ids, and
+ * the records that it names as they are before it.
+ */
+export type MenuDraftPlannedEdit = Readonly<{
+  edit: MenuDraftEdit;
+  before: MenuDraftSnapshot;
+}>;
+
+/**
+ * In a list, an id can be `new:<n>`: the record that edit n of the list
+ * adds, with n from 0 and before the edit that names it.
+ */
+const NEW_RECORD = /^new:(0|[1-9][0-9]?)$/u;
 
 /** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
@@ -332,9 +358,31 @@ export class MenuDraftRooms {
   }
 
   /**
-   * The change of an operation, in the room that people edit. Open pages show
-   * it at once. Each change that writes has a record, which its undo reads.
-   * A call that finds its value in the draft writes nothing.
+   * What a list of edits reads in the draft of today, with no write: the card
+   * of the operation shows it, and a list that the draft refuses gets no card.
+   */
+  async planChange(
+    edits: readonly MenuDraftEdit[],
+  ): Promise<Result<readonly MenuDraftPlannedEdit[], MenuDraftChangeError>> {
+    const seeds = await editSeeds(edits);
+    const stored = readMenuDraft(this.#storage.sql);
+    // Before the first edit, the draft is the new menu with its one section.
+    const document = stored.ok ? stored.value.document : newMenuDraft();
+    if (document === null)
+      return { ok: false, error: { code: "invalid_state" } };
+    try {
+      const planned = applyEdits(document, edits, seeds);
+      return planned.ok ? { ok: true, value: planned.value.planned } : planned;
+    } finally {
+      document.destroy();
+    }
+  }
+
+  /**
+   * The change of an operation, in the room that people edit: each edit of
+   * the list, or none. Open pages show it at once. Each change that writes
+   * has a record, which its undo reads. A list that finds its values in the
+   * draft writes nothing.
    */
   async change(
     organisationId: OrganisationId,
@@ -368,9 +416,11 @@ export class MenuDraftRooms {
     const { change } = input;
     const inputDigest = await sha256Hex(
       change.kind === "edit"
-        ? JSON.stringify(["edit", change.edit])
-        : JSON.stringify(["undo", change.editId]),
+        ? canonicalJson(["edit", change.edits])
+        : canonicalJson(["undo", change.editId]),
     );
+    const seeds = change.kind === "edit" ? await editSeeds(change.edits) : [];
+    const last = change.kind === "edit" ? change.edits.at(-1) : undefined;
     const editId = draftEditId(await sha256Hex(input.key));
     return this.#room(organisationId).mutate(
       authority,
@@ -378,6 +428,7 @@ export class MenuDraftRooms {
         change,
         editId,
         inputDigest,
+        seeds,
         userId: input.userId,
       }),
       input.through === "agent"
@@ -387,8 +438,8 @@ export class MenuDraftRooms {
               displayName: DEFAULT_COLLABORATION_AGENT_NAME,
             },
             operationId: editId.slice(0, 64),
-            target:
-              change.kind === "edit" ? menuEditTarget(change.edit) : "menu",
+            // The room shows the agent at the last edit of the list.
+            target: last === undefined ? "menu" : menuEditTarget(last),
           }
         : null,
     );
@@ -646,8 +697,135 @@ function applyMenuEdit(
 }
 
 /**
- * The change of an operation, with its record. A new section, item or option
- * takes its id from the digest of the input, so the same ask makes one record.
+ * The seed of each edit of a list: a new record takes its id from it. It
+ * comes from the edits and their places, so the same list names the same
+ * records, and two equal edits of one list name two records.
+ */
+function editSeeds(
+  edits: readonly MenuDraftEdit[],
+): Promise<readonly string[]> {
+  return Promise.all(
+    edits.map((edit, index) => sha256Hex(canonicalJson([index, edit]))),
+  );
+}
+
+const NEW_RECORD_PREFIX = {
+  add_section: "section",
+  add_item: "item",
+  add_option_group: "option_group",
+  add_option: "option",
+} as const;
+
+/** The id of the record that an edit adds, or null for an edit that adds none. */
+function newRecordId(edit: MenuDraftEdit, seed: string): string | null {
+  return edit.kind in NEW_RECORD_PREFIX
+    ? `${NEW_RECORD_PREFIX[edit.kind as keyof typeof NEW_RECORD_PREFIX]}_${seed.slice(0, 32)}`
+    : null;
+}
+
+/**
+ * The edit with each `new:<n>` id as the id of the record that edit n of the
+ * list adds. Null: an id names no earlier edit that adds a record.
+ */
+function withNewRecords(
+  edit: MenuDraftEdit,
+  records: readonly (string | null)[],
+): MenuDraftEdit | null {
+  let missing = false;
+  const real = (value: unknown): unknown => {
+    if (typeof value !== "string") return value;
+    const named = NEW_RECORD.exec(value);
+    if (named === null) return value;
+    const record = records[Number(named[1])] ?? null;
+    if (record === null) missing = true;
+    return record;
+  };
+  const resolved = Object.fromEntries(
+    Object.entries(edit).map(([key, value]) => [
+      key,
+      key === "groupIds" && Array.isArray(value)
+        ? value.map(real)
+        : key.endsWith("Id")
+          ? real(value)
+          : value,
+    ]),
+  );
+  return missing ? null : (resolved as MenuDraftEdit);
+}
+
+/** The records that an edit names, as the draft has them: what its card shows. */
+function namedRecords(
+  draft: MenuDraftSnapshot,
+  edit: MenuDraftEdit,
+): MenuDraftSnapshot {
+  const ids = new Set<string>();
+  for (const [key, value] of Object.entries(edit)) {
+    if (key.endsWith("Id") && typeof value === "string") ids.add(value);
+    if (key === "groupIds" && Array.isArray(value))
+      for (const id of value) ids.add(String(id));
+  }
+  const items = draft.items.filter(({ id }) => ids.has(id));
+  for (const item of items) {
+    ids.add(item.placement.sectionId);
+    for (const groupId of item.optionGroupIds ?? []) ids.add(groupId);
+  }
+  return {
+    title: draft.title,
+    sections: draft.sections.filter(({ id }) => ids.has(id)),
+    items,
+    ...(draft.optionGroups === undefined
+      ? {}
+      : { optionGroups: draft.optionGroups.filter(({ id }) => ids.has(id)) }),
+  };
+}
+
+/** Makes each edit of a list in the document, in order, or stops at one. */
+function applyEdits(
+  document: MenuDraftDoc,
+  edits: readonly MenuDraftEdit[],
+  seeds: readonly string[],
+): Result<
+  Readonly<{
+    planned: readonly MenuDraftPlannedEdit[];
+    records: readonly (string | null)[];
+  }>,
+  MenuDraftChangeError
+> {
+  const planned: MenuDraftPlannedEdit[] = [];
+  const records: (string | null)[] = [];
+  for (const [index, asked] of edits.entries()) {
+    const seed = seeds[index] ?? "";
+    const edit = withNewRecords(asked, records);
+    if (edit === null)
+      return { ok: false, error: { code: "record_conflict", index } };
+    planned.push({ edit, before: namedRecords(document.read(), edit) });
+    const update = menuEditUpdate(document, edit, seed);
+    if (!update.ok)
+      return { ok: false, error: { code: update.error.code, index } };
+    records.push(newRecordId(edit, seed));
+  }
+  return { ok: true, value: { planned, records } };
+}
+
+/** The menu that a draft starts as, for a plan before the first edit. */
+function newMenuDraft(): MenuDraftDoc | null {
+  const document = MenuDraftDoc.create();
+  if (!document.ok) return null;
+  const section = document.value.addSection({
+    id: "section_main",
+    title: "Menu",
+    order: 0,
+  });
+  if (section.ok) return document.value;
+  document.value.destroy();
+  return null;
+}
+
+/**
+ * The change of an operation, with its record: the edits of a list as one
+ * update, or the undo of the change that a record names. A new section, item
+ * or option takes its id from its edit and its place in the list, so the same
+ * list makes one record.
  */
 function applyMenuChange(
   sql: SqlStorage,
@@ -655,11 +833,12 @@ function applyMenuChange(
     change: MenuDraftChange["change"];
     editId: string;
     inputDigest: string;
+    seeds: readonly string[];
     userId: UserId;
   }>,
 ): Result<
   Readonly<{ value: MenuDraftChanged; update: MenuDraftUpdate | null }>,
-  Readonly<{ code: MenuDraftChangeCode }>
+  MenuDraftChangeError
 > {
   const stored = readMenuDraft(sql);
   if (!stored.ok) return stored;
@@ -672,26 +851,40 @@ function applyMenuChange(
     inputDigest,
     revision,
   });
-  const unchanged = (recordId: string) =>
+  const unchanged = (
+    recordId: string,
+    records: readonly (string | null)[] = [],
+  ) =>
     ({
       ok: true,
       value: {
-        value: { editId: recordId, changed: false, revision },
+        value: { editId: recordId, changed: false, revision, records },
         update: null,
       },
     }) as const;
   try {
     const before = document.state();
+    const vector = document.stateVector();
     if (!before.ok) return before;
+    if (!vector.ok) return vector;
     let update: MenuDraftUpdate;
+    let records: readonly (string | null)[] = [];
     if (change.kind === "edit") {
-      const edited = menuEditUpdate(document, change.edit, inputDigest);
-      // The draft has the value already: the answer of the call that wrote it.
-      if (!edited.ok)
-        return edited.error.code === "record_conflict" && first !== null
-          ? unchanged(first)
-          : edited;
-      update = edited.value;
+      const applied = applyEdits(document, change.edits, input.seeds);
+      // The draft has the values already: the answer of the call that wrote.
+      if (!applied.ok)
+        return applied.error.code === "record_conflict" && first !== null
+          ? unchanged(
+              first,
+              change.edits.map((edit, index) =>
+                newRecordId(edit, input.seeds[index] ?? ""),
+              ),
+            )
+          : applied;
+      records = applied.value.records;
+      const made = document.syncUpdate(vector.value);
+      if (!made.ok) return made;
+      update = made.value;
     } else {
       const record = readDraftEdit(sql, {
         document: MENU_DRAFT,
@@ -731,7 +924,7 @@ function applyMenuChange(
     return {
       ok: true,
       value: {
-        value: { editId, changed: true, revision: revision + 1 },
+        value: { editId, changed: true, revision: revision + 1, records },
         update,
       },
     };
@@ -752,13 +945,13 @@ function menuEditUpdate(
       return document.rename(edit.title);
     case "add_section":
       return document.addSection({
-        id: `section_${operationId.slice(0, 32)}`,
+        id: newRecordId(edit, operationId) ?? "",
         title: edit.title,
         order: nextOrder(draft.sections.map(orderOf)),
       });
     case "add_item":
       return document.addItem({
-        id: `item_${operationId.slice(0, 32)}`,
+        id: newRecordId(edit, operationId) ?? "",
         productId: edit.productId,
         displayName: edit.displayName,
         description: edit.description,
@@ -786,7 +979,7 @@ function menuEditUpdate(
       return document.translate(edit.translations, "agent");
     case "add_option_group":
       return document.addOptionGroup({
-        id: `option_group_${operationId.slice(0, 32)}`,
+        id: newRecordId(edit, operationId) ?? "",
         name: edit.name,
         order: nextOrder((draft.optionGroups ?? []).map(orderOf)),
         minimum: edit.minimum,
@@ -802,7 +995,7 @@ function menuEditUpdate(
       return document.deleteOptionGroup(edit.groupId);
     case "add_option":
       return document.addOption(edit.groupId, {
-        id: `option_${operationId.slice(0, 32)}`,
+        id: newRecordId(edit, operationId) ?? "",
         name: edit.name,
         price: edit.price,
         order: nextOrder(

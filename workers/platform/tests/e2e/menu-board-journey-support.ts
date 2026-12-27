@@ -348,30 +348,13 @@ function member(
 }
 
 /**
- * The arguments of a model's menu_draft_edit call. The tool schema is
- * strict, so a model sends every field; each field that the call does not
- * give is null.
+ * The arguments of a `menu_draft_edit` call with one change. A change holds
+ * its kind and the fields of that kind.
  */
 export function menuDraftEditArgs(
   fields: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  return {
-    kind: "add_item",
-    itemId: null,
-    sectionId: null,
-    productId: null,
-    title: null,
-    description: null,
-    order: null,
-    groupId: null,
-    optionId: null,
-    price: null,
-    minimum: null,
-    maximum: null,
-    groupIds: null,
-    stock: null,
-    ...fields,
-  };
+  return { edits: [{ kind: "add_item", ...fields }] };
 }
 
 /**

@@ -452,9 +452,13 @@ agent on the canvas, and the board shows a change while the model writes it.
 - **Measured:** about 2,270 changed source lines, 1,615 new and 655 removed. The two
   definitions are 570 lines, the input of a change is 620 (460 of them moved from the
   older tools), and the room part is 295. The undo and its records needed no new line.
-- **Open:** the menu draft takes one change in each call, so a request with five changes
-  of the menu has five cards in a private chat. Comments, versions, a new board and the
-  translations keep the older path. An undo button in the board editor.
+- **The menu draft has the list form too (28 December 2026).** One call of
+  `menu_draft.edit` holds 1 to 20 changes, with one card, one record and one undo. Before,
+  a request with five changes of the menu had five cards in a private chat. A later change
+  of the list names a record that an earlier change adds as `new:<n>`, so a new section
+  and its items go into one call. The answer holds the id of each new record.
+- **Open:** comments, versions, a new board and the translations keep the older path. An
+  undo button in the board editor.
 
 ### Wave 4 — The office
 

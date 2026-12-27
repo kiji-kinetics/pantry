@@ -20,6 +20,7 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { errorMessage } from "@kiji-kinetics/std";
 import { Type } from "typebox";
+import type { CafeDraftPlan } from "../actors/draft-plan";
 import type {
   MenuBoardChange,
   MenuBoardChanged,
@@ -50,13 +51,9 @@ type MenuBoardActor = PlacedActorRpc & {
     input: MenuBoardChangeRequest &
       Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<MenuBoardChanged, RoomError>>;
-  planMenuBoardChange(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      boardId: string;
-      edits: readonly MenuBoardLayoutEdit[];
-    }>,
-  ): Promise<Result<readonly MenuBoardChange[], RoomError>>;
+  planDraftChange(
+    input: Readonly<{ organisationId: OrganisationId; draft: CafeDraftPlan }>,
+  ): Promise<Result<unknown, RoomError>>;
 };
 
 type EditInput = Readonly<{
@@ -219,11 +216,11 @@ export const menuBoardEdit = defineOperation({
     const edits = await editsOf(context, input);
     if (edits.kind !== "edits") return cardRefusal(edits);
     const organisation = await menuBoardActor(context);
-    const planned = await organisation.planMenuBoardChange({
+    // The plan of a board holds what each change does.
+    const planned = (await organisation.planDraftChange({
       organisationId: context.scope.organisationId,
-      boardId: input.boardId,
-      edits: edits.edits,
-    });
+      draft: { kind: "menu_board", boardId: input.boardId, edits: edits.edits },
+    })) as Result<readonly MenuBoardChange[], RoomError>;
     if (!planned.ok) return cardRefusal(editRefusal(planned.error));
     const shown = edits.edits.slice(0, MAX_FACT_CHANGES);
     return {

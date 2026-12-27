@@ -113,10 +113,13 @@ import {
   type MenuDraftChange,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-draft";
 import {
+  planCafeDraftChange,
+  type CafeDraftPlan,
+} from "@kiji-kinetics/area-cafe/server/actors/draft-plan";
+import {
   MenuBoardRooms,
   type MenuBoardAgentEdit,
   type MenuBoardChangeRequest,
-  type MenuBoardLayoutEdit,
   type MenuBoardAgentPreview,
   type MenuBoardAgentTranslation,
   type OrganisationMenuBoardPreviewRpc,
@@ -2368,23 +2371,6 @@ export class OrganisationDO
     );
   }
 
-  /** FND-12: what a list of edits does to one board of today, with no write. */
-  async planMenuBoardChange(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      boardId: string;
-      edits: readonly MenuBoardLayoutEdit[];
-    }>,
-  ) {
-    return this.#roomCommand(input.organisationId, () =>
-      this.#menuBoards.planChange(
-        input.boardId,
-        input.edits,
-        this.#menuDrafts.currentDraft(),
-      ),
-    );
-  }
-
   /** Plan 103 D10: an agent's translations of one board's text props. */
   async translateMenuBoard(
     input: MenuBoardAgentTranslation &
@@ -2424,6 +2410,15 @@ export class OrganisationDO
   ) {
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#menuDrafts.change(input.organisationId, input, scope),
+    );
+  }
+
+  /** FND-12: what a list of edits reads in a draft of today, with no write. */
+  async planDraftChange(
+    input: Readonly<{ organisationId: OrganisationId; draft: CafeDraftPlan }>,
+  ) {
+    return this.#roomCommand(input.organisationId, async () =>
+      planCafeDraftChange(this.#menuDrafts, this.#menuBoards, input.draft),
     );
   }
 

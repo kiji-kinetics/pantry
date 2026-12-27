@@ -1,16 +1,19 @@
-// The shared menu draft through the gate (FND-12): one change of the draft is
-// an operation, and so is the undo of one change. People edit the same draft
-// in the Menu Designer through the socket of its room (FND-10).
+// The shared menu draft through the gate (FND-12): the changes of one request
+// are one operation, and so is the undo of one such call. People edit the same
+// draft in the Menu Designer through the socket of its room (FND-10).
 //
-// An operator makes a section with one press, and a second press of the same
-// change writes nothing. She then works in the Menu Designer by hand: she adds
-// a latte and a cookie. An administrator asks the agent to rename the latte,
-// to remove the cookie and to rename the menu, and the open Menu Designer
-// shows each change. The operator goes on by hand: she writes a description
+// An operator makes a section and its first item with one press: the item
+// names the new section by its place in the list. The same list a second time
+// writes nothing, and a list with one wrong change makes none of its changes.
+// She then works in the Menu Designer by hand: she adds a latte and a cookie.
+// An administrator asks the agent to rename the latte and to remove the
+// cookie, which it sends in one call, and then to rename the menu. In her
+// private chat she allows one card for each call, and the open Menu Designer
+// shows the changes. The operator goes on by hand: she writes a description
 // for the latte and gives the menu her own name. The administrator then asks
-// the agent to take its changes back. The name of the latte and the cookie
-// come back, the description of the operator stays, and the name that the
-// operator gave to the menu stays too. The undo of an undo makes the change
+// the agent to take its calls back. The name of the latte and the cookie come
+// back as one, the description of the operator stays, and the name that the
+// operator gave to the menu stays too. The undo of an undo makes the call
 // again.
 //
 // The model answers from a script and only chooses the tool calls. Product
@@ -51,34 +54,31 @@ const MERCHANT = "merchant_menu_draft_operation";
 const LATTE = "item_latte";
 const COOKIE = "item_cookie_hand";
 
-/** The flat input of one change: each field that the kind does not read is null. */
+/** One change of a list: its kind and the fields of that kind. */
 function change(
   kind: string,
   fields: Readonly<Record<string, unknown>> = {},
 ): Record<string, unknown> {
-  return {
-    kind,
-    itemId: null,
-    sectionId: null,
-    productId: null,
-    title: null,
-    description: null,
-    order: null,
-    groupId: null,
-    optionId: null,
-    price: null,
-    minimum: null,
-    maximum: null,
-    groupIds: null,
-    ...fields,
-  };
+  return { kind, ...fields };
 }
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
+/** The input of one call: the changes of one request. */
+function list(
+  ...edits: readonly Record<string, unknown>[]
+): Record<string, unknown> {
+  return { edits };
+}
+
+type Changed = Readonly<{
+  edit: string;
+  changed: boolean;
+  revision: number;
+  records: readonly (string | null)[];
+}>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
 it(
-  "changes the shared menu draft for a page and for the chat agent, and takes one change back beside the edits of a person",
+  "changes the shared menu draft with one call for a page and for the chat agent, and takes the call back beside the edits of a person",
   { timeout: 420_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -102,31 +102,49 @@ it(
       (await menu()).items.find((candidate) => candidate.id === id) ?? null;
     const results: Record<string, unknown> = {};
 
-    // 1. A press. The operator adds a section. The same change a second time
-    //    writes nothing and names the record of the first one. A viewer
-    //    changes nothing, and a change with a missing field or for a record
-    //    that the draft does not hold gets words.
-    const drinks = change("add_section", { title: "Drinks" });
+    // 1. A press with two changes: a section, and an item in that section,
+    //    which the item names by the place of the first change. The same
+    //    list a second time writes nothing and names the record of the first
+    //    one. A list with a wrong change makes none of its changes, and a
+    //    viewer changes nothing.
+    const drinks = list(
+      change("add_section", { title: "Drinks" }),
+      change("add_item", {
+        productId: "product_tea",
+        title: "Tea",
+        description: "",
+        sectionId: "new:0",
+      }),
+    );
     const added = await operate(fixture, operator, "menu_draft.edit", drinks);
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     expect(added.body).toMatchObject({
       outcome: { changed: true, edit: expect.stringMatching(/^edit_/u) },
-      said: { ja: "メニューの下書きを変更しました。" },
+      said: { ja: "メニューの下書きに2件の変更を加えました。" },
     });
-    const addedEdit = (added.body as { outcome: Changed }).outcome.edit;
+    const first = (added.body as { outcome: Changed }).outcome;
+    const [drinksId, teaId] = first.records;
+    if (typeof drinksId !== "string" || typeof teaId !== "string")
+      throw new Error("The call named no new records");
     const again = await operate(fixture, operator, "menu_draft.edit", drinks);
     expect(again.body).toMatchObject({
-      outcome: { changed: false, edit: addedEdit },
-      said: { en: "The menu draft had this change already." },
+      outcome: { changed: false, edit: first.edit, records: first.records },
+      said: { en: "The menu draft had these changes already." },
     });
     const sections = (await menu()).sections;
-    expect(sections.map(({ title }) => title)).toEqual(["Menu", "Drinks"]);
-    const drinksId = sections[1]?.id ?? "";
+    expect(sections).toMatchObject([
+      { title: "Menu" },
+      { id: drinksId, title: "Drinks" },
+    ]);
+    expect(await item(teaId)).toMatchObject({
+      displayName: "Tea",
+      placement: { sectionId: drinksId },
+    });
     const byViewer = await operate(
       fixture,
       fixture.viewer,
       "menu_draft.edit",
-      change("rename_menu", { title: "Viewer menu" }),
+      list(change("rename_menu", { title: "Viewer menu" })),
     );
     expect(byViewer.body).toMatchObject({
       error: "organisation_role_insufficient",
@@ -135,21 +153,29 @@ it(
       fixture,
       operator,
       "menu_draft.edit",
-      change("add_item", { sectionId: drinksId, title: "Tea" }),
+      list(change("add_item", { sectionId: drinksId, title: "Juice" })),
     );
     expect(incomplete.status).toBe(422);
-    expect(incomplete.body).toMatchObject({ error: "menu_edit_invalid" });
+    expect(incomplete.body).toMatchObject({
+      error: "menu_edit_invalid",
+      detail: { index: 0 },
+    });
     const missing = await operate(
       fixture,
       operator,
       "menu_draft.edit",
-      change("rename_item", { itemId: "item_nobody", title: "Tea" }),
+      list(
+        change("rename_menu", { title: "Half a list" }),
+        change("rename_item", { itemId: "item_nobody", title: "Juice" }),
+      ),
     );
     expect(missing.status).toBe(409);
     expect(missing.body).toMatchObject({
       error: "menu_record_missing",
+      detail: { index: 1 },
       words: { ja: expect.stringContaining("メニューの下書き") },
     });
+    // Nothing of the wrong list is in the draft.
     expect((await menu()).title).toBe("Café menu");
     results.page = {
       added: added.body,
@@ -173,7 +199,7 @@ it(
           productId: "product_latte",
           displayName: "Latte",
           description: "",
-          placement: { sectionId: drinksId, order: 0 },
+          placement: { sectionId: drinksId, order: 1 },
         }),
       );
       await submitMenuDraft(
@@ -184,7 +210,7 @@ it(
           productId: "product_cookie",
           displayName: "Butter cookie",
           description: "Baked each morning",
-          placement: { sectionId: drinksId, order: 1 },
+          placement: { sectionId: drinksId, order: 2 },
         }),
       );
 
@@ -225,12 +251,15 @@ it(
         return (allowed.body as { outcome: Changed }).outcome;
       };
       const undo = (changed: Changed) => ({ edit: changed.edit });
-      const renamed = await ask(
-        "Call the latte Café latte on the menu.",
+      const called = await ask(
+        "Call the latte Café latte on the menu, and take the cookie off.",
         "menu_draft_edit",
-        change("rename_item", { itemId: LATTE, title: "Café latte" }),
+        list(
+          change("rename_item", { itemId: LATTE, title: "Café latte" }),
+          change("remove_item", { itemId: COOKIE }),
+        ),
       );
-      expect(renamed.changed).toBe(true);
+      expect(called).toMatchObject({ changed: true, records: [null, null] });
       expect(cards).toMatchObject([
         {
           operation: "menu_draft.edit",
@@ -243,25 +272,22 @@ it(
               after: "Café latte",
               written: true,
             },
+            { label: { en: "Change" }, after: { en: "Remove an item" } },
+            { label: { en: "Item" }, before: "Butter cookie", after: null },
           ],
         },
       ]);
-      const removed = await ask(
-        "Take the cookie off the menu.",
-        "menu_draft_edit",
-        change("remove_item", { itemId: COOKIE }),
-      );
       const titled = await ask(
         "Name the menu Winter menu.",
         "menu_draft_edit",
-        change("rename_menu", { title: "Winter menu" }),
+        list(change("rename_menu", { title: "Winter menu" })),
       );
-      expect(cards).toHaveLength(3);
+      expect(cards).toHaveLength(2);
       expect(await waitingOperations(fixture, admin)).toEqual([]);
       await syncMenuDraft(socket, replica);
       expect(replica.read()).toMatchObject({
         title: "Winter menu",
-        items: [{ id: LATTE, displayName: "Café latte" }],
+        items: [{ id: teaId }, { id: LATTE, displayName: "Café latte" }],
       });
 
       // 4. The operator goes on by hand, after the changes of the agent.
@@ -276,25 +302,24 @@ it(
         replica.rename("Holiday menu"),
       );
 
-      // 5. The agent takes its changes back. The name of the latte and the
-      //    cookie come back. The description of the operator stays, and so
-      //    does the name that she gave to the menu.
-      const unrenamed = await ask(
-        "Undo the new name of the latte.",
+      // 5. The agent takes its calls back. The name of the latte and the
+      //    cookie come back as one. The description of the operator stays,
+      //    and so does the name that she gave to the menu.
+      const uncalled = await ask(
+        "Undo the new name of the latte and bring the cookie back.",
         "menu_draft_edit_undo",
-        undo(renamed),
+        undo(called),
       );
-      expect(unrenamed.changed).toBe(true);
+      expect(uncalled.changed).toBe(true);
       expect(await item(LATTE)).toMatchObject({
         displayName: "Latte",
         description: "Oat milk on request",
       });
-      await ask("Put the cookie back.", "menu_draft_edit_undo", undo(removed));
       expect(await item(COOKIE)).toMatchObject({
         productId: "product_cookie",
         displayName: "Butter cookie",
         description: "Baked each morning",
-        placement: { sectionId: drinksId, order: 1 },
+        placement: { sectionId: drinksId, order: 2 },
       });
       const untitled = await ask(
         "Undo the name of the menu.",
@@ -306,7 +331,7 @@ it(
         "Nothing of that change was left to take back.",
       );
       // An undo waits for nobody.
-      expect(cards).toHaveLength(3);
+      expect(cards).toHaveLength(2);
       expect((await menu()).title).toBe("Holiday menu");
       // The same undo a second time writes nothing.
       const revision = (await readMenuDraftAs(base, operator.session)).revision;
@@ -314,10 +339,10 @@ it(
         fixture,
         admin,
         "menu_draft.edit_undo",
-        undo(renamed),
+        undo(called),
       );
       expect(twice.body).toMatchObject({
-        outcome: { changed: false, edit: unrenamed.edit, revision },
+        outcome: { changed: false, edit: uncalled.edit, revision },
       });
 
       // 6. The undo of an undo makes the change again, with a press.
@@ -325,13 +350,14 @@ it(
         fixture,
         operator,
         "menu_draft.edit_undo",
-        undo(unrenamed),
+        undo(uncalled),
       );
       expect(redone.status, JSON.stringify(redone.body)).toBe(200);
       expect(await item(LATTE)).toMatchObject({
         displayName: "Café latte",
         description: "Oat milk on request",
       });
+      expect(await item(COOKIE)).toBeNull();
       const unknown = await operate(fixture, operator, "menu_draft.edit_undo", {
         edit: `edit_${"0".repeat(32)}`,
       });
@@ -343,12 +369,12 @@ it(
             fixture,
             fixture.viewer,
             "menu_draft.edit_undo",
-            undo(removed),
+            undo(called),
           )
         ).body,
       ).toMatchObject({ error: "organisation_role_insufficient" });
       await syncMenuDraft(socket, replica);
-      results.agent = { cards, renamed, removed, titled, unrenamed, untitled };
+      results.agent = { cards, called, titled, uncalled, untitled };
       results.press = { twice: twice.body, redone: redone.body };
     } finally {
       await closeSocket(socket);
@@ -361,8 +387,8 @@ it(
     };
     expect(lines).toMatchObject({
       agent: [
-        { operation: "menu_draft.edit", status: "done", n: 3 },
-        { operation: "menu_draft.edit_undo", status: "done", n: 3 },
+        { operation: "menu_draft.edit", status: "done", n: 2 },
+        { operation: "menu_draft.edit_undo", status: "done", n: 2 },
       ],
     });
 

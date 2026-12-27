@@ -32,7 +32,7 @@ type OptionEditKind = (typeof MENU_OPTION_EDIT_KINDS)[number];
  * The fields that only the option operations read and that a call gives.
  * `stock` came in phase 3, after the first callers, so it is optional.
  */
-export const MENU_OPTION_EDIT_REQUIRED_FIELDS = [
+const MENU_OPTION_EDIT_REQUIRED_FIELDS = [
   "groupId",
   "optionId",
   "price",

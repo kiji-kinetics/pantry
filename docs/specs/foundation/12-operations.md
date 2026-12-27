@@ -180,9 +180,9 @@ the order queue page is the decision, also through a short voice command of the 
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and `menu_draft.edit_undo` or `menu_board.edit_undo` takes one
-change back from its record. One call of `menu_board.edit` holds all changes of one
-request, as a list: either each change is made, or none, with one card, one record and
-one undo.
+change back from its record. One call of `menu_draft.edit` or of `menu_board.edit` holds all
+changes of one request, as a list: either each change is made, or none, with one card,
+one record and one undo.
 Each later change of a person stays. The undo of an undo is the change again. People
 change a draft through the socket of its room: those changes are not operations. The text
 of a change goes into a draft that each member reads, so in a private chat the person who

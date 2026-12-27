@@ -20,13 +20,15 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { errorMessage } from "@kiji-kinetics/std";
 import { Type } from "typebox";
+import type { CafeDraftPlan } from "../actors/draft-plan";
 import type {
   MenuDraftChange,
   MenuDraftChanged,
   MenuDraftEdit,
-  MenuDraftRead,
+  MenuDraftPlannedEdit,
 } from "../actors/menu-draft";
 import {
+  MENU_DRAFT_CHANGES_LIMIT,
   MENU_DRAFT_EDIT_INPUT,
   parseMenuDraftEdit,
   type MenuDraftEditKind,
@@ -43,14 +45,18 @@ import { MENU_OPTION_EDIT_DESCRIPTION } from "../menu-option-edits";
 type MenuDraftActor = PlacedActorRpc & {
   changeMenuDraft(
     input: MenuDraftChange & Readonly<{ organisationId: OrganisationId }>,
-  ): Promise<Result<MenuDraftChanged, Readonly<{ code: string }>>>;
-  readMenuDraft(
-    input: Readonly<{ organisationId: OrganisationId }>,
-  ): Promise<Result<MenuDraftRead, Readonly<{ code: string }>>>;
+  ): Promise<Result<MenuDraftChanged, RoomError>>;
+  planDraftChange(
+    input: Readonly<{ organisationId: OrganisationId; draft: CafeDraftPlan }>,
+  ): Promise<Result<unknown, RoomError>>;
 };
 
-type EditInput = Readonly<{ kind: MenuDraftEditKind }> &
-  Readonly<Record<string, unknown>>;
+/** A failure of the room: its code, and the change of the list that it names. */
+type RoomError = Readonly<{ code: string; index?: number }>;
+
+type EditInput = Readonly<{
+  edits: readonly Readonly<Record<string, unknown>>[];
+}>;
 
 type EditRefusal =
   | "menu_edit_invalid"
@@ -62,7 +68,12 @@ type EditRefusal =
 type UndoRefusal =
   "menu_edit_missing" | "menu_undo_blocked" | "menu_access_ended";
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
+type Changed = Readonly<{
+  edit: string;
+  changed: boolean;
+  revision: number;
+  records: (string | null)[];
+}>;
 
 const changedSchema = Type.Object(
   {
@@ -70,9 +81,20 @@ const changedSchema = Type.Object(
     edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
     changed: Type.Boolean(),
     revision: Type.Integer({ minimum: 1 }),
+    /** The section, item, group or option that each change added, or null. */
+    records: Type.Array(
+      Type.Union([
+        Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
+        Type.Null(),
+      ]),
+      { maxItems: MENU_DRAFT_CHANGES_LIMIT },
+    ),
   },
   { additionalProperties: false },
 );
+
+/** A card of more changes than this gives the number of the others. */
+const MAX_FACT_CHANGES = 8;
 
 const SUBJECT = { type: "menu_draft", id: "cafe-menu" } as const;
 
@@ -139,13 +161,15 @@ export const menuDraftEdit = defineOperation({
   id: "menu_draft.edit",
   title: { en: "Change the menu draft", ja: "メニューの下書きを変更" },
   description:
-    "Make one change to the shop's shared menu draft, in the room that people edit. Open Menu Designer pages show the change at once. " +
+    "Change the shop's shared menu draft, in the room that people edit. Open Menu Designer pages show the changes at once. " +
+    `Give edits, a list of 1 to ${String(MENU_DRAFT_CHANGES_LIMIT)} changes. Give all changes of one request in one call, in the order in which they must happen: either each change is made, or none. A change has a kind and the fields of its kind. Leave each other field out. ` +
     "kind rename_menu: give title. add_section: give title. add_item: give productId, title (the display name), description and sectionId. " +
     "rename_item: give itemId and title. describe_item: give itemId and description. move_item: give itemId, sectionId and order. remove_item: give itemId. " +
     MENU_OPTION_EDIT_DESCRIPTION +
-    "Set every other field to null. Use ids from menu_draft_read. A productId comes from commerce_entity_context. " +
+    "Use ids from menu_draft_read. A productId comes from commerce_entity_context. For a record that an earlier change of the same list adds, give new:<n> as its id, where n is the place of that change in the list, from 0: for example sectionId new:0 for an item in the section that the first change adds. " +
+    "The result holds records: the id of the section, item, option group or option that each change added, in order, or null. It holds no text of the draft. " +
     "This changes the draft only, and it never changes a price or the live menu. To put the draft live, call commerce_propose_menu_publication. " +
-    "The result names the edit. To take the change back, call menu_draft_edit_undo with it: each later change of a person stays.",
+    "The result names the edit. To take the whole call back, call menu_draft_edit_undo with it: each later change of a person stays.",
   input: Type.Unsafe<EditInput>(MENU_DRAFT_EDIT_INPUT),
   outcome: changedSchema,
   refusals: {
@@ -156,7 +180,7 @@ export const menuDraftEdit = defineOperation({
         ja: "メニューの下書きの変更内容が不足しているか、正しくありません。",
       },
       agent:
-        "Correct the fields that the reason names and call the tool again.",
+        "index names the change, from 0. Correct the fields that the reason names and send the whole list again: nothing of it was made.",
     },
     menu_record_missing: {
       status: 409,
@@ -164,7 +188,8 @@ export const menuDraftEdit = defineOperation({
         en: "That section, item, option group or option is not in the menu draft now, or the draft has this change already.",
         ja: "そのセクション、商品、オプショングループまたはオプションは現在メニューの下書きにないか、すでにこの内容です。",
       },
-      agent: "Call menu_draft_read before you choose a new edit.",
+      agent:
+        "index names the change, from 0. Call menu_draft_read, then send the whole list again: nothing of it was made.",
     },
     menu_rule_broken: {
       status: 422,
@@ -208,58 +233,88 @@ export const menuDraftEdit = defineOperation({
     context: OperationCardContext<Env>,
     input,
   ): Promise<OperationCard<EditRefusal>> => {
-    const edit = editOf(input);
-    if ("kind" in edit && edit.kind === "refused") return edit;
+    const edits = editsOf(input);
+    if (edits.kind !== "edits") return edits;
     const organisation = await menuDraftActor(context);
-    const read = await organisation.readMenuDraft({
+    // The plan of a menu draft holds the planned edits.
+    const planned = (await organisation.planDraftChange({
       organisationId: context.scope.organisationId,
-    });
-    // Before the first edit, the draft is the empty menu.
-    const draft: MenuDraftSnapshot = read.ok
-      ? read.value.draft
-      : { title: "Café menu", sections: [], items: [] };
-    const facts = editFacts(edit as MenuDraftEdit, draft);
-    return facts === null
-      ? refused("menu_record_missing")
-      : { kind: "card", facts };
+      draft: { kind: "menu_draft", edits: edits.edits },
+    })) as Result<readonly MenuDraftPlannedEdit[], RoomError>;
+    if (!planned.ok) {
+      const refusal = editRefusal(planned.error);
+      if (refusal.kind === "unavailable")
+        throw new Error("The menu draft could not be read");
+      return refusal;
+    }
+    const shown = planned.value.slice(0, MAX_FACT_CHANGES);
+    return {
+      kind: "card",
+      facts: [
+        ...shown.flatMap(({ edit, before }) => editFacts(edit, before) ?? []),
+        ...(planned.value.length > shown.length
+          ? [
+              {
+                label: { en: "More changes", ja: "ほかの変更" },
+                before: null,
+                after: String(planned.value.length - shown.length),
+              },
+            ]
+          : []),
+      ],
+    };
   },
   say: {
-    en: ({ changed }) =>
+    en: ({ changed, records }) =>
       changed
-        ? "The menu draft has the change."
-        : "The menu draft had this change already.",
-    ja: ({ changed }) =>
+        ? records.length === 1
+          ? "The menu draft has the change."
+          : `The menu draft has the ${String(records.length)} changes.`
+        : "The menu draft had these changes already.",
+    ja: ({ changed, records }) =>
       changed
-        ? "メニューの下書きを変更しました。"
+        ? records.length === 1
+          ? "メニューの下書きを変更しました。"
+          : `メニューの下書きに${String(records.length)}件の変更を加えました。`
         : "メニューの下書きはすでにこの内容です。",
   },
   run: async (
     context: OperationContext<Env>,
     input,
   ): Promise<OperationRun<Changed, EditRefusal>> => {
-    const edit = editOf(input);
-    if ("kind" in edit && edit.kind === "refused") return edit;
+    const edits = editsOf(input);
+    if (edits.kind !== "edits") return edits;
     const changed = await changeDraft(context, {
       kind: "edit",
-      edit: edit as MenuDraftEdit,
+      edits: edits.edits,
     });
-    if (changed.ok) return done(changed.value);
-    switch (changed.error.code) {
-      case "record_conflict":
-        return refused("menu_record_missing");
-      case "invalid_document_shape":
-        return refused("menu_rule_broken");
-      case "collection_limit":
-      case "state_too_large":
-      case "update_too_large":
-        return refused("menu_full");
-      case "text_too_long":
-        return refused("menu_edit_invalid", { reason: "A text is too long." });
-      default:
-        return notChanged(changed.error.code);
-    }
+    return changed.ok ? done(changed.value) : editRefusal(changed.error);
   },
 });
+
+/** The refusal of a list that the draft does not take. */
+function editRefusal(
+  error: RoomError,
+): OperationRefused<EditRefusal> | Readonly<{ kind: "unavailable" }> {
+  const detail = error.index === undefined ? undefined : { index: error.index };
+  switch (error.code) {
+    case "record_conflict":
+      return refused("menu_record_missing", detail);
+    case "invalid_document_shape":
+      return refused("menu_rule_broken", detail);
+    case "collection_limit":
+    case "state_too_large":
+    case "update_too_large":
+      return refused("menu_full", detail);
+    case "text_too_long":
+      return refused("menu_edit_invalid", {
+        ...detail,
+        reason: "A text is too long.",
+      });
+    default:
+      return notChanged(error.code);
+  }
+}
 
 export const menuDraftEditUndo = defineOperation({
   id: "menu_draft.edit_undo",
@@ -371,12 +426,15 @@ function done(changed: MenuDraftChanged): OperationRun<Changed, never> {
       edit: changed.editId,
       changed: changed.changed,
       revision: changed.revision,
+      records: [...changed.records],
     },
   };
 }
 
 /** The answers of the room that both operations have. */
-function notChanged(code: string): OperationRun<never, "menu_access_ended"> {
+function notChanged(
+  code: string,
+): OperationRefused<"menu_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
     case "access_revoked":
       return refused("menu_access_ended");
@@ -389,15 +447,24 @@ function notChanged(code: string): OperationRun<never, "menu_access_ended"> {
   }
 }
 
-/** The edit that the flat input names, or the refusal of its fields. */
-function editOf(
+/** The edits that the list names, or the refusal of one of its changes. */
+function editsOf(
   input: EditInput,
-): MenuDraftEdit | OperationRefused<"menu_edit_invalid"> {
-  try {
-    return parseMenuDraftEdit(input);
-  } catch (error) {
-    return refused("menu_edit_invalid", { reason: errorMessage(error) });
+):
+  | Readonly<{ kind: "edits"; edits: readonly MenuDraftEdit[] }>
+  | OperationRefused<"menu_edit_invalid"> {
+  const edits: MenuDraftEdit[] = [];
+  for (const [index, raw] of input.edits.entries()) {
+    try {
+      edits.push(parseMenuDraftEdit(raw));
+    } catch (error) {
+      return refused("menu_edit_invalid", {
+        index,
+        reason: errorMessage(error),
+      });
+    }
   }
+  return { kind: "edits", edits };
 }
 
 async function menuDraftActor({
@@ -414,7 +481,7 @@ async function menuDraftActor({
 async function changeDraft(
   context: OperationContext<Env>,
   change: MenuDraftChange["change"],
-): Promise<Result<MenuDraftChanged, Readonly<{ code: string }>>> {
+): Promise<Result<MenuDraftChanged, RoomError>> {
   const organisation = await menuDraftActor(context);
   return organisation.changeMenuDraft({
     organisationId: context.scope.organisationId,
