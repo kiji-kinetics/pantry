@@ -26,7 +26,7 @@ import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
-import { ChatSteps, lastToolText, type Step } from "./chat-steps-support";
+import { ChatSteps, heard } from "./chat-steps-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
@@ -380,14 +380,6 @@ it(
     });
   },
 );
-
-/** The agent got these words for its last call, and it calls again. */
-function heard(words: string, next: Step): Step {
-  return (body) => {
-    expect(lastToolText(body)).toContain(words);
-    return next(body);
-  };
-}
 
 type Shop = Readonly<{
   cookieItemId: string;

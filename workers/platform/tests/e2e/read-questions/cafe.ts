@@ -1,5 +1,17 @@
 /** Questions of a baker for each read of the Café, not the words of the read. */
 export const CAFE_QUESTIONS = {
+  "order_queue.read": {
+    en: [
+      "Which orders do we still have to prepare?",
+      "Is order K-486 ready for the guest?",
+      "How many pickups wait at the counter now?",
+    ],
+    ja: [
+      "これから準備する注文はどれですか？",
+      "K-486の注文はもうお渡しできますか？",
+      "いま受け取り待ちの注文は何件ありますか？",
+    ],
+  },
   "terminals.read": {
     en: [
       "Can customers pay by card at the counter?",

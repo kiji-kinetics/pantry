@@ -26,7 +26,7 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { ChatSteps, lastToolText, type Step } from "./chat-steps-support";
+import { ChatSteps, heard } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   createConversation,
@@ -378,14 +378,6 @@ it(
     });
   },
 );
-
-/** The agent got these words for its last call, and it calls again. */
-function heard(words: string, next: Step): Step {
-  return (body) => {
-    expect(lastToolText(body)).toContain(words);
-    return next(body);
-  };
-}
 
 /** The flour of the demo café: an ingredient that the shop keeps in lots. */
 async function flourOfTheCafe(): Promise<

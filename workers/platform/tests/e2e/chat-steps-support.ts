@@ -152,3 +152,11 @@ export function lastToolText(body: Record<string, unknown>): string {
   }
   throw new Error("No tool message");
 }
+
+/** The agent got these words for its last call, and it calls again. */
+export function heard(words: string, next: Step): Step {
+  return (body) => {
+    expect(lastToolText(body)).toContain(words);
+    return next(body);
+  };
+}
