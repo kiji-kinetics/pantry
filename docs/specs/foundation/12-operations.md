@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Eighteen changes are operations. Each other change of Pantry still has its own
+definition. Twenty-two changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The twenty-one changes
+### The twenty-two changes
 
 | Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                   |
 | ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------------- |
@@ -163,10 +163,16 @@ stock, purchases to order, device faults and failed connections.
 | `roster.shifts_set`                 | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)            |
 | `shop_hours.change`                 | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)            |
 | `menu_board.publish`                | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)          |
+| `order_queue.advance`               | `commerce.order_queue.advance`    | Operator    |     2 | Final                               | `value` | Order queue (CAFE-01)               |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
+
+The step of an order has no undo: the buyer sees it on the pickup board, and the engine
+takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on
+the order queue page is the decision, also through a short voice command of the page
+(VOX-01); the agent gets a card.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first

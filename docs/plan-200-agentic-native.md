@@ -320,6 +320,32 @@ approved and run.
   schedule. No page calls them, but four journeys do. Wave 7 removes them with those journeys.
   No browser check of the three dialogs with a real sign-in.
 
+**The third slice (27 December 2026): the order queue.**
+
+| Operation             | Level | Who asks | What the agent gives         |
+| --------------------- | ----: | -------- | ---------------------------- |
+| `order_queue.advance` |     2 | Operator | The order and its next stage |
+
+- Plan 200 gave the step level 1. It has level 2, because the buyer sees the step on the
+  pickup board and no step takes it back. The older tool ran the step at once. Now the
+  person who asked confirms a card. A press on the page stays the decision, also through a
+  short voice command of the page.
+- `order_queue_read` is now a read of the page (FND-12): each operator reads the open
+  pickups with no extra permission, and finds one order by its pickup code. The older read
+  needed a permission of the commerce account, and the agent did not ask for it in the
+  evaluation.
+- A step that got no answer from the engine is now "not known". Before, the answer said
+  that nothing changed.
+- No new capability: `commerce.order_queue.advance` exists in each shop. An Organisation
+  can now set it to "with approval".
+- **Not in this slice: the edit of the menu draft.** The evaluation showed its cause: the
+  edit of a room that each member reads stops at the information flow when the turn read
+  other content, and the person must allow and then ask again. An operation waits on one
+  card and runs after the allow. But a room edit needs an undo that gives the room back as
+  it was, or each edit of a draft waits for a press. The six room edits of this plan (menu
+  draft, board, production plan, costs sheet, mail draft, marketing mail) need one design
+  for that. It is the next slice.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
@@ -873,13 +899,16 @@ right. The limit of 95 is not reached, and one wrong proposal waits on a card.
   fault from the variation of the model.
 - The eight other misses are all at the older tools: two steps of the order queue, one "sold out"
   that got a question back, the cancel of a counter sale, and the four requests for the menu draft.
-- The four menu requests cannot pass yet: the shop of the journey has no menu draft.
+- Two of the four menu requests stopped at the information flow: the edit of the draft used
+  content that the turn had read, Pantry asked the person, and the person must then ask
+  again. The run log names this stop. The statement of the run before, that only a missing
+  draft holds these requests, was not the whole cause.
 - **The wrong proposal:** one of the menu requests names the description of an item in the menu
   draft. The agent staged a change of the product description with the older proposal tool. The
   card waits for an owner or an admin, and nothing changed in the shop. The journey counts it as a
   consequence, so the second limit is not met.
 - **For the third slice:** the step of the order queue and the edit of the menu draft are the
-  changes that miss most. The shop of the journey needs a menu draft before the menu requests count.
+  changes that miss most.
 
 ## 10. How a feature stays agentic
 

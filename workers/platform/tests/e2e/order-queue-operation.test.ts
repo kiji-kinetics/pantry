@@ -1,12 +1,11 @@
 // The order queue of a café through the gate (FND-12): the step of an order
-// is one operation, and the order queue page, the chat agent and a spoken
-// sentence are three of its callers.
+// is one operation, and the order queue page and the chat agent are two of
+// its callers.
 //
 // Two guests paid for a pickup. An operator works the first order on the
 // page: a hand-over before the order is ready is refused, a viewer changes
-// nothing, and the same step a second time moves nothing. She then says that
-// the order is handed over, confirms with the phrase of the card, and the
-// order leaves the queue. An administrator asks the agent about the second
+// nothing, and the same step a second time moves nothing. She hands the
+// order over, and it leaves the queue. An administrator asks the agent about the second
 // order by its pickup code and tells it that the order is ready. The order
 // keeps its stage until she allows the card.
 //
@@ -36,19 +35,17 @@ import {
 } from "./memory-support";
 import {
   activityCounts,
-  allowBySpeaking,
   decideOperation,
   grantToRoles,
   openDemoShop,
   operate,
-  speak,
   waitingOperations,
 } from "./operation-support";
 
 const MERCHANT = "merchant_order_queue_operation";
 
 it(
-  "moves an order through the order queue the same way for the page, a spoken sentence and the chat agent",
+  "moves an order through the order queue the same way for the page and the chat agent",
   { timeout: 420_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -157,47 +154,25 @@ it(
       [cookieOrderId]: expect.stringMatching(/^ready\//u),
       [teaOrderId]: before[teaOrderId],
     });
-    results.page = { refused: tooEarly.body, answer: madeReady.body };
-
-    // 2. A spoken sentence. A step that nobody can name and a code that no
-    //    open order has are refused. The hand-over waits for the phrase of
-    //    its card, and then the order leaves the queue. No model is asked.
-    expect(
-      (await speak(fixture, operator, `Order ${cookie.code} is somewhere.`))
-        .body,
-    ).toMatchObject({ error: "order_queue_step_unknown" });
-    expect(
-      (await speak(fixture, operator, "注文Z-000はお渡し済み")).body,
-    ).toMatchObject({ error: "order_queue_code_unknown" });
-    const asked = await speak(
+    // 2. The hand-over on the page: the order leaves the queue.
+    const handed = await operate(
       fixture,
       operator,
-      `Order ${cookie.code} is handed over.`,
+      "order_queue.advance",
+      step("hand_over"),
     );
-    expect(asked.status, JSON.stringify(asked.body)).toBe(202);
-    const voiceCard = await onlyCard(operator);
-    expect(voiceCard).toMatchObject({
-      operation: "order_queue.advance",
-      level: 2,
-      facts: [
-        { label: { en: "Order" }, after: cookie.code },
-        { label: { en: "Items" }, written: true },
-        {
-          label: { en: "Stage" },
-          before: { en: "ready for pickup" },
-          after: { en: "handed over", ja: "お渡し済み" },
-        },
-      ],
-    });
-    expect(Object.keys(await stages())).toContain(cookieOrderId);
-    const spoken = await allowBySpeaking(fixture, operator, voiceCard);
-    expect(spoken.status, JSON.stringify(spoken.body)).toBe(200);
-    expect(spoken.body).toMatchObject({
+    expect(handed.status, JSON.stringify(handed.body)).toBe(200);
+    expect(handed.body).toMatchObject({
       outcome: { action: "hand_over", moved: true },
+      said: { ja: "注文はお渡し済みです。" },
     });
     expect(Object.keys(await stages())).toEqual([teaOrderId]);
     expect(model.requests).toEqual([]);
-    results.voice = { asked: asked.body, answer: spoken.body };
+    results.page = {
+      refused: tooEarly.body,
+      ready: madeReady.body,
+      handedOver: handed.body,
+    };
 
     // 3. The chat agent. The administrator asks about the second order by
     //    its code, and the agent reads it with the id of the step. A step for
@@ -275,15 +250,13 @@ it(
     expect(await waitingOperations(fixture, admin)).toEqual([]);
     const lines = {
       page: await activityCounts(fixture, "page"),
-      voice: await activityCounts(fixture, "voice"),
       agent: await activityCounts(fixture, "agent"),
     };
     expect(lines).toMatchObject({
       page: [
-        { operation: "order_queue.advance", status: "done", n: 2 },
+        { operation: "order_queue.advance", status: "done", n: 3 },
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
-      voice: [{ operation: "order_queue.advance", status: "done", n: 1 }],
       agent: [
         { operation: "order_queue.advance", status: "done", n: 1 },
         { operation: "order_queue.advance", status: "failed", n: 1 },

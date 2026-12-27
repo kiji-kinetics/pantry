@@ -389,8 +389,15 @@ costs only the next timed read.
   ("Counter") when the shop has none. Hand over needs the stage `ready` and a payment
   (`order_queue_payment_missing`). Each step reads the queue again, and a stale revision
   costs a repeat, at most 10 steps (`STEP_LIMIT`).
-- A move records a commerce mutation receipt under the request's idempotency key. A
-  refusal names the step and the Commerce code (`order_queue_refused`, 409).
+- A move is the operation `order_queue.advance` (FND-12): the page and the agent pass one
+  gate, and each move writes one line of the activity. A press on the page is the
+  decision, also when a short voice command presses for the person (VOX-01). For the
+  agent the step waits on a card for the person who asked, because the buyer sees the
+  step on the pickup board and no step takes it back. A refusal has words in both
+  languages; `order_queue_refused` (422) names the step and the Commerce code.
+- If the engine gives no answer to a step, nobody knows the stage. The outcome is then
+  "not known", and not "nothing changed": the page reads the queue again, and the agent
+  reads the order before it answers.
 - **Full screen** (`?view=kitchen`) shows the same tickets over the whole screen of a
   tablet, in a larger size, the oldest at the top left. `useOrderQueue` gives the page and
   the full screen one read and one set of moves, and `OrderTicket` is the ticket of both.
@@ -622,16 +629,21 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
-Three changes are operations (`areas/cafe/server/operations/`, FND-12):
-`shop_hours.change`, `roster.shifts_set` and `menu_board.publish`. The page, the agent, a
-script and a schedule make them through one gate. The shifts run at once for the agent,
-because their undo gives the days back exactly. The hours and the board wait for the
-person who asked: a buyer reads the hours, and the guests see the board.
+Four changes are operations (`areas/cafe/server/operations/`, FND-12):
+`shop_hours.change`, `roster.shifts_set`, `menu_board.publish` and `order_queue.advance`.
+The page, the agent, a script and a schedule make them through one gate. The shifts run
+at once for the agent, because their undo gives the days back exactly. The hours, the
+board and the step of an order wait for the person who asked: a buyer reads the hours,
+the guests see the board, and the buyer of the order sees its step.
 
-Three reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
+Four reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
 `shop_hours.read` gives the shop hours to each member. `roster.read` gives the roster of
 a week to an operator or higher, with each gap as `HH:MM`. `sales.read` gives the sales
-of a window (COM-04). The agent does not add, rename, remove or restore a person.
+of a window (COM-04). `order_queue.read` gives the open pickups to an operator or
+higher, each one with the `fulfillmentId` that the step takes, and it finds one order by
+its pickup code. A gift order has `gift: { noshi, card, noshiName }`: the words of its
+noshi and two marks, with no text of the buyer. The agent does not add, rename, remove
+or restore a person.
 
 | Tool                                | Capability                        | Effect    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----------------------------------- | --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -648,8 +660,7 @@ of a window (COM-04). The agent does not add, rename, remove or restore a person
 | `menu_board_create`                 | `commerce.menu_draft.edit`        | Draft     | A new board from a layout and a start                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `menu_board_archive`                | `commerce.menu_draft.edit`        | Draft     | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                                                                        |
 | `menu_board_propose_price`          | `commerce.action.propose`         | Proposal  | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                                                                               |
-| `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context`   | Read      | The open pickups, or the menu items and their marks. A gift order has `gift: { noshi, card, noshiName }`: the words of its noshi and two marks, with no text of the buyer                                                                                                                                                                                                                                                                 |
-| `order_queue_advance`               | `commerce.order_queue.advance`    | Receipt   | `start`, `ready` or `hand_over`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `sold_out_read`                     | `commerce.entity_plane.context`   | Read      | The menu items and their marks                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `sold_out_mark`                     | `commerce.sold_out.mark`          | Receipt   | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                                                                              |
 | `order_ahead_read`                  | `commerce.entity_plane.context`   | Read      | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                                                                             |
 | `order_ahead_set`                   | `commerce.order_ahead.manage`     | Receipt   | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                                                                       |
@@ -775,7 +786,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET collaboration/menu-draft`, `…/socket`; `POST …/review`                       | Viewer, operator               | The draft snapshot, its room, a review snapshot                                                       |
 | `GET`, `POST` `commerce/menu-publication`                                         | Viewer, admin                  | Products, address and hours; publish the draft                                                        |
 | `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                                                                       |
-| `GET commerce/order-queue`; `POST …/order-queue/:fulfillmentId/advance`           | Operator                       | The open pickups; one move                                                                            |
+| `GET commerce/order-queue`                                                        | Operator                       | The open pickups. A move is the operation `order_queue.advance`                                       |
 | `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                                                                         |
 | `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                                                               |
 | `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume                                                |
@@ -924,7 +935,7 @@ comments and the releases, and no person asked for that.
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,

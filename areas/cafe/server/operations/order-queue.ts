@@ -21,15 +21,15 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
-import { heardKey } from "@kiji-kinetics/operations/spoken";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { signalShopScreens } from "../menu-screen-signal";
 
 /**
  * The step of an order in the shop's order queue, as an operation (FND-12):
- * staff start an order, mark it ready and hand it over. The page, the agent
- * and a spoken command run the same commands of the queue (CAFE-01).
+ * staff start an order, mark it ready and hand it over. The page, with its
+ * short voice commands (VOX-01), and the agent run the same commands of the
+ * queue (CAFE-01).
  */
 
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
@@ -40,9 +40,7 @@ type AdvanceRefusal =
   | "order_queue_payment_missing"
   | "order_queue_busy"
   | "order_queue_stock_expired"
-  | "order_queue_refused"
-  | "order_queue_code_unknown"
-  | "order_queue_step_unknown";
+  | "order_queue_refused";
 
 type AdvanceOutcome = Readonly<{
   fulfillmentId: string;
@@ -67,20 +65,6 @@ const AFTER: Readonly<Record<OrderQueueAction, keyof typeof STAGE>> = {
   start: "preparing",
   ready: "ready",
   hand_over: "handed_over",
-};
-
-/** The words that a person says for each step, in one spoken form. */
-const HEARD_STEPS: Readonly<Record<OrderQueueAction, readonly string[]>> = {
-  start: ["started", "in preparation", "開始", "準備開始", "準備中"],
-  ready: ["ready", "done", "準備完了", "できました", "完成"],
-  hand_over: [
-    "handed over",
-    "picked up",
-    "collected",
-    "お渡し",
-    "お渡し済み",
-    "渡しました",
-  ],
 };
 
 export const orderQueueAdvance = defineOperation({
@@ -152,21 +136,6 @@ export const orderQueueAdvance = defineOperation({
       agent:
         "The detail gives the step and the code of the shop. Tell the person. Do not call the tool again in this turn.",
     },
-    order_queue_code_unknown: {
-      status: 404,
-      words: {
-        en: "The order queue has no order with that code.",
-        ja: "その番号の注文は一覧にありません。",
-      },
-      agent: "Call order_queue_read for the open orders.",
-    },
-    order_queue_step_unknown: {
-      status: 422,
-      words: {
-        en: "Say if the order is started, ready or handed over.",
-        ja: "注文が「開始」「準備完了」「お渡し」のどれかを言ってください。",
-      },
-    },
   },
   subject: ({ fulfillmentId }) => ({ type: "pickup", id: fulfillmentId }),
   authority: {
@@ -222,28 +191,6 @@ export const orderQueueAdvance = defineOperation({
         : `The order was ${STAGE[AFTER[action]].en} already.`,
     ja: ({ action, moved }) =>
       `注文は${moved ? "" : "すでに"}${STAGE[AFTER[action]].ja}です。`,
-  },
-  spoken: {
-    forms: {
-      en: ["order {code} is {step}"],
-      ja: ["注文{code}は{step}", "注文{code}を{step}"],
-    },
-    read: async (context, { code = "", step = "" }) => {
-      const action = ACTIONS.find((each) =>
-        HEARD_STEPS[each].some((word) => heardKey(word) === heardKey(step)),
-      );
-      if (action === undefined) return refused("order_queue_step_unknown");
-      const named = (await openQueue(context)).entries.filter(
-        (each) => heardKey(each.code) === heardKey(code),
-      );
-      // Two open orders with one code: the person names the order on the page.
-      return named.length !== 1 || named[0] === undefined
-        ? refused("order_queue_code_unknown")
-        : {
-            kind: "input",
-            input: { fulfillmentId: named[0].fulfillmentId, action },
-          };
-    },
   },
   run: async (
     context: OperationContext<Env>,
