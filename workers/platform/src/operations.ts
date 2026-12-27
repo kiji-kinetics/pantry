@@ -1,4 +1,8 @@
 import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
+import {
+  menuDraftEdit,
+  menuDraftEditUndo,
+} from "@kiji-kinetics/area-cafe/server/operations/menu-draft";
 import { orderQueueAdvance } from "@kiji-kinetics/area-cafe/server/operations/order-queue";
 import { rosterShiftsSet } from "@kiji-kinetics/area-cafe/server/operations/roster";
 import { shopHoursChange } from "@kiji-kinetics/area-cafe/server/operations/shop-hours";
@@ -61,6 +65,8 @@ export const AGENT_OPERATIONS = [
   shopHoursChange,
   menuBoardPublish,
   orderQueueAdvance,
+  menuDraftEdit,
+  menuDraftEditUndo,
 ] as const satisfies readonly Operation<Env>[];
 
 /** The one list for the control route, the activity and the decisions. */

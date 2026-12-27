@@ -8,6 +8,9 @@ import {
 import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
+/** The name of an agent with no pinned definition, and of an operation. */
+export const DEFAULT_COLLABORATION_AGENT_NAME = "Sous Chef";
+
 /** Names come from the admitted assignment, never from a tool argument. */
 /** The agent's name, as the label of its command on a page shows it. */
 export async function collaborationAgentLabel(
@@ -66,7 +69,7 @@ async function readAgentPin(
   if (row !== null && !isShortProtocolText(row.displayName))
     throw new Error("collaboration_agent_name_invalid");
   return row === null
-    ? { displayName: "Sous Chef", definitionId: null }
+    ? { displayName: DEFAULT_COLLABORATION_AGENT_NAME, definitionId: null }
     : {
         displayName: String(row.displayName),
         definitionId: String(row.definitionId),

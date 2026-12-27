@@ -1,6 +1,7 @@
 import {
   MENU_DRAFT_SCHEMA,
   MenuDraftDoc,
+  menuDraftDocument,
   parseMenuDraftState,
   type MenuDraftCrdtError,
   type MenuDraftCrdtResult,
@@ -37,6 +38,14 @@ import {
   type CollaborationRoomServerMessage,
   type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  createDraftEditSchema,
+  draftEditId,
+  readDraftEdit,
+  recordDraftEdit,
+  repeatedDraftEdit,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
@@ -135,6 +144,29 @@ export type MenuDraftAgentEdit = Readonly<{
   userId: UserId;
   deadlineAt: number;
 }>;
+
+/** One change of the menu by an operation (FND-12): an edit, or its undo. */
+export type MenuDraftChange = Readonly<{
+  change:
+    | Readonly<{ kind: "edit"; edit: MenuDraftEdit }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
+  userId: UserId;
+  through: "page" | "voice" | "agent";
+}>;
+
+/** `editId` names the record that the undo takes. */
+export type MenuDraftChanged = Readonly<{
+  editId: string;
+  changed: boolean;
+  revision: number;
+}>;
+
+type MenuDraftChangeCode = MenuDraftCrdtError["code"] | "edit_missing";
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
 
 export class MenuDraftRooms {
   readonly #rooms = new Map<OrganisationId, MenuRoom>();
@@ -280,6 +312,69 @@ export class MenuDraftRooms {
     );
     if (!edited.ok) return edited;
     return this.#storedDraft();
+  }
+
+  /**
+   * The change of an operation, in the room that people edit. Open pages show
+   * it at once. Each change that writes has a record, which its undo reads.
+   * A call that finds its value in the draft writes nothing.
+   */
+  async change(
+    organisationId: OrganisationId,
+    input: MenuDraftChange,
+    scope: OrganisationExecutionScope,
+  ): Promise<
+    Result<
+      MenuDraftChanged,
+      Readonly<{
+        code:
+          | MenuDraftChangeCode
+          | "organisation_placement_conflict"
+          | "access_revoked"
+          | "room_full"
+          | "stored_access_ended";
+      }>
+    >
+  > {
+    const authority: CollaborationMutationAuthority = {
+      scope,
+      origin: { kind: "operation", through: input.through },
+      userId: input.userId,
+      deadlineAt: Date.now() + OPERATION_EDIT_MS,
+    };
+    const created = this.#storage.transactionSync(
+      initializeMenuDraft.bind(null, this.#storage.sql, input.userId),
+    );
+    if (!created.ok) return created;
+    created.value.document.destroy();
+    await this.#importLiveOptions(organisationId, authority);
+    const { change } = input;
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? JSON.stringify(["edit", change.edit])
+        : JSON.stringify(["undo", change.editId]),
+    );
+    const editId = draftEditId(await sha256Hex(input.key));
+    return this.#room(organisationId).mutate(
+      authority,
+      applyMenuChange.bind(null, this.#storage.sql, {
+        change,
+        editId,
+        inputDigest,
+        userId: input.userId,
+      }),
+      input.through === "agent"
+        ? {
+            agent: {
+              sessionId: `operation_${editId}`,
+              displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+            },
+            operationId: editId.slice(0, 64),
+            target:
+              change.kind === "edit" ? menuEditTarget(change.edit) : "menu",
+          }
+        : null,
+    );
   }
 
   review(authorized: AuthorizedOrganisationRequest): Response {
@@ -533,6 +628,94 @@ function applyMenuEdit(
   }
 }
 
+/**
+ * The change of an operation, with its record. A new section, item or option
+ * takes its id from the digest of the input, so the same ask makes one record.
+ */
+function applyMenuChange(
+  sql: SqlStorage,
+  input: Readonly<{
+    change: MenuDraftChange["change"];
+    editId: string;
+    inputDigest: string;
+    userId: UserId;
+  }>,
+): Result<
+  Readonly<{ value: MenuDraftChanged; update: MenuDraftUpdate | null }>,
+  Readonly<{ code: MenuDraftChangeCode }>
+> {
+  const stored = readMenuDraft(sql);
+  if (!stored.ok) return stored;
+  const { document, revision } = stored.value;
+  const { change, editId, inputDigest } = input;
+  const now = Date.now();
+  /** The record of the same ask, if the draft is as that ask left it. */
+  const first = repeatedDraftEdit(sql, "menu_draft_edit", {
+    documentKey: MENU_DRAFT_ID,
+    inputDigest,
+    revision,
+  });
+  const unchanged = (recordId: string) =>
+    ({
+      ok: true,
+      value: {
+        value: { editId: recordId, changed: false, revision },
+        update: null,
+      },
+    }) as const;
+  try {
+    const before = document.state();
+    if (!before.ok) return before;
+    let update: MenuDraftUpdate;
+    if (change.kind === "edit") {
+      const edited = menuEditUpdate(document, change.edit, inputDigest);
+      // The draft has the value already: the answer of the call that wrote it.
+      if (!edited.ok)
+        return edited.error.code === "record_conflict" && first !== null
+          ? unchanged(first)
+          : edited;
+      update = edited.value;
+    } else {
+      const record = readDraftEdit(sql, "menu_draft_edit", {
+        documentKey: MENU_DRAFT_ID,
+        editId: change.editId,
+        now,
+      });
+      const state = record === null ? null : parseMenuDraftState(record.before);
+      const edit =
+        record === null ? null : menuDraftDocument.parseUpdate(record.update);
+      if (state?.ok !== true || edit?.ok !== true)
+        return { ok: false, error: { code: "edit_missing" } };
+      const undone = document.undo(state.value, edit.value);
+      if (!undone.ok) return undone;
+      // Nothing of the edit is left: its undo ran before, or people changed it.
+      if (undone.value === null) return unchanged(first ?? change.editId);
+      update = undone.value;
+    }
+    const persisted = persistMenuDraft(sql, document, input.userId);
+    if (!persisted.ok) return persisted;
+    recordDraftEdit(sql, "menu_draft_edit", {
+      documentKey: MENU_DRAFT_ID,
+      editId,
+      inputDigest,
+      before: before.value.encode(),
+      update: update.encode(),
+      revisionAfter: revision + 1,
+      userId: input.userId,
+      now,
+    });
+    return {
+      ok: true,
+      value: {
+        value: { editId, changed: true, revision: revision + 1 },
+        update,
+      },
+    };
+  } finally {
+    document.destroy();
+  }
+}
+
 /** A new section or item takes its identity from the operation. */
 function menuEditUpdate(
   document: MenuDraftDoc,
@@ -682,6 +865,7 @@ function createMenuDraftSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
+  createDraftEditSchema(sql, "menu_draft_edit");
   sql.exec(`CREATE TABLE IF NOT EXISTS menu_draft_review (
     review_id TEXT PRIMARY KEY,
     document_revision INTEGER NOT NULL,

@@ -311,6 +311,8 @@ function canvasMutationOrigin(
   origin: CollaborationMutationOrigin,
 ): CanvasMoveOrigin | null {
   if (origin.kind === "control_session") return { kind: "human" };
+  // No operation moves a canvas: a move has the turn of its agent.
+  if (origin.kind === "operation") return null;
   const request = CanvasAgentRequest.parse({
     sessionId: origin.execution.sessionId,
     turnId: origin.execution.turnId,

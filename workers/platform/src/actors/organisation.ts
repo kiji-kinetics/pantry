@@ -110,6 +110,7 @@ import {
 import {
   MenuDraftRooms,
   type MenuDraftAgentEdit,
+  type MenuDraftChange,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-draft";
 import {
   MenuBoardRooms,
@@ -2380,6 +2381,15 @@ export class OrganisationDO
   ) {
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#menuDrafts.edit(input.organisationId, input, scope),
+    );
+  }
+
+  /** FND-12: a change of the shared menu by an operation, or its undo. */
+  async changeMenuDraft(
+    input: MenuDraftChange & Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#menuDrafts.change(input.organisationId, input, scope),
     );
   }
 

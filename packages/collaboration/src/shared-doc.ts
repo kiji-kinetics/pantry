@@ -199,6 +199,9 @@ export function defineSharedEncoding<
   };
 }
 
+/** The origin of the replayed edit that an undo takes back. */
+const UNDONE_EDIT = Symbol("undone edit");
+
 /** The type of each root of a document, by its name. */
 type SharedDocRoots = Readonly<Record<string, "map" | "text">>;
 
@@ -241,13 +244,57 @@ export function defineSharedDoc<
   const { parseState, parseUpdate, parseStateVector } = encoding;
   const roots = Object.entries(spec.roots);
 
-  function emptyDocument(): Y.Doc {
-    const doc = new Y.Doc();
+  function emptyDocument(options?: Readonly<{ gc: boolean }>): Y.Doc {
+    const doc = new Y.Doc(options);
     for (const [name, type] of roots) {
       if (type === "map") doc.getMap(name);
       else doc.getText(name);
     }
     return doc;
+  }
+
+  /**
+   * The update that takes one earlier edit back in the document of today, or
+   * null when nothing of the edit is left to take back.
+   *
+   * A replay document gets the state before the edit and then the edit, which
+   * a Yjs undo manager records. The replay then gets the state of today, and
+   * the manager undoes the edit there. So the update removes what the edit
+   * added and puts back what it changed or removed, with the parts below it.
+   * A value that someone changed after the edit keeps that later value.
+   *
+   * The replay collects no garbage: the state before the edit holds the
+   * content that the edit removed, and the undo reads it.
+   */
+  function undoUpdate(
+    before: State,
+    edit: Update,
+    today: Y.Doc,
+  ): Uint8Array | null {
+    const replay = emptyDocument({ gc: false });
+    const manager = new Y.UndoManager(
+      roots.map(([name, type]) =>
+        type === "map" ? replay.getMap(name) : replay.getText(name),
+      ),
+      { trackedOrigins: new Set([UNDONE_EDIT]), captureTimeout: 0 },
+    );
+    const updates: Uint8Array[] = [];
+    const capture = (update: Uint8Array): void => {
+      updates.push(update);
+    };
+    try {
+      Y.applyUpdate(replay, before.encode());
+      Y.applyUpdate(replay, edit.encode(), UNDONE_EDIT);
+      manager.stopCapturing();
+      Y.applyUpdate(replay, Y.encodeStateAsUpdate(today));
+      replay.on("update", capture);
+      manager.undo();
+      return updates.length === 0 ? null : Y.mergeUpdates(updates);
+    } finally {
+      replay.off("update", capture);
+      manager.destroy();
+      replay.destroy();
+    }
   }
 
   function copyDocument(source: Y.Doc): Y.Doc {
@@ -331,6 +378,26 @@ export function defineSharedDoc<
       }
       this.#replace(candidate);
       return sharedDocSuccess(null);
+    }
+
+    /**
+     * Takes one earlier edit of this document back: `before` is the state
+     * before the edit and `edit` its update. The result is the update of the
+     * undo, or null when nothing of the edit is left to take back. A document
+     * that would break its shape check stays as it is.
+     */
+    undo(before: State, edit: Update): Result<Update | null> {
+      let inverse: Uint8Array | null;
+      try {
+        inverse = undoUpdate(before, edit, this.#doc);
+      } catch {
+        return sharedDocFailure("invalid_update");
+      }
+      if (inverse === null) return sharedDocSuccess(null);
+      const update = parseUpdate(inverse);
+      if (!update.ok) return update;
+      const applied = this.apply(update.value);
+      return applied.ok ? update : applied;
     }
 
     destroy(): void {

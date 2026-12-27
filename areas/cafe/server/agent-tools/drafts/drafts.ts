@@ -7,16 +7,6 @@ import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/
 import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { menuDraftReadWithTranslations } from "./menu-draft-agent-read";
 import {
-  isMenuOptionEditKind,
-  MENU_OPTION_EDIT_DESCRIPTION,
-  MENU_OPTION_EDIT_FIELDS,
-  MENU_OPTION_EDIT_KINDS,
-  MENU_OPTION_EDIT_PROPERTIES,
-  MENU_OPTION_EDIT_REQUIRED_FIELDS,
-  menuOptionEditFields,
-  parseMenuOptionEdit,
-} from "./menu-option-edits";
-import {
   isMenuBoardFrameId,
   isMenuBoardItemRow,
   isMenuBoardStackAlign,
@@ -190,77 +180,6 @@ export const menuDraftRead = defineMenuTool({
               ? await readMenuStockItems()
               : null,
           ),
-});
-
-export const menuDraftEdit = defineMenuTool({
-  name: "menu_draft_edit",
-  description:
-    "Make one change to the organisation's shared menu draft, in the room that people edit, and get the menu back. Open Menu Designer pages show the change at once. " +
-    "kind rename_menu: give title. add_section: give title. add_item: give productId, title (the display name), description and sectionId. " +
-    "rename_item: give itemId and title. describe_item: give itemId and description. move_item: give itemId, sectionId and order. remove_item: give itemId. " +
-    MENU_OPTION_EDIT_DESCRIPTION +
-    "Set every other field to null. Use ids from menu_draft_read. A productId comes from commerce_entity_context. " +
-    "This changes the draft only, and it never changes a price or the live menu. To put the draft live, call commerce_propose_menu_publication." +
-    STORED_ACCESS_ENDED_NOTE,
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      kind: {
-        type: "string",
-        enum: [
-          "rename_menu",
-          "add_section",
-          "add_item",
-          "rename_item",
-          "describe_item",
-          "move_item",
-          "remove_item",
-          ...MENU_OPTION_EDIT_KINDS,
-        ],
-      },
-      itemId: {
-        type: ["string", "null"],
-        pattern: "^[A-Za-z0-9_:-]{1,128}$",
-      },
-      sectionId: {
-        type: ["string", "null"],
-        pattern: "^[A-Za-z0-9_:-]{1,128}$",
-      },
-      productId: {
-        type: ["string", "null"],
-        pattern: "^[A-Za-z0-9_:-]{1,128}$",
-      },
-      title: textLimit({ type: ["string", "null"], maxLength: 1000 }),
-      description: textLimit({ type: ["string", "null"], maxLength: 1000 }),
-      order: { type: ["integer", "null"], minimum: 0, maximum: 1000000 },
-      ...MENU_OPTION_EDIT_PROPERTIES,
-    },
-    required: [
-      "kind",
-      "itemId",
-      "sectionId",
-      "productId",
-      "title",
-      "description",
-      "order",
-      ...MENU_OPTION_EDIT_REQUIRED_FIELDS,
-    ],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: (input) => parseMenuDraftEditArgs([input]),
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceMenuDraftEdit,
-  },
-  unavailable: "menu draft edit is unavailable",
-  prepare: ({ editMenuDraft }) =>
-    editMenuDraft === undefined
-      ? undefined
-      : (request, call) =>
-          editMenuDraft(request, call.operationId, call.execution),
 });
 
 export const menuBoardRead = defineMenuTool({
@@ -759,114 +678,6 @@ function parseMenuDraftReadArgs(
     throw new TypeError("menu_draft_read arguments are invalid");
   }
   return { stockItems: raw.stockItems === true };
-}
-
-const MENU_ID_PATTERN = /^[A-Za-z0-9_:-]{1,128}$/u;
-
-function menuIdArg(raw: Record<string, unknown>, key: string): string {
-  const value = raw[key];
-  if (typeof value !== "string" || !MENU_ID_PATTERN.test(value)) {
-    throw new TypeError(`menu_draft_edit ${key} is invalid`);
-  }
-  return value;
-}
-
-function menuTextArg(raw: Record<string, unknown>, key: string): string {
-  const value = raw[key];
-  if (typeof value !== "string" || value.length > 1_000) {
-    throw new TypeError(`menu_draft_edit ${key} is invalid`);
-  }
-  return value;
-}
-
-/** Each kind reads its own fields, and every other field must be null. */
-function parseMenuDraftEditArgs(args: readonly unknown[]): MenuDraftEdit {
-  const raw = args[0];
-  const fields = [
-    "itemId",
-    "sectionId",
-    "productId",
-    "title",
-    "description",
-    "order",
-  ];
-  // A script of before Plan 108 leaves out the option fields, and a script
-  // of its phase 2 leaves out stock: an absent field counts as null.
-  const known: readonly string[] = ["kind", ...fields, ...MENU_OPTION_EDIT_FIELDS];
-  if (
-    args.length !== 1 ||
-    !isRecord(raw) ||
-    !["kind", ...fields].every((key) => Object.hasOwn(raw, key)) ||
-    !Object.keys(raw).every((key) => known.includes(key))
-  ) {
-    throw new TypeError("menu_draft_edit arguments are invalid");
-  }
-  const kind = raw.kind;
-  const edit = isMenuOptionEditKind(kind)
-    ? parseMenuOptionEdit(kind, raw)
-    : menuDraftEditOfKind(raw);
-  const used = isMenuOptionEditKind(kind)
-    ? menuOptionEditFields(kind)
-    : fields.filter((key) =>
-        key === "title" ? "title" in edit || "displayName" in edit : key in edit,
-      );
-  for (const key of [...fields, ...MENU_OPTION_EDIT_FIELDS]) {
-    if (!used.includes(key) && raw[key] !== null && raw[key] !== undefined) {
-      throw new TypeError(
-        `menu_draft_edit ${key} must be null for ${edit.kind}`,
-      );
-    }
-  }
-  return edit;
-}
-
-function menuDraftEditOfKind(raw: Record<string, unknown>): MenuDraftEdit {
-  switch (raw.kind) {
-    case "rename_menu":
-      return { kind: raw.kind, title: menuTextArg(raw, "title") };
-    case "add_section":
-      return { kind: raw.kind, title: menuTextArg(raw, "title") };
-    case "add_item":
-      return {
-        kind: raw.kind,
-        productId: menuIdArg(raw, "productId"),
-        displayName: menuTextArg(raw, "title"),
-        description: menuTextArg(raw, "description"),
-        sectionId: menuIdArg(raw, "sectionId"),
-      };
-    case "rename_item":
-      return {
-        kind: raw.kind,
-        itemId: menuIdArg(raw, "itemId"),
-        displayName: menuTextArg(raw, "title"),
-      };
-    case "describe_item":
-      return {
-        kind: raw.kind,
-        itemId: menuIdArg(raw, "itemId"),
-        description: menuTextArg(raw, "description"),
-      };
-    case "move_item": {
-      if (
-        typeof raw.order !== "number" ||
-        !Number.isSafeInteger(raw.order) ||
-        raw.order < 0 ||
-        raw.order > 1_000_000
-      ) {
-        throw new TypeError("menu_draft_edit order is invalid");
-      }
-      return {
-        kind: raw.kind,
-        itemId: menuIdArg(raw, "itemId"),
-        sectionId: menuIdArg(raw, "sectionId"),
-        order: raw.order,
-      };
-    }
-    case "remove_item":
-      return { kind: raw.kind, itemId: menuIdArg(raw, "itemId") };
-    default:
-      throw new TypeError("menu_draft_edit kind is invalid");
-  }
 }
 
 function parseMenuBoardReadArgs(

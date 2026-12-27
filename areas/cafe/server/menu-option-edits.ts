@@ -13,7 +13,7 @@ import {
   type MenuOptionStockChange,
 } from "@kiji-kinetics/menu-draft-crdt";
 import { isRecord } from "@kiji-kinetics/std";
-import type { MenuOptionEdit } from "../../actors/menu-draft";
+import type { MenuOptionEdit } from "./actors/menu-draft";
 
 export const MENU_OPTION_EDIT_KINDS = [
   "add_option_group",

@@ -159,6 +159,16 @@ export type CollaborationMutationOrigin =
       kind: "control_session";
       controlSessionId: ControlSessionId;
       execution?: never;
+    }>
+  /**
+   * An operation (FND-12). Its gate checked the role of the person, the
+   * information flow and the decision. `through` says who made the call.
+   */
+  | Readonly<{
+      kind: "operation";
+      through: "page" | "voice" | "agent";
+      controlSessionId?: never;
+      execution?: never;
     }>;
 
 export type CollaborationMutationAuthority = Readonly<{
@@ -365,11 +375,7 @@ export class CollaborationRoom<
     let accepted = false;
     try {
       if (activity !== null) {
-        if (
-          authority.origin.kind !== "session_turn" ||
-          activity.agent.sessionId !== authority.origin.execution.sessionId
-        )
-          return accessRevoked();
+        if (!showsAgent(authority.origin, activity)) return accessRevoked();
         const admission = await this.#admitMutation(authority);
         if (!admission.ok) return admission;
         const key = JSON.stringify([
@@ -888,7 +894,7 @@ function collaborationRequesterMatches(
   personId: string,
   userId: UserId,
 ): boolean {
-  if (origin.kind === "control_session") return true;
+  if (origin.kind !== "session_turn") return true;
   const authority = origin.execution.requestAuthority;
   switch (authority.kind) {
     case "control":
@@ -931,8 +937,44 @@ async function authorizeCollaborationMutation(
           requiredRole: "operator",
         })) !== null
       );
+    case "operation":
+      return isEditingMember(authority);
     default:
       return assertNever(authority.origin);
+  }
+}
+
+/** The person of an operation is still a member who may edit. */
+async function isEditingMember(
+  authority: CollaborationMutationAuthority,
+): Promise<boolean> {
+  const members = await listOrganisationMembers({
+    db: authority.scope.database,
+    organisationId: authority.scope.organisationId,
+  });
+  return members.some(
+    (member) =>
+      member.userId === authority.userId && member.role !== "viewer",
+  );
+}
+
+/**
+ * The origins that show an agent in the room: the turn of that agent, and an
+ * operation that an agent called. A page session shows a person only.
+ */
+function showsAgent(
+  origin: CollaborationMutationOrigin,
+  activity: CollaborationAgentActivity,
+): boolean {
+  switch (origin.kind) {
+    case "session_turn":
+      return activity.agent.sessionId === origin.execution.sessionId;
+    case "operation":
+      return origin.through === "agent";
+    case "control_session":
+      return false;
+    default:
+      return assertNever(origin);
   }
 }
 
