@@ -449,6 +449,9 @@ agent on the canvas, and the board shows a change while the model writes it.
   takes both changes back as one, and the texts of the person stay.
 - The menu draft now shows the agent of the turn by its own name too.
 - No new capability and no data patch.
+- **Measured:** about 2,270 changed source lines, 1,615 new and 655 removed. The two
+  definitions are 570 lines, the input of a change is 620 (460 of them moved from the
+  older tools), and the room part is 295. The undo and its records needed no new line.
 - **Open:** the menu draft takes one change in each call, so a request with five changes
   of the menu has five cards in a private chat. Comments, versions, a new board and the
   translations keep the older path. An undo button in the board editor.
