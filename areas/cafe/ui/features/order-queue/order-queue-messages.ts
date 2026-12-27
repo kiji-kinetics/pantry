@@ -61,14 +61,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
       new: "New",
     },
     refusal: {
-      changed: "Another screen moved this order. Its new state shows now.",
-      paymentMissing:
-        "This order has no card payment on record. Check its payment in Orders.",
-      busy: "The shop is busy. Try again.",
-      stockExpired:
-        "This order's stock has expired. Receive fresh stock, or cancel the order in Orders.",
-      refused:
-        "The shop refused this step. Check the stock for this order and its balance in Orders.",
       notMoved: "This order did not move. Try again.",
       noConnection: "No connection. This order did not move.",
     },
@@ -128,14 +120,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
       new: "新着",
     },
     refusal: {
-      changed: "別の画面がこの注文を動かしました。新しい状態を表示しています。",
-      paymentMissing:
-        "この注文にはカード決済の記録がありません。「注文」で決済を確認してください。",
-      busy: "お店が混み合っています。もう一度お試しください。",
-      stockExpired:
-        "この注文の在庫は期限が切れています。新しい在庫を入荷するか、「注文」でこの注文をキャンセルしてください。",
-      refused:
-        "お店がこの操作を受け付けませんでした。この注文の在庫と、「注文」での残高を確認してください。",
       notMoved: "この注文は動きませんでした。もう一度お試しください。",
       noConnection: "接続がありません。この注文は動きませんでした。",
     },

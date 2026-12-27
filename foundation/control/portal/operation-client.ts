@@ -29,6 +29,8 @@ export async function requestOperation(
   operation: string,
   input: unknown,
   idempotencyKey: string,
+  /** Ends the wait. The outcome is then not known, so the key stays. */
+  signal?: AbortSignal,
 ): Promise<Readonly<Record<string, unknown>>> {
   const change = JSON.stringify([organisationId, operation, input]);
   const key = openKeys.get(change) ?? idempotencyKey;
@@ -41,6 +43,7 @@ export async function requestOperation(
       { input },
       undefined,
       { kind: "prepared", idempotencyKey: key },
+      signal,
     );
   } catch (error) {
     const refusal = controlRefusal(error);

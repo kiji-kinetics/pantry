@@ -160,8 +160,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       if (entry.stage === "ready") return say.readyAlready(code);
       await advanceOrder(
         organisationId,
-        entry.fulfillmentId,
-        "ready",
+        { fulfillmentId: entry.fulfillmentId, action: "ready" },
         writeKey(),
       );
       last = { kind: "order", at: Date.now() };
@@ -172,8 +171,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
     if (entry.stage !== "ready") return say.notReadyYet(code);
     await advanceOrder(
       organisationId,
-      entry.fulfillmentId,
-      "hand_over",
+      { fulfillmentId: entry.fulfillmentId, action: "hand_over" },
       writeKey(),
     );
     last = { kind: "order", at: Date.now() };
