@@ -69,7 +69,7 @@ export const MENU_BOARD_CHANGES_LIMIT = 20;
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 
 /** The kinds, in the order of the description of the tool. */
-export const MENU_BOARD_CHANGE_KINDS = [
+const MENU_BOARD_CHANGE_KINDS = [
   "rename_board",
   "set_text",
   "set_featured_item",

@@ -126,6 +126,12 @@ export function isShortProtocolText(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 256;
 }
 
+/**
+ * The id of the record of one change that an operation made in a draft:
+ * `edit_` and 32 hex characters. The undo of the change takes it (FND-10).
+ */
+export const DRAFT_EDIT_ID_PATTERN = "^edit_[0-9a-f]{32}$";
+
 export function isCollaborationOperationId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/u.test(value);
 }

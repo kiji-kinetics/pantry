@@ -3,7 +3,7 @@ import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-s
 import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { resolveCanvasCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
-import { DRAFT_EDIT_ID_PATTERN } from "@kiji-kinetics/collaboration/worker/draft-edits";
+import { DRAFT_EDIT_ID_PATTERN } from "@kiji-kinetics/collaboration";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";

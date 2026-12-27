@@ -12,15 +12,13 @@ import type { CollaborationRoomKind } from "./room-sockets";
  * nothing.
  */
 
-/** `edit_` and 32 hex characters, from the key of the call. */
-export const DRAFT_EDIT_ID_PATTERN = "^edit_[0-9a-f]{32}$";
-
 /** A document keeps this many records, for as long as a receipt answers. */
 const KEPT_DRAFT_EDITS = 20;
 
 /** The document of a room: its kind and its key in that kind. */
 type DraftDocument = Readonly<{ kind: CollaborationRoomKind; key: string }>;
 
+/** The id of a record, from the digest of the key of its call. */
 export function draftEditId(keyDigest: string): string {
   return `edit_${keyDigest.slice(0, 32)}`;
 }

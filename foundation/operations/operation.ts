@@ -67,7 +67,7 @@ export type PersonActor = Variant<OperationActor, "person">;
  * record that it changes (FND-10). It grants nothing: the gate checks the
  * person for whom the agent acts.
  */
-export type OperationAgent = Readonly<{
+type OperationAgent = Readonly<{
   sessionId: string;
   caseId: string;
   assignmentId: string;

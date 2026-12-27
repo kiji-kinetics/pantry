@@ -42,6 +42,7 @@ export {
   encodeProtocolBytes,
   encodeProtocolFrame,
   hasExactMessageFields,
+  DRAFT_EDIT_ID_PATTERN,
   isCollaborationOperationId,
   isCollaborationPointer,
   isCollaborationPointerPosition,
