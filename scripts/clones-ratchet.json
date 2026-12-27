@@ -1,5 +1,5 @@
 {
-  "total": {"copies":481,"lines":7780},
+  "total": {"copies":480,"lines":7767},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -89,7 +89,6 @@
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":21},
     "areas/kitchen/server/bakery/sample.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":15},
     "areas/kitchen/server/bakery/saved-runs.ts = areas/kitchen/server/bakery/saved-runs.ts": {"copies":1,"lines":12},
-    "areas/kitchen/server/control/routes/inventory-receipts.ts = areas/kitchen/server/control/routes/inventory-receipts.ts": {"copies":1,"lines":13},
     "areas/kitchen/server/control/routes/purchasing.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":13},
     "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":1,"lines":12},
     "areas/kitchen/ui/features/costs/route.tsx = areas/kitchen/ui/features/costs/route.tsx": {"copies":4,"lines":28},

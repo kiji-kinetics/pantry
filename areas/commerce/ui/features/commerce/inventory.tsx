@@ -40,7 +40,11 @@ import {
 } from "@kiji-kinetics/ui/formatting";
 import "./inventory.css";
 import { FilterCount } from "./filter-bar";
-import { needsReorder } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
+import {
+  needsReorder,
+  REORDER_FILTER,
+  STOCK_FILTER,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 import { InventoryProductionForm } from "./inventory-production";
 import { InventoryReconciliationForm } from "./inventory-reconciliation";
 import { InventoryReceiptForm } from "./inventory-receipt";
@@ -96,8 +100,8 @@ type LoadState =
     };
 /** The filters above each list, first the one that shows every row. */
 const FILTERS = {
-  products: ["all", "reorder", "uncounted", "archived"],
-  supplies: ["all", "reorder", "uncounted", "expiring"],
+  products: ["all", REORDER_FILTER, "uncounted", "archived"],
+  supplies: ["all", REORDER_FILTER, "uncounted", "expiring"],
 } as const;
 type Filter = (typeof FILTERS)["products" | "supplies"][number];
 type Props = Readonly<{
@@ -379,7 +383,7 @@ export class InventoryPage extends React.Component<Props, State> {
     search: "",
     location: "",
     category: "",
-    filter: "all",
+    filter: initialStockFilter(this.props.view),
     selected: null,
     display: "list",
     operation: null,
@@ -1163,6 +1167,11 @@ function expiringSoon(row: StockRow): boolean {
       return true;
   }
   return false;
+}
+/** The filter that the address names, as a row of Today does; else every row. */
+function initialStockFilter(view: Props["view"]): Filter {
+  const named = new URLSearchParams(window.location.search).get(STOCK_FILTER);
+  return FILTERS[view].find((filter) => filter === named) ?? "all";
 }
 function initialStockSelection(
   rows: readonly StockRow[],

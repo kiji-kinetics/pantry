@@ -161,7 +161,9 @@ export const STOCK_MESSAGES = defineMessages({
     purchases: {
       title: "Incoming purchases",
       loading: "Loading purchasing…",
-      unavailable: "Purchasing data is unavailable.",
+      unavailable: "Purchase requests could not be loaded. Try again later.",
+      /** The shop did not turn purchasing on. The setup link follows. */
+      off: "Purchasing is not set up.",
       openSetup: "Open purchasing setup",
       none: "No open purchase requests for this item and location.",
       receivedOf: (received: string, required: string) =>
@@ -514,7 +516,9 @@ export const STOCK_MESSAGES = defineMessages({
     purchases: {
       title: "入荷予定の仕入れ",
       loading: "仕入れを読み込み中…",
-      unavailable: "仕入れのデータを利用できません。",
+      unavailable:
+        "発注依頼を読み込めませんでした。しばらくしてからもう一度お試しください。",
+      off: "仕入れはまだ設定されていません。",
       openSetup: "仕入れの設定を開く",
       none: "この品目と場所の未完了の発注依頼はありません。",
       receivedOf: (received, required) =>

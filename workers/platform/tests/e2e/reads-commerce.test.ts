@@ -113,10 +113,19 @@ it(
         (await readOnPage(viewer, "stock_deliveries.read", { of: "open" }))
           .body,
       ).toMatchObject({ view: { purchasing: false, deliveries: [] } });
+    //    The stock timeline says the same, and not that its read failed.
+    expect(await purchasingOnPage(viewer)).toEqual({
+      kind: "ready",
+      purchasing: false,
+    });
 
     // 3. The flour is on order for Thursday, and one part of it came.
     const flour = await orderFlour(shop);
     await drainCommerceFeed(organisationId);
+    expect(await purchasingOnPage(viewer)).toEqual({
+      kind: "ready",
+      purchasing: true,
+    });
     const low = await agent.ask(fixture, admin, {
       question: "Which ingredients are running low?",
       tool: "inventory_read",
@@ -466,18 +475,33 @@ type PageDelivery = Readonly<{
   received: string;
 }>;
 
-/** The open deliveries of the stock timeline. */
-async function deliveriesOnPage(
-  person: Member,
-): Promise<readonly PageDelivery[]> {
+/** The answer of the stock timeline: its state, and its open purchases. */
+async function timelineOnPage(person: Member): Promise<unknown> {
   const page = await send(
     `${controlBase(person.organisationId)}/commerce/inventory/deliveries`,
     person.session,
     "GET",
   );
   expect(page.status, JSON.stringify(page.body)).toBe(200);
-  const deliveries = isRecord(page.body) ? page.body.deliveries : null;
-  return rowsOf(deliveries, "entries") as readonly PageDelivery[];
+  return isRecord(page.body) ? page.body.deliveries : null;
+}
+
+/** The open deliveries of the stock timeline. */
+async function deliveriesOnPage(
+  person: Member,
+): Promise<readonly PageDelivery[]> {
+  return rowsOf(
+    await timelineOnPage(person),
+    "entries",
+  ) as readonly PageDelivery[];
+}
+
+/** If the stock timeline could read the purchases, and if the shop has any. */
+async function purchasingOnPage(person: Member): Promise<unknown> {
+  const timeline = await timelineOnPage(person);
+  return isRecord(timeline)
+    ? { kind: timeline.kind, purchasing: timeline.purchasing }
+    : timeline;
 }
 
 /** The slip that the order page prints. */

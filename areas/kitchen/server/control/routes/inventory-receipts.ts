@@ -1,14 +1,15 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type {
   InventoryDeliveries,
-  InventoryDelivery,
   InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   parseCommerceGraphQuery,
   CommerceEntityPlaneClient,
+  REPLENISHMENT_QUEUE_LIST_ID,
   type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
+import type { CommerceListEntry } from "@kiji-kinetics/commerce-contracts";
 import { inventoryQuantity } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
@@ -162,52 +163,32 @@ async function readDeliveries(
 ): Promise<InventoryDeliveries> {
   const client = purchasingClient(env, organisationId);
   if (client === null) return { kind: "unavailable" };
-  const entries: InventoryDelivery[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MAX_DELIVERY_PAGES; page += 1) {
-    const result: Awaited<ReturnType<typeof client.query>> = await client.query(
-      {
-        merchantId,
-        query: parseCommerceGraphQuery({
-          kind: "commerce_list_page",
-          listId: "replenishment_queue",
-          filter: {
-            kind: "not",
-            filter: {
-              kind: "attribute",
-              filter: {
-                operator: "equals",
-                attributeId: "status",
-                value: { kind: "status", value: "received" },
-              },
-            },
-          },
-          sorts: [],
-          pagination: { limit: 100, cursor },
-        }),
-      },
-    );
-    if (!result.ok) return { kind: "unavailable" };
-    for (const entry of result.value.listEntries) {
-      const attributes = new Map(entry.attributeValues.map(purchaseAttribute));
-      entries.push({
-        id: String(entry.entryId),
-        inventoryItemId: attributes.get("inventory_item_id") ?? "",
-        locationId: attributes.get("location_id") ?? "",
-        supplier: attributes.get("supplier_id") ?? "Supplier linkage missing",
-        status: attributes.get("status") ?? "requested",
-        required: attributes.get("required_quantity") ?? "Not reported",
-        received: attributes.get("received_quantity") ?? "Not reported",
-        expectedAt: attributes.get("expected_delivery_at") || null,
-      });
-    }
-    cursor = result.value.nextCursor;
-    if (cursor === null) break;
-  }
+  const open = await readOpenPurchases(
+    client,
+    organisationId,
+    merchantId,
+    [],
+    MAX_DELIVERY_PAGES,
+  );
+  if (open.kind === "unavailable") return open;
+  const entries = open.entries.map((entry) => {
+    const attributes = new Map(entry.attributeValues.map(purchaseAttribute));
+    return {
+      id: String(entry.entryId),
+      inventoryItemId: attributes.get("inventory_item_id") ?? "",
+      locationId: attributes.get("location_id") ?? "",
+      supplier: attributes.get("supplier_id") ?? "Supplier linkage missing",
+      status: attributes.get("status") ?? "requested",
+      required: attributes.get("required_quantity") ?? "Not reported",
+      received: attributes.get("received_quantity") ?? "Not reported",
+      expectedAt: attributes.get("expected_delivery_at") || null,
+    };
+  });
   return {
     kind: "ready",
+    purchasing: open.purchasing,
     entries: await withSupplierNames(client, merchantId, entries),
-    truncated: cursor !== null,
+    truncated: open.truncated,
   };
 }
 
@@ -220,75 +201,136 @@ async function readPurchases(
 ): Promise<InventoryReceiptContext["purchases"]> {
   const client = purchasingClient(env, organisationId);
   if (client === null) return { kind: "unavailable" };
-  const entries = [];
+  const open = await readOpenPurchases(
+    client,
+    organisationId,
+    merchantId,
+    [
+      { attributeId: "inventory_item_id", value: itemId },
+      { attributeId: "location_id", value: locationId },
+    ],
+    Number.POSITIVE_INFINITY,
+  );
+  if (open.kind === "unavailable") return open;
+  const entries = open.entries.map((entry) => {
+    const attributes = new Map(entry.attributeValues.map(purchaseAttribute));
+    return {
+      id: String(entry.entryId),
+      revision: Number(entry.revision),
+      supplier: attributes.get("supplier_id") ?? "Supplier linkage missing",
+      required: attributes.get("required_quantity") ?? "Not reported",
+      received: attributes.get("received_quantity") ?? "Not reported",
+    };
+  });
+  return {
+    kind: "ready",
+    purchasing: open.purchasing,
+    entries: await withSupplierNames(client, merchantId, entries),
+  };
+}
+
+/**
+ * The purchases that have not fully arrived, of the whole shop or of the
+ * places that `only` names, at most `maxPages` pages of 100.
+ *
+ * A shop that did not turn purchasing on has no list, so Commerce refuses the
+ * read. That is an answer and not a fault: `purchasing` is then false and
+ * there is no purchase. Only a read that failed for another reason is
+ * `unavailable`.
+ */
+async function readOpenPurchases(
+  client: CommerceEntityPlaneClient,
+  organisationId: string,
+  merchantId: string,
+  only: readonly Readonly<{ attributeId: string; value: string }>[],
+  maxPages: number,
+): Promise<
+  | Readonly<{ kind: "unavailable" }>
+  | Readonly<{
+      kind: "ready";
+      purchasing: boolean;
+      entries: readonly CommerceListEntry[];
+      truncated: boolean;
+    }>
+> {
+  const received = {
+    kind: "attribute",
+    filter: {
+      operator: "equals",
+      attributeId: "status",
+      value: { kind: "status", value: "received" },
+    },
+  };
+  // Not received, and each attribute of `only` has its value.
+  const filter = {
+    kind: "not",
+    filter: {
+      kind: "any",
+      filters: [
+        ...only.map(({ attributeId, value }) => ({
+          kind: "not",
+          filter: {
+            kind: "attribute",
+            filter: {
+              operator: "equals",
+              attributeId,
+              value: { kind: "short_text", value },
+            },
+          },
+        })),
+        received,
+      ],
+    },
+  };
+  const entries: CommerceListEntry[] = [];
   let cursor: string | null = null;
-  do {
+  for (let page = 0; page < maxPages; page += 1) {
     const result: Awaited<ReturnType<typeof client.query>> = await client.query(
       {
         merchantId,
         query: parseCommerceGraphQuery({
           kind: "commerce_list_page",
-          listId: "replenishment_queue",
-          filter: {
-            kind: "not",
-            filter: {
-              kind: "any",
-              filters: [
-                {
-                  kind: "not",
-                  filter: {
-                    kind: "attribute",
-                    filter: {
-                      operator: "equals",
-                      attributeId: "inventory_item_id",
-                      value: { kind: "short_text", value: itemId },
-                    },
-                  },
-                },
-                {
-                  kind: "not",
-                  filter: {
-                    kind: "attribute",
-                    filter: {
-                      operator: "equals",
-                      attributeId: "location_id",
-                      value: { kind: "short_text", value: locationId },
-                    },
-                  },
-                },
-                {
-                  kind: "attribute",
-                  filter: {
-                    operator: "equals",
-                    attributeId: "status",
-                    value: { kind: "status", value: "received" },
-                  },
-                },
-              ],
-            },
-          },
+          listId: REPLENISHMENT_QUEUE_LIST_ID,
+          filter,
           sorts: [],
           pagination: { limit: 100, cursor },
         }),
       },
     );
-    if (!result.ok) return { kind: "unavailable" };
-    for (const entry of result.value.listEntries) {
-      const attributes = new Map(entry.attributeValues.map(purchaseAttribute));
-      entries.push({
-        id: String(entry.entryId),
-        revision: Number(entry.revision),
-        supplier: attributes.get("supplier_id") ?? "Supplier linkage missing",
-        required: attributes.get("required_quantity") ?? "Not reported",
-        received: attributes.get("received_quantity") ?? "Not reported",
-      });
-    }
+    if (!result.ok)
+      return (await purchasingIsOff(client, organisationId, merchantId))
+        ? { kind: "ready", purchasing: false, entries: [], truncated: false }
+        : { kind: "unavailable" };
+    entries.push(...result.value.listEntries);
     cursor = result.value.nextCursor;
-  } while (cursor !== null);
+    if (cursor === null) break;
+  }
   return {
     kind: "ready",
-    entries: await withSupplierNames(client, merchantId, entries),
+    purchasing: true,
+    entries,
+    truncated: cursor !== null,
   };
+}
+
+/** True: Commerce answered, and the shop has no list of purchase requests. */
+async function purchasingIsOff(
+  client: CommerceEntityPlaneClient,
+  organisationId: string,
+  merchantId: string,
+): Promise<boolean> {
+  const metadata = await client.publishedResourceMetadata({
+    kind: "enumerate",
+    organisationId,
+    merchantId,
+  });
+  return (
+    metadata.ok &&
+    metadata.value.kind === "enumerated" &&
+    !metadata.value.lists.some(
+      ({ listId }) => String(listId) === REPLENISHMENT_QUEUE_LIST_ID,
+    )
+  );
 }
 
 function purchasingClient(
@@ -347,7 +389,7 @@ async function withSupplierNames<T extends Readonly<{ supplier: string }>>(
 }
 
 function purchaseAttribute(
-  attribute: import("@kiji-kinetics/commerce-contracts").ListEntryAttributeValue,
+  attribute: CommerceListEntry["attributeValues"][number],
 ): [string, string] {
   const value = attribute.value;
   switch (value.kind) {

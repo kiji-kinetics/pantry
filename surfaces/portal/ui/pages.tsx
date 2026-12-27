@@ -912,7 +912,7 @@ function todayBlocks(page: PageContext): TodayBlocks {
     order: (
       <React.Suspense fallback={null}>
         <TodayStock
-          purchasingHref={pageHref("suppliers")}
+          stockHref={pageHref("inventory")}
           productsHref={pageHref("products")}
         />
       </React.Suspense>

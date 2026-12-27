@@ -360,11 +360,17 @@ export function StockTimeline(props: {
         }
       />
     );
-  // Lots still show when purchasing is not set up.
+  // Lots still show when the purchases could not be read. A shop with no
+  // purchasing has no purchase, so its timeline has no note.
   const deliveries =
     loaded.deliveries.kind === "ready"
       ? loaded.deliveries
-      : ({ kind: "ready", entries: [], truncated: false } as const);
+      : ({
+          kind: "ready",
+          purchasing: true,
+          entries: [],
+          truncated: false,
+        } as const);
   return (
     <StockLanes
       control={control}

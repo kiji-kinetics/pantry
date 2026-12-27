@@ -434,6 +434,13 @@ async function openPurchase(
       ).body,
     );
   const context = await shelf();
+  // Before purchasing is on, the Receive dialog has no purchase to link, and
+  // it does not say that a read failed.
+  expect(context.purchases).toEqual({
+    kind: "ready",
+    purchasing: false,
+    entries: [],
+  });
   const stock = await providerClient().readStockSnapshot(MERCHANT);
   if (!stock.ok) throw new Error(JSON.stringify(stock.error));
   const usable = stock.value.usable.find(

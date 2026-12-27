@@ -5,6 +5,8 @@ import {
 } from "@kiji-kinetics/commerce-contracts";
 import {
   needsReorder,
+  REORDER_FILTER,
+  STOCK_FILTER,
   stockQuantity,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/stock-status";
 
@@ -33,11 +35,12 @@ import "./today.css";
  *
  * `TodayStock` is the Order rows of the To do list: the ingredients and
  * supplies that are low or out, by the rule of the stock pages
- * (`needsReorder`). One item is a row with the quantity to order; more items
- * are one row with their names. The row opens Purchasing, where the person
- * orders. Products that are low or
- * out are one last row, which opens Products: a shop bakes some of them and
- * buys others.
+ * (`needsReorder`). One item is a row with the quantity to order, and it opens
+ * that item on the Stock page. More items are one row with their names, and
+ * it opens the Stock page with only these items. Purchasing is one tab away:
+ * a shop that did not turn purchasing on has nothing there but its setup.
+ * Products that are low or out are one last row, which opens Products with
+ * only these products: a shop bakes some of them and buys others.
  *
  * `TodayStockCard` is the "Stock to watch" card: the ingredients and supplies
  * with the least stock, each as a bar of what is left against the target,
@@ -83,7 +86,7 @@ export function TodayInventory(
 }
 
 export function TodayStock(
-  props: Readonly<{ purchasingHref: string; productsHref: string }>,
+  props: Readonly<{ stockHref: string; productsHref: string }>,
 ): React.ReactNode {
   const messages = useMessages(TODAY_MESSAGES);
   return (
@@ -92,7 +95,7 @@ export function TodayStock(
       name={messages.stock.name}
       content={stockContent(
         useTodayInventory(),
-        props.purchasingHref,
+        props.stockHref,
         props.productsHref,
         messages,
       )}
@@ -102,7 +105,7 @@ export function TodayStock(
 
 function stockContent(
   loaded: Inventory,
-  purchasingHref: string,
+  stockHref: string,
   productsHref: string,
   messages: TodayText,
 ): WorkListContent {
@@ -114,9 +117,9 @@ function stockContent(
   const rows: WorkListRow[] = [];
   const [only] = supplies;
   // One item is a row with its quantity. More items are one row with their
-  // names: Purchasing shows the quantity of each one.
+  // names: the Stock page shows the quantity of each one.
   if (supplies.length === 1 && only !== undefined)
-    rows.push(supplyRow(only, purchasingHref, messages));
+    rows.push(supplyRow(only, stockHref, messages));
   else if (supplies.length > 1)
     rows.push({
       id: "supplies",
@@ -124,7 +127,11 @@ function stockContent(
       note: messages.list(shortNames(supplies, messages)),
       amount: null,
       quiet: false,
-      action: { kind: "open", label: messages.open, to: purchasingHref },
+      action: {
+        kind: "open",
+        label: messages.open,
+        to: `${stockHref}?${SHORT_ITEMS}`,
+      },
       problem: null,
     });
   if (products > 0)
@@ -134,11 +141,18 @@ function stockContent(
       note: null,
       amount: null,
       quiet: false,
-      action: { kind: "open", label: messages.open, to: productsHref },
+      action: {
+        kind: "open",
+        label: messages.open,
+        to: `${productsHref}?${SHORT_ITEMS}`,
+      },
       problem: null,
     });
   return { kind: "ready", rows };
 }
+
+/** The stock pages show only the rows that are low or out (`STOCK_FILTER`). */
+const SHORT_ITEMS = `${STOCK_FILTER}=${REORDER_FILTER}`;
 
 /** The row names this many items when it cannot name each one. */
 const NAMED_ITEMS = 4;
@@ -159,16 +173,22 @@ function shortNames(
 
 function supplyRow(
   row: StockRow,
-  purchasingHref: string,
+  stockHref: string,
   messages: TodayText,
 ): WorkListRow {
+  const place = new URLSearchParams({ inventoryItem: row.inventoryItemId });
+  if (row.locationId !== null) place.set("location", row.locationId);
   return {
     id: row.id,
     title: row.name,
     note: supplyNote(row, messages.stock),
     amount: orderQuantity(row),
     quiet: false,
-    action: { kind: "open", label: messages.open, to: purchasingHref },
+    action: {
+      kind: "open",
+      label: messages.open,
+      to: `${stockHref}?${place.toString()}`,
+    },
     problem: null,
   };
 }

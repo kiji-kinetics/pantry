@@ -49,8 +49,10 @@ export class InventoryPurchases extends React.Component<Props, State> {
         {this.state.kind === "loading" ? (
           <p role="status">{text.loading}</p>
         ) : this.state.purchases.kind === "unavailable" ? (
+          <p>{text.unavailable}</p>
+        ) : !this.state.purchases.purchasing ? (
           <p>
-            {text.unavailable}{" "}
+            {text.off}{" "}
             <Link to={this.props.purchasingHref}>{text.openSetup}</Link>
           </p>
         ) : this.state.purchases.entries.length === 0 ? (

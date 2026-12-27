@@ -272,8 +272,11 @@ The kinds come in this order.
    Bakes: Today records no bake. A product whose counted stock is at its level has no row.
 3. **Order**: the ingredients and supplies that are low or out, by the rule of the stock
    pages. One item is a row with the quantity that fills its stock to its target, in the
-   unit of the item. More items are one row with their number and their names. The row
-   opens Purchasing. Products that are low or out are one last row, which opens Products.
+   unit of the item. More items are one row with their number and their names. A row
+   of one item opens that item on Stock levels, and the row of more items opens Stock
+   levels with only these items (`?filter=reorder`): Purchasing is the next tab, and a
+   shop with no purchasing has only its setup there. Products that are low or out are one
+   last row, which opens Products with only these products.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
    not cancelled. Its note names the parcel with the first ship day, or the order that
    waited longest if it was placed before that day, and says how many of the orders are

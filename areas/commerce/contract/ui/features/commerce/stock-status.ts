@@ -1,5 +1,13 @@
 import type { StockStatus } from "@kiji-kinetics/commerce-contracts";
 
+/**
+ * The address of a stock page can name the filter that opens with it:
+ * `?filter=reorder` shows only the rows that `needsReorder` keeps. A row of
+ * Today opens the page so.
+ */
+export const STOCK_FILTER = "filter";
+export const REORDER_FILTER = "reorder";
+
 /** One rule for a stock shortage, on the stock pages and on Home. */
 export function needsReorder(row: Readonly<{ status: StockStatus }>): boolean {
   return row.status === "low" || row.status === "out";

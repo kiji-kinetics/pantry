@@ -121,6 +121,7 @@ function positionContext(
       })),
     purchases: {
       kind: "ready",
+      purchasing: true,
       entries: openDeliveries()
         .filter(
           (delivery) =>
@@ -199,6 +200,7 @@ export const stockDialogsArea: DemoArea = (request) => {
       return ok({
         deliveries: {
           kind: "ready",
+          purchasing: true,
           entries: openDeliveries(),
           truncated: false,
         },

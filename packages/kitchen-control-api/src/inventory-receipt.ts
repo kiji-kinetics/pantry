@@ -30,6 +30,8 @@ export type InventoryReceiptContext = Readonly<{
     | { kind: "unavailable" }
     | {
         kind: "ready";
+        /** False: no admin turned purchasing on, so the shop has no request. */
+        purchasing: boolean;
         entries: readonly {
           id: string;
           revision: number;
@@ -98,6 +100,8 @@ export type InventoryDeliveries =
   | Readonly<{ kind: "unavailable" }>
   | Readonly<{
       kind: "ready";
+      /** False: no admin turned purchasing on, so the shop has no purchase. */
+      purchasing: boolean;
       entries: readonly InventoryDelivery[];
       /** True when more purchases are open than one read carries. */
       truncated: boolean;
@@ -114,6 +118,7 @@ export function parseInventoryDeliveries(raw: unknown): InventoryDeliveries {
     throw new Error("Deliveries are invalid.");
   return {
     kind: "ready",
+    purchasing: purchasingIsOn(raw),
     entries: raw.entries.map(parseDelivery),
     truncated: raw.truncated,
   };
@@ -256,8 +261,16 @@ function parsePurchases(value: unknown): InventoryReceiptContext["purchases"] {
   if (!isRecord(value)) throw new Error("Purchasing is unavailable.");
   if (value.kind === "unavailable") return { kind: "unavailable" };
   if (value.kind === "ready" && Array.isArray(value.entries))
-    return { kind: "ready", entries: value.entries.map(parsePurchase) };
+    return {
+      kind: "ready",
+      purchasing: purchasingIsOn(value),
+      entries: value.entries.map(parsePurchase),
+    };
   throw new Error("Purchase requests are invalid.");
+}
+/** A server from before this field said nothing: purchasing is then on. */
+function purchasingIsOn(value: Record<string, unknown>): boolean {
+  return value.purchasing !== false;
 }
 function parsePurchase(value: unknown) {
   if (
