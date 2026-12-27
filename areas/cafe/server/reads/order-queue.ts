@@ -30,7 +30,7 @@ export const orderQueueRead = defineRead({
     "Give code to find one order by its pickup code, or null for each open order. fulfillmentId is what order_queue_advance takes. An order that was handed over or cancelled is not here. " +
     "gift is null, or for a gift order the fixed words of the noshi band (null: no noshi), and whether the buyer wrote a card message and a name for the noshi. The text of the buyer is not here. It names no buyer.",
   words: {
-    en: "order queue, open orders, pickup orders, which orders wait, orders to prepare, orders ready for pickup, pickup code, what is in the queue, orders to hand over",
+    en: "order queue, open orders, pickup orders, which orders wait, orders to prepare, orders to make now, how many orders, orders ready for pickup, pickup code, what is in the queue, orders to hand over",
     ja: "注文キュー、受け取り待ちの注文、準備中の注文、準備する注文、受け取り番号、いま何件の注文がありますか、お渡し待ち",
   },
   role: "operator",

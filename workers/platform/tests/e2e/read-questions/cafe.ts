@@ -4,7 +4,7 @@ export const CAFE_QUESTIONS = {
     en: [
       "Which orders do we still have to prepare?",
       "Is order K-486 ready for the guest?",
-      "How many pickups wait at the counter now?",
+      "How many orders do we have to make right now?",
     ],
     ja: [
       "これから準備する注文はどれですか？",
