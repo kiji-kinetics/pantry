@@ -112,7 +112,6 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce/media/*": "shop",
   "commerce/menu-publication": "shop",
   "commerce/orders/*": "shop",
-  "commerce/order-queue/*": "shop",
   "commerce/sold-out/*": "shop",
   "commerce/counter-sales/*": "shop",
   "commerce/discounts": "shop",

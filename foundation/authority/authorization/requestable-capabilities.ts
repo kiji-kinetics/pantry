@@ -44,7 +44,7 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",
-    note: ' and name "order"',
+    note: "; the person who asked still confirms each step",
   },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     when: "When the work marks a menu item sold out today",

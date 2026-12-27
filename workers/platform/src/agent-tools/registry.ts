@@ -22,8 +22,6 @@ import {
 import { commerceEntityContext } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/entity-context";
 import {
   counterSaleRead,
-  orderQueueAdvance,
-  orderQueueRead,
   sellOutAskRecord,
   soldOutMark,
   soldOutRead,
@@ -194,11 +192,9 @@ export const TOOLS = [
   whatsAppSupportRead,
   whatsAppSupportReplySend,
   commerceEntityContext,
-  orderQueueRead,
   paymentsRead,
   paymentRoutesRead,
   ordersReviewRead,
-  orderQueueAdvance,
   soldOutRead,
   soldOutMark,
   sellOutAskRecord,

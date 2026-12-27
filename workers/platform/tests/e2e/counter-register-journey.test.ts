@@ -63,6 +63,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { offeredToolNames } from "./model-request-support";
 
@@ -508,19 +509,19 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   expect(matching).toBeDefined();
   expect(matching?.code).toBe(paidSale.pickupCode);
 
-  const readyRes = await send(
-    `${base}/commerce/order-queue/${matching!.fulfillmentId}/advance`,
-    staff.session,
-    "POST",
-    { action: "ready" },
+  const readyRes = await operate(
+    { organisationId },
+    staff,
+    "order_queue.advance",
+    { fulfillmentId: matching!.fulfillmentId, action: "ready" },
   );
   expect(readyRes.status, JSON.stringify(readyRes.body)).toBe(200);
 
-  const handoverRes = await send(
-    `${base}/commerce/order-queue/${matching!.fulfillmentId}/advance`,
-    staff.session,
-    "POST",
-    { action: "hand_over" },
+  const handoverRes = await operate(
+    { organisationId },
+    staff,
+    "order_queue.advance",
+    { fulfillmentId: matching!.fulfillmentId, action: "hand_over" },
   );
   expect(handoverRes.status, JSON.stringify(handoverRes.body)).toBe(200);
 

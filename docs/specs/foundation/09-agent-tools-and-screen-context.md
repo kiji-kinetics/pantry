@@ -15,7 +15,7 @@ receipt. An observation grants no authority and proves no saved record.
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 258 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 259 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
@@ -224,14 +224,14 @@ also holds the changes of people and workflows.
 An agent does the work of a page in one of six ways. Each way keeps the checks, the
 approval and the receipt of the person's own action on that page.
 
-| Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `costs_google_sheet_push`                                                                                                                                                                     |
-| An operation           | The gate checks the role of the person, the information flow and the level (FND-12). It runs the step at once, or it makes a decision for a person                                                      | `discount_create`, `discount_turn_off`, `recipe_save`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`, `roster_shifts_set`, `shop_hours_change`, `menu_board_publish` |
-| A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `commerce_payment_routes_read`, `supplier_read`, `commerce_entity_context`, `commerce_merchant_report`                               |
-| A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_menu_publication`, `configuration_propose`      |
-| A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                        |
-| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 49 surface tools                                                                                                                                                                                                                  |
+| Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `sold_out_mark`, `costs_google_sheet_push`                                                                                                                                                                                                                   |
+| An operation           | The gate checks the role of the person, the information flow and the level (FND-12). It runs the step at once, or it makes a decision for a person                                                      | `discount_create`, `discount_turn_off`, `recipe_save`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`, `roster_shifts_set`, `shop_hours_change`, `menu_board_publish`, `order_queue_advance` |
+| A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `commerce_payment_routes_read`, `supplier_read`, `commerce_entity_context`, `commerce_merchant_report`                                                                          |
+| A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_menu_publication`, `configuration_propose`                             |
+| A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                               |
+| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 49 surface tools                                                                                                                                                                                                                                         |
 
 - A commerce proposal of an agent ends with an outcome, and the agent learns it: the
   chat gets one follow-up turn when the change is applied, failed or rejected, or
@@ -249,9 +249,10 @@ approval and the receipt of the person's own action on that page.
   a record and nothing that the step only read: such content needs the check of a read.
   The receipt stores `changed`, so a repeated call gets the same answer.
 - The reads of a staff page check the person at the call, as its steps do.
-  `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`,
-  `orders_review_read` and `supplier_read` need a person with the operator role or higher
-  (`prepareStaffPageWork`).
+  `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read` and
+  `supplier_read` need a person with the operator role or higher
+  (`prepareStaffPageWork`). The open pickups are a read of the page
+  (`order_queue_read`, FND-12).
 - `commerce_propose_capture_resolution` names a capture that `orders_review_read` showed
   in the session, at its revision. `commerce_propose_provider_refund` names an order that
   the session read. Both use the capability `commerce.action.propose` and wait for an
@@ -700,7 +701,7 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   signal) and `bakery-surface-quarantine.test.ts`. The tools:
   `agent-action-record.test.ts`, `agent-action-record-ledger.test.ts` (the record of
   the agent's own actions),
-  `chat-agent-order-queue.test.ts`, `chat-agent-order-queue-recovery.test.ts`,
+  `chat-agent-order-queue.test.ts`,
   `chat-agent-order-read.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
   `chat-agent-permission-request.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `pi-commerce-actions.test.ts`, `request-operations.test.ts`,

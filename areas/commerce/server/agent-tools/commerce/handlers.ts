@@ -24,15 +24,10 @@ import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/conne
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
-  advanceOrderQueueEntry,
-  presentOrderQueueForAgent,
   readCafeSoldOutMenu,
   setSoldOutMark,
   type CounterSaleReadRequest,
   type CounterSaleToolRead,
-  type OrderQueueAdvanceRequest,
-  type OrderQueueAdvanceResult,
-  type OrderQueueToolRead,
   type SoldOutMarkRequest,
   type SoldOutMarkResult,
   type SoldOutToolRead,
@@ -376,38 +371,6 @@ function recordReadOfType(typeId: unknown): RequestableEntityTypeRead | null {
     : null;
 }
 
-export async function readOrderQueueForEmbeddedHarness(
-  context: SessionToolContext,
-): Promise<OrderQueueToolRead> {
-  const { env, storage, execution, lease, assignment } = context;
-  const work = await prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "order",
-    "order queue",
-  );
-  await requireSessionExecution(execution, lease);
-  const queue = await work.context.client.readPickupQueue(
-    work.context.merchantId,
-  );
-  await requireSessionExecution(execution, lease);
-  if (!queue.ok) {
-    throw new Error("order queue unavailable");
-  }
-  const value = presentOrderQueueForAgent(queue.value.entries);
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    Number(queue.value.merchantRevision),
-    "order queue",
-  );
-  return value;
-}
-
 export async function readCounterSaleForEmbeddedHarness(
   context: SessionToolContext,
   request: CounterSaleReadRequest,
@@ -536,63 +499,6 @@ export async function readSoldOutForEmbeddedHarness(
   return value;
 }
 
-export async function advanceOrderQueueForEmbeddedHarness(
-  context: SessionToolContext,
-  request: OrderQueueAdvanceRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { env, execution, lease, assignment } = context;
-  const work = await prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "order",
-    "order queue",
-  );
-  const sink = {
-    kind: "tool_effect" as const,
-    destinationAuthority: lease.requestAuthority,
-    capabilityId: CAPABILITY_KEYS.commerceOrderQueueAdvance,
-    integrationAccountId: "platform",
-    resourceScope: "order-queue:cafe",
-    approvalSatisfied: false,
-  };
-  return {
-    kind: "staff_page",
-    work,
-    unavailable: "order queue information-flow authority unavailable",
-    effect: {
-      sink,
-      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/order-queue/${request.fulfillmentId}/advance`,
-      operation: `order_queue.${request.action}`,
-      body: { action: request.action },
-      operationId,
-      result: ({ moved }) =>
-        `${
-          moved === false
-            ? `The order was at that step or past it already (${request.action}), so nothing moved.`
-            : `The order moved: ${request.action}.`
-        } Call order_queue_read to see the queue now.`,
-      run: async (key) => {
-        const advanced = await advanceOrderQueueEntry(
-          work.context,
-          request.fulfillmentId,
-          request.action,
-          key,
-        );
-        return advanced.ok
-          ? stepDone({
-              fulfillmentId: request.fulfillmentId,
-              moved: advanced.moved,
-            })
-          : stepRefused(orderQueueAdvanceRefusal(advanced));
-      },
-      settled: signalShopScreens.bind(null, env, execution, "orders"),
-    },
-  };
-}
-
 /**
  * The staff page work and the sink of a sold-out write: a mark, or an ask
  * after a sell-out (Plan 106). Both need the right to mark an item sold out.
@@ -677,28 +583,6 @@ async function signalShopScreens(
       orderQueue,
     })
     .catch(() => null);
-}
-
-/** What the agent reads about a move that did not happen, or null if it did. */
-function orderQueueAdvanceRefusal(
-  moved: Extract<OrderQueueAdvanceResult, { ok: false }>,
-): string {
-  switch (moved.code) {
-    case "commerce_unavailable":
-      throw new Error("order queue unavailable");
-    case "order_queue_changed":
-      return "That order is not at that step now, or it left the queue. An order must be ready before it is handed over. Nothing changed. Call order_queue_read, and tell the person what you see.";
-    case "order_queue_payment_missing":
-      return "That order has no payment, so it cannot be handed over. Nothing changed. Tell the person.";
-    case "order_queue_busy":
-      return "The shop is too busy to finish this move now. Call order_queue_read before you try again.";
-    case "order_queue_refused":
-      return moved.field === "pickupCompletion.lotAvailability"
-        ? "The shop refused the hand-over because this order's stock has expired. Nothing changed. Tell the person to receive fresh stock or to cancel the order in Orders. Do not retry."
-        : `The shop refused this step (${moved.step}: ${moved.detail}). Tell the person. Do not retry.`;
-    default:
-      return assertNever(moved);
-  }
 }
 
 /** Plan 106: one customer asked for an item that is sold out now. */

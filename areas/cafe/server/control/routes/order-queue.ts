@@ -1,33 +1,23 @@
 import { readCafeVariantPhotos } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { isOrderQueueAction } from "@kiji-kinetics/control-api";
 
-import { signalShopScreens } from "../../menu-screen-signal";
-import {
-  advanceOrderQueueEntry,
-  presentOrderQueueEntry,
-} from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { presentOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import {
   authorizeOrderQueueSocketRequest,
   type OrderQueueSocketRoute,
 } from "../admission/order-queue";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  authorizeMerchantRead,
-  resolveMerchantControlContext,
-} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
-import { organisationMutation } from "@kiji-kinetics/control/worker/organisation-mutation";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
-import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The staff order queue on the page (Plan 40B phase 3). */
-export type OrderQueueControlRoute =
-  | Readonly<{ kind: "orderQueue"; organisationIdRaw: string }>
-  | Readonly<{
-      kind: "orderQueueAdvance";
-      organisationIdRaw: string;
-      fulfillmentIdRaw: string;
-    }>;
+/**
+ * The staff order queue on the page (Plan 40B phase 3). A step of an order is
+ * the operation `order_queue.advance` (FND-12).
+ */
+export type OrderQueueControlRoute = Readonly<{
+  kind: "orderQueue";
+  organisationIdRaw: string;
+}>;
 
 export function matchOrderQueueControlRoute(
   pathname: string,
@@ -36,19 +26,9 @@ export function matchOrderQueueControlRoute(
     /^\/v1\/control\/organisations\/([^/]+)\/commerce\/order-queue$/u.exec(
       pathname,
     );
-  if (queue !== null)
-    return { kind: "orderQueue", organisationIdRaw: queue[1] ?? "" };
-  const advance =
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/order-queue\/([^/]+)\/advance$/u.exec(
-      pathname,
-    );
-  return advance === null
+  return queue === null
     ? null
-    : {
-        kind: "orderQueueAdvance",
-        organisationIdRaw: advance[1] ?? "",
-        fulfillmentIdRaw: decodeURIComponent(advance[2] ?? ""),
-      };
+    : { kind: "orderQueue", organisationIdRaw: queue[1] ?? "" };
 }
 
 export function handleOrderQueueControlRoute(
@@ -56,9 +36,7 @@ export function handleOrderQueueControlRoute(
   env: Env,
   route: OrderQueueControlRoute,
 ): Promise<Response> {
-  return route.kind === "orderQueue"
-    ? readOrderQueue(request, env, route.organisationIdRaw)
-    : advanceOrder(request, env, route);
+  return readOrderQueue(request, env, route.organisationIdRaw);
 }
 
 /** The page's signal socket: the Organisation Actor checks it again and keeps it. */
@@ -113,52 +91,5 @@ async function readOrderQueue(
     entries: queue.value.entries.map((entry) =>
       presentOrderQueueEntry(entry, photos),
     ),
-  });
-}
-
-async function advanceOrder(
-  request: Request,
-  env: Env,
-  route: Variant<OrderQueueControlRoute, "orderQueueAdvance">,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  return organisationMutation(request, env, {
-    organisationIdRaw: route.organisationIdRaw,
-    role: "operator",
-    open: resolveMerchantControlContext,
-    invalid: "order_queue_request_invalid",
-    parse: ({ action }) => (isOrderQueueAction(action) ? action : null),
-    operation: (action) => `order_queue.${action}`,
-    change: async (context, action, idempotencyKey) => {
-      const moved = await advanceOrderQueueEntry(
-        context,
-        route.fulfillmentIdRaw,
-        action,
-        idempotencyKey,
-      );
-      if (moved.ok) return { body: { ok: true, action } };
-      switch (moved.code) {
-        case "commerce_unavailable":
-          return { response: controlError(moved.code, 503) };
-        case "order_queue_refused":
-          return {
-            response: controlJson(
-              {
-                ok: false,
-                error: moved.code,
-                step: moved.step,
-                detail: moved.detail,
-                field: moved.field,
-              },
-              409,
-            ),
-          };
-        default:
-          return { response: controlError(moved.code, 409) };
-      }
-    },
-    // The pickup board and the other pages show the move now; Commerce's
-    // event follows.
-    after: (organisationId) => signalShopScreens(env, organisationId, "orders"),
   });
 }

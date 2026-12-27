@@ -32,14 +32,12 @@ import {
   readProductDescriptionDraftForEmbeddedHarness,
 } from "./description-draft-handlers";
 import {
-  advanceOrderQueueForEmbeddedHarness,
   markSoldOutForEmbeddedHarness,
   recordSellOutAskForEmbeddedHarness,
   prepareCommerceReadForEmbeddedHarness,
   readCounterSaleForEmbeddedHarness,
   readEntityContextForEmbeddedHarness,
   readMerchantReportForEmbeddedHarness,
-  readOrderQueueForEmbeddedHarness,
   readPaymentsForEmbeddedHarness,
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
@@ -119,9 +117,7 @@ export function commerceToolServices(
   return {
     commerce,
     orderQueue: {
-      readOrderQueue: tool(readOrderQueueForEmbeddedHarness),
       readCounterSale: tool(readCounterSaleForEmbeddedHarness),
-      advanceOrderQueue: tool(advanceOrderQueueForEmbeddedHarness),
       readSoldOut: tool(readSoldOutForEmbeddedHarness),
       markSoldOut: tool(markSoldOutForEmbeddedHarness),
       recordSellOutAsk: tool(recordSellOutAskForEmbeddedHarness),
