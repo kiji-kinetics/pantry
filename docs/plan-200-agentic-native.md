@@ -350,6 +350,48 @@ approved and run.
   draft, board, production plan, costs sheet, mail draft, marketing mail) need one design
   for that. It is the next slice.
 
+**The fourth slice (27 December 2026): the edit of a shared draft.**
+
+A shared draft is a Yjs document in a room (FND-10). People change it through the socket of
+the room, and that stays as it is. The agent changes it with an operation. The design below is
+for the six drafts of this plan: the menu draft, a board, the production plan, the costs sheet,
+the mail draft and the marketing mail. The slice builds it for the menu draft.
+
+- **One undo for each draft.** The room keeps, for each edit of an operation, the document
+  before the edit and the Yjs update of the edit. The undo reads both and makes one new update
+  for the document of today. No draft writes an inverse of its own for each kind of edit.
+- **What the undo does.** It takes back each value that the edit added, changed or removed,
+  with the parts below it, such as the options of a removed item. Each later change of a person
+  stays. Where a person changed the same value after the edit, the value of the person stays.
+  A second undo of the same edit changes nothing.
+- **An undo is an edit.** It gets its own record, so the undo of an undo is the edit again.
+  Each draft thus has two operations, and each names the other as its undo:
+
+| Operation           | Level | Who asks | What the agent gives     | Undo                        |
+| ------------------- | ----: | -------- | ------------------------ | --------------------------- |
+| `<draft>.edit`      |     1 | Operator | One change of the draft  | `<draft>.edit_undo`         |
+| `<draft>.edit_undo` |     1 | Operator | The edit, from an answer | `<draft>.edit_undo` (again) |
+
+- **Level 1 holds.** A draft has no effect on the business (FND-10): a person publishes it, or
+  approves the action that uses it. The undo restores what the edit changed. So nobody decides
+  an edit, unless the Organisation set the capability to "with approval".
+- **Private content gets one card.** The text of an edit goes into a record that each member
+  reads. If the chat read private content before, the gate asks the person who asked on one
+  card, and the server runs the edit after the allow. Before, the person had to allow and then
+  ask again.
+- **A repeated call makes one change.** A new record of a draft takes its id from the input,
+  not from the call. An edit whose value the draft has already writes nothing and answers with
+  the record of the first run.
+- **The room admits the gate.** The room has a third origin for a change, beside a chat turn
+  and a page session: an operation. The gate checked the role, the information flow and the
+  decision. The room checks again that the person is a member with the role of an operator.
+- **The records.** One table for each draft kind in the Actor storage: the id, the document
+  before, the update, the digest of the input, the person and the time. A draft keeps its 20
+  newest records, for 7 days. Only an edit writes a row, so a draft that nobody edits costs
+  nothing. An edit of a 30 KB menu stores about 30 KB for that time.
+- **Not in the design:** an undo button on the page, a spoken undo, and the edits of people.
+  The record of an edit gives the first two all that they need.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
