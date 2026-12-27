@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Twenty-four changes are operations. Each other change of Pantry still has its own
+definition. Twenty-six changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The twenty-four changes
+### The twenty-six changes
 
 | Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                   |
 | ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------------- |
@@ -166,6 +166,8 @@ stock, purchases to order, device faults and failed connections.
 | `order_queue.advance`               | `commerce.order_queue.advance`    | Operator    |     2 | Final                               | `value` | Order queue (CAFE-01)               |
 | `menu_draft.edit`                   | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_draft.edit_undo`              | `value` | The agent, a script (CAFE-01)       |
 | `menu_draft.edit_undo`              | `commerce.menu_draft.edit`        | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
+| `menu_board.edit`                   | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_board.edit_undo`              | `value` | The agent, a script (CAFE-01)       |
+| `menu_board.edit_undo`              | `commerce.menu_draft.edit`        | Operator    |     1 | Itself: the changes again           | `value` | No caller                           |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
@@ -177,7 +179,10 @@ the order queue page is the decision, also through a short voice command of the 
 (VOX-01); the agent gets a card.
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
-that an operation made, and `menu_draft.edit_undo` takes one change back from its record.
+that an operation made, and `menu_draft.edit_undo` or `menu_board.edit_undo` takes one
+change back from its record. One call of `menu_board.edit` holds all changes of one
+request, as a list: either each change is made, or none, with one card, one record and
+one undo.
 Each later change of a person stays. The undo of an undo is the change again. People
 change a draft through the socket of its room: those changes are not operations. The text
 of a change goes into a draft that each member reads, so in a private chat the person who
@@ -255,6 +260,10 @@ The consequence gives the level. The level says who decides when an agent asks.
 8. **The activity line** starts with the status `unknown`.
 9. **The run**, or the decision. The outcome goes on the line and in the receipt.
 
+- A step of an agent's turn gets the agent of that turn (`agent`: the session, the Case
+  and the assignment). A room shows this agent on the record that it changes (FND-10). A
+  page, a voice and a step that the server runs after an allow have none. It grants
+  nothing.
 - If `run` throws, the answer is `unknown` and the line keeps that status.
 - If only the receipt or the line fails, the change happened, and the answer says `done`.
 - An outcome outside its schema is an unknown outcome, because the change happened.

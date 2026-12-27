@@ -634,15 +634,24 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
-Six changes are operations (`areas/cafe/server/operations/`, FND-12):
+Eight changes are operations (`areas/cafe/server/operations/`, FND-12):
 `shop_hours.change`, `roster.shifts_set`, `menu_board.publish`, `order_queue.advance`,
-`menu_draft.edit` and `menu_draft.edit_undo`.
+`menu_draft.edit`, `menu_draft.edit_undo`, `menu_board.edit` and `menu_board.edit_undo`.
 The page, the agent, a script and a schedule make them through one gate. The shifts run
 at once for the agent, because their undo gives the days back exactly. The hours, the
 board and the step of an order wait for the person who asked: a buyer reads the hours,
 the guests see the board, and the buyer of the order sees its step. A change of the menu
-draft runs at once, because its undo takes it back. In a private chat the person who
-asked allows one card first, because each member reads the draft.
+draft or of a board's draft runs at once, because its undo takes it back. In a private
+chat the person who asked allows one card first, because each member reads the draft.
+
+One call of `menu_board.edit` holds all changes of one request to one board: a list of 1
+to 20 changes, each with a kind and the fields of its kind. Either each change is made,
+or none: the answer names the change that the board refused, by its place in the list.
+The answer holds the id of the edit and the id of the element of each change, and no
+text of the board. `menu_board.edit_undo` takes the whole call back from its record
+(FND-10): each later change of a person stays. The kinds are the 15 kinds of an edit
+(from `rename_board` and `set_text` to `set_image_style` and `set_layer`) and the 4 kinds
+of a stack (`stack_elements`, `set_stack`, `move_in_stack`, `unstack`).
 
 Four reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
 `shop_hours.read` gives the shop hours to each member. `roster.read` gives the roster of
@@ -680,15 +689,16 @@ or restore a person.
 | `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
-  `menu_board_text_changed` with the current text. A new element takes its ID from the
-  operation, so a repeated call adds one element.
+  `menu_board_text_changed`, and the agent reads the board again. A new element takes its
+  ID from its change and the place of that change in the list, so the same list a second
+  time adds no element.
 - The agent publishes a board only after the person who asked confirms it
   (`menu_board_publish`), and it does not delete a library image.
 - A board translation passes the checks of a board edit. Each language must be a
   translation language of the menu (`menu_board_language_missing`), and each target an
   element's text prop. A repeated call writes the same texts and changes nothing.
 - While the model writes a `menu_board_edit` call, the Session streams a draft preview
-  for `add_text`, `set_text` and `place_on_canvas`, at most one frame each 100 ms
+  of the change that the model writes now, for `add_text`, `set_text` and `place_on_canvas`, at most one frame each 100 ms
   (`FRAME_INTERVAL_MS`). The preview first passes the edit's own checks. The room admits
   a preview at most every 2 s (`AGENT_PREVIEW_ADMISSION_MS`) and keeps it at most 6 s
   after its last frame (`AGENT_PREVIEW_LIFETIME_MS`). The real
@@ -696,8 +706,7 @@ or restore a person.
   (`AGENT_ACTIVITY_HOLD_MS`).
 - The "Pricing and promotions" skill (`data/merchant-agent-skills.ts`) names the tool.
 
-**Sous Chef looks at a menu.** `menu_board_create`, `menu_board_edit` and
-`menu_board_stack` tell the agent to look at the board after its last change, to correct
+**Sous Chef looks at a menu.** `menu_board_create` and `menu_board_edit` tell the agent to look at the board after its last change, to correct
 what is wrong and to look again, before it says that the menu is ready.
 
 - `takeMenuBoardScreenshot` (`areas/cafe/server/menu-board-screenshot.ts`) reads one page
@@ -865,18 +874,19 @@ retention: an archive deletes nothing, and no route deletes a board. The gallery
 **Delete** is an archive: a permanent delete would destroy the draft, the versions, the
 comments and the releases, and no person asked for that.
 
-The records of the changes that operations made in the menu draft are in
-`collaboration_draft_edit`, the table of the room module (FND-10).
+The records of the changes that operations made in the menu draft and in the boards are
+in `collaboration_draft_edit`, the table of the room module (FND-10).
 
 - **Information flow.** Every member reads a draft, so an agent edit is an exit into a
-  shared draft. A change of the menu draft is an operation: its gate makes the check, the
-  person who asked allows one card, and the server then makes the change (FND-12). For a
-  translation and a board edit, `passSharedDraftExit` checks the turn's flow binding with the scope
+  shared draft. A change of the menu draft or of a board's draft is an operation: its gate
+  makes the check, the person who asked allows one card, and the server then makes the
+  change (FND-12). For a translation, a comment, a version and a new board,
+  `passSharedDraftExit` checks the turn's flow binding with the scope
   `menu-draft:cafe-menu`, `menu-board:<boardId>` or `menu-board:new`. If an edit carries
   content that a member may not read, the check stops the step and stores a permission
   request (`ExitApprovalRequestedError`). The agent tells the person, and the person
-  allows it and asks again. For board edits, the turn that uses the Allow keeps it for
-  its later edits (`held_output_request.consumed_turn_id`), while each edit keeps the
+  allows it and asks again. For these board tools, the turn that uses the Allow keeps it
+  for its later calls (`held_output_request.consumed_turn_id`), while each edit keeps the
   allowed label's digest. The draft preview uses the same check and asks nobody.
   `menu_board_archive` has no exit check (Refactor 17, Appendix C).
 - **Screens show only releases.** A draft edit, a restore, a drag, a draft preview and a
@@ -949,7 +959,7 @@ The records of the changes that operations made in the menu draft are in
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `menu-board-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,

@@ -322,8 +322,9 @@ has no document, no sync and no storage.
   (`CollaborationRoom.mutate`), with the origin `operation`. Its gate checked the role,
   the information flow and the decision. The room admits the change for a current member
   with a role above viewer, and checks the Organisation before and after the write. When
-  an agent made the call, each participant sees the name of the default agent on the
-  target.
+  an agent made the call, each participant sees that agent on the target: the gate gives
+  the step the agent of its turn, with its name and, on a canvas, its colour. A step that
+  the server runs after an allow has no turn, so it shows the name of the default agent.
 - The room keeps a record of each change that writes (`worker/draft-edits.ts`, the table
   `collaboration_draft_edit` for each draft kind): the id
   (`edit_` and 32 hex characters, from the key of the call), the digest of the input, the
@@ -346,7 +347,9 @@ has no document, no sync and no storage.
   of that call.
 - A draft keeps its 20 newest records, for 7 days. The write of a new record deletes the
   older ones. No alarm runs, so a draft that nobody changes writes nothing.
-- The menu draft is the first draft with these operations (CAFE-01). No draft of this
+- A draft can take several changes as one: the room makes each of them on the document
+  and stores one update, so one record takes all of them back.
+- The menu draft and the menu boards have these operations (CAFE-01). No draft of this
   spec has them yet.
 
 ### The product description draft

@@ -443,6 +443,16 @@ agent on the canvas, and the board shows a change while the model writes it.
 | `menu_board.edit`      |     1 | Operator | The board and the list of changes | `menu_board.edit_undo` |
 | `menu_board.edit_undo` |     1 | Operator | The board and the id of the edit  | Itself: the edit again |
 
+- The journey shows it at work: an operator makes two texts and a style with one press.
+  The agent then changes one text and removes the other element in one call, with one
+  card in a private chat. A person changes the board by hand before and after. The undo
+  takes both changes back as one, and the texts of the person stay.
+- The menu draft now shows the agent of the turn by its own name too.
+- No new capability and no data patch.
+- **Open:** the menu draft takes one change in each call, so a request with five changes
+  of the menu has five cards in a private chat. Comments, versions, a new board and the
+  translations keep the older path. An undo button in the board editor.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
