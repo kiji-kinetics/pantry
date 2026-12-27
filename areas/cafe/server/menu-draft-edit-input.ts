@@ -88,7 +88,11 @@ export function parseMenuDraftEdit(raw: unknown): MenuDraftEdit {
   ];
   // A script of before Plan 108 leaves out the option fields, and a script
   // of its phase 2 leaves out stock: an absent field counts as null.
-  const known: readonly string[] = ["kind", ...fields, ...MENU_OPTION_EDIT_FIELDS];
+  const known: readonly string[] = [
+    "kind",
+    ...fields,
+    ...MENU_OPTION_EDIT_FIELDS,
+  ];
   if (
     !isRecord(raw) ||
     !["kind", ...fields].every((key) => Object.hasOwn(raw, key)) ||
@@ -103,7 +107,9 @@ export function parseMenuDraftEdit(raw: unknown): MenuDraftEdit {
   const used = isMenuOptionEditKind(kind)
     ? menuOptionEditFields(kind)
     : fields.filter((key) =>
-        key === "title" ? "title" in edit || "displayName" in edit : key in edit,
+        key === "title"
+          ? "title" in edit || "displayName" in edit
+          : key in edit,
       );
   for (const key of [...fields, ...MENU_OPTION_EDIT_FIELDS]) {
     if (!used.includes(key) && raw[key] !== null && raw[key] !== undefined) {

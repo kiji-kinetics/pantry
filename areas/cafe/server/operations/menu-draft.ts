@@ -59,9 +59,7 @@ type EditRefusal =
   | "menu_access_ended";
 
 type UndoRefusal =
-  | "menu_edit_missing"
-  | "menu_undo_blocked"
-  | "menu_access_ended";
+  "menu_edit_missing" | "menu_undo_blocked" | "menu_access_ended";
 
 type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
 
@@ -156,7 +154,8 @@ export const menuDraftEdit = defineOperation({
         en: "That change of the menu draft is not complete or not valid.",
         ja: "メニューの下書きの変更内容が不足しているか、正しくありません。",
       },
-      agent: "Correct the fields that the reason names and call the tool again.",
+      agent:
+        "Correct the fields that the reason names and call the tool again.",
     },
     menu_record_missing: {
       status: 409,
@@ -283,7 +282,8 @@ export const menuDraftEditUndo = defineOperation({
         en: "The menu draft has no such change to take back. A change stays for 7 days, and the draft keeps its 20 newest changes.",
         ja: "元に戻せる変更がメニューの下書きにありません。変更は7日間、最新の20件まで残ります。",
       },
-      agent: "Call menu_draft_read and make the change that the person wants with menu_draft_edit.",
+      agent:
+        "Call menu_draft_read and make the change that the person wants with menu_draft_edit.",
     },
     menu_undo_blocked: {
       status: 409,
@@ -291,7 +291,8 @@ export const menuDraftEditUndo = defineOperation({
         en: "People changed the menu draft after this change, so it cannot be taken back as it was.",
         ja: "この変更のあとにメニューの下書きが変更されたため、そのまま元に戻すことができません。",
       },
-      agent: "Call menu_draft_read and make the change that the person wants with menu_draft_edit.",
+      agent:
+        "Call menu_draft_read and make the change that the person wants with menu_draft_edit.",
     },
     menu_access_ended: ACCESS_ENDED,
   },
@@ -374,9 +375,7 @@ function done(changed: MenuDraftChanged): OperationRun<Changed, never> {
 }
 
 /** The answers of the room that both operations have. */
-function notChanged(
-  code: string,
-): OperationRun<never, "menu_access_ended"> {
+function notChanged(code: string): OperationRun<never, "menu_access_ended"> {
   switch (code) {
     case "access_revoked":
       return refused("menu_access_ended");

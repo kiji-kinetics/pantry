@@ -37,6 +37,7 @@ export function createDraftEditSchema(
     revision_after INTEGER NOT NULL CHECK (revision_after > 0),
     edited_by_app_user TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    undone_by TEXT,
     PRIMARY KEY (document_key, edit_id)
   )`);
 }
@@ -88,15 +89,23 @@ export function recordDraftEdit(
   );
 }
 
-/** What the undo of an edit reads, or null when the draft has no such record. */
+/**
+ * What the undo of an edit reads, or null when the draft has no such record.
+ * `undoneBy` names the record of the undo that took the edit back: an edit is
+ * taken back one time.
+ */
 export function readDraftEdit(
   sql: SqlStorage,
   table: DraftEditTable,
   input: Readonly<{ documentKey: string; editId: string; now: number }>,
-): Readonly<{ before: Uint8Array; update: Uint8Array }> | null {
+): Readonly<{
+  before: Uint8Array;
+  update: Uint8Array;
+  undoneBy: string | null;
+}> | null {
   const row = sql
     .exec(
-      `SELECT state_before, edit_update FROM ${table}
+      `SELECT state_before, edit_update, undone_by FROM ${table}
        WHERE document_key = ? AND edit_id = ? AND created_at >= ?`,
       input.documentKey,
       input.editId,
@@ -109,8 +118,23 @@ export function readDraftEdit(
     ? {
         before: new Uint8Array(row.state_before),
         update: new Uint8Array(row.edit_update),
+        undoneBy: typeof row.undone_by === "string" ? row.undone_by : null,
       }
     : null;
+}
+
+/** Names the record of the undo on the record of the edit that it took back. */
+export function markDraftEditUndone(
+  sql: SqlStorage,
+  table: DraftEditTable,
+  input: Readonly<{ documentKey: string; editId: string; undoneBy: string }>,
+): void {
+  sql.exec(
+    `UPDATE ${table} SET undone_by = ? WHERE document_key = ? AND edit_id = ?`,
+    input.undoneBy,
+    input.documentKey,
+    input.editId,
+  );
 }
 
 /**

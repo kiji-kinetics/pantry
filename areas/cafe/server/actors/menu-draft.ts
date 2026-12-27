@@ -42,6 +42,7 @@ import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/w
 import {
   createDraftEditSchema,
   draftEditId,
+  markDraftEditUndone,
   readDraftEdit,
   recordDraftEdit,
   repeatedDraftEdit,
@@ -684,13 +685,20 @@ function applyMenuChange(
       const state = record === null ? null : parseMenuDraftState(record.before);
       const edit =
         record === null ? null : menuDraftDocument.parseUpdate(record.update);
-      if (state?.ok !== true || edit?.ok !== true)
+      if (record === null || state?.ok !== true || edit?.ok !== true)
         return { ok: false, error: { code: "edit_missing" } };
+      // An edit is taken back one time: a second undo has the first answer.
+      if (record.undoneBy !== null) return unchanged(record.undoneBy);
       const undone = document.undo(state.value, edit.value);
       if (!undone.ok) return undone;
-      // Nothing of the edit is left: its undo ran before, or people changed it.
-      if (undone.value === null) return unchanged(first ?? change.editId);
+      // Nothing of the edit is left: people changed each value after it.
+      if (undone.value === null) return unchanged(change.editId);
       update = undone.value;
+      markDraftEditUndone(sql, "menu_draft_edit", {
+        documentKey: MENU_DRAFT_ID,
+        editId: change.editId,
+        undoneBy: editId,
+      });
     }
     const persisted = persistMenuDraft(sql, document, input.userId);
     if (!persisted.ok) return persisted;
