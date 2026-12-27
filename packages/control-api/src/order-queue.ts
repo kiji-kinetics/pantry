@@ -156,6 +156,13 @@ export function parseOrderQueueSignal(raw: unknown): OrderQueueChange | null {
 
 export type OrderQueueAction = "start" | "ready" | "hand_over";
 
+/** The input of the operation `order_queue.advance` (FND-12). */
+export type OrderQueueAdvanceInput = Readonly<{
+  /** The pickup, from the queue. */
+  fulfillmentId: string;
+  action: OrderQueueAction;
+}>;
+
 /** One item of the café's menu, for "Sold out today". */
 export type SoldOutItem = Readonly<{
   variantId: string;

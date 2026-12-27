@@ -47,8 +47,17 @@ export type OrderQueueAdvanceResult =
   | Readonly<{ ok: true; moved: boolean }>
   | Readonly<{
       ok: false;
+      code: "commerce_unavailable";
+      /**
+       * True: a read failed before the first step, so the order is as it
+       * was. False: a step got no answer, or a step before it moved the
+       * order, so nobody knows the stage without a read.
+       */
+      nothingChanged: boolean;
+    }>
+  | Readonly<{
+      ok: false;
       code:
-        | "commerce_unavailable"
         | "order_queue_changed"
         | "order_queue_payment_missing"
         | "order_queue_busy";
@@ -160,7 +169,12 @@ export async function advanceOrderQueueEntry(
   let moved = false;
   for (let attempt = 0; attempt < STEP_LIMIT; attempt += 1) {
     const queue = await context.client.readPickupQueue(context.merchantId);
-    if (!queue.ok) return { ok: false, code: "commerce_unavailable" };
+    if (!queue.ok)
+      return {
+        ok: false,
+        code: "commerce_unavailable",
+        nothingChanged: !moved,
+      };
     const entry = queue.value.entries.find(
       (candidate) => candidate.fulfillmentId === fulfillmentId,
     );
@@ -179,7 +193,12 @@ export async function advanceOrderQueueEntry(
       expectedMerchantRevision: queue.value.merchantRevision,
       idempotencyKey: `${idempotencyKey}_${attempt}_${step.name}`,
     });
-    if (!result.ok) return { ok: false, code: "commerce_unavailable" };
+    if (!result.ok)
+      return {
+        ok: false,
+        code: "commerce_unavailable",
+        nothingChanged: false,
+      };
     if (result.value.outcome === "rejected") {
       const code = result.value.error.code;
       // Another sale moved a revision between the read and the command.
@@ -199,6 +218,20 @@ export async function advanceOrderQueueEntry(
     moved = true;
   }
   return { ok: false, code: "order_queue_busy" };
+}
+
+/**
+ * What the action does to the entry as it is now, before any command:
+ * `moves`, `done` (the order is at the step or past it), `changed` (the
+ * order is not at a stage that the action starts from) or `no_payment`.
+ */
+export function orderQueueMoveOfNow(
+  client: CommerceAdminClient,
+  entry: CommercePickupQueueEntryV2,
+  action: OrderQueueAction,
+): "moves" | "done" | "changed" | "no_payment" {
+  const step = nextStep(client, entry, action);
+  return typeof step === "string" ? step : "moves";
 }
 
 function nextStep(

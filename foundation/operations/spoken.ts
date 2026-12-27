@@ -82,3 +82,14 @@ function spokenFact(
     ];
   return [`${fact.label.ja}、${from === null ? to : `${from}から${to}`}`];
 }
+
+/**
+ * A code of a record as a person says or writes it, for a comparison:
+ * "summer 10" is SUMMER10, and "l 437" is L-437.
+ */
+export function heardKey(code: string): string {
+  return code
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}

@@ -324,13 +324,13 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     label: capabilityText("Move orders through the shop's order queue"),
     description: capabilityText(
-      "Start an order, mark it ready and hand it over, as staff do on the order queue page. Only for a person who may do this on the page.",
+      "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     label: capabilityText("Mark menu items sold out today"),

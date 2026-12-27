@@ -26,6 +26,7 @@ import {
 } from "@kiji-kinetics/area-cafe/server/reads/counter-register";
 import { menuPublicationRead } from "@kiji-kinetics/area-cafe/server/reads/menu-publication";
 import { menuScreensRead } from "@kiji-kinetics/area-cafe/server/reads/menu-screens";
+import { orderQueueRead } from "@kiji-kinetics/area-cafe/server/reads/order-queue";
 import { orderTimesRead } from "@kiji-kinetics/area-cafe/server/reads/order-times";
 import { rosterRead } from "@kiji-kinetics/area-cafe/server/reads/roster";
 import { salesRead } from "@kiji-kinetics/area-cafe/server/reads/sales";
@@ -266,9 +267,11 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   "order-queue": {
-    reads: [shownBy(orderTimesRead, () => null)],
+    reads: [
+      shownBy(orderQueueRead, () => ({ code: null })),
+      shownBy(orderTimesRead, () => null),
+    ],
     tools: [
-      { tool: "order_queue_read", shows: "The open pickup orders" },
       { tool: "sold_out_read", shows: "What is sold out" },
       { tool: "order_ahead_read", shows: "The orders for a later time" },
     ],

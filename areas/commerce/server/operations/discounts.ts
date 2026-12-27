@@ -17,6 +17,7 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import { heardKey } from "@kiji-kinetics/operations/spoken";
 import { Type } from "typebox";
 import { moneyText } from "../money-text";
 import {
@@ -261,7 +262,7 @@ export const discountTurnOff = defineOperation({
     },
     read: async (context, { code = "" }) => {
       const named = (await discountsOfToday(context)).find(
-        (each) => each.code !== null && codeKey(each.code) === codeKey(code),
+        (each) => each.code !== null && heardKey(each.code) === heardKey(code),
       );
       return named === undefined
         ? { kind: "refused", code: "discount_not_found" }
@@ -277,11 +278,6 @@ export const discountTurnOff = defineOperation({
     );
   },
 });
-
-/** A code as a person says it: "summer 10" is SUMMER10. */
-function codeKey(code: string): string {
-  return code.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
 
 async function discountsOfToday(
   context: OperationCardContext<Env>,
