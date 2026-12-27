@@ -30,6 +30,8 @@ import {
   redactIds,
   send,
   toolOutput,
+  boardEditElements,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -236,7 +238,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_board_read menu_board_stack", limit: 8 },
+        { query: "menu_board_read menu_board_edit", limit: 8 },
         "st_discover",
       );
     case 2:
@@ -252,7 +254,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         height: 80,
       });
       return openRouterToolCall(
-        "menu_board_stack",
+        "menu_board_edit",
         stackArgs(script, { kind: "stack_elements", elementIds: [FIRST, "element_missing"] }),
         "st_bad",
       );
@@ -260,34 +262,35 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 4:
       expect(last).toContain("not on the board now");
       return openRouterToolCall(
-        "menu_board_stack",
+        "menu_board_edit",
         stackArgs(script, { kind: "stack_elements", elementIds: [FIRST, SECOND] }),
         "st_stack",
       );
     case 5:
+      // The answer names the new stack. The room holds it: the owner's
+      // editor shows it below.
       expect(JSON.parse(last)).toMatchObject({
-        change: { before: null, after: { kind: "stack", direction: "vertical" } },
+        kind: "operation_done",
+        outcome: { changed: true },
       });
+      expect(boardEditElements(last)).toEqual([
+        expect.stringMatching(/^element_[0-9a-f]{16}$/u),
+      ]);
       return openRouterText("ST_STACKED", "st_done");
     case 6:
       return openRouterToolCall(
-        "menu_board_stack",
-        {
+        "menu_board_edit",
+        menuBoardEditArgs(script.boardId, {
           kind: "move_in_stack",
-          boardId: script.boardId,
           elementId: SECOND,
-          elementIds: null,
-          direction: null,
-          gap: null,
-          padding: null,
-          align: null,
           order: 0,
-        },
+        }),
         "st_order",
       );
     case 7:
       expect(JSON.parse(last)).toMatchObject({
-        change: { after: { placement: { frameId: "stack", order: 0 } } },
+        kind: "operation_done",
+        outcome: { changed: true, elements: [SECOND] },
       });
       return openRouterText("ST_ORDERED", "st_ordered");
     default:
@@ -299,16 +302,13 @@ function stackArgs(
   script: Script,
   fields: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  return {
-    boardId: script.boardId,
-    elementId: null,
+  return menuBoardEditArgs(script.boardId, {
     direction: "vertical",
     gap: 24,
     padding: 16,
     align: "stretch",
-    order: null,
     ...fields,
-  };
+  });
 }
 
 function stackOf(board: MenuBoardSnapshot): MenuBoardElement | null {

@@ -448,10 +448,10 @@ export async function readMenuBoardsForEmbeddedHarness(
 }
 
 /**
- * An agent's change of one board's draft (Plan 40B phase 4). It passes the
- * check of a person who can edit, and the exit check for content that goes
- * into a shared draft. It has no commerce effect: a person publishes the
- * board, and a price is an approved action.
+ * An agent's comment on one board, or its saved or restored version (Plan
+ * 40B phase 5). It passes the check of a person who can edit, and the exit
+ * check for content that goes into a shared draft. An edit of the board's
+ * elements is the operation `menu_board.edit` (FND-12).
  */
 export async function editMenuBoardForEmbeddedHarness(
   context: SessionToolContext,
@@ -459,19 +459,6 @@ export async function editMenuBoardForEmbeddedHarness(
   operationId: string,
   boundary: CatalogExecutionContext,
 ): Promise<ToolEffect<MenuBoardEditResult | StoredAccessEnded>> {
-  const { env, execution } = context;
-  // An image comes from the shop's library: the person sees the same list
-  // in the board editor's Images panel.
-  if (request.edit.kind === "add_image") {
-    const mediaId = request.edit.mediaId;
-    const images = await readCafeImages(env, execution.scope.organisationId);
-    if (images === null)
-      throw new Error("The shop's images could not be read. Try again later.");
-    if (!images.some((image) => image.mediaId === mediaId))
-      throw new MenuBoardRequestError(
-        "That image is not in the shop's library. Call menu_board_read and use a mediaId from its images.",
-      );
-  }
   return menuBoardDraftEffect(
     context,
     request.boardId,

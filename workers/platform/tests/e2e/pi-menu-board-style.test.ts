@@ -15,6 +15,7 @@ import {
   delivered,
   feed,
   installBoardJourney,
+  menuBoardEditArgs,
   pairScreen,
   publishBoard,
   send,
@@ -163,8 +164,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "st_ratio",
       );
     case 5:
+      // The answer holds facts, and the room holds the style.
       expect(JSON.parse(last)).toMatchObject({
-        change: { after: { kind: "style", style: { typeRatio: "1.414" } } },
+        kind: "operation_done",
+        outcome: { changed: true, elements: [null] },
+        undo: { tool: "menu_board_edit_undo" },
       });
       return openRouterText("ST_SCALE_SET", "st_done");
     default:
@@ -173,22 +177,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
 }
 
 function styleEdit(script: Script, ratio: string): Record<string, unknown> {
-  return {
+  return menuBoardEditArgs(script.boardId, {
     kind: "set_style",
-    boardId: script.boardId,
-    elementId: null,
     prop: "typeRatio",
-    before: null,
     text: ratio,
-    title: null,
-    itemId: null,
-    frameId: null,
-    order: null,
-    x: null,
-    y: null,
-    width: null,
-    height: null,
-  };
+  });
 }
 
 function sortedStyle(style: MenuBoardStyle): Record<string, unknown> {

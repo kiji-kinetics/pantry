@@ -375,6 +375,43 @@ export function menuDraftEditArgs(
 }
 
 /**
+ * The arguments of a model's menu_board_edit call: the board and the changes
+ * of one request. A change names its kind and the fields of that kind, so a
+ * field that a journey gives as null is left out.
+ */
+export function menuBoardEditArgs(
+  boardId: string,
+  ...changes: readonly Readonly<Record<string, unknown>>[]
+): Record<string, unknown> {
+  return {
+    boardId,
+    edits: changes.map((change) =>
+      Object.fromEntries(
+        Object.entries(change).filter(
+          ([key, value]) => key !== "boardId" && value !== null,
+        ),
+      ),
+    ),
+  };
+}
+
+/**
+ * What a menu_board_edit call answered: the element of each change of its
+ * list, in order. The board itself is in the room and in menu_board_read.
+ */
+export function boardEditElements(toolText: string): readonly (string | null)[] {
+  const parsed: unknown = JSON.parse(toolText);
+  if (
+    !isRecord(parsed) ||
+    parsed.kind !== "operation_done" ||
+    !isRecord(parsed.outcome) ||
+    !Array.isArray(parsed.outcome.elements)
+  )
+    throw new Error(`The board edit was not done: ${toolText}`);
+  return parsed.outcome.elements as (string | null)[];
+}
+
+/**
  * A model's read of the menu draft. An edit answers with its record, so the
  * model reads the draft for the ids of the sections and the items.
  */

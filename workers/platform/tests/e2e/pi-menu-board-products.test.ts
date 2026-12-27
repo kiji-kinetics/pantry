@@ -31,6 +31,8 @@ import {
   redactIds,
   send,
   toolOutput,
+  boardEditElements,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -233,11 +235,8 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       expect(last).toContain("must be a look: card, row, tile, price");
       return openRouterToolCall("menu_board_edit", boardEdit(script, { kind: "add_item", itemId: script.taroId, text: "tile" }), "pd_tile");
     case 10: {
-      const result: unknown = JSON.parse(last);
-      const after = isRecord(result) && isRecord(result.change) && isRecord(result.change.after) ? result.change.after : null;
-      script.elementId = isRecord(result) && isRecord(result.change) && typeof result.change.elementId === "string"
-        ? result.change.elementId
-        : isRecord(after) && typeof after.id === "string" ? after.id : "";
+      // The answer names the new element of the change.
+      script.elementId = boardEditElements(last)[0] ?? "";
       expect(script.elementId).not.toBe("");
       return openRouterToolCall(
         "menu_board_edit",
@@ -253,20 +252,12 @@ function respond(script: Script, body: Record<string, unknown>): Response {
 }
 
 function boardEdit(script: Script, fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return {
+  return menuBoardEditArgs(script.boardId, {
     kind: "add_item",
-    boardId: script.boardId,
-    elementId: null,
-    prop: null,
-    before: null,
-    text: null,
-    title: null,
-    itemId: null,
     frameId: "canvas",
-    order: null,
     ...TILE,
     ...fields,
-  };
+  });
 }
 
 function sectionIdOf(toolText: string, title: string): string {

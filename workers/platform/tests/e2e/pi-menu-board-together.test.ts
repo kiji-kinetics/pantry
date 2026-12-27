@@ -37,6 +37,7 @@ import {
   redactIds,
   send,
   toolOutput,
+  menuBoardEditArgs,
 } from "./menu-board-journey-support";
 import {
   OWNER,
@@ -388,41 +389,35 @@ async function respond(
       );
       const board: unknown = read.boards[0];
       expect(board).toMatchObject({ layout: "canvas_landscape" });
+      // One call holds the two changes of the request.
       return openRouterToolCall(
         "menu_board_edit",
-        boardEdit(script, {
-          kind: "set_text",
-          elementId: script.headingId,
-          prop: "title",
-          before: script.headingTitle,
-          text: MERCHANT_AGENT_TITLE,
-        }),
-        "tg_title",
+        menuBoardEditArgs(
+          script.boardId,
+          {
+            kind: "set_text",
+            elementId: script.headingId,
+            prop: "title",
+            before: script.headingTitle,
+            text: MERCHANT_AGENT_TITLE,
+          },
+          {
+            kind: "place_on_canvas",
+            elementId: script.featuredId,
+            ...MERCHANT_AGENT_FEATURED_RECT,
+          },
+        ),
+        "tg_title_and_place",
       );
     }
     case 9:
+      // The answer names the element of each change. The two open editors
+      // show the title and the rect below.
       expect(JSON.parse(last)).toMatchObject({
-        change: { after: { kind: "heading", title: MERCHANT_AGENT_TITLE } },
-      });
-      return openRouterToolCall(
-        "menu_board_edit",
-        boardEdit(script, {
-          kind: "place_on_canvas",
-          elementId: script.featuredId,
-          ...MERCHANT_AGENT_FEATURED_RECT,
-        }),
-        "tg_place",
-      );
-    case 10:
-      expect(JSON.parse(last)).toMatchObject({
-        change: {
-          after: {
-            kind: "featured",
-            placement: {
-              frameId: "canvas",
-              rect: MERCHANT_AGENT_FEATURED_RECT,
-            },
-          },
+        kind: "operation_done",
+        outcome: {
+          changed: true,
+          elements: [script.headingId, script.featuredId],
         },
       });
       return openRouterToolCall(
@@ -430,7 +425,7 @@ async function respond(
         { itemId: script.itemIds[MATCHA], priceMinor: 550, deal: false },
         "tg_price",
       );
-    case 11:
+    case 10:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText("TG_PRICE_WAITING", "tg_waiting");
     default:
@@ -446,28 +441,6 @@ function addItem(script: Script, title: string): Record<string, unknown> {
     title,
     description: "",
   });
-}
-
-function boardEdit(
-  script: Script,
-  fields: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  return {
-    boardId: script.boardId,
-    elementId: null,
-    prop: null,
-    before: null,
-    text: null,
-    title: null,
-    itemId: null,
-    frameId: null,
-    order: null,
-    x: null,
-    y: null,
-    width: null,
-    height: null,
-    ...fields,
-  };
 }
 
 function canvasAt(
