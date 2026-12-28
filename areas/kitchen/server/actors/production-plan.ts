@@ -23,10 +23,9 @@ import {
   createDraftEditSchema,
   draftEditId,
   forgetDraftEdits,
-  markDraftEditUndone,
-  readDraftEdit,
   recordDraftEdit,
   repeatedDraftEdit,
+  undoDraftEdit,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
@@ -620,31 +619,19 @@ function applyPlanChange(
       }
       update = set.value;
     } else {
-      const record = readDraftEdit(sql, {
-        document: plan,
-        editId: change.editId,
-        now,
-      });
-      const state =
-        record === null ? null : parseProductionPlanState(record.before);
-      const edit =
-        record === null
-          ? null
-          : productionPlanDocument.parseUpdate(record.update);
-      if (record === null || state?.ok !== true || edit?.ok !== true)
-        return { ok: false, error: { code: "edit_missing" } };
-      // A change is taken back one time: a second undo has the first answer.
-      if (record.undoneBy !== null) return unchanged(record.undoneBy);
-      const undone = document.undo(state.value, edit.value);
-      if (!undone.ok) return undone;
-      // Nothing of the change is left: people changed each line after it.
-      if (undone.value === null) return unchanged(change.editId);
-      update = undone.value;
-      markDraftEditUndone(sql, {
+      const undone = undoDraftEdit(sql, {
         document: plan,
         editId: change.editId,
         undoneBy: editId,
+        now,
+        parseState: parseProductionPlanState,
+        parseUpdate: productionPlanDocument.parseUpdate,
+        undo: document.undo.bind(document),
       });
+      if (!undone.ok) return undone;
+      if (undone.value.kind === "unchanged")
+        return unchanged(undone.value.editId);
+      update = undone.value.update;
     }
     const state = document.state();
     if (!state.ok) return state;

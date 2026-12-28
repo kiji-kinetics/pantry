@@ -94,7 +94,7 @@ export function recordDraftEdit(
  * `undoneBy` names the record of the undo that took the change back: a change
  * is taken back one time.
  */
-export function readDraftEdit(
+function readDraftEdit(
   sql: SqlStorage,
   input: Readonly<{ document: DraftDocument; editId: string; now: number }>,
 ): Readonly<{
@@ -124,7 +124,7 @@ export function readDraftEdit(
 }
 
 /** Names the record of the undo on the record of the change that it took back. */
-export function markDraftEditUndone(
+function markDraftEditUndone(
   sql: SqlStorage,
   input: Readonly<{
     document: DraftDocument;
@@ -140,6 +140,59 @@ export function markDraftEditUndone(
     input.document.key,
     input.editId,
   );
+}
+
+type Checked<Value, Failure> =
+  | Readonly<{ ok: true; value: Value }>
+  | Readonly<{ ok: false; error: Failure }>;
+
+/**
+ * What the undo of a record did. `unchanged`: nothing was written, and the
+ * answer names this record. `undone`: the update that takes the change back,
+ * which the room stores and sends.
+ */
+type DraftEditUndone<Update> =
+  | Readonly<{ kind: "unchanged"; editId: string }>
+  | Readonly<{ kind: "undone"; update: Update }>;
+
+/**
+ * Takes the change of a record back on the document of today, for each kind
+ * of draft. A change is taken back one time: its record then names the
+ * record of the undo, and a second undo has the first answer. An undo that
+ * finds each value changed by a person writes nothing. `edit_missing`: the
+ * draft has no such record, or the record is too old.
+ */
+export function undoDraftEdit<State, Update, Failure>(
+  sql: SqlStorage,
+  input: Readonly<{
+    document: DraftDocument;
+    /** The record of the change that the undo takes. */
+    editId: string;
+    /** The record that the undo itself gets. */
+    undoneBy: string;
+    now: number;
+    parseState: (bytes: Uint8Array) => Checked<State, unknown>;
+    parseUpdate: (bytes: Uint8Array) => Checked<Update, unknown>;
+    undo: (before: State, edit: Update) => Checked<Update | null, Failure>;
+  }>,
+): Checked<
+  DraftEditUndone<Update>,
+  Failure | Readonly<{ code: "edit_missing" }>
+> {
+  const { document, editId } = input;
+  const record = readDraftEdit(sql, { document, editId, now: input.now });
+  const state = record === null ? null : input.parseState(record.before);
+  const edit = record === null ? null : input.parseUpdate(record.update);
+  if (record === null || state?.ok !== true || edit?.ok !== true)
+    return { ok: false, error: { code: "edit_missing" } };
+  if (record.undoneBy !== null)
+    return { ok: true, value: { kind: "unchanged", editId: record.undoneBy } };
+  const undone = input.undo(state.value, edit.value);
+  if (!undone.ok) return undone;
+  if (undone.value === null)
+    return { ok: true, value: { kind: "unchanged", editId } };
+  markDraftEditUndone(sql, { document, editId, undoneBy: input.undoneBy });
+  return { ok: true, value: { kind: "undone", update: undone.value } };
 }
 
 /**

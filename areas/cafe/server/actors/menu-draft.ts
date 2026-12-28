@@ -42,10 +42,9 @@ import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/w
 import {
   createDraftEditSchema,
   draftEditId,
-  markDraftEditUndone,
-  readDraftEdit,
   recordDraftEdit,
   repeatedDraftEdit,
+  undoDraftEdit,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -886,28 +885,19 @@ function applyMenuChange(
       if (!made.ok) return made;
       update = made.value;
     } else {
-      const record = readDraftEdit(sql, {
-        document: MENU_DRAFT,
-        editId: change.editId,
-        now,
-      });
-      const state = record === null ? null : parseMenuDraftState(record.before);
-      const edit =
-        record === null ? null : menuDraftDocument.parseUpdate(record.update);
-      if (record === null || state?.ok !== true || edit?.ok !== true)
-        return { ok: false, error: { code: "edit_missing" } };
-      // An edit is taken back one time: a second undo has the first answer.
-      if (record.undoneBy !== null) return unchanged(record.undoneBy);
-      const undone = document.undo(state.value, edit.value);
-      if (!undone.ok) return undone;
-      // Nothing of the edit is left: people changed each value after it.
-      if (undone.value === null) return unchanged(change.editId);
-      update = undone.value;
-      markDraftEditUndone(sql, {
+      const undone = undoDraftEdit(sql, {
         document: MENU_DRAFT,
         editId: change.editId,
         undoneBy: editId,
+        now,
+        parseState: parseMenuDraftState,
+        parseUpdate: menuDraftDocument.parseUpdate,
+        undo: document.undo.bind(document),
       });
+      if (!undone.ok) return undone;
+      if (undone.value.kind === "unchanged")
+        return unchanged(undone.value.editId);
+      update = undone.value.update;
     }
     const persisted = persistMenuDraft(sql, document, input.userId);
     if (!persisted.ok) return persisted;

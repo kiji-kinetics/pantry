@@ -74,10 +74,9 @@ import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/w
 import {
   createDraftEditSchema,
   draftEditId,
-  markDraftEditUndone,
-  readDraftEdit,
   recordDraftEdit,
   repeatedDraftEdit,
+  undoDraftEdit,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 
 import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
@@ -2052,29 +2051,30 @@ function applyBoardChange(
       if (!made.ok) return unavailable;
       update = made.value;
     } else {
-      const record = readDraftEdit(sql, {
-        document: board,
-        editId: change.editId,
-        now,
-      });
-      const state = record === null ? null : parseMenuBoardState(record.before);
-      const edit =
-        record === null ? null : menuBoardDocument.parseUpdate(record.update);
-      if (record === null || state?.ok !== true || edit?.ok !== true)
-        return { ok: false, error: { code: "edit_missing" } };
-      // A change is taken back one time: a second undo has the first answer.
-      if (record.undoneBy !== null) return unchanged(record.undoneBy, []);
-      const undone = document.undo(state.value, edit.value);
-      // The board of today with the change taken back breaks a rule.
-      if (!undone.ok) return { ok: false, error: { code: "undo_blocked" } };
-      // Nothing of the change is left: people changed each value after it.
-      if (undone.value === null) return unchanged(change.editId, []);
-      update = undone.value;
-      markDraftEditUndone(sql, {
+      const undone = undoDraftEdit(sql, {
         document: board,
         editId: change.editId,
         undoneBy: editId,
+        now,
+        parseState: parseMenuBoardState,
+        parseUpdate: menuBoardDocument.parseUpdate,
+        undo: document.undo.bind(document),
       });
+      // Not the record: the board of today with the change taken back
+      // breaks a rule.
+      if (!undone.ok)
+        return {
+          ok: false,
+          error: {
+            code:
+              undone.error.code === "edit_missing"
+                ? "edit_missing"
+                : "undo_blocked",
+          },
+        };
+      if (undone.value.kind === "unchanged")
+        return unchanged(undone.value.editId, []);
+      update = undone.value.update;
     }
     if (!storeEditedBoard(sql, input, document)) return unavailable;
     recordDraftEdit(sql, {

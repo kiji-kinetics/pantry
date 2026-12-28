@@ -236,7 +236,7 @@ it(
       //    The quantities go into a plan that each member reads, so she
       //    allows one card, and the server then sets them. Nobody else
       //    decides what her chat read. The open page of the operator shows
-      //    both quantities, with the agent at the last line of its list.
+      //    both quantities.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -297,9 +297,6 @@ it(
       await expect
         .poll(() => page.lines(), { timeout: 15_000 })
         .toEqual({ [first]: "48", [second]: "20", [third]: "40" });
-      expect(
-        page.agentFrames.flatMap((frame) => frame.map(({ target }) => target)),
-      ).toContain(second);
 
       // 6. The operator changes the first line by hand, after the agent.
       await page.submit("hand-first", page.set(first, "50"));

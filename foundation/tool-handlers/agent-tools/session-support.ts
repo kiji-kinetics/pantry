@@ -2,7 +2,6 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import { normalizeUntrustedText } from "@kiji-kinetics/agent-tools/context/untrusted-text";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { evaluateChatFlowLabelSink } from "@kiji-kinetics/conversation/chat/information-flow";
-import { isConversationId, isProjectId } from "@kiji-kinetics/control-api";
 import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   exitApprovalPassReady,
@@ -351,7 +350,6 @@ type SharedDraftEdit = Readonly<{
   capabilityId:
     | typeof CAPABILITY_KEYS.commerceProductDescriptionDraftEdit
     | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
-    | typeof CAPABILITY_KEYS.commerceProductionPlanEdit
     | typeof CAPABILITY_KEYS.commerceMenuDraftEdit
     | typeof CAPABILITY_KEYS.commerceWorkflowCanvasMove
     | typeof CAPABILITY_KEYS.commerceRecipeSave
@@ -362,22 +360,14 @@ type SharedDraftEdit = Readonly<{
   integrationAccountId: string;
   resourceScope: string;
   readSharedThread: () => Promise<DraftThreadLink | null>;
-  /**
-   * The shared Portal chat of a draft that a Portal chat may edit. Only the
-   * production plan has one.
-   */
-  readSharedChat?: () => Promise<SharedDraftChat | null>;
   notConnected: string;
 }>;
 
 /**
  * The readers that an owner or admin added to the draft's audience when they
- * shared the Slack thread or Portal chat of this turn with it, or null when
- * they did not. A shared chat brings its Project and the person who shared it,
- * whose chat it was while it was private. A Portal chat matches by its Case.
+ * shared the Slack thread of this turn with it, or null when they did not.
  */
 async function draftSharedReaders(
-  organisationId: OrganisationId,
   lease: HarnessTurnLease,
   edit: SharedDraftEdit,
 ): Promise<
@@ -385,48 +375,21 @@ async function draftSharedReaders(
   | null
 > {
   const authority = lease.requestAuthority;
-  if (authority.kind === "shared_conversation") {
-    const sharing = await edit.readSharedThread();
-    return sharing !== null &&
-      sharing.caseId === edit.caseId &&
-      sharing.integrationAccountId === authority.integrationAccountId &&
-      sharing.conversationId === authority.conversationId
-      ? [
-          {
-            kind: "conversation",
-            integrationAccountId: sharing.integrationAccountId,
-            conversationId: sharing.conversationId,
-          },
-        ]
-      : null;
-  }
-  if (authority.kind !== "control" || edit.readSharedChat === undefined) {
-    return null;
-  }
-  const chat = await edit.readSharedChat();
-  return chat !== null &&
-    chat.caseId === edit.caseId &&
-    isConversationId(chat.conversationId) &&
-    isProjectId(chat.projectId)
+  if (authority.kind !== "shared_conversation") return null;
+  const sharing = await edit.readSharedThread();
+  return sharing !== null &&
+    sharing.caseId === edit.caseId &&
+    sharing.integrationAccountId === authority.integrationAccountId &&
+    sharing.conversationId === authority.conversationId
     ? [
         {
-          kind: "chat_conversation",
-          organisationId,
-          conversationId: chat.conversationId,
+          kind: "conversation",
+          integrationAccountId: sharing.integrationAccountId,
+          conversationId: sharing.conversationId,
         },
-        { kind: "project", organisationId, projectId: chat.projectId },
-        { kind: "person", personId: chat.approverPersonId },
       ]
     : null;
 }
-
-/** A Portal chat that an owner or admin shared with a draft. */
-export type SharedDraftChat = Readonly<{
-  caseId: string;
-  conversationId: string;
-  projectId: string;
-  approverPersonId: string;
-}>;
 
 /**
  * The exit check of content that goes into a draft that every member reads.
@@ -794,12 +757,7 @@ export type ToolEffect<Result = unknown> =
             /** Sees the decision of a check that does not pass, for a trace. */
             refused?: (decision: FlowSinkDecision) => void;
           }>
-        | Readonly<{
-            shared: "lookup";
-            edit: SharedDraftEdit;
-            /** The error of a conversation that is not shared, if not a plain one. */
-            notShared?: (message: string) => Error;
-          }>;
+        | Readonly<{ shared: "lookup"; edit: SharedDraftEdit }>;
       run: () => Promise<Result>;
     }>
   | Readonly<{
@@ -911,17 +869,8 @@ export async function settleToolEffect(
         );
         const readers = everyRoleReads
           ? []
-          : await draftSharedReaders(
-              execution.scope.organisationId,
-              lease,
-              draft.edit,
-            );
-        if (readers === null) {
-          throw (
-            draft.notShared?.(draft.edit.notConnected) ??
-            new Error(draft.edit.notConnected)
-          );
-        }
+          : await draftSharedReaders(lease, draft.edit);
+        if (readers === null) throw new Error(draft.edit.notConnected);
         sharedWith = readers;
       }
       await passSharedDraftExit(

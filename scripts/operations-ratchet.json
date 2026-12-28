@@ -77,7 +77,6 @@
     "areas/integrations/ui/features/vault/api.ts": 5,
     "areas/kitchen/contract/server/inventory-control.ts": 1,
     "areas/kitchen/server/control/admission/costs-sheet.ts": 1,
-    "areas/kitchen/server/control/admission/production-plan.ts": 1,
     "areas/kitchen/server/control/admission/workflow-canvas.ts": 2,
     "areas/kitchen/server/control/routes/bakery-physics-summaries.ts": 1,
     "areas/kitchen/server/control/routes/bakery-run-artifacts.ts": 1,
