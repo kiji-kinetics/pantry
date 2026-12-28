@@ -20,6 +20,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { allowAsPortal, readRequest } from "./permission-request-support";
+import { decideOperation, waitingOperations } from "./operation-support";
 import {
   LOCATION,
   PRODUCTION,
@@ -48,14 +49,15 @@ declare module "vitest" {
  * plan edit in one prompt. Every role sees the shared plan, so the prompt asks
  * for the read for each role. While the chat waits, an administrator changes
  * a third line in the shared plan. The owner allows the prompt. The agent
- * reads the plan and sets two lines with one call of the operation
- * (FND-12): the private chat needs no share and no card, because the call
- * holds ids and quantities only. The administrator's page shows both lines
- * and the agent's named cursor. The owner then accepts the plan, and Commerce
- * holds every planned quantity.
+ * reads the plan and sends two quantities in one call of the operation
+ * (FND-12). The chat is private and each member reads the plan, so one card
+ * waits for the owner and the plan keeps its lines. The owner allows the
+ * card: the server sets both lines, the administrator's page shows them, and
+ * the agent learns the end. The chat needs no share with the plan. The owner then accepts the plan, and Commerce holds
+ * every planned quantity.
  */
 it(
-  "lets a private Portal chat agent ask to read production requests, then plans two lines in one call with its named cursor while a person plans a third, and the owner accepts the result",
+  "lets a private Portal chat agent ask to read production requests, then plans two lines in one call that waits on one card while a person plans a third, and the owner allows the card and accepts the result",
   { timeout: 240_000 },
   productionPlanAgentJourney,
 );
@@ -63,7 +65,9 @@ it(
 const MERCHANT_ID = "merchant_bakery_c3_plan_agent";
 const QUESTION = `Plan today's production for ${LOCATION}.`;
 const ASKED = "I asked for permission to plan production.";
-const ANSWER = "I planned two lines. Review the plan and accept it.";
+const STAGED =
+  "I put two lines on a card. Allow it, and they go into the plan.";
+const ANSWER = "The two lines are in the plan. Review the plan and accept it.";
 
 type Recorded = {
   readonly requests: Record<string, unknown>[];
@@ -165,9 +169,9 @@ async function productionPlanAgentJourney({
   // 2. While the chat waits, the administrator plans the third line.
   await page.submit("person-third", page.set(third, "40"));
 
-  // 3. The owner allows it in place. The agent reads the plan and sets two
-  //    lines with one call, and the administrator's page shows both lines
-  //    and the agent's named cursor.
+  // 3. The owner allows it in place. The agent reads the plan and sends two
+  //    quantities in one call. One card waits for the owner, and the plan
+  //    keeps its lines.
   const allowed = await allowAsPortal(
     author.organisationId,
     author.session,
@@ -191,25 +195,26 @@ async function productionPlanAgentJourney({
   expect(recorded.planRead.replaceAll("\\", "")).toContain(
     '"plannedQuantity":"40"',
   );
-  expect(await answers(author, conversationId)).toEqual([ANSWER]);
-  const planned = { [first]: "48", [second]: "36", [third]: "40" };
-  await expect
-    .poll(() => page.lines(), { message: recorded.editOutputs.join("\n") })
-    .toEqual(planned);
-  // One call made both lines: its answer names one edit, for the undo.
   expect(recorded.editOutputs).toHaveLength(1);
-  expect(recorded.editOutputs[0]?.replaceAll("\\", "")).toMatch(
-    /"edit":"edit_[0-9a-f]{32}"/u,
-  );
-  const targets = page.agentFrames.flatMap((frame) =>
-    frame.map((activity) => activity.target),
-  );
-  expect(targets).toContain(second);
-  await expect
-    .poll(() => page.agentFrames.at(-1), { timeout: 15_000 })
-    .toEqual([]);
+  expect(recorded.editOutputs[0]).toContain("operation_staged");
+  const [card, ...otherCards] = await waitingOperations(author, author);
+  expect(otherCards).toEqual([]);
+  if (card === undefined)
+    throw new Error(`No card waits: ${recorded.editOutputs.join("\n")}`);
+  expect(await page.lines()).toEqual({ [third]: "40" });
 
-  // 6. The owner accepts the plan that the page shows.
+  // 4. The owner allows the card. The server sets both lines, the
+  //    administrator's page shows them, and the agent tells the owner the
+  //    end.
+  const decided = await decideOperation(author, author, card, "allow");
+  expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+  const planned = { [first]: "48", [second]: "36", [third]: "40" };
+  await expect.poll(() => page.lines()).toEqual(planned);
+  await expect
+    .poll(() => answers(author, conversationId), { timeout: 60_000 })
+    .toEqual([STAGED, ANSWER]);
+
+  // 5. The owner accepts the plan that the page shows.
   const accepted = parseInventoryProductionPlanResult(
     await shop.write(planPath("accept"), {
       kind: "accept_plan",
@@ -237,10 +242,11 @@ async function productionPlanAgentJourney({
     requests: { first, second, third },
     permissionRequest: request,
     agentEdit: recorded.editOutputs[0],
+    card,
+    cardAnswer: decided.body,
     toolsAtTurnStart: recorded.turns,
     personLine: { [third]: "40" },
     planBeforeAccept: planned,
-    agentCursorTargets: targets,
     accept: accepted,
     commerceAfter: Object.fromEntries(after),
     answers: await answers(author, conversationId),
@@ -250,7 +256,8 @@ async function productionPlanAgentJourney({
 /**
  * Answers each model request from the conversation so far. The first turn
  * asks for what the turn lacks. After the owner allows it, the agent reads
- * the plan, sets two lines with one call and answers.
+ * the plan and sends two quantities in one call, which waits on a card. After
+ * the owner allows the card, the agent tells the end.
  */
 async function replyToModel(
   recorded: Recorded,
@@ -281,6 +288,11 @@ async function replyToModel(
         `call_${id}`,
       );
     }
+    if (recorded.turns.length > 2)
+      return openRouterText(
+        JSON.stringify({ kind: "reply", text: ANSWER }),
+        id,
+      );
     return offered.includes("production_plan_read")
       ? readPlan(id)
       : openRouterToolCall(
@@ -312,7 +324,7 @@ async function replyToModel(
     case "production_plan_edit":
       recorded.editOutputs.push(output);
       return openRouterText(
-        JSON.stringify({ kind: "reply", text: ANSWER }),
+        JSON.stringify({ kind: "reply", text: STAGED }),
         id,
       );
     default:

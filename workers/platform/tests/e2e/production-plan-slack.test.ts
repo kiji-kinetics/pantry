@@ -6,9 +6,11 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
+import { sessionOf } from "./bake-slack-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { network } from "./network";
+import { decideOperation, waitingOperations } from "./operation-support";
 import {
   allowAsPortal,
   givePortalHandles,
@@ -24,6 +26,8 @@ import {
 import {
   ORGANISATION_ID,
   ROOT_TS,
+  SLACK_ACTOR_USER_ID,
+  cardButtons,
   installSlackActorFixture,
   offeredToolNames,
   openRouterText,
@@ -44,12 +48,15 @@ declare module "vitest" {
  * to plan the café's production. Nobody may read production requests, so the
  * agent asks for that read and for the plan; the channel answers everyone in
  * it, so the read names the channel as well as each role. The owner allows
- * the request. The continued turn sets two lines of the plan with one call of
- * the operation (FND-12), for the operator who asked: the thread needs no
- * share with the plan.
+ * the request. The continued turn sends two quantities in one call of the
+ * operation (FND-12), and the thread gets one card. The card names items,
+ * which are text that a person wrote, so it shows no item in the thread and
+ * opens the Portal. The operator allows the card there: the server sets both
+ * lines, and the agent tells the thread the end. The thread needs no share
+ * with the plan.
  */
 it(
-  "plans the café's production from a Slack thread with one call, after the owner allowed the read and the plan",
+  "plans the café's production from a Slack thread with one call that waits on one card, which the operator who asked allows in the Portal",
   { timeout: 240_000 },
   slackPlanJourney,
 );
@@ -58,6 +65,7 @@ const MERCHANT_ID = "merchant_bakery_c3_plan_slack";
 const QUESTION = `plan today's production for ${LOCATION}`;
 const ANSWERS = {
   asked: "I asked an owner for permission to plan production.",
+  staged: "The card above waits for you.",
   planned: "I planned two requests. Review and accept the plan.",
 } as const;
 const ALLOWED_NOTICE =
@@ -130,20 +138,40 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
   const allowed = await allowAsPortal(ORGANISATION_ID, owner, requestId);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
 
-  // 3. The continued turn sets both lines with one call.
-  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
+  // 3. The continued turn sends both quantities in one call. The thread
+  //    gets one card, and the plan keeps its lines. An item name is text
+  //    that a person wrote, so the card opens the Portal.
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(4);
   expect(textsOf(slack.messages)[0]).toBe(ALLOWED_NOTICE);
-  expect(textsOf(slack.messages).slice(2)).toEqual([ANSWERS.planned]);
-  expect(await planLines(), recorded.editOutputs.join("\n")).toEqual({
-    [first]: "48",
-    [second]: "60",
-  });
+  expect(textsOf(slack.messages)[3]).toBe(ANSWERS.staged);
   expect(recorded.editOutputs).toHaveLength(1);
-  expect(threadsOf(slack.messages)).toEqual([ROOT_TS, ROOT_TS, ROOT_TS]);
+  const threadCard = slack.messages[2];
+  expect(cardButtons(threadCard)).toEqual([
+    "operation_review",
+    "operation_refuse",
+  ]);
+  expect(threadCard?.blocks ?? "").not.toContain("Sesame cookie");
+  expect(await planLines()).toEqual({});
+
+  // 4. The operator who asked allows the card in the Portal. The server
+  //    sets both lines, and the agent tells the thread the end.
+  const shopOf = { organisationId: ORGANISATION_ID };
+  const operator = { session: await sessionOf(SLACK_ACTOR_USER_ID) };
+  const [card, ...otherCards] = await waitingOperations(shopOf, operator);
+  expect(otherCards).toEqual([]);
+  if (card === undefined) throw new Error("No card waits for the operator");
+  const decided = await decideOperation(shopOf, operator, card, "allow");
+  expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+  expect(await planLines()).toEqual({ [first]: "48", [second]: "60" });
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(5);
+  expect(textsOf(slack.messages)[4]).toBe(ANSWERS.planned);
+  expect(new Set(threadsOf(slack.messages))).toEqual(new Set([ROOT_TS]));
 
   task.meta.productionPlanSlack = {
     requests: { first, second },
     permissionRequest: request,
+    card,
+    cardAnswer: decided.body,
     posts: slack.messages.map(threadAndText),
     editOutputs: recorded.editOutputs,
     planAfter: await planLines(),
@@ -153,7 +181,8 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
 
 /**
  * Answers each model request. Turn 1 asks; turn 2 (the continued request)
- * reads the plan and sets two lines with one call.
+ * reads the plan and sends two quantities in one call, which waits on a card;
+ * turn 3 follows the allow of the card and tells the end.
  */
 async function replyToModel(
   recorded: Recorded,
@@ -184,6 +213,7 @@ async function replyToModel(
       expect(JSON.stringify(body.messages)).toContain(
         SLACK_PERMISSION_RESUME_TEXT,
       );
+    if (recorded.turns === 3) return openRouterText(ANSWERS.planned, id);
     return offered.includes("production_plan_read")
       ? readPlan(id)
       : openRouterToolCall(
@@ -214,7 +244,7 @@ async function replyToModel(
       );
     case "production_plan_edit":
       recorded.editOutputs.push(output);
-      return openRouterText(ANSWERS.planned, id);
+      return openRouterText(ANSWERS.staged, id);
     default:
       throw new Error(`Unexpected tool ${called}`);
   }
