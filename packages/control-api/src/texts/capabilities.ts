@@ -304,8 +304,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "Portal のチャットとダイレクトメッセージで、発注依頼の品目、数量、仕入れ先、日付を読みます。",
   "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer.":
     "Slack チャンネルで答えるために、製造依頼の商品、数量、日付を読みます。チャンネルの全員が答えを見ます。",
-  "Read the products, quantities and dates of production requests in Portal chats and direct messages, such as to read the shared production plan.":
-    "ポータルのチャットとダイレクトメッセージで、製造依頼の商品、数量、日付を読みます。共有の製造計画を読むときなどに使います。",
+  "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so the agent reads the plan only when every role may read the requests.":
+    "製造依頼の商品、数量、日付を読みます。共有の製造計画はすべてのロールが見るため、エージェントが計画を読めるのは、すべてのロールが依頼を読める場合だけです。",
   "Read customer orders in Portal chats and direct messages, with any customer details on each order. This does not open them to a Slack channel.":
     "Portal のチャットとダイレクトメッセージで、各注文のお客様の情報も含めて、お客様の注文を読みます。Slack チャンネルには公開しません。",
   "Read payments and their results in Portal chats and direct messages, with any customer details on each payment. This does not open them to a Slack channel.":

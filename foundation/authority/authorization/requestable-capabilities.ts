@@ -389,7 +389,7 @@ export function entityTypeReadDescription(
             "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer.",
           )
         : capabilityText(
-            "Read the products, quantities and dates of production requests in Portal chats and direct messages, such as to read the shared production plan.",
+            "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so the agent reads the plan only when every role may read the requests.",
           );
     case "order":
       return capabilityText(
