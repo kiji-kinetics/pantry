@@ -269,7 +269,6 @@ function Preview(): React.ReactNode {
             requests={REQUESTS}
             settledRequestIds={[]}
             canOperate
-            canManage
             mutate={acceptPreview}
             onAccepted={() => undefined}
           />

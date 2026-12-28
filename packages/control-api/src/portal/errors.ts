@@ -20,7 +20,6 @@ export type ControlErrorKind =
   | "commerce_order_has_prepared_lines"
   | "commerce_system_missing"
   | "production_cursor_stale"
-  | "production_plan_chat_private"
   | "commerce_revision_conflict"
   | "inventory_receipt_duplicate"
   | "inventory_receipt_invalid"
@@ -122,8 +121,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
       return "goal_usage_pending";
     case "production_cursor_stale":
       return "production_cursor_stale";
-    case "production_plan_chat_private":
-      return "production_plan_chat_private";
     case "configuration_version_conflict":
       return "configuration_conflict";
     case "access_control_revision_conflict":
@@ -295,8 +292,6 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "Model usage is unresolved. Refresh the goal after usage is settled.",
       production_cursor_stale:
         "Requests changed while loading. Refresh requests to continue.",
-      production_plan_chat_private:
-        "This chat is private. Share it in a Project first, then share it with the plan.",
       configuration_conflict:
         "This workspace changed in another session. Refresh and try again.",
       session_ended: "Your session has ended. Sign in and try again.",
@@ -418,8 +413,6 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "モデルの使用量がまだ確定していません。使用量が確定してから、目標を更新してください。",
       production_cursor_stale:
         "読み込み中に依頼が変わりました。続けるには、依頼を更新してください。",
-      production_plan_chat_private:
-        "このチャットは非公開です。先にプロジェクトで共有してから、計画と共有してください。",
       configuration_conflict:
         "このワークスペースは別のセッションで変更されました。更新してから、もう一度お試しください。",
       session_ended:

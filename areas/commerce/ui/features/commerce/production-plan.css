@@ -81,29 +81,6 @@
 .production-plan-editor {
   color: var(--accent, #3b6fd8);
 }
-.production-plan-share {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.production-plan-share > p {
-  margin: 0;
-}
-.production-plan-share > details {
-  flex: 1 1 100%;
-}
-.production-plan-share > details:not([open]) {
-  flex: 0 1 auto;
-}
-.production-plan-share summary {
-  color: var(--pantry-link);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .production-plan-results {
   margin: 0;
   padding-inline-start: 1.25rem;

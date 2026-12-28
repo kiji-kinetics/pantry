@@ -40,7 +40,6 @@
     "areas/commerce/server/control/routes/supplier-payouts.ts": 1,
     "areas/commerce/ui/features/commerce/description-draft/requests.ts": 1,
     "areas/commerce/ui/features/commerce/entity-plane/product-sale-details.tsx": 2,
-    "areas/commerce/ui/features/commerce/production-plan.tsx": 1,
     "areas/commerce/ui/features/governed-actions/chat-commerce-action-card.tsx": 3,
     "areas/commerce/ui/features/orders/delivery-schedule-requests.ts": 1,
     "areas/commerce/ui/features/orders/requests.ts": 1,
