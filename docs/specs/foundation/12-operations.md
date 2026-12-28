@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Twenty-six changes are operations. Each other change of Pantry still has its own
+definition. Twenty-eight changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The twenty-six changes
+### The twenty-eight changes
 
 | Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                   |
 | ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------------- |
@@ -168,6 +168,8 @@ stock, purchases to order, device faults and failed connections.
 | `menu_draft.edit_undo`              | `commerce.menu_draft.edit`        | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `menu_board.edit`                   | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_board.edit_undo`              | `value` | The agent, a script (CAFE-01)       |
 | `menu_board.edit_undo`              | `commerce.menu_draft.edit`        | Operator    |     1 | Itself: the changes again           | `value` | No caller                           |
+| `production_plan.edit`              | `commerce.production_plan.edit`   | Operator    |     1 | `production_plan.edit_undo`         | `value` | The agent (FND-10)                  |
+| `production_plan.edit_undo`         | `commerce.production_plan.edit`   | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
@@ -179,10 +181,11 @@ the order queue page is the decision, also through a short voice command of the 
 (VOX-01); the agent gets a card.
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
-that an operation made, and `menu_draft.edit_undo` or `menu_board.edit_undo` takes one
-change back from its record. One call of `menu_draft.edit` or of `menu_board.edit` holds all
-changes of one request, as a list: either each change is made, or none, with one card,
-one record and one undo.
+that an operation made, and `menu_draft.edit_undo`, `menu_board.edit_undo` or
+`production_plan.edit_undo` takes one change back from its record. One call of
+`menu_draft.edit`, of `menu_board.edit` or of `production_plan.edit` holds all changes of
+one request, as a list: either each change is made, or none, with one card, one record
+and one undo.
 Each later change of a person stays. The undo of an undo is the change again. People
 change a draft through the socket of its room: those changes are not operations. The text
 of a change goes into a draft that each member reads, so in a private chat the person who

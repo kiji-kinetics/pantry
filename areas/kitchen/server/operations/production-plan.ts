@@ -55,11 +55,11 @@ const AUTHORITY = {
   readRole: "viewer",
 } as const;
 
-// Ids and numbers: the input holds no text.
+// The quantities go into a plan that each member reads.
 const CONTENT = {
   scope: "kitchen:production-plan",
   reaches: "organisation",
-  readers: "asker",
+  readers: "every_member",
 } as const;
 
 const ACCESS_ENDED = {
@@ -416,7 +416,7 @@ export const productionPlanEditUndo = defineOperation({
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: AUTHORITY,
   // Two ids. The undo writes only what the plan held before.
-  content: CONTENT,
+  content: { ...CONTENT, readers: "asker" },
   level: 1,
   repeat: "value",
   // The undo of an undo makes the first change again.
