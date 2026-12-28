@@ -107,14 +107,7 @@ export function kitchenCollaborationRooms(
           ok: true,
           organisationId: authorized.organisationId,
           respond: (scope) =>
-            route.transport === "share"
-              ? rooms.productionPlans.share(
-                  request,
-                  authorized,
-                  route.locationId,
-                  scope,
-                )
-              : rooms.productionPlans.open(authorized, route.locationId, scope),
+            rooms.productionPlans.open(authorized, route.locationId, scope),
         };
       },
     };

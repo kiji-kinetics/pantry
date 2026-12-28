@@ -122,6 +122,19 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
     return this.mutate(setLine.bind(null, requestId, quantity));
   }
 
+  /**
+   * Sets the draft quantity of each request of a list as one change. A list
+   * whose quantities the plan has already is a conflict, and writes nothing.
+   */
+  setQuantities(
+    lines: readonly ProductionPlanLine[],
+  ): ProductionPlanCrdtResult<ProductionPlanUpdate> {
+    for (const line of lines)
+      if (!isPlanRequestId(line.requestId) || !isPlanQuantity(line.quantity))
+        return failure("quantity_invalid");
+    return this.mutate(setChangedLines.bind(null, lines));
+  }
+
   /** Removes lines, such as the lines of accepted requests. */
   clear(
     requestIds: readonly string[],
@@ -155,6 +168,19 @@ function setLine(
   const lines = doc.getMap("lines");
   if (lines.get(requestId) === quantity) return failure("record_conflict");
   lines.set(requestId, quantity);
+  return success(null);
+}
+
+function setChangedLines(
+  values: readonly ProductionPlanLine[],
+  doc: Y.Doc,
+): ProductionPlanCrdtResult<null> {
+  const lines = doc.getMap("lines");
+  const changed = values.filter(
+    (line) => lines.get(line.requestId) !== line.quantity,
+  );
+  if (changed.length === 0) return failure("record_conflict");
+  setLines(lines, changed);
   return success(null);
 }
 

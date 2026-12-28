@@ -143,6 +143,21 @@ export function markDraftEditUndone(
 }
 
 /**
+ * Deletes each record of a document. A room calls it when it writes the
+ * document again with no history: an undo needs the history of its change.
+ */
+export function forgetDraftEdits(
+  sql: SqlStorage,
+  document: DraftDocument,
+): void {
+  sql.exec(
+    "DELETE FROM collaboration_draft_edit WHERE room_kind = ? AND document_key = ?",
+    document.kind,
+    document.key,
+  );
+}
+
+/**
  * The record of the same ask, when the draft did not change after it: a
  * repeated call then has the answer of the first one.
  */

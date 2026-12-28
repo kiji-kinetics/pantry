@@ -25,7 +25,10 @@ import type {
   CostsSheetEdit,
   CostsSheetSettleInput,
 } from "./costs-sheet-draft";
-import type { ProductionPlanSharedTarget } from "./production-plan";
+import type {
+  ProductionPlanChange,
+  ProductionPlanChanged,
+} from "./production-plan";
 
 /** A change of a shared draft that its room refused. */
 type RoomChangeFailure = Readonly<{
@@ -94,10 +97,25 @@ export interface OrganisationKitchenRpc {
   costsSheetChanged(
     input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<null, never>>;
-  readProductionPlanShare(
+  readProductionPlan(
     input: Readonly<{ organisationId: OrganisationId; locationId: string }>,
   ): Promise<
-    Result<ProductionPlanSharedTarget | null, OrganisationCommandFailure>
+    Result<
+      Readonly<{
+        locationId: string;
+        revision: number;
+        lines: readonly Readonly<{ requestId: string; quantity: string }>[];
+      }>,
+      OrganisationCommandFailure | Readonly<{ code: string }>
+    >
+  >;
+  changeProductionPlan(
+    input: ProductionPlanChange & Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<
+      ProductionPlanChanged,
+      OrganisationCommandFailure | Readonly<{ code: string }>
+    >
   >;
   clearProductionPlanLines(
     input: Readonly<{

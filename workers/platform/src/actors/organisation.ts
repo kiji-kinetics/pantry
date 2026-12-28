@@ -143,7 +143,7 @@ import {
 } from "@kiji-kinetics/area-cafe/server/actors/menu-board-commands";
 import {
   ProductionPlanRooms,
-  type ProductionPlanAgentEdit,
+  type ProductionPlanChange,
 } from "@kiji-kinetics/area-kitchen/server/actors/production-plan";
 import {
   openCanvasPages,
@@ -1648,20 +1648,12 @@ export class OrganisationDO
     );
   }
 
-  /** Plan 40D: the Slack thread or Portal chat shared with a plan. */
-  async readProductionPlanShare(
-    input: Readonly<{ organisationId: OrganisationId; locationId: string }>,
+  /** A change of a location's plan by an operation, or its undo (FND-12). */
+  async changeProductionPlan(
+    input: ProductionPlanChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
-    return this.#roomCommand(input.organisationId, async (scope) => ({
-      ok: true as const,
-      value: await this.#productionPlans.sharedTarget(scope, input.locationId),
-    }));
-  }
-
-  /** Plan 40D: an agent's change of one line of a location's plan. */
-  async editProductionPlan(input: ProductionPlanAgentEdit) {
     return this.#roomCommand(input.organisationId, (scope) =>
-      this.#productionPlans.edit(input, scope),
+      this.#productionPlans.change(input.organisationId, input, scope),
     );
   }
 

@@ -32,7 +32,6 @@ import {
 import { readRecipeWorkflowForEmbeddedHarness } from "./handlers";
 import { readSuppliersForEmbeddedHarness } from "./supplier-handlers";
 import {
-  editProductionPlanForEmbeddedHarness,
   readProductionPlanForEmbeddedHarness,
 } from "./production-plan-handlers";
 import type {
@@ -102,7 +101,6 @@ export function kitchenToolServices(
   const tool = withToolContext({ ...turn, commerce: costsCommerce });
   return {
     readProductionPlan: tool(readProductionPlanForEmbeddedHarness),
-    editProductionPlan: tool(editProductionPlanForEmbeddedHarness),
     readWorkflowCanvas: tool(readWorkflowCanvasForEmbeddedHarness),
     moveWorkflowCanvasObject: tool(moveWorkflowCanvasForEmbeddedHarness),
     readSavedBakeryRun: readSavedBakeryRunForHarness.bind(

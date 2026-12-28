@@ -1,42 +1,21 @@
 import { quantityText } from "../../quantity-text";
-import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
-import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
   CaseAssignment,
   HarnessTurnLease,
 } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  parseCaseId,
-  parseIntegrationAccountId,
-} from "@kiji-kinetics/kernel/ids";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
-import {
-  ProductionPlanRequestError,
-  type HarnessProductionPlan,
-  type HarnessProductionPlanEdit,
-  type HarnessProductionPlanRead,
+import type {
+  HarnessProductionPlan,
+  HarnessProductionPlanRead,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import { parseProductionRequestFields } from "@kiji-kinetics/commerce-client";
-import {
-  type DraftThreadLink,
-  type SharedDraftChat,
-  collaborationEditDeadline,
-  collaborationMember,
-  storedAccessEnded,
-  type StoredAccessEnded,
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type {
   CommerceToolReads,
   PreparedCommerceRead,
@@ -237,212 +216,4 @@ export async function readProductionPlanForEmbeddedHarness(
     "production plan",
   );
   return read.plan;
-}
-
-export async function editProductionPlanForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: HarnessProductionPlanEdit,
-  operationId: string,
-  boundary: CatalogExecutionContext,
-): Promise<ToolEffect<HarnessProductionPlan | StoredAccessEnded>> {
-  const { env, storage, execution, lease, assignment } = context;
-  const deadlineAt = collaborationEditDeadline(
-    storage,
-    lease,
-    boundary,
-    Date.now(),
-  );
-  const organisationId = execution.scope.organisationId;
-  const before = await readProductionPlanSources(
-    context.commerce,
-    env,
-    execution,
-    lease,
-    assignment,
-    request.locationId,
-    "production plan edit",
-  );
-  await context.commerce.admitCommerceReadObservation(
-    storage,
-    lease,
-    before.prepared,
-    before.plan,
-    before.merchantRevision,
-    "production plan edit",
-  );
-  const target = before.plan.requests.find(
-    (candidate) => candidate.requestId === request.requestId,
-  );
-  if (target === undefined) {
-    throw new ProductionPlanRequestError(
-      "That request does not wait for acceptance at this location. Read the plan again before choosing a new edit.",
-    );
-  }
-  if (target.unit === "each" && request.quantity.includes(".")) {
-    throw new ProductionPlanRequestError(
-      "This request counts whole pieces. Use a whole number.",
-    );
-  }
-  const member = await collaborationMember(
-    execution.scope.database,
-    organisationId,
-    lease,
-    "edit",
-  );
-  const prepared = before.prepared;
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable: `${PLAN_DRAFT} information-flow authority unavailable`,
-    draft: {
-      shared: "lookup",
-      edit: {
-        draft: PLAN_DRAFT,
-        caseId: assignment.caseId,
-        capabilityId: CAPABILITY_KEYS.commerceProductionPlanEdit,
-        integrationAccountId: prepared.integrationAccountId,
-        resourceScope: prepared.resourceScope,
-        readSharedThread: readProductionPlanThread.bind(
-          null,
-          env,
-          execution,
-          lease,
-          request.locationId,
-        ),
-        readSharedChat: readProductionPlanChat.bind(
-          null,
-          env,
-          execution,
-          lease,
-          request.locationId,
-        ),
-        notConnected: PLAN_NOT_SHARED,
-      },
-      // The agent can explain this refusal to the person. It names no source.
-      notShared: (message) => new ProductionPlanRequestError(message),
-    },
-    run: async () => {
-      const active = preflightHarnessTurnLease(storage, lease, Date.now());
-      if (!active.ok) {
-        throw new Error(
-          `Production plan edit authority expired: ${active.error.code}`,
-        );
-      }
-      const organisation = await requireActiveOrganisationActorAtPlacement({
-        env,
-        organisationId,
-        placement: execution.scope.placement,
-        now: Date.now(),
-      });
-      await requireSessionExecution(execution, lease);
-      const result = await organisation.editProductionPlan({
-        agent: await resolveCollaborationAgent(execution.scope, assignment),
-        execution: sessionTurnExecution(lease),
-        organisationId,
-        locationId: request.locationId,
-        requestId: request.requestId,
-        quantity: request.quantity,
-        operationId: JSON.stringify([
-          lease.session.sessionId,
-          lease.turn.turnId,
-          operationId,
-        ]),
-        userId: member.userId,
-        deadlineAt,
-      });
-      if (!result.ok) {
-        if (result.error.code === "stored_access_ended")
-          return storedAccessEnded("production plan");
-        throw new Error(
-          `Production plan edit failed: ${result.error.code}. Read the plan again before choosing a new edit.`,
-        );
-      }
-      const planned = new Map<string, string>();
-      for (const line of result.value.lines) {
-        planned.set(line.requestId, line.quantity);
-      }
-      return {
-        ...before.plan,
-        requests: before.plan.requests.map((line) => ({
-          ...line,
-          plannedQuantity: planned.get(line.requestId) ?? null,
-        })),
-      };
-    },
-  };
-}
-
-const PLAN_DRAFT = "Production plan";
-
-const PLAN_NOT_SHARED =
-  "This conversation is not shared with this location's plan. An owner or admin shares a Slack thread or a Project chat with the plan before an agent may change it from there.";
-
-async function readProductionPlanShare(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  lease: HarnessTurnLease,
-  locationId: string,
-) {
-  const organisationId = execution.scope.organisationId;
-  const organisation =
-    await requireActiveOrganisationActorAtPlacement<KitchenOrganisationActor>({
-      env,
-      organisationId,
-      placement: execution.scope.placement,
-      now: Date.now(),
-    });
-  await requireSessionExecution(execution, lease);
-  const share = await organisation.readProductionPlanShare({
-    organisationId,
-    locationId,
-  });
-  return share.ok ? share.value : null;
-}
-
-async function readProductionPlanThread(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  lease: HarnessTurnLease,
-  locationId: string,
-): Promise<DraftThreadLink | null> {
-  const share = await readProductionPlanShare(
-    env,
-    execution,
-    lease,
-    locationId,
-  );
-  if (share === null || share.kind !== "slack_thread") {
-    return null;
-  }
-  const caseId = parseCaseId(share.caseId);
-  const account = parseIntegrationAccountId(share.integrationAccountId);
-  return caseId.ok && account.ok
-    ? {
-        caseId: caseId.value,
-        integrationAccountId: account.value,
-        conversationId: share.conversationId,
-      }
-    : null;
-}
-
-async function readProductionPlanChat(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  lease: HarnessTurnLease,
-  locationId: string,
-): Promise<SharedDraftChat | null> {
-  const share = await readProductionPlanShare(
-    env,
-    execution,
-    lease,
-    locationId,
-  );
-  return share !== null && share.kind === "portal_chat"
-    ? {
-        caseId: share.caseId,
-        conversationId: share.conversationId,
-        projectId: share.projectId,
-        approverPersonId: share.approverPersonId,
-      }
-    : null;
 }

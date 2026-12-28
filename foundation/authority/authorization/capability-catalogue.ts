@@ -797,13 +797,13 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: {
     label: capabilityText("Plan production in the shared plan"),
     description: capabilityText(
-      "Read a location's shared production plan and change the planned quantity of one production request. A person accepts the plan.",
+      "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceWorkflowCanvasMove]: {
     label: capabilityText("Move a workflow canvas object"),

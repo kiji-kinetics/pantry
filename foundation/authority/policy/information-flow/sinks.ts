@@ -351,7 +351,6 @@ function decideExit(
 export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceProductDescriptionDraftEdit,
   CAPABILITY_KEYS.commerceMenuDraftEdit,
-  CAPABILITY_KEYS.commerceProductionPlanEdit,
   CAPABILITY_KEYS.commerceWorkflowCanvasMove,
   CAPABILITY_KEYS.commerceSoldOutMark,
   CAPABILITY_KEYS.commerceOrderAheadManage,

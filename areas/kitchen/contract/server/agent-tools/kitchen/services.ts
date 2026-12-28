@@ -35,7 +35,6 @@ import type {
   WorkflowCanvasMoveTool,
   WorkflowCanvasReadTool,
 } from "../../workflow-canvas";
-import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
@@ -220,9 +219,6 @@ export type HarnessProductionPlanRead = Readonly<{
   readonly locationId: string;
 }>;
 
-export type HarnessProductionPlanEdit = HarnessProductionPlanRead &
-  Readonly<{ readonly requestId: string; readonly quantity: string }>;
-
 export type HarnessProductionPlan = Readonly<{
   readonly locationId: string;
   /** The location's requests that wait for acceptance. */
@@ -245,18 +241,6 @@ export type HarnessProductionPlan = Readonly<{
 type ProductionPlanReadTool = (
   request: HarnessProductionPlanRead,
 ) => Promise<HarnessProductionPlan>;
-
-type ProductionPlanEditTool = (
-  request: HarnessProductionPlanEdit,
-  operationId: string,
-  boundary: CatalogExecutionContext,
-) => Promise<PreparedEffect>;
-
-/**
- * Plan 40D: a plan request that the model can correct, such as a request that
- * no longer waits for acceptance. Its message reaches the model.
- */
-export class ProductionPlanRequestError extends ToolRequestError {}
 
 /**
  * A view command of a Portal page (Plan 87 phase 4). It runs in the person's
@@ -450,7 +434,6 @@ export type KitchenToolServices = {
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;
   readonly proposeRecipeWorkflow: RecipeWorkflowProposeTool;
   readonly readProductionPlan?: ProductionPlanReadTool;
-  readonly editProductionPlan?: ProductionPlanEditTool;
   readonly readWorkflowCanvas: WorkflowCanvasReadTool;
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;

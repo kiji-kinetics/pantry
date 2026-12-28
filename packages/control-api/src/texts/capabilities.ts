@@ -198,8 +198,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.":
     "依頼したオペレーター、管理者、オーナーのために、承認済みの焼成の実行の一時停止を依頼します。協働ロボットに次のタスクは送られず、その実行の協働ロボットは一時停止します。実行の再開、結果の確定、停止は人が行います。エージェントは、承認、タスクの送信、結果の確定ができません。",
   "Plan production in the shared plan": "共有の計画で製造を計画する",
-  "Read a location's shared production plan and change the planned quantity of one production request. A person accepts the plan.":
-    "ある場所の共有の製造計画を読み、製造依頼1件の計画数量を変更します。計画を受け入れるのは人です。",
+  "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.":
+    "ある場所の共有の製造計画を読み、製造依頼の計画数量を変更します。計画を受け入れるのは人です。",
   "Move a workflow canvas object": "ワークフローのキャンバスの要素を動かす",
   "Change one existing workflow object's shared position within the canvas bounds.":
     "既存のワークフローの要素1つの共有の位置を、キャンバスの範囲内で変更します。",
@@ -304,8 +304,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "Portal のチャットとダイレクトメッセージで、発注依頼の品目、数量、仕入れ先、日付を読みます。",
   "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer.":
     "Slack チャンネルで答えるために、製造依頼の商品、数量、日付を読みます。チャンネルの全員が答えを見ます。",
-  "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so an agent may change the plan only when every role may read the requests.":
-    "製造依頼の商品、数量、日付を読みます。共有の製造計画はすべてのロールが見るため、エージェントが計画を変更できるのは、すべてのロールが依頼を読める場合だけです。",
+  "Read the products, quantities and dates of production requests in Portal chats and direct messages, such as to read the shared production plan.":
+    "ポータルのチャットとダイレクトメッセージで、製造依頼の商品、数量、日付を読みます。共有の製造計画を読むときなどに使います。",
   "Read customer orders in Portal chats and direct messages, with any customer details on each order. This does not open them to a Slack channel.":
     "Portal のチャットとダイレクトメッセージで、各注文のお客様の情報も含めて、お客様の注文を読みます。Slack チャンネルには公開しません。",
   "Read payments and their results in Portal chats and direct messages, with any customer details on each payment. This does not open them to a Slack channel.":

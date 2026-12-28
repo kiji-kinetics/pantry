@@ -2,7 +2,9 @@ import {
   isPlanRequestId,
   parseProductionPlanState,
   PRODUCTION_PLAN_SCHEMA,
+  productionPlanDocument,
   ProductionPlanDoc,
+  type ProductionPlanCrdtError,
   type ProductionPlanSelection,
   type ProductionPlanStateVector,
   type ProductionPlanUpdate,
@@ -16,23 +18,21 @@ import {
   type PlanRoomMetadata,
 } from "@kiji-kinetics/production-plan-crdt/protocol";
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
-import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  createDraftEditSchema,
+  draftEditId,
+  forgetDraftEdits,
+  markDraftEditUndone,
+  readDraftEdit,
+  recordDraftEdit,
+  repeatedDraftEdit,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
-import {
-  listOrganisationMembers,
-  resolveUser,
-} from "@kiji-kinetics/tenancy/data/control-plane";
-import { isConversationId } from "@kiji-kinetics/control-api";
-import { hasExactKeys } from "@kiji-kinetics/std";
-import {
-  authorizeConversation,
-  readConversationCaseId,
-} from "@kiji-kinetics/conversation/chat/conversation-access";
-import { readJsonRecord } from "@kiji-kinetics/control/worker/http";
-import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
-import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ControlSessionId,
@@ -76,45 +76,40 @@ type ProductionPlanRead = Readonly<{
   revision: number;
   lines: readonly Readonly<{ requestId: string; quantity: string }>[];
 }>;
-/**
- * The Slack thread or Portal chat that an owner or admin shared with a
- * location's plan. An agent edit from it may reach every role (Plan 40D).
- */
-type ProductionPlanShare =
-  | Readonly<{
-      kind: "slack_thread";
-      caseId: string;
-      integrationAccountId: string;
-      conversationId: string;
-      threadUrl: string;
-    }>
-  | Readonly<{
-      kind: "portal_chat";
-      caseId: string;
-      conversationId: string;
-      /** The Project that the chat was shared in when it was shared. */
-      projectId: string;
-    }>;
+/** One line of a change: the request and its new draft quantity. */
+type ProductionPlanLine = Readonly<{ requestId: string; quantity: string }>;
 
 /**
- * A live share, with the person of the owner or admin who made it. An agent
- * edit may carry into the plan what only that person may read, because that
- * person shared the conversation with every role that reads the plan.
+ * The changes of a plan by an operation (FND-12): the draft quantities of a
+ * list of requests, which the room sets as one change, or the undo of one
+ * such change.
  */
-export type ProductionPlanSharedTarget = ProductionPlanShare &
-  Readonly<{ approverPersonId: string }>;
-
-export type ProductionPlanAgentEdit = Readonly<{
-  agent: CollaborationAgent;
-  execution: SessionTurnExecution;
-  organisationId: OrganisationId;
+export type ProductionPlanChange = Readonly<{
   locationId: string;
-  requestId: string;
-  quantity: string;
-  operationId: string;
+  change:
+    | Readonly<{ kind: "edit"; lines: readonly ProductionPlanLine[] }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
   userId: UserId;
-  deadlineAt: number;
+  through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the room names it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
 }>;
+
+/** `editId` names the record that the undo takes. */
+export type ProductionPlanChanged = Readonly<{
+  editId: string;
+  changed: boolean;
+  revision: number;
+}>;
+
+type ProductionPlanChangeError = Readonly<{
+  code: ProductionPlanCrdtError["code"] | PlanFailureCode | "edit_missing";
+}>;
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
 
 /** A location's plans stay a small set; an unknown location id cannot fill storage. */
 const PLAN_LOCATION_LIMIT = 64;
@@ -219,18 +214,21 @@ export class ProductionPlanRooms {
   }
 
   /**
-   * An agent's change of one line. Open pages show the agent's named cursor
-   * on that line while the change runs.
+   * A change by an operation (FND-12): the room sets each quantity of the
+   * list, or none. Open pages show it at once, with the agent on the last
+   * line of the list. Each change that writes has a record, which its undo
+   * reads. A list that finds its quantities in the plan writes nothing.
    */
-  async edit(
-    input: ProductionPlanAgentEdit,
+  async change(
+    organisationId: OrganisationId,
+    input: ProductionPlanChange,
     scope: OrganisationExecutionScope,
   ): Promise<
     Result<
-      ProductionPlanRead,
+      ProductionPlanChanged,
       Readonly<{
         code:
-          | PlanFailureCode
+          | ProductionPlanChangeError["code"]
           | "organisation_placement_conflict"
           | "access_revoked"
           | "room_full"
@@ -238,188 +236,51 @@ export class ProductionPlanRooms {
       }>
     >
   > {
-    const created = this.#storage.transactionSync(
-      initializePlan.bind(
-        null,
-        this.#storage.sql,
-        input.locationId,
-        input.userId,
-        false,
-      ),
-    );
-    if (!created.ok) return created;
-    const edited = await this.#room(
-      input.organisationId,
-      input.locationId,
-    ).mutate(
-      {
-        scope,
-        origin: { kind: "session_turn", execution: input.execution },
-        userId: input.userId,
-        deadlineAt: input.deadlineAt,
-      },
-      setPlanLine.bind(null, this.#storage.sql, input),
-      {
-        agent: input.agent,
-        operationId: await sha256Hex(input.operationId),
-        target: input.requestId,
-      },
-    );
-    if (!edited.ok) return edited;
-    return this.read(input.locationId);
-  }
-
-  /** The plan's share, while an owner or admin who made it still is one. */
-  async sharedTarget(
-    scope: OrganisationExecutionScope,
-    locationId: string,
-  ): Promise<ProductionPlanSharedTarget | null> {
-    const row = this.#storage.sql
-      .exec(
-        "SELECT * FROM production_plan_share WHERE location_id = ? AND state = 'shared'",
-        locationId,
-      )
-      .toArray()[0];
-    if (row === undefined) return null;
-    const approver = parseUserId(String(row.approved_by));
-    if (
-      !approver.ok ||
-      typeof row.case_id !== "string" ||
-      typeof row.conversation_id !== "string"
-    )
-      return null;
-    const members = await listOrganisationMembers({
-      db: scope.database,
-      organisationId: scope.organisationId,
-    });
-    if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
-      return null;
-    const approving = members.find(
-      (member) =>
-        member.userId === approver.value &&
-        (member.role === "owner" || member.role === "admin"),
-    );
-    if (approving === undefined) return null;
-    const approverPersonId = approving.personId;
-    if (row.kind === "portal_chat")
-      return typeof row.project_id === "string"
-        ? {
-            kind: "portal_chat",
-            caseId: row.case_id,
-            conversationId: row.conversation_id,
-            projectId: row.project_id,
-            approverPersonId,
-          }
-        : null;
-    return row.kind === "slack_thread" &&
-      typeof row.integration_account_id === "string" &&
-      typeof row.thread_url === "string"
-      ? {
-          kind: "slack_thread",
-          caseId: row.case_id,
-          integrationAccountId: row.integration_account_id,
-          conversationId: row.conversation_id,
-          threadUrl: row.thread_url,
-          approverPersonId,
-        }
-      : null;
-  }
-
-  /**
-   * Reads, sets or ends the plan's share. An owner or admin shares a Slack
-   * thread by its link, or a Portal chat that is shared in a Project; a
-   * private chat's label names only its person, so it cannot be shared.
-   */
-  async share(
-    request: Request,
-    authorized: AuthorizedOrganisationRequest,
-    locationId: string,
-    scope: OrganisationExecutionScope,
-  ): Promise<Response> {
-    if (request.method === "GET")
-      return Response.json({
-        ok: true,
-        sharing: shareView(await this.sharedTarget(scope, locationId)),
-      });
-    if (request.method === "DELETE") {
-      this.#storage.sql.exec(
-        "UPDATE production_plan_share SET state = 'revoked', approved_by = ?, changed_at = ? WHERE location_id = ?",
-        authorized.authenticated.session.userId,
-        Date.now(),
-        locationId,
+    const { change, locationId } = input;
+    // An undo makes no plan: a location with none has no change to take back.
+    if (change.kind === "edit") {
+      const created = this.#storage.transactionSync(
+        initializePlan.bind(
+          null,
+          this.#storage.sql,
+          locationId,
+          input.userId,
+          false,
+        ),
       );
-      return Response.json({ ok: true, sharing: null });
+      if (!created.ok) return created;
     }
-    const body = await readJsonRecord(request);
-    if (!body.ok) return controlError("production_plan_share_invalid", 422);
-    let share: ProductionPlanShare;
-    if (
-      hasExactKeys(body.value, ["threadUrl"]) &&
-      typeof body.value.threadUrl === "string"
-    ) {
-      const target = await resolveCollaborationSlackThread(
-        this.#env,
-        scope,
-        body.value.threadUrl,
-      );
-      if (!target.ok)
-        return controlError(
-          target.error.code,
-          target.error.code === "draft_thread_link_invalid" ? 422 : 409,
-        );
-      share = {
-        kind: "slack_thread",
-        caseId: target.value.caseId,
-        integrationAccountId: target.value.integrationAccountId,
-        conversationId: target.value.conversationId,
-        threadUrl: target.value.threadUrl,
-      };
-    } else if (
-      hasExactKeys(body.value, ["conversationId"]) &&
-      isConversationId(body.value.conversationId)
-    ) {
-      const chatScope = {
-        organisationId: authorized.organisationId,
-        userId: authorized.authenticated.session.userId,
-      };
-      const conversationId = body.value.conversationId;
-      const [access, caseId] = await Promise.all([
-        authorizeConversation(scope.database, chatScope, conversationId),
-        readConversationCaseId(scope.database, chatScope, conversationId),
-      ]);
-      if (access === null || caseId === null)
-        return controlError("production_plan_chat_missing", 404);
-      if (access.access.kind !== "shared")
-        return controlError("production_plan_chat_private", 409);
-      share = {
-        kind: "portal_chat",
-        caseId,
-        conversationId,
-        projectId: access.access.sharedProjectId,
-      };
-    } else return controlError("production_plan_share_invalid", 422);
-    if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
-      return controlError("organisation_placement_conflict", 409);
-    this.#storage.sql.exec(
-      `INSERT INTO production_plan_share
-        (location_id, kind, case_id, integration_account_id, conversation_id, project_id, thread_url, approved_by, state, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'shared', ?)
-       ON CONFLICT(location_id) DO UPDATE SET kind = excluded.kind, case_id = excluded.case_id,
-         integration_account_id = excluded.integration_account_id, conversation_id = excluded.conversation_id,
-         project_id = excluded.project_id,
-         thread_url = excluded.thread_url, approved_by = excluded.approved_by, state = 'shared',
-         changed_at = excluded.changed_at`,
-      locationId,
-      share.kind,
-      share.caseId,
-      share.kind === "slack_thread" ? share.integrationAccountId : null,
-      share.conversationId,
-      share.kind === "portal_chat" ? share.projectId : null,
-      share.kind === "slack_thread" ? share.threadUrl : null,
-      authorized.authenticated.session.userId,
-      Date.now(),
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? canonicalJson(["edit", change.lines])
+        : canonicalJson(["undo", change.editId]),
     );
-    return Response.json({ ok: true, sharing: shareView(share) });
+    const editId = draftEditId(await sha256Hex(input.key));
+    return this.#room(organisationId, locationId).mutate(
+      {
+        scope,
+        origin: { kind: "operation", through: input.through },
+        userId: input.userId,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
+      },
+      applyPlanChange.bind(null, this.#storage.sql, {
+        locationId,
+        change,
+        editId,
+        inputDigest,
+        userId: input.userId,
+      }),
+      input.through === "agent" && change.kind === "edit"
+        ? {
+            agent: input.agent ?? {
+              sessionId: `operation_${editId}`,
+              displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+            },
+            operationId: editId.slice(0, 64),
+            target: change.lines.at(-1)?.requestId ?? locationId,
+          }
+        : null,
+    );
   }
 
   #room(organisationId: OrganisationId, locationId: string): PlanRoom {
@@ -566,27 +427,7 @@ function encodePlanRoomServerMessage(
   }
 }
 
-/** What a person sees of a share: never the Case. */
-function shareView(share: ProductionPlanShare | null) {
-  if (share === null) return null;
-  return share.kind === "slack_thread"
-    ? { kind: share.kind, threadUrl: share.threadUrl }
-    : { kind: share.kind, conversationId: share.conversationId };
-}
-
 function createPlanSchema(sql: SqlStorage): void {
-  sql.exec(`CREATE TABLE IF NOT EXISTS production_plan_share (
-    location_id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL CHECK (kind IN ('slack_thread', 'portal_chat')),
-    case_id TEXT NOT NULL,
-    integration_account_id TEXT,
-    conversation_id TEXT NOT NULL,
-    project_id TEXT,
-    thread_url TEXT,
-    approved_by TEXT NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('shared', 'revoked')),
-    changed_at INTEGER NOT NULL
-  )`);
   sql.exec(`CREATE TABLE IF NOT EXISTS production_plan (
     location_id TEXT PRIMARY KEY,
     schema_version TEXT NOT NULL CHECK (schema_version = 'production_plan_crdt.v1'),
@@ -597,6 +438,7 @@ function createPlanSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
+  createDraftEditSchema(sql);
 }
 
 function initializePlan(
@@ -680,6 +522,8 @@ function compactPlan(
         Date.now(),
         locationId,
       );
+      // An undo reads the history of its change, and that history is gone.
+      forgetDraftEdits(sql, planDocument(locationId));
       return { ok: true, value: null };
     } finally {
       compact.value.destroy();
@@ -718,26 +562,110 @@ function clearPlanLines(
   }
 }
 
-function setPlanLine(
+/** The plan of a location, as the records of its changes name it. */
+function planDocument(locationId: string) {
+  return { kind: "production_plan", key: locationId } as const;
+}
+
+/**
+ * One change of an operation, inside the room: the quantities of a list as
+ * one update, or the undo of the change that a record names.
+ */
+function applyPlanChange(
   sql: SqlStorage,
-  input: ProductionPlanAgentEdit,
+  input: Readonly<{
+    locationId: string;
+    change: ProductionPlanChange["change"];
+    editId: string;
+    inputDigest: string;
+    userId: UserId;
+  }>,
 ): Result<
-  Readonly<{ value: null; update: ProductionPlanUpdate | null }>,
-  Readonly<{ code: PlanFailureCode }>
+  Readonly<{
+    value: ProductionPlanChanged;
+    update: ProductionPlanUpdate | null;
+  }>,
+  ProductionPlanChangeError
 > {
-  const stored = readPlan(sql, input.locationId);
+  const { change, editId, inputDigest, locationId } = input;
+  const stored = readStoredPlanIfAny(sql, locationId);
   if (!stored.ok) return stored;
-  const document = stored.value.document;
+  if (stored.value === null)
+    return { ok: false, error: { code: "edit_missing" } };
+  const { document, revision } = stored.value;
+  const plan = planDocument(locationId);
+  const now = Date.now();
+  const unchanged = (recordId: string) =>
+    ({
+      ok: true,
+      value: {
+        value: { editId: recordId, changed: false, revision },
+        update: null,
+      },
+    }) as const;
   try {
-    const set = document.setQuantity(input.requestId, input.quantity);
-    if (!set.ok)
-      return set.error.code === "record_conflict"
-        ? { ok: true, value: { value: null, update: null } }
-        : set;
+    const before = document.state();
+    if (!before.ok) return before;
+    let update: ProductionPlanUpdate;
+    if (change.kind === "edit") {
+      const set = document.setQuantities(change.lines);
+      if (!set.ok) {
+        if (set.error.code !== "record_conflict") return set;
+        // The plan has the quantities already: the answer of the call that
+        // wrote them, or of this call when no call of the list wrote.
+        return unchanged(
+          repeatedDraftEdit(sql, { document: plan, inputDigest, revision }) ??
+            editId,
+        );
+      }
+      update = set.value;
+    } else {
+      const record = readDraftEdit(sql, {
+        document: plan,
+        editId: change.editId,
+        now,
+      });
+      const state =
+        record === null ? null : parseProductionPlanState(record.before);
+      const edit =
+        record === null
+          ? null
+          : productionPlanDocument.parseUpdate(record.update);
+      if (record === null || state?.ok !== true || edit?.ok !== true)
+        return { ok: false, error: { code: "edit_missing" } };
+      // A change is taken back one time: a second undo has the first answer.
+      if (record.undoneBy !== null) return unchanged(record.undoneBy);
+      const undone = document.undo(state.value, edit.value);
+      if (!undone.ok) return undone;
+      // Nothing of the change is left: people changed each line after it.
+      if (undone.value === null) return unchanged(change.editId);
+      update = undone.value;
+      markDraftEditUndone(sql, {
+        document: plan,
+        editId: change.editId,
+        undoneBy: editId,
+      });
+    }
     const state = document.state();
     if (!state.ok) return state;
-    persistPlan(sql, input.locationId, state.value.encode(), input.userId);
-    return { ok: true, value: { value: null, update: set.value } };
+    persistPlan(sql, locationId, state.value.encode(), input.userId);
+    recordDraftEdit(sql, {
+      document: plan,
+      editId,
+      inputDigest,
+      before: before.value.encode(),
+      update: update.encode(),
+      revisionAfter: revision + 1,
+      userId: input.userId,
+      now,
+    });
+    return {
+      ok: true,
+      value: {
+        value: { editId, changed: true, revision: revision + 1 },
+        update,
+      },
+    };
   } finally {
     document.destroy();
   }

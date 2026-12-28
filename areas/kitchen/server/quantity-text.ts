@@ -20,9 +20,14 @@ const UNIT_SYMBOLS: Readonly<Record<Quantity["unit"], string>> = {
   liter: " L",
 };
 
+/** A decimal text with its unit, such as `200 g`, or `12` for pieces. */
+export function textWithUnit(text: string, unit: Quantity["unit"]): string {
+  return `${text}${UNIT_SYMBOLS[unit]}`;
+}
+
 /** `200 g`, or `12` for pieces: the same text in each language. */
 export function quantityWithUnit(quantity: Quantity): string {
-  return `${quantityText(quantity)}${UNIT_SYMBOLS[quantity.unit]}`;
+  return textWithUnit(quantityText(quantity), quantity.unit);
 }
 
 /** A plain amount with its unit, such as `1,000 g`: the text of a pack on a card. */

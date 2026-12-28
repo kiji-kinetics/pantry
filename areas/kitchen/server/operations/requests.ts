@@ -64,7 +64,7 @@ import {
  * Each one is an entry of a list of the shop (COM-05).
  */
 
-const PRODUCTION_LIST = "production_requests";
+export const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
 const AUTHORITY = {
@@ -135,10 +135,10 @@ const PURCHASE_STATUS = {
 type Plane = NonNullable<Awaited<ReturnType<typeof operationEntityPlane>>>;
 
 /** The shop and its lists for one step. */
-type Desk = Readonly<{ shop: OperationShop; plane: Plane }>;
+export type Desk = Readonly<{ shop: OperationShop; plane: Plane }>;
 
 /** Null: the Organisation has no merchant, or Commerce gave no answer. */
-async function openDesk(
+export async function openDesk(
   context: OperationCardContext<Env>,
 ): Promise<Desk | null> {
   const [shop, plane] = await Promise.all([
@@ -172,7 +172,7 @@ async function publishedList(
 type Entry = Readonly<{ entry: CommerceListEntry; listRevision: number }>;
 
 /** "missing": the list has no entry with the id. Null: no answer. */
-async function entryOf(
+export async function entryOf(
   { plane }: Desk,
   listId: string,
   entryId: string,
@@ -247,7 +247,7 @@ function rejected(
   );
 }
 
-function itemName({ shop }: Desk, inventoryItemId: string): string {
+export function itemName({ shop }: Desk, inventoryItemId: string): string {
   return (
     shop.snapshot.commerce.resources.inventoryItems.find(
       ({ id }) => id === inventoryItemId,

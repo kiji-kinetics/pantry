@@ -4,10 +4,7 @@ import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import {
-  authorizeOrganisationRequest,
-  type AuthorizedOrganisationRequest,
-} from "@kiji-kinetics/control/worker/authorization";
+import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
 import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
@@ -20,14 +17,14 @@ export type ProductionPlanRoute = Readonly<{
   kind: "productionPlan";
   organisationId: OrganisationId;
   locationId: string;
-  transport: "socket" | "accept" | "share";
+  transport: "socket" | "accept";
 }>;
 
 export function matchProductionPlanRoute(
   pathname: string,
 ): ProductionPlanRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/inventory\/production-plan\/([^/]+)\/(socket|accept|share)$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/inventory\/production-plan\/([^/]+)\/(socket|accept)$/u.exec(
       pathname,
     );
   if (match === null) return null;
@@ -41,12 +38,7 @@ export function matchProductionPlanRoute(
           kind: "productionPlan",
           organisationId: organisationId.value,
           locationId,
-          transport:
-            match[3] === "accept"
-              ? "accept"
-              : match[3] === "share"
-                ? "share"
-                : "socket",
+          transport: match[3] === "accept" ? "accept" : "socket",
         }
       : null;
   } catch {
@@ -54,10 +46,7 @@ export function matchProductionPlanRoute(
   }
 }
 
-/**
- * The checks of the routes that the Actor serves. Viewers open the plan and
- * read its share; owners and admins set or end the share.
- */
+/** The check of the socket, the one route that the Actor serves: a viewer opens the plan. */
 export async function authorizeProductionPlanSocket(
   request: Request,
   env: Env,
@@ -65,29 +54,6 @@ export async function authorizeProductionPlanSocket(
 ): Promise<
   AuthorizedOrganisationRequest | Readonly<{ ok: false; response: Response }>
 > {
-  if (route.transport === "share") {
-    if (request.method === "GET")
-      return authorizeOrganisationRequest(
-        request,
-        env,
-        route.organisationId,
-        "viewer",
-        false,
-      );
-    if (
-      request.method !== "POST" &&
-      request.method !== "PUT" &&
-      request.method !== "DELETE"
-    )
-      return { ok: false, response: controlError("method_not_allowed", 405) };
-    return authorizeOrganisationRequest(
-      request,
-      env,
-      route.organisationId,
-      "admin",
-      true,
-    );
-  }
   if (route.transport !== "socket")
     return { ok: false, response: controlError("not_found", 404) };
   return authorizeOrganisationSocket(
