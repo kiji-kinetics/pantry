@@ -1,6 +1,6 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { parseInventoryProductionPlanResult } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -16,12 +16,9 @@ import { openSocket } from "./hibernatable-socket-support";
 import {
   createConversation,
   installMemoryFixture,
-  postJson,
-  storedConversation,
   workKind,
 } from "./memory-support";
 import { network } from "./network";
-import { fixtureDatabase } from "./organisation-database";
 import { allowAsPortal, readRequest } from "./permission-request-support";
 import {
   LOCATION,
@@ -45,36 +42,32 @@ declare module "vitest" {
 }
 
 /**
- * Plan 40D Phase B2, in the order an owner meets it. The owner asks a new,
- * private chat to plan the café's production. Nobody may read production
- * requests yet, so the agent asks for that read and for the plan edit in one
- * prompt. Every role sees the shared plan, so the prompt asks for the read for
- * each role. While the chat waits, an administrator changes a third line in
- * the shared plan. The owner allows the prompt; the agent reads the plan, and
- * its edit is refused, because the chat is not shared with the plan. A private
- * chat cannot be shared with the plan, so the owner shares the chat in a
- * Project of their own and then with the plan, and asks again. The chat's private first
- * turn may not keep it from the plan: the agent changes two lines, and the
- * administrator's page shows the agent's named cursor on each line. The owner
- * then accepts the plan, and Commerce holds every planned quantity.
+ * The production plan in a Portal chat, in the order an owner meets it. The
+ * owner asks a new, private chat to plan the café's production. Nobody may
+ * read production requests yet, so the agent asks for that read and for the
+ * plan edit in one prompt. Every role sees the shared plan, so the prompt asks
+ * for the read for each role. While the chat waits, an administrator changes
+ * a third line in the shared plan. The owner allows the prompt. The agent
+ * reads the plan and sets two lines with one call of the operation
+ * (FND-12): the private chat needs no share and no card, because the call
+ * holds ids and quantities only. The administrator's page shows both lines
+ * and the agent's named cursor. The owner then accepts the plan, and Commerce
+ * holds every planned quantity.
  */
 it(
-  "lets a Portal chat agent ask to read production requests, refuses its edit while the chat is private, then plans two lines with its named cursor while a person plans a third, and the owner accepts the result",
+  "lets a private Portal chat agent ask to read production requests, then plans two lines in one call with its named cursor while a person plans a third, and the owner accepts the result",
   { timeout: 240_000 },
   productionPlanAgentJourney,
 );
 
 const MERCHANT_ID = "merchant_bakery_c3_plan_agent";
 const QUESTION = `Plan today's production for ${LOCATION}.`;
-const AGAIN = "The chat is shared with the plan now. Please plan it again.";
 const ASKED = "I asked for permission to plan production.";
-const REFUSED = "This chat is not shared with the plan, so I changed nothing.";
 const ANSWER = "I planned two lines. Review the plan and accept it.";
 
 type Recorded = {
   readonly requests: Record<string, unknown>[];
   readonly turns: string[][];
-  readonly edits: string[];
   readonly editOutputs: string[];
   planRead: string;
 };
@@ -119,7 +112,6 @@ async function productionPlanAgentJourney({
   const recorded: Recorded = {
     requests: [],
     turns: [],
-    edits: [],
     editOutputs: [],
     planRead: "",
   };
@@ -173,8 +165,9 @@ async function productionPlanAgentJourney({
   // 2. While the chat waits, the administrator plans the third line.
   await page.submit("person-third", page.set(third, "40"));
 
-  // 3. The owner allows it in place. The private chat reads the plan, but
-  //    its edit is refused.
+  // 3. The owner allows it in place. The agent reads the plan and sets two
+  //    lines with one call, and the administrator's page shows both lines
+  //    and the agent's named cursor.
   const allowed = await allowAsPortal(
     author.organisationId,
     author.session,
@@ -198,92 +191,20 @@ async function productionPlanAgentJourney({
   expect(recorded.planRead.replaceAll("\\", "")).toContain(
     '"plannedQuantity":"40"',
   );
-  expect(recorded.editOutputs[0]).toContain(
-    "not shared with this location's plan",
-  );
-  expect(await page.lines()).toEqual({ [third]: "40" });
-
-  // 4. The owner shares the chat with the plan. A private chat names only
-  //    its person, so the plan refuses it until the chat is in a Project.
-  //    The Base Project has a viewer who may not read the chat's private
-  //    first turn, so the owner makes a Project of their own for the chat.
-  const sharePath = `/v1/control/organisations/${author.organisationId}/commerce/inventory/production-plan/${LOCATION}/share`;
-  const privateShare = await postJson(author, sharePath, { conversationId });
-  expect(privateShare).toMatchObject({
-    status: 409,
-    body: { error: "production_plan_chat_private" },
-  });
-  const projectId = newProjectId();
-  const madeProject = await postJson(
-    author,
-    `/v1/control/organisations/${author.organisationId}/projects`,
-    {
-      kind: "create_project",
-      operationId: crypto.randomUUID(),
-      projectId,
-      content: {
-        name: "Production",
-        brief: "Today's production plan.",
-        references: [],
-      },
-    },
-  );
-  expect(madeProject.status, JSON.stringify(madeProject.body)).toBe(200);
-  const sharedProject = await postJson(
-    author,
-    `/v1/control/organisations/${author.organisationId}/projects/${projectId}/access`,
-    {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [],
-    },
-  );
-  expect(sharedProject.status, JSON.stringify(sharedProject.body)).toBe(200);
-  const base = await fixtureDatabase()
-    .prepare(
-      `SELECT project_id AS projectId, access_revision AS accessRevision
-       FROM project WHERE organisation_id = ? AND project_id = ?`,
-    )
-    .bind(author.organisationId, projectId)
-    .first<{ projectId: string; accessRevision: number }>();
-  if (base === null) throw new Error("The new Project is missing");
-  const stored = await storedConversation(author, conversationId);
-  const chatShared = await postJson(
-    author,
-    `${paths.chat}/conversations/${conversationId}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored?.revision,
-      projectId: base.projectId,
-      expectedProjectAccessRevision: base.accessRevision,
-    },
-  );
-  expect(chatShared.body, JSON.stringify(chatShared.body)).toMatchObject({
-    kind: "accepted",
-  });
-  const planShared = await postJson(author, sharePath, { conversationId });
-  expect(planShared).toMatchObject({
-    status: 200,
-    body: { sharing: { kind: "portal_chat", conversationId } },
-  });
-
-  // 5. The owner asks again in the same chat. The agent changes two lines,
-  //    and the administrator's page shows its named cursor on each line.
-  await ask(author, paths.chat, conversationId, route.model, AGAIN, "again");
-  await expect
-    .poll(workKind.bind(null, author, conversationId), { timeout: 60_000 })
-    .toBe("ready");
-  expect(await answers(author, conversationId)).toEqual([REFUSED, ANSWER]);
+  expect(await answers(author, conversationId)).toEqual([ANSWER]);
   const planned = { [first]: "48", [second]: "36", [third]: "40" };
   await expect
     .poll(() => page.lines(), { message: recorded.editOutputs.join("\n") })
     .toEqual(planned);
+  // One call made both lines: its answer names one edit, for the undo.
+  expect(recorded.editOutputs).toHaveLength(1);
+  expect(recorded.editOutputs[0]?.replaceAll("\\", "")).toMatch(
+    /"edit":"edit_[0-9a-f]{32}"/u,
+  );
   const targets = page.agentFrames.flatMap((frame) =>
     frame.map((activity) => activity.target),
   );
-  expect(targets).toEqual(expect.arrayContaining([first, second]));
+  expect(targets).toContain(second);
   await expect
     .poll(() => page.agentFrames.at(-1), { timeout: 15_000 })
     .toEqual([]);
@@ -314,12 +235,9 @@ async function productionPlanAgentJourney({
   task.meta.productionPlanAgent = {
     location: LOCATION,
     requests: { first, second, third },
-    privateChatShare: privateShare,
-    planShare: planShared.body,
     permissionRequest: request,
-    privateEdit: recorded.editOutputs[0],
+    agentEdit: recorded.editOutputs[0],
     toolsAtTurnStart: recorded.turns,
-    agentEdits: recorded.edits,
     personLine: { [third]: "40" },
     planBeforeAccept: planned,
     agentCursorTargets: targets,
@@ -331,9 +249,8 @@ async function productionPlanAgentJourney({
 
 /**
  * Answers each model request from the conversation so far. The first turn
- * asks for what the turn lacks; after the owner allows it, the agent reads
- * the plan and tries one line. After the owner asks again, the agent reads
- * the plan, changes two lines and answers.
+ * asks for what the turn lacks. After the owner allows it, the agent reads
+ * the plan, sets two lines with one call and answers.
  */
 async function replyToModel(
   recorded: Recorded,
@@ -381,34 +298,26 @@ async function replyToModel(
       return readPlan(id);
     case "production_plan_read":
       recorded.planRead = output;
-      return editLine(recorded, edits[0], "48", id);
+      return openRouterToolCall(
+        "production_plan_edit",
+        {
+          locationId: LOCATION,
+          edits: [
+            { requestId: edits[0], quantity: "48" },
+            { requestId: edits[1], quantity: "36" },
+          ],
+        },
+        `call_${id}`,
+      );
     case "production_plan_edit":
       recorded.editOutputs.push(output);
-      if (recorded.editOutputs.length === 1)
-        return openRouterText(
-          JSON.stringify({ kind: "reply", text: REFUSED }),
-          id,
-        );
-      return recorded.editOutputs.length === 2
-        ? editLine(recorded, edits[1], "36", id)
-        : openRouterText(JSON.stringify({ kind: "reply", text: ANSWER }), id);
+      return openRouterText(
+        JSON.stringify({ kind: "reply", text: ANSWER }),
+        id,
+      );
     default:
       throw new Error(`Unexpected tool ${called}: ${output}`);
   }
-}
-
-function editLine(
-  recorded: Recorded,
-  requestId: string,
-  quantity: string,
-  id: string,
-): Promise<Response> | Response {
-  recorded.edits.push(requestId);
-  return openRouterToolCall(
-    "production_plan_edit",
-    { locationId: LOCATION, requestId, quantity },
-    `call_${id}`,
-  );
 }
 
 /** The capabilities that the offered permission tool lets the agent name. */

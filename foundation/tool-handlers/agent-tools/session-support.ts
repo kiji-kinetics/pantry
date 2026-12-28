@@ -421,7 +421,7 @@ async function draftSharedReaders(
 }
 
 /** A Portal chat that an owner or admin shared with a draft. */
-export type SharedDraftChat = Readonly<{
+type SharedDraftChat = Readonly<{
   caseId: string;
   conversationId: string;
   projectId: string;

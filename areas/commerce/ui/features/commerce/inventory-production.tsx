@@ -1190,7 +1190,6 @@ export class InventoryProductionRequestsPage extends React.Component<
                 .filter(settledAtLocation.bind(null, locationId))
                 .map(requestIdentity)}
               canOperate={this.props.canOperate}
-              canManage={this.props.canManage}
               mutate={this.props.mutate}
               onAccepted={this.load.bind(this, null)}
             />

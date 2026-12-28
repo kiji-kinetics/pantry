@@ -9,11 +9,6 @@ import {
 import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { assertNever } from "@kiji-kinetics/std";
-import {
-  ControlApiError,
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { formatNeededBy } from "./needed-by";
 import {
@@ -22,12 +17,7 @@ import {
 } from "./production-plan-client";
 import "./inventory.css";
 import "./production-plan.css";
-import {
-  type PlanSharing,
-  parseSharing,
-} from "@kiji-kinetics/control-api/portal/production-plan-sharing";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
 import { STOCK_MESSAGES } from "./stock-messages";
@@ -66,26 +56,6 @@ const MESSAGES = defineMessages({
         "not accepted, because the commerce engine could not be reached. Accept the plan again.",
     },
     notAccepted: "The plan could not be accepted.",
-    share: {
-      start: "Share with a conversation",
-      change: "Change sharing",
-      reach:
-        "Every member who reads the plan can then see what that conversation holds.",
-      link: "Slack thread link or Portal chat link",
-      submit: "Share with the plan",
-      stop: "Stop sharing",
-      none: "No conversation can change this plan.",
-      slack: (thread: React.ReactNode): React.ReactNode => (
-        <>An agent can change this plan from the {thread}.</>
-      ),
-      slackThread: "shared Slack thread",
-      portal: "An agent can change this plan from a shared Portal chat.",
-      paste: "Paste the link to a Slack thread or a Portal chat.",
-      chatPrivate:
-        "This chat is private. Share it in a Project first, then share it with the plan.",
-      notSaved:
-        "Could not save. Use a thread of this workspace's connected Slack channel or a chat that you can open, and sign in as an owner or admin.",
-    },
   },
   ja: {
     planLabel: (location) => `${location}の製造計画`,
@@ -120,28 +90,6 @@ const MESSAGES = defineMessages({
         "販売システムに接続できなかったため、受け付けられませんでした。もう一度計画を受け付けてください。",
     },
     notAccepted: "計画を受け付けられませんでした。",
-    share: {
-      start: "会話と共有",
-      change: "共有を変更",
-      reach:
-        "計画を読めるメンバー全員が、その会話の内容を見られるようになります。",
-      link: "Slack スレッドのリンクまたは Portal チャットのリンク",
-      submit: "計画と共有",
-      stop: "共有を停止",
-      none: "この計画を変更できる会話はありません。",
-      slack: (thread) => (
-        <>エージェントは、{thread}からこの計画を変更できます。</>
-      ),
-      slackThread: "共有した Slack スレッド",
-      portal:
-        "エージェントは、共有した Portal チャットからこの計画を変更できます。",
-      paste:
-        "Slack スレッドまたは Portal チャットのリンクを貼り付けてください。",
-      chatPrivate:
-        "このチャットは非公開です。先にプロジェクトで共有してから、計画と共有してください。",
-      notSaved:
-        "保存できませんでした。このワークスペースに接続した Slack チャンネルのスレッドか、開けるチャットを使い、オーナーまたは管理者としてサインインしてください。",
-    },
   },
 });
 
@@ -162,8 +110,6 @@ type Props = Readonly<{
   /** The location's loaded requests that no longer wait for acceptance. */
   settledRequestIds: readonly string[];
   canOperate: boolean;
-  /** Owners and admins choose where an agent may plan from. */
-  canManage: boolean;
   mutate: CommerceMutationTransport;
   onAccepted: () => void;
 }>;
@@ -374,11 +320,6 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
           <p>{text.acceptLimit(PRODUCTION_PLAN_ACCEPT_LIMIT)}</p>
         )}
         {work.kind === "failed" && <p role="alert">{work.message}</p>}
-        {this.props.canManage && (
-          <PlanShareControl
-            path={`/v1/control/organisations/${encodeURIComponent(this.props.organisationId)}/commerce/inventory/production-plan/${encodeURIComponent(this.props.locationId)}/share`}
-          />
-        )}
         {work.kind === "accepted" && (
           <ul
             className="production-plan-results"
@@ -576,157 +517,4 @@ function quantityText(quantity: Quantity): string {
     .slice(digits.length - quantity.scale)
     .replace(/0+$/u, "");
   return fraction.length === 0 ? whole : `${whole}.${fraction}`;
-}
-
-type PlanShareState =
-  | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready" | "saving"; sharing: PlanSharing }>
-  | Readonly<{ kind: "failed"; sharing: PlanSharing; message: string }>;
-
-/**
- * Where an agent may change this plan from: one Slack thread or one Portal
- * chat that is shared in a Project. Its context may then reach every role
- * that reads the plan.
- */
-function PlanShareControl(props: Readonly<{ path: string }>): React.ReactNode {
-  const [state, setState] = React.useState<PlanShareState>({
-    kind: "loading",
-  });
-  const id = React.useId();
-  const text = useMessages(MESSAGES).share;
-  React.useEffect(loadPlanShare.bind(null, props.path, setState), [props.path]);
-  if (state.kind === "loading") return null;
-  return (
-    <div className="production-plan-share">
-      <p>{planSharingStatus(text, state.sharing)}</p>
-      <details>
-        <summary>{state.sharing === null ? text.start : text.change}</summary>
-        <p>{text.reach}</p>
-        <form
-          className="stacked-form"
-          onSubmit={savePlanShare.bind(
-            null,
-            props.path,
-            text,
-            state.sharing,
-            setState,
-          )}
-        >
-          <label htmlFor={id}>{text.link}</label>
-          <input id={id} name="target" type="text" />
-          <div className="stock-operation-actions">
-            <button
-              type="submit"
-              name="action"
-              value="share"
-              disabled={state.kind === "saving"}
-            >
-              {text.submit}
-            </button>
-            {state.sharing !== null && (
-              <button
-                type="submit"
-                name="action"
-                value="stop"
-                className="secondary"
-                disabled={state.kind === "saving"}
-              >
-                {text.stop}
-              </button>
-            )}
-          </div>
-          {state.kind === "failed" && <p role="alert">{state.message}</p>}
-        </form>
-      </details>
-    </div>
-  );
-}
-
-/** Which conversation, if any, an agent may change this plan from. */
-function planSharingStatus(
-  text: PlanText["share"],
-  sharing: PlanSharing,
-): React.ReactNode {
-  if (sharing === null) return text.none;
-  switch (sharing.kind) {
-    case "slack_thread":
-      return text.slack(
-        <a href={sharing.threadUrl} target="_blank" rel="noreferrer">
-          {text.slackThread}
-        </a>,
-      );
-    case "portal_chat":
-      return text.portal;
-    default:
-      return assertNever(sharing, "Unexpected plan sharing");
-  }
-}
-
-function loadPlanShare(
-  path: string,
-  setState: React.Dispatch<React.SetStateAction<PlanShareState>>,
-): () => void {
-  const request = { active: true };
-  void controlRead(path).then(
-    (raw) => {
-      if (request.active)
-        setState({ kind: "ready", sharing: parseSharing(raw) });
-    },
-    () => {
-      if (request.active) setState({ kind: "ready", sharing: null });
-    },
-  );
-  return () => {
-    request.active = false;
-  };
-}
-
-async function savePlanShare(
-  path: string,
-  words: PlanText["share"],
-  sharing: PlanSharing,
-  setState: React.Dispatch<React.SetStateAction<PlanShareState>>,
-  event: React.FormEvent<HTMLFormElement>,
-): Promise<void> {
-  event.preventDefault();
-  const submitter =
-    event.nativeEvent instanceof SubmitEvent
-      ? event.nativeEvent.submitter
-      : null;
-  const stop =
-    submitter instanceof HTMLButtonElement && submitter.value === "stop";
-  const text = new FormData(event.currentTarget).get("target");
-  const value = typeof text === "string" ? text.trim() : "";
-  const chat = /conv_[0-9a-f-]{36}/u.exec(value)?.[0] ?? null;
-  if (!stop && value.length === 0) {
-    setState({
-      kind: "failed",
-      sharing,
-      message: words.paste,
-    });
-    return;
-  }
-  setState({ kind: "saving", sharing });
-  try {
-    const saved = await controlMutation(
-      path,
-      stop ? "DELETE" : "PUT",
-      stop
-        ? null
-        : chat === null
-          ? { threadUrl: value }
-          : { conversationId: chat },
-    );
-    setState({ kind: "ready", sharing: parseSharing(saved) });
-  } catch (error) {
-    setState({
-      kind: "failed",
-      sharing,
-      message:
-        error instanceof ControlApiError &&
-        error.kind === "production_plan_chat_private"
-          ? words.chatPrivate
-          : words.notSaved,
-    });
-  }
 }
