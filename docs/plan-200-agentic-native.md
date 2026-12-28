@@ -460,6 +460,42 @@ agent on the canvas, and the board shows a change while the model writes it.
 - **Open:** comments, versions, a new board and the translations keep the older path. An
   undo button in the board editor.
 
+**The sixth slice (28 December 2026): the production plan of a location.**
+
+The plan is the third draft on the undo of the fourth slice. It holds one number for each
+production request that waits: the quantity that the kitchen plans. A person accepts the
+plan on its page, and only then a request changes.
+
+- **One call holds the quantities of one request of a person.** `production_plan.edit`
+  takes a location and 1 to 20 lines, each a request and its quantity. Either each
+  quantity is set, or none. The older tool set one line in each call.
+- **The operation reads the requests first.** A request that does not wait for acceptance
+  at the location has no line, and a request that counts pieces takes a whole number. A
+  refusal names the place of the line in the list.
+- **No shared conversation.** Before, the agent changed a plan only from a Slack thread or
+  a Project chat that an owner or an admin shared with that plan. The gate now does this
+  work: in a private chat the person who asked allows one card, which names each item
+  with its quantity before and after. The share is gone from the page, the routes and the
+  Actor. An Actor that has the table `production_plan_share` keeps it, and no code reads it.
+- **The undo** gives each line the quantity that it had before the call. A line that a
+  person changed after the call stays, and so does a line whose request a person
+  accepted. A plan that the room wrote again with no history has no records: its undo
+  answers that the change is gone.
+
+| Operation                   | Level | Who asks | What the agent gives                | Undo                        |
+| --------------------------- | ----: | -------- | ----------------------------------- | --------------------------- |
+| `production_plan.edit`      |     1 | Operator | The location and the list of lines  | `production_plan.edit_undo` |
+| `production_plan.edit_undo` |     1 | Operator | The location and the id of the edit | Itself: the edit again      |
+
+- The journey shows it at work: an operator plans two requests with one press and a third
+  one by hand. The agent plans two requests in one call, with one card in a private chat.
+  The operator changes one of those lines by hand. The undo gives the other line its
+  quantity back, and the line of the operator stays. The operator then accepts the plan,
+  and the three requests have the planned quantities.
+- No new capability and no data patch. The capability `commerce.production_plan.edit` can
+  now be set to "with approval".
+- **Open:** the costs sheet, the mail draft and the marketing mail.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
@@ -622,7 +658,6 @@ the phone.
 | Production accept/schedule        | Yes         | 1     | Yes                         |
 | Production plan edit (room)       | Yes         | 1     | Yes                         |
 | Production plan accept all        | No          | 2     | Yes                         |
-| Production plan share             | No          | 2     | Yes                         |
 | Receive stock                     | Yes         | 2     | Yes                         |
 | Count/adjust stock                | Yes         | 2     | Yes                         |
 | Purchase request update           | Yes         | 1     | Yes                         |

@@ -292,7 +292,7 @@ has no document, no sync and no storage.
 - After the write and the broadcast, the room checks the Organisation, the turn and the
   deadline again. If a check fails then, the change stays stored and the room returns
   `stored_access_ended` with no document content. Each agent edit tool (the description,
-  email, reply, menu, menu board, costs, production plan and canvas tools) then returns
+  email, reply, menu, menu board, costs and canvas tools) then returns
   `{kind: "stored_access_ended", result}` (`storedAccessEnded`). The result tells the
   agent that the edit is saved and holds no text of the draft. A retry meets the
   admission and is refused, so the tool descriptions tell the agent not to read the
@@ -349,8 +349,20 @@ has no document, no sync and no storage.
   older ones. No alarm runs, so a draft that nobody changes writes nothing.
 - A draft can take several changes as one: the room makes each of them on the document
   and stores one update, so one record takes all of them back.
-- The menu draft and the menu boards have these operations (CAFE-01). No draft of this
-  spec has them yet.
+- A room that writes a document again with no history deletes the records of that
+  document, because an undo needs the history of its change. Only the production plan
+  does this: when no page has the plan open and its history is past 32 KiB, the room
+  writes the same lines into a new document.
+- The menu draft and the menu boards have these operations (CAFE-01), and so does the
+  production plan of a location: `production_plan.edit` sets the planned quantity of 1
+  to 20 production requests that wait for acceptance, and `production_plan.edit_undo`
+  takes one such call back. The operation reads each request from the commerce engine
+  first: a request that does not wait at the location, and a part of a piece, are
+  refused with the place of the change in the list. An accepted request has no line, so
+  an undo leaves it as it is.
+- An agent needs no shared conversation to change a plan. Before, an owner or an admin
+  shared a Slack thread or a Project chat with the plan of a location. The gate now asks
+  the person of a private chat on one card, as for each draft that each member reads.
 
 ### The product description draft
 
