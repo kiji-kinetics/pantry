@@ -37,6 +37,7 @@
       "cell-definitions",
       "recovery-native",
       "recovery-wasm",
+      "overhead-exchange",
       "two-arm-cell",
       "loose-tin-cell",
       "station-step-fault",
@@ -71,6 +72,7 @@
       "espresso",
       "appliance-report-browser",
       "pour-over-browser",
+      "overhead-browser",
       "two-arm-bake-browser",
       "loose-tin-browser",
       "mujoco-recipes-browser",
@@ -2210,6 +2212,41 @@
         "seconds": 2.3,
         "date": "2026-12-07",
         "commit": "beff9e29d"
+      }
+    },
+    {
+      "id": "overhead-exchange",
+      "file": "scripts/production-simulation/verify-overhead-journey.mjs",
+      "tier": "fast",
+      "backend": "both",
+      "owner": "Kitchen",
+      "run": {
+        "tool": "node",
+        "args": ["{out}", "{runtime}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 27.2,
+        "date": "2026-12-29",
+        "commit": "649c2b7d2"
+      }
+    },
+    {
+      "id": "overhead-browser",
+      "file": "scripts/production-simulation/verify-overhead-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Kitchen",
+      "run": {
+        "tool": "browser",
+        "url": "/workflow-preview.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 21.6,
+        "date": "2026-12-29",
+        "commit": "649c2b7d2"
       }
     },
     {

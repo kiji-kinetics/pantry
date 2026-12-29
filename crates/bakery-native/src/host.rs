@@ -180,6 +180,9 @@ pub enum Change {
     deny_unknown_fields
 )]
 pub enum Command {
+    Overhead {
+        command: crate::native::overhead::Command,
+    },
     /// A one-shot program, advanced in bounded calls.
     Program {
         command: program::Command,
@@ -296,6 +299,9 @@ pub enum Stopped {
     rename_all_fields = "camelCase"
 )]
 pub enum Reply {
+    Overhead {
+        reply: crate::native::overhead::Reply,
+    },
     Program {
         reply: program::Reply,
     },
@@ -409,6 +415,7 @@ struct Live {
 }
 
 pub struct Host {
+    overhead: Option<crate::native::overhead::Exchange>,
     stations: crate::station_reply::StationRegistry,
     programs: Programs,
     assets: Assets,
@@ -453,6 +460,7 @@ impl Host {
         Self {
             stations: crate::station_reply::StationRegistry::default(),
             programs: Programs::default(),
+            overhead: None,
             assets,
             cells: BTreeMap::new(),
         }
@@ -799,6 +807,9 @@ impl Host {
 
     pub fn handle(&mut self, command: Command) -> Result<Reply> {
         match command {
+            Command::Overhead { command } => Ok(Reply::Overhead {
+                reply: crate::native::overhead::handle(&self.assets, &mut self.overhead, command)?,
+            }),
             Command::Program { command } => Ok(Reply::Program {
                 reply: self.programs.handle(&self.assets, command)?,
             }),

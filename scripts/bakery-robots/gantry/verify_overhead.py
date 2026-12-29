@@ -1,0 +1,82 @@
+"""Exercise the shared gantry with two timesteps and physical faults."""
+
+import json
+from copy import deepcopy
+
+from overhead import OUTPUT, STEP_HZ, program, simulate
+
+
+def rejected(path, expected):
+    try:
+        simulate(path)
+    except RuntimeError as error:
+        if expected not in str(error):
+            raise
+        print(error, flush=True)
+        return str(error)
+    raise AssertionError(f"Expected {expected}")
+
+
+def verify():
+    path = program()
+    conflict = deepcopy(path)
+    # Start 10 mm inside the other 350 mm carriage. Keep the arm angles unchanged.
+    conflict["unloader"][0][0] = conflict["loader"][0][0] - 0.34
+    hit = rejected(conflict, "Collision")
+    assert "loader_carriage" in hit and "unloader_carriage" in hit
+
+    # The carriages remain apart when both wrists request the oven mouth.
+    wrists = deepcopy(path)
+    for arm, seconds in (("loader", 23.5), ("unloader", 12)):
+        wrists[arm][0][:-1] = path[arm][int(seconds * path["hz"])][:-1]
+    wrist_hit = rejected(wrists, "Collision")
+    assert "loader_wrist" in wrist_hit and "unloader_wrist" in wrist_hit
+
+    near = deepcopy(path)
+    near["unloader"][0][0] = near["loader"][0][0] - 0.36
+    clearance = rejected(near, "arm_clearance")
+
+    miss = deepcopy(path)
+    # Leave the wrist at its approach position while the jaws close on empty space.
+    first = miss["loader"][0]
+    for row in miss["loader"][: 2 * path["hz"]]:
+        row[:-1] = first[:-1]
+    latch = rejected(miss, "missed latch_tab")
+    assert "door 0.00 degrees" in latch or "door -0.00 degrees" in latch
+
+    offset = deepcopy(path)
+    offset["targets"]["Oven"][2] -= 0.002
+    tab = rejected(offset, "missed baked_tab")
+
+    reports = []
+    for hz in (STEP_HZ, 2 * STEP_HZ):
+        result = simulate(path, hz)
+        report = result["report"]
+        assert len(result["frames"]) == 39.5 * result["hz"] + 1
+        assert report["minArmDistanceMm"] >= 15
+        assert 99 < report["peakDoorDeg"] < 101
+        assert abs(report["closedDoorDeg"]) < 1
+        reports.append(report)
+        print(hz, report["loader"], report["unloader"], flush=True)
+    for arm in ("loader", "unloader"):
+        assert (
+            abs(
+                reports[0][arm]["placementErrorMm"]
+                - reports[1][arm]["placementErrorMm"]
+            )
+            < 1
+        )
+    output = OUTPUT.with_name("overhead-journey.json")
+    output.parent.mkdir(exist_ok=True, parents=True)
+    output.write_text(
+        json.dumps(
+            {"faults": [hit, wrist_hit, clearance, latch, tab], "runs": reports},
+            indent=2,
+        )
+        + "\n"
+    )
+    print(output)
+
+
+if __name__ == "__main__":
+    verify()

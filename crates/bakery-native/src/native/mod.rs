@@ -12,6 +12,7 @@ mod appliance;
 mod composed;
 mod gantry;
 mod loose_tin;
+pub mod overhead;
 mod station;
 pub(crate) mod transfer;
 mod two_arm;

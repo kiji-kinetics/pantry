@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kiji · Two bakery layouts</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./compare.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>KIJI &nbsp; / &nbsp; SITE STUDY</small>
+        <h1>Bakery &amp; coffee</h1>
+      </div>
+      <nav aria-label="View">
+        <button data-view="plan" aria-pressed="true">Top view</button
+        ><button data-view="windows">Windows</button
+        ><button data-view="street">Street</button>
+      </nav>
+    </header>
+    <main>
+      <section>
+        <h2><a href="/?site=seki">Seki Kensetsu ↗</a></h2>
+        <p>Shin-Okachimachi · Raised entrance</p>
+        <div class="scene" id="seki"></div>
+      </section>
+      <section>
+        <h2><a href="/?site=averu">Averu Sasaki 1 ↗</a></h2>
+        <p>Asakusa · Street-level corner</p>
+        <div class="scene" id="averu"></div>
+      </section>
+    </main>
+    <footer>
+      <span id="status">Loading the two bakeries…</span
+      ><span>4 seats per shop · Estimated dimensions</span>
+    </footer>
+    <script type="module" src="./compare.mjs"></script>
+  </body>
+</html>

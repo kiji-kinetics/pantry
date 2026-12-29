@@ -1,0 +1,157 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  min-height: 540px;
+  background: #f4f1ec;
+  color: #173639;
+  display: flex;
+  flex-direction: column;
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 4vw;
+  padding: 1.45vh 0;
+  gap: 10px;
+}
+header {
+  border-bottom: 1px solid #c9c9bd;
+}
+footer {
+  border-top: 1px solid #c9c9bd;
+  font-size: clamp(12px, 1.35vw, 17px);
+  color: #455d59;
+}
+small {
+  letter-spacing: 0.18em;
+  font-weight: 650;
+  font-size: clamp(10px, 1vw, 15px);
+  color: #93632e;
+}
+h1,
+h2 {
+  margin: 0;
+  font:
+    normal clamp(27px, 3.2vw, 49px) Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: clamp(21px, 2.5vw, 37px);
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+p {
+  color: #5c706b;
+  margin: 5px 0 0;
+  font-size: clamp(13px, 1.28vw, 18px);
+}
+nav {
+  border: 1px solid #d2d2c9;
+  border-radius: 16px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+}
+button {
+  font: inherit;
+  font-weight: 550;
+  border: none;
+  cursor: pointer;
+  background: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  color: inherit;
+}
+button[aria-pressed="true"] {
+  background: #194846;
+  color: #fff;
+}
+main {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  margin: 1.5vh 1vw;
+}
+section {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+section + section {
+  border-left: 1px solid #c9c9bd;
+}
+.scene {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 700px) {
+  header,
+  footer {
+    flex-direction: column;
+    text-align: center;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  p {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  button {
+    padding: 8px;
+    font-size: 13px;
+  }
+  footer {
+    font-size: 11px;
+    gap: 3px;
+  }
+  body {
+    min-height: 590px;
+  }
+}
+
+.station {
+  position: absolute;
+  z-index: 1;
+  font:
+    500 clamp(11px, 1.02vw, 16px) -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color: #415b58;
+  line-height: 1.15;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  max-width: 21%;
+  text-align: left;
+}
+.station:before {
+  content: "";
+  width: clamp(8px, 1.2vw, 18px);
+  border-top: 1px solid #809892;
+  flex: none;
+}

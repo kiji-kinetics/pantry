@@ -10,6 +10,7 @@ import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
 import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/financier-bake-recipe-author";
 import { FinancierBatterRecipeAuthor } from "../production-run/financier-batter/financier-batter-recipe-author";
 import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/financier-pack-recipe-author";
+import { OverheadExchange } from "../production-run/overhead/exchange";
 import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
 import { LooseTinRecipeAuthor } from "../production-run/loose-tin/loose-tin-recipe-author";
 import { TwoArmRecipeAuthor } from "../production-run/two-arm/two-arm-recipe-author";
@@ -94,6 +95,8 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
     case "active-production":
     case "rehearsal-production":
       return null;
+    case "overhead-exchange":
+      return <OverheadExchange />;
     case "ceiling-gantry":
       return <GantryRecipeAuthor prepared={oven} />;
     case "spanner-oven-cobot":

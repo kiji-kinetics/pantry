@@ -1,0 +1,316 @@
+"""Shared MuJoCo cell for the two inverted rail-mounted FR10s. Z is up."""
+
+import hashlib
+import json
+import math
+import subprocess
+import xml.etree.ElementTree as ET
+from copy import deepcopy
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+from lift import PIE, TIN, box, model_xml, tab_contacts
+
+ROOT = Path(__file__).resolve().parents[3]
+ROBOT = ROOT / "assets/bakery-robots/fairino-fr10"
+OVEN = ROOT / "assets/bakery-mujoco/two-arm-workcell/native.xml"
+ARMS = ("loader", "unloader")
+SHELF = ("mbco4_rail_3_left_ledge_col", "mbco4_rail_3_right_ledge_col")
+CENTRES = [(-0.12, 0), (0, 0), (0.12, 0)]
+AXES = ("rail", "j1", "j2", "j3", "j4", "j5", "j6")
+JOINTS = json.loads((ROBOT / "joints.json").read_text())["joint_order"]
+VELOCITY = np.array([1.5, *[j["source_velocity_rad_s"] for j in JOINTS]])
+EFFORT = np.array([1500, *[j["source_effort_nm"] for j in JOINTS]])
+# Assumed closed-loop servo stiffness and damping. The first axis is linear.
+KP = np.array([95000, 11500, 14500, 11000, 3800, 3200, 2100])
+KV = np.array([3900, 490, 580, 325, 58, 46, 27])
+
+
+def motor(drives, name, kp, kv, limit):
+    ET.SubElement(
+        drives,
+        "position",
+        name=name,
+        joint=name,
+        kp=str(kp),
+        kv=str(kv),
+        forcerange=f"{-limit} {limit}",
+    )
+
+
+def add_oven(world):
+    oven = ET.parse(OVEN).find(".//body[@name='mbco4_oven']")
+    for geom in oven.findall("geom"):
+        name = geom.get("name")
+        if not name.startswith(
+            (
+                "mbco4_rail_",
+                "mbco4_chamber_",
+                "mbco4_baffle_stop",
+                "mbco4_left_wall",
+                "mbco4_right_cabinet",
+                "mbco4_rear_plenum",
+            )
+        ):
+            continue
+        x, y, z = map(float, geom.get("pos").split())
+        ET.SubElement(
+            world,
+            "geom",
+            name=name,
+            type="box",
+            size=geom.get("size"),
+            pos=f"{-0.09 - x} {0.14 + y} {0.85 + z}",
+        )
+
+
+def add_door(world, equality, config):
+    lever = config["ovenLever"]
+    door = ET.SubElement(world, "body", name="door", pos=".25 -.198 1.166")
+    ET.SubElement(
+        door,
+        "joint",
+        name="door",
+        axis="0 0 1",
+        range="0 1.92",
+        damping="2.2",
+        armature=".025",
+        frictionloss=".8",
+    )
+    door.append(
+        ET.fromstring(
+            box((-0.268, 0.0025, 0), (0.54, 0.028, 0.488), 'name="door" mass="5.45"')
+        )
+    )
+    handle = ET.SubElement(door, "body", name="handle", pos="-.486 -.012 -.01")
+    ET.SubElement(
+        handle,
+        "joint",
+        name="latch",
+        axis="0 1 0",
+        range="0 .52",
+        stiffness="1.2",
+        springref="-.2",
+        solreflimit=".0006 1",
+        damping=".18",
+        armature=".001",
+    )
+    extension = 0.0295 + lever["extension"]
+    handle.append(
+        ET.fromstring(
+            box(
+                (0, -extension / 2, 0),
+                (0.023, extension, 0.023),
+                'name="spindle" mass=".16"',
+            )
+        )
+    )
+    length = lever["length"]
+    rod = ET.SubElement(
+        handle, "body", pos=f"0 {-extension} 0", euler=f"0 {lever['rest']} 0"
+    )
+    rod.append(
+        ET.fromstring(
+            box((0, 0, length / 2), (0.023, 0.017, length), 'name="lever" mass=".16"')
+        )
+    )
+    swivel = ET.SubElement(
+        rod, "body", pos=f"0 0 {length}", euler=f"0 {-lever['rest']} 0"
+    )
+    ET.SubElement(swivel, "joint", name="swivel", axis="0 1 0", armature=".001")
+    ET.SubElement(
+        equality,
+        "joint",
+        joint1="swivel",
+        joint2="latch",
+        polycoef="0 -1 0 0 0",
+        solref=".001 1",
+    )
+    # The latch has the same locking pocket as both trays.
+    tab = ET.SubElement(
+        swivel,
+        "body",
+        name="adapter",
+        pos=f"{0.164 - config['leverEnd']} 0 -.019",
+        euler=f"0 0 {-math.pi / 2}",
+    )
+    tab.append(
+        ET.fromstring(
+            box((0, -0.164, 0.019), (0.044, 0.022, 0.029), 'name="latch_tab"')
+        )
+    )
+    for side in (-1, 1):
+        for i, part in enumerate(tab_contacts(side, True)):
+            geom = ET.fromstring(part)
+            geom.set("name", f"latch_tab_{side}_{i}")
+            tab.append(geom)
+
+
+def add_arm(world, drives, equality, robot, bench, arm, config):
+    rail = config["rail"]
+    base = ET.SubElement(
+        world, "body", name=arm, pos=f"0 {-rail['z']} {rail['height']}"
+    )
+    ET.SubElement(
+        base,
+        "joint",
+        name=arm + "_rail",
+        type="slide",
+        axis="1 0 0",
+        range=f"{rail['left'] + 0.175} {rail['right'] - 0.175}",
+        armature="1.8",
+        damping="65",
+    )
+    base.append(
+        ET.fromstring(
+            box((0, 0, 0.064), (0.35, 0.24, 0.127), f'name="{arm}_carriage" mass="14"')
+        )
+    )
+    root = deepcopy(robot)
+    root.set("quat", "0 1 0 0" if arm == "loader" else "0 0 1 0")
+    base.append(root)
+    for body in root.iter("body"):
+        for geom in body.findall("geom"):
+            if geom.get("contype") == "0":
+                body.remove(geom)
+    wrist = root.find(".//body[@name='fairino-fr10__wrist3_link']")
+    stage = deepcopy(bench.find("body[@name='stage']"))
+    for joint in stage.findall("joint"):
+        stage.remove(joint)
+    clock = config["parallelClock"]
+    reach = config["forkOffset"]
+    stage.set(
+        "pos",
+        f"{reach * math.sin(clock)} {reach * math.cos(clock)} {config['toolHeight']}",
+    )
+    stage.set("euler", f"{math.pi} 0 {clock + math.pi}")
+    ET.SubElement(
+        stage, "inertial", pos="0 -.32 .10", mass="1.05", diaginertia=".012 .012 .003"
+    )
+    stage.append(ET.fromstring(box((0, -reach, 0.078), (0.061, 0.054, 0.15))))
+    wrist.append(stage)
+    for node in root.iter():
+        if node.get("name"):
+            node.set(
+                "name", arm + "_" + node.get("name").removeprefix("fairino-fr10__")
+            )
+    for i, geom in enumerate(stage.iter("geom")):
+        geom.set("name", f"{arm}_tool_{i}")
+    for finger in stage.findall("body"):
+        side = finger.find("joint").get("name").removeprefix(arm + "_jaw")
+        finger.find("geom[@priority='2']").set("name", f"{arm}_pad{side}")
+    for j in stage.iter("joint"):
+        j.set("damping", "1250")
+    ET.SubElement(
+        equality,
+        "joint",
+        joint1=arm + "_jaw-1",
+        joint2=arm + "_jaw1",
+        polycoef="0 1 0 0 0",
+        solref=".0006 1",
+    )
+    for name, kp, kv, limit in zip(AXES, KP, KV, EFFORT, strict=True):
+        motor(drives, arm + "_" + name, kp, kv, limit)
+
+
+def add_load(world, bench, kind, target):
+    xyz = np.array([target[0], -target[2], target[1]])
+    for part in ("tray", "pie0", "pie1", "pie2"):
+        body = deepcopy(bench.find(f"body[@name='{part}']"))
+        name = f"{kind}_{part}"
+        body.set("name", name)
+        offset = np.fromstring(body.get("pos", "0 0 0"), sep=" ")
+        body.set("pos", " ".join(map(str, xyz + offset)))
+        for i, geom in enumerate(body.findall("geom")):
+            geom.set("name", f"{name}_{i}")
+            if kind == "baked" and part != "tray":
+                fraction = float(geom.get("mass")) / (PIE + TIN)
+                geom.set("mass", str(fraction * (PIE + TIN - 0.025)))
+        if part == "tray":
+            body.find("geom").set("name", kind + "_deck")
+            for i, geom in enumerate(body.findall("geom")):
+                if float(geom.get("pos").split()[1]) < -0.152:
+                    geom.set("name", f"{kind}_tab_{i}")
+        world.append(body)
+
+
+def scene(config, hz):
+    xml = ET.fromstring(model_xml(False, 0.6, 1 / hz, 0.0015, 100, True, 0, CENTRES))
+    bench = xml.find("worldbody")
+    xml.remove(bench)
+    equality = xml.find("equality")
+    equality.clear()
+    world = ET.SubElement(xml, "worldbody")
+    robot = ET.parse(ROBOT / "robot.xml")
+    asset = ET.SubElement(xml, "asset")
+    for mesh in robot.iter("mesh"):
+        if mesh.get("name").endswith("__collision"):
+            mesh.set("file", str(ROBOT / mesh.get("file")))
+            asset.append(mesh)
+    drives = ET.SubElement(xml, "actuator")
+    world.append(
+        ET.fromstring(box((1.14, 0.13, 0.916), (0.85, 0.61, 0.048), 'name="prep"'))
+    )
+    world.append(
+        ET.fromstring(box((-1.14, 0, 0.996), (0.53, 0.37, 0.048), 'name="rack"'))
+    )
+    world.append(
+        ET.fromstring(box((-0.09, 0.14, 0.826), (0.84, 0.72, 0.048), 'name="stand"'))
+    )
+    world.append(
+        ET.fromstring(
+            box(
+                (0, -config["rail"]["z"], config["rail"]["height"] + 0.184),
+                (3.84, 0.192, 0.092),
+                'name="beam"',
+            )
+        )
+    )
+    add_oven(world)
+    add_door(world, equality, config)
+    for arm in ARMS:
+        add_arm(
+            world, drives, equality, robot.find("worldbody/body"), bench, arm, config
+        )
+    add_load(world, bench, "fresh", config["targets"]["Prep"])
+    add_load(world, bench, "baked", config["targets"]["Oven"])
+    return xml
+
+
+def build(config, hz):
+    return mj.MjModel.from_xml_string(
+        ET.tostring(scene(config, hz), encoding="unicode")
+    )
+
+
+def export():
+    """Ship model inputs only. The native engine owns all measured poses."""
+    folder = ROOT / "assets/bakery-mujoco/overhead-workcell"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = json.loads(
+        subprocess.check_output(["node", Path(__file__).with_name("overhead-path.mjs")])
+    )
+    xml = scene(path, 4000)
+    files = [folder / "native.xml", folder / "setup.json"]
+    for mesh in xml.iter("mesh"):
+        source = Path(mesh.get("file"))
+        files.append(source)
+        mesh.set("file", "../../" + source.relative_to(ROOT / "assets").as_posix())
+    ET.indent(xml)
+    ET.ElementTree(xml).write(files[0], encoding="utf-8")
+    setup = {key: path[key] for key in ("hz", "loader", "unloader", "targets")}
+    setup["velocity"] = VELOCITY.tolist()
+    files[1].write_text(json.dumps(setup, separators=(",", ":"), allow_nan=False))
+    manifest = {
+        file.relative_to(ROOT).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
+        for file in files
+    }
+    (folder / "manifest.json").write_text(
+        json.dumps(manifest, sort_keys=True, indent=2) + "\n"
+    )
+    print(folder)
+
+
+if __name__ == "__main__":
+    export()

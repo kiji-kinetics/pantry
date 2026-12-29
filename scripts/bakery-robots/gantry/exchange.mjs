@@ -1,0 +1,93 @@
+import {
+  doorPose,
+  trayPose,
+  solveOnRail,
+  easeStep,
+  blendWrist,
+} from "./transfer.mjs";
+
+// X follows the common beam. The right hinge opens toward the prep station.
+export const cell = {
+  rail: { left: -1.92, right: 1.92, height: 2.23, z: 0.575 },
+  targets: {
+    Oven: [0, 1.195, 0],
+    Prep: [1.14, 0.94, 0],
+    Rack: [-1.14, 1.02, 0],
+  },
+};
+const { Oven, Prep, Rack } = cell.targets;
+const [prepX, prepY] = Prep;
+const [rackX, rackY] = Rack;
+const shelfLift = Oven[1] + 0.014;
+const rackLift = rackY + 0.014;
+
+const open = doorPose(cell, 8, false);
+const above = { ...open, y: 1.58, label: "Clear the handle" };
+const high = trayPose([0.29, 1.63, 0.395], 0.56, "Clear the door");
+const loader = [
+  [8, open],
+  [9, above],
+  [10.5, high],
+  [12.5, trayPose([prepX, 1.38, 0.4], 0.32, "Move to prep")],
+  [14, trayPose([prepX, prepY, 0.35], 0.28, "Lower jaws")],
+  [15.5, trayPose(Prep, 0.25, "Align with tab")],
+  [16, trayPose(Prep, 0.25, "Grip fresh tray", 1)],
+  [17, trayPose([prepX, 1.15, 0], 0.25, "Lift fresh tray", 1)],
+  [18.5, trayPose([prepX, 1.2, 0.395], 0.28, "Clear prep", 1)],
+  [20, trayPose([0.76, 1.63, 0.395], 0.56, "Lift above door", 1)],
+  [22, trayPose([0, 1.63, 0.395], 1.1, "Cross door", 1)],
+  [23.5, trayPose([0, shelfLift, 0.395], 1.1, "Align with shelf", 1)],
+  [25, trayPose([0, shelfLift, 0], 1.1, "Insert fresh tray", 1)],
+  [25.5, trayPose(Oven, 1.1, "Set down", 1)],
+  [26, trayPose(Oven, 1.1, "Release tray")],
+  [27.5, trayPose([0, 1.195, 0.395], 1.1, "Withdraw jaws")],
+  [29, trayPose([0, 1.63, 0.395], 1.1, "Clear the door")],
+  [30.5, above],
+  [31.5, open],
+];
+const park = trayPose([Rack[0], 1.28, 0.41], -0.4, "Parked");
+const unloader = [
+  [0, park],
+  [9.5, { ...park, label: "Wait for open door" }],
+  [12, trayPose([0, Oven[1], 0.41], -0.55, "Approach oven")],
+  [13.5, trayPose(Oven, -0.55, "Align with tab")],
+  [14, trayPose(Oven, -0.55, "Grip baked tray", 1)],
+  [14.5, trayPose([0, shelfLift, 0], -0.55, "Lift baked tray", 1)],
+  [16, trayPose([0, shelfLift, 0.41], -0.55, "Withdraw baked tray", 1)],
+  [18.5, trayPose([rackX, shelfLift, 0.41], -0.4, "Move to rack", 1)],
+  [20, trayPose([rackX, rackLift, 0.41], -0.4, "Align with rack", 1)],
+  [21.5, trayPose([rackX, rackLift, 0], -0.4, "Insert on rack", 1)],
+  [22, trayPose(Rack, -0.4, "Set down", 1)],
+  [22.5, trayPose(Rack, -0.4, "Release tray")],
+  [24, trayPose([rackX, rackY, 0.41], -0.4, "Withdraw jaws")],
+  [25.5, park],
+];
+
+function at(path, t) {
+  for (let i = 1; i < path.length; i++) {
+    const [end, b] = path[i];
+    if (t > end) continue;
+    const [start, a] = path[i - 1];
+    return blendWrist(a, b, easeStep(t, start, end), b.label);
+  }
+  return path.at(-1)[1];
+}
+function solve(pose, mountYaw) {
+  return { pose, angles: solveOnRail(cell.rail, pose, mountYaw) };
+}
+function loadMotion(t) {
+  if (t <= 8) return doorPose(cell, t, false);
+  if (t >= 31.5) return doorPose(cell, t - 31.5, true);
+  return at(loader, t);
+}
+export const duration = 39.5;
+export function exchange(t) {
+  const a = loadMotion(t),
+    b = at(unloader, t);
+  if (a.rail - b.rail < 0.35) throw Error("Overlapping carriages at " + t);
+  return {
+    time: t,
+    loader: solve(a, 0),
+    unloader: solve(b, Math.PI),
+  };
+}

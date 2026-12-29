@@ -30,10 +30,10 @@ const FILES = {
     sha256: "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
     byteLength: 2088682,
   },
-  f_2bda7d90a549: {
-    file: "bakery_native.wasm",
-    sha256: "2bda7d90a549f9138f55a26528d76fb862ecabf11d9c96e544af51ed20ae413f",
-    byteLength: 7662976,
+  f_3a735be43dde: {
+    file: "models-overhead-workcell.pack",
+    sha256: "3a735be43ddebf959c391007e8b4187a6b9bb9cc6bb1fe179201122b5cd19b4a",
+    byteLength: 5268773,
   },
   f_3ad8e26ac8f8: {
     file: "models-fanuc-crx10ial.pack",
@@ -44,6 +44,11 @@ const FILES = {
     file: "models-fairino-fr10.pack",
     sha256: "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
     byteLength: 1808655,
+  },
+  f_501f5ed0f7f6: {
+    file: "bakery_native.wasm",
+    sha256: "501f5ed0f7f6dff4c22a8fd2d5ffd8116192793de3350e94910b891b14fa6586",
+    byteLength: 7726940,
   },
   f_74a1dd7a30ff: {
     file: "models-core.pack",
@@ -59,6 +64,11 @@ const FILES = {
     file: "models-dobot-cr10.pack",
     sha256: "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
     byteLength: 3979004,
+  },
+  f_96658f8753e4: {
+    file: "models.json",
+    sha256: "96658f8753e47d2ac5ca97ba4f13cb5d1c1cfdf67397c620304d091cbba32d91",
+    byteLength: 30351,
   },
   f_a288e7bdd6a7: {
     file: "models-aicoh-ms-30.pack",
@@ -80,20 +90,10 @@ const FILES = {
     sha256: "ae4e616cdb461c964a4f94ed7a564b3908d28a51671a99333d527ec4940b306d",
     byteLength: 7680888,
   },
-  f_b4f306c7255c: {
-    file: "models.json",
-    sha256: "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
-    byteLength: 30214,
-  },
   f_e48c5db6c54a: {
     file: "models-fairino-fr5.pack",
     sha256: "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
     byteLength: 1249492,
-  },
-  f_fba36bfcdea6: {
-    file: "models-core.pack",
-    sha256: "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
-    byteLength: 1216327,
   },
   f_fdd5b5c994b6: {
     file: "models.json",
@@ -102,14 +102,14 @@ const FILES = {
   },
 } as const;
 const EXECUTIONS = {
-  e_2803caf49a28: {
+  e_188ef1f194cf: {
     backend: "browser",
     controllerSourceHash:
-      "937685b20ecb332f250ff3e511c6185c948f9379da77d72f878e1719fe2f0b56",
+      "0fd253f776729f214c36dd24b8ee5defc95dc1f506352e88c0098582a69b0641",
     controllerHash:
-      "b12a2ae4991bc175eb0304b7d3d0d42bc280a6d31bbd809ed6bfc628e6ca0bb2",
+      "6e9871be40a02133edfceb36ce85a70707c10efe807a108a07c2eec2196ce984",
     runtimeHash:
-      "2803caf49a28a1cd7416fc945c31e9031348ea918a84509c4630e7b21ed8caf0",
+      "188ef1f194cfccb62133965d8986aa11fc6cf6de4848bee13ae5bc40e17249f4",
   },
   e_3bf8289731c8: {
     backend: "browser",
@@ -136,10 +136,10 @@ const PACK_SETS = {
     "pack:two-arm-workcell": FILES.f_a9bac9756167,
     "pack:winterhalter-uc-l": FILES.f_8d8c226efa48,
   },
-  p_e796e4f0d76b: {
-    models: FILES.f_b4f306c7255c,
+  p_ec7560231d48: {
+    models: FILES.f_96658f8753e4,
     "pack:aicoh-ms-30": FILES.f_a288e7bdd6a7,
-    "pack:core": FILES.f_fba36bfcdea6,
+    "pack:core": FILES.f_74a1dd7a30ff,
     "pack:dobot-cr10": FILES.f_95216bff36b6,
     "pack:fairino-fr10": FILES.f_48f468feba10,
     "pack:fairino-fr5": FILES.f_e48c5db6c54a,
@@ -147,18 +147,19 @@ const PACK_SETS = {
     "pack:universal-robots-ur5e": FILES.f_1fe57f57dece,
     "pack:gantry-workcell": FILES.f_1f44be98c950,
     "pack:hobart-hl200": FILES.f_150349381de2,
+    "pack:overhead-workcell": FILES.f_3a735be43dde,
     "pack:two-arm-workcell": FILES.f_a9bac9756167,
     "pack:winterhalter-uc-l": FILES.f_8d8c226efa48,
   },
 } as const;
 const BUNDLES = {
-  "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa": {
-    id: "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa",
+  b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c: {
+    id: "b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c",
     schemaVersion: 2,
     files: {
       module: FILES.f_1a1d72dc9996,
-      wasm: FILES.f_2bda7d90a549,
-      ...PACK_SETS.p_e796e4f0d76b,
+      wasm: FILES.f_501f5ed0f7f6,
+      ...PACK_SETS.p_ec7560231d48,
     },
   },
   ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090: {
@@ -172,39 +173,39 @@ const BUNDLES = {
   },
 } as const;
 export const BAKERY_BROWSER_BUNDLE =
-  BUNDLES["ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090"];
+  BUNDLES["b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c"];
 export const BAKERY_APPLIANCE_BUILDS = [
   {
     appliance: "la-marzocco-linea-classic-s-2g",
     modelHash:
       "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
-    execution: EXECUTIONS.e_2803caf49a28,
+    execution: EXECUTIONS.e_188ef1f194cf,
     visual: FILES.f_142fac26dd1f,
     bundle:
       BUNDLES[
-        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
+        "b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c"
       ],
   },
   {
     appliance: "victoria-arduino-eagle-one-2g",
     modelHash:
       "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
-    execution: EXECUTIONS.e_2803caf49a28,
+    execution: EXECUTIONS.e_188ef1f194cf,
     visual: FILES.f_a2e90975a743,
     bundle:
       BUNDLES[
-        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
+        "b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c"
       ],
   },
   {
     appliance: "victoria-arduino-e1-prima",
     modelHash:
       "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
-    execution: EXECUTIONS.e_2803caf49a28,
+    execution: EXECUTIONS.e_188ef1f194cf,
     visual: FILES.f_0bed3ac84f7f,
     bundle:
       BUNDLES[
-        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
+        "b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c"
       ],
   },
   {

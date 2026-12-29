@@ -1,0 +1,148 @@
+.overhead-view {
+  width: min(1180px, 96vw);
+  height: min(860px, 94dvh);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid var(--border, #dcdcd5);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--background, #fff);
+  color: var(--foreground, #1c302f);
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.overhead-view[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.overhead-view::backdrop {
+  background: rgb(11 24 27 / 0.56);
+}
+.overhead-view header,
+.overhead-playback,
+.overhead-view nav,
+.overhead-view button,
+.overhead-readings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.overhead-view header,
+.overhead-view footer {
+  padding: 16px 22px;
+}
+.overhead-view header {
+  justify-content: space-between;
+}
+.overhead-view h2 {
+  font-size: 20px;
+  margin: 2px 0 0;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.overhead-view small {
+  font-size: 11px;
+  opacity: 0.72;
+}
+.overhead-view button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  padding: 8px 11px;
+  justify-content: center;
+  gap: 7px;
+}
+.overhead-view button:hover {
+  background: #879b9820;
+}
+.overhead-view button[aria-pressed="true"],
+.overhead-playback button {
+  background: #184d48;
+  color: white;
+}
+.overhead-view nav {
+  gap: 2px;
+}
+.overhead-stage {
+  overflow: hidden;
+  min-height: 0;
+  background: #f4f1ec;
+}
+.overhead-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.overhead-playback {
+  margin: 10px 0 8px;
+}
+.overhead-playback button {
+  min-width: 100px;
+}
+.overhead-playback button:hover {
+  background: #235e58;
+}
+.overhead-playback input {
+  min-width: 0;
+  flex: 1;
+}
+.overhead-view progress {
+  width: 100%;
+  height: 5px;
+}
+.overhead-view progress,
+.overhead-playback input {
+  accent-color: #246b60;
+}
+.overhead-readings {
+  gap: 5px 20px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.overhead-readings b {
+  font-weight: 600;
+}
+.overhead-result {
+  font-weight: 600;
+}
+.overhead-result[data-state="stopped"],
+.overhead-result[data-state="failed"] {
+  color: #bd5025;
+}
+@media (max-width: 740px) {
+  .overhead-view header,
+  .overhead-view footer {
+    padding: 10px 12px;
+  }
+  .overhead-view header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .overhead-view nav {
+    order: 3;
+    width: 100%;
+    overflow: auto;
+  }
+  .overhead-view button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .overhead-readings {
+    font-size: 11px;
+    gap: 4px 10px;
+  }
+  .overhead-playback button {
+    min-width: 72px;
+  }
+  .overhead-playback output {
+    font-size: 12px;
+  }
+}

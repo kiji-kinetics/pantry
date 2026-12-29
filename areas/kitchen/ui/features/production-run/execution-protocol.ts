@@ -80,6 +80,26 @@ const JobCloseRequest = Type.Object({
   kind: Type.Literal("job-close"),
   job: Job,
 });
+const OverheadRequest = Type.Object({
+  kind: Type.Literal("overhead"),
+  command: Type.Union([
+    Type.Object({
+      op: Type.Literal("start"),
+      scenario: Type.Union([
+        Type.Literal("exchange"),
+        Type.Literal("wrist-conflict"),
+        Type.Literal("missed-pickup"),
+        Type.Literal("missed-latch"),
+      ]),
+    }),
+    Type.Object({
+      op: Type.Literal("advance"),
+      steps: Type.Integer({ minimum: 1, maximum: 4000 }),
+    }),
+    Type.Object({ op: Type.Literal("close") }),
+  ]),
+});
+export type OverheadCommand = Static<typeof OverheadRequest>["command"];
 const GantryObservationRequest = cellRequest("gantry-observation");
 const TwoArmObservationRequest = cellRequest("two-arm-observation");
 const LooseTinObservationRequest = cellRequest("loose-tin-observation");
@@ -96,6 +116,7 @@ const WORKER_REQUESTS = {
     schema: ApplianceRunRequest,
     refusal: "invalid_appliance_request",
   },
+  overhead: { schema: OverheadRequest, refusal: "invalid_job" },
   "job-open": { schema: JobOpenRequest, refusal: "invalid_job" },
   "job-start": { schema: JobStartRequest, refusal: "invalid_job" },
   "job-advance": { schema: JobAdvanceRequest, refusal: "invalid_job" },

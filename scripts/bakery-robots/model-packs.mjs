@@ -36,15 +36,14 @@ export function modelPacks(root) {
   );
   for (const pack of components.packs)
     for (const { path } of pack.files) paths.add(path);
-  for (const extraWorkcell of [
-    "assets/bakery-mujoco/gantry-workcell/manifest.json",
-    "assets/bakery-mujoco/gantry-workcell/native.xml",
-    "assets/bakery-mujoco/gantry-workcell/setup.json",
-    "assets/bakery-mujoco/two-arm-workcell/manifest.json",
-    "assets/bakery-mujoco/two-arm-workcell/native.xml",
-    "assets/bakery-mujoco/two-arm-workcell/setup.json",
-  ]) {
-    paths.add(extraWorkcell);
+  const workcells = [
+    "gantry-workcell",
+    "two-arm-workcell",
+    "overhead-workcell",
+  ];
+  for (const folder of workcells) {
+    for (const file of ["manifest.json", "native.xml", "setup.json"])
+      paths.add(`assets/bakery-mujoco/${folder}/${file}`);
   }
   const contents = new Map();
   for (const path of paths) {
@@ -67,10 +66,9 @@ export function modelPacks(root) {
     ),
   );
   const own = (path) => {
-    if (path.startsWith("assets/bakery-mujoco/gantry-workcell/"))
-      return "gantry-workcell";
-    if (path.startsWith("assets/bakery-mujoco/two-arm-workcell/"))
-      return "two-arm-workcell";
+    for (const folder of workcells) {
+      if (path.startsWith(`assets/bakery-mujoco/${folder}/`)) return folder;
+    }
     const robot =
       /^assets\/bakery-mujoco\/fr10-workcell\/native\/([a-z0-9-]+)\//u.exec(
         path,
@@ -89,12 +87,7 @@ export function modelPacks(root) {
   };
   for (const [path, bytes] of contents) {
     const name = path.endsWith(".xml") ? own(path) : null;
-    if (
-      name === null ||
-      name === "gantry-workcell" ||
-      name === "two-arm-workcell"
-    )
-      continue;
+    if (name === null || workcells.includes(name)) continue;
     const names = [...bytes.toString("utf8").matchAll(/\bfile="([^"]+)"/gu)];
     if (!path.includes("/fr10-workcell/") && names.length === 0) continue;
     claim(path, name);
@@ -108,13 +101,12 @@ export function modelPacks(root) {
   for (const path of contents.keys()) {
     if (owner.has(path)) continue;
     // The setup files beside a robot's models (and gantry/two-arm workcells) belong to its pack.
+    const name = own(path);
     owner.set(
       path,
-      (path.includes("/fr10-workcell/native/") ||
-        path.startsWith("assets/bakery-mujoco/gantry-workcell/") ||
-        path.startsWith("assets/bakery-mujoco/two-arm-workcell/")) &&
-        own(path) !== null
-        ? own(path)
+      name !== null &&
+        (workcells.includes(name) || path.includes("/fr10-workcell/native/"))
+        ? name
         : "core",
     );
   }

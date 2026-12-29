@@ -288,6 +288,17 @@ impl Model {
         unsafe { CStr::from_ptr(name) }.to_str().ok()
     }
 
+    /// Split a step at the controller boundary to read current contacts and bias forces.
+    pub fn step1(&self, data: &mut Data) {
+        self.check(data);
+        unsafe { ffi::mj_step1(self.raw, data.raw) }
+    }
+
+    pub fn step2(&self, data: &mut Data) {
+        self.check(data);
+        unsafe { ffi::mj_step2(self.raw, data.raw) }
+    }
+
     pub fn forward(&self, data: &mut Data) {
         self.check(data);
         unsafe { ffi::mj_forward(self.raw, data.raw) }
@@ -519,6 +530,8 @@ data_arrays! {
     geom_xpos: f64 = |d| d.ngeom * 3;
     geom_xmat: f64 = |d| d.ngeom * 9;
     qfrc_bias: f64 = |d| d.nv;
+    qfrc_passive: f64 = |d| d.nv;
+    qfrc_applied, qfrc_applied_mut: f64 = |d| d.nv;
     actuator_force: f64 = |d| d.nu;
     flexvert_xpos: f64 = |d| d.nflexvert * 3;
     sensordata: f64 = |d| d.nsensordata;

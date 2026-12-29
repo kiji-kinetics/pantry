@@ -364,6 +364,38 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   oven. A preheat allows 18 s and then, for each kelvin of rise, 4.5 s on the MBCO-4ME
   and 2.2 s on the MBCO-5E. The thermal model holds 55 °C after about 138 s and 73 s.
 
+### Two-arm pie tray exchange
+
+The [overhead preview](../../../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange)
+solves the poses of two inverted FR10 arms on separate carriages.
+One operates the oven latch and loads the fresh tray. The other unloads the baked tray.
+Both use flat parallel jaws. In the Portal, select **Recipes → Robots → Two-arm overhead gantry**.
+The [Rust controller](../../../../crates/bakery-native/src/native/overhead.rs) runs as a bounded `overhead` job in the native host or the Portal's WebAssembly worker.
+The model pack holds the shared workcell and joint targets. The engine resolves contacts and computes new poses at run time.
+The independent Python reference uses the sibling Kiji Reflex checkout for comparison only.
+One MuJoCo model advances both rail carriages, twelve arm joints, the jaws, two trays, six tins and the passive door and handle.
+The 500 Hz motion targets feed bounded servos. MuJoCo advances at 4 kHz and records the measured poses at 100 Hz.
+The Portal streams those poses while the job runs. Closing the viewer terminates the worker. Blender can read an exported recording.
+The study checks contact pairs, minimum arm clearance, grip, tilt and final supports.
+The drive and contact parameters are provisional. This study leaves the native fork-clamp engine unchanged.
+The [Taito environments](../../../../scripts/bakery-robots/gantry/README.md#compare-the-two-taito-properties)
+place the same rail at Seki Kensetsu and Averu Sasaki 1. Each room has an estimated shell
+and a proposed café. The rail rotates with the kitchen. The arms keep the same local coordinates.
+The local comparison shows both plans at the same scale, window details and street views.
+The proposed bakery has four seats, a bread shelf, a staffed counter and static figures.
+The room study does not model customer flow or staff safety.
+The [Blender export](../../../../scripts/bakery-robots/gantry/README.md#render-the-shops-in-blender)
+keeps the 24 fps overhead exchange and bakes the visitor and staff poses into static meshes.
+The browser uses the bakery environment map, brushed steel, ceramic tiles in the studio and textured pastry.
+The Cycles scenes add work lights, a chamber light, surface relief, coated enamel and camera cuts for visual review.
+
+The [local handoff study](../../../../scripts/bakery-robots/gantry/README.md#watch-the-two-arm-shelf-handoff)
+uses the two fixed FR10 arms with rim grippers. Six free tin bodies replace
+the two uniform loads in memory. The loader waits for the unloader to clear
+the open oven before it enters. Both trays must stay on their two supports with no jaw contact for the last 0.25 seconds.
+The Three.js view replays the MuJoCo poses.
+The study leaves the native fixture and production recipes unchanged.
+
 ### Ceiling gantry workcell
 
 - The Plan 24 ceiling gantry cell (`persistent-gantry-bake/1`, `gantry_cell.rs`,

@@ -167,7 +167,7 @@
     }
   },
   "folders": {
-    "apps/portal/public/bakery-physics/bundles/07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa/": {
+    "apps/portal/public/bakery-physics/bundles/b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -182,20 +182,20 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "2bda7d90a549f9138f55a26528d76fb862ecabf11d9c96e544af51ed20ae413f",
-          "bytes": 7662976
+          "sha256": "501f5ed0f7f6dff4c22a8fd2d5ffd8116192793de3350e94910b891b14fa6586",
+          "bytes": 7726940
         },
         "bundle.json": {
-          "sha256": "88278456ca21df0b20cf599a3dd8d4bea266d9d645e1cad4889a39d78a02a412",
-          "bytes": 2702
+          "sha256": "85e5754d7c38ba9dc81d2782f7359467ad9858d1206d35fb79ac6488012409c6",
+          "bytes": 2900
         },
         "models-aicoh-ms-30.pack": {
           "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
-          "bytes": 1216327
+          "sha256": "74a1dd7a30ffd11006d3a2fa02a50177316b0759b760bc2dedade42a1f4d8a56",
+          "bytes": 1191028
         },
         "models-dobot-cr10.pack": {
           "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
@@ -221,6 +221,10 @@
           "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
           "bytes": 3248600
         },
+        "models-overhead-workcell.pack": {
+          "sha256": "3a735be43ddebf959c391007e8b4187a6b9bb9cc6bb1fe179201122b5cd19b4a",
+          "bytes": 5268773
+        },
         "models-two-arm-workcell.pack": {
           "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
           "bytes": 101550
@@ -234,8 +238,8 @@
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
-          "bytes": 30214
+          "sha256": "96658f8753e47d2ac5ca97ba4f13cb5d1c1cfdf67397c620304d091cbba32d91",
+          "bytes": 30351
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -319,18 +323,6 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/28db37849c235e64724fc9a39947d5ead3b45f8b35069a93e34e937bc2a97f6a/": {
-      "files": {
-        "execution.json": {
-          "sha256": "1a2b87b2fc78f5e20e83e9dfa508d5c0d3dbd21416102d6c820b2701552ad740",
-          "bytes": 3301
-        },
-        "production-engine.mjs": {
-          "sha256": "1ca7a1f5d99118a18ac187c9b7f49abc9cd7b65c8869df2d092bb80e35aeaa84",
-          "bytes": 873013
-        }
-      }
-    },
     "apps/portal/public/bakery-physics/executions/7315c8225d86d4be49a35e7efdb1ef42cbc98797d4bdcaea68fb49ebc310c93b/": {
       "files": {
         "execution.json": {
@@ -340,6 +332,18 @@
         "production-engine.mjs": {
           "sha256": "71dad07d92a05c50aac9b403c4162d373c571194bc5d55ee796dbcc3bd6b82e4",
           "bytes": 872974
+        }
+      }
+    },
+    "apps/portal/public/bakery-physics/executions/789c119002bada5684110e92322b185ebbda212f13dc6103b4e966059a72ac95/": {
+      "files": {
+        "execution.json": {
+          "sha256": "b3e46ac9f781628a934e0cb6bb931c91cbce0fb745e16eee7f50533f8e28beb8",
+          "bytes": 3483
+        },
+        "production-engine.mjs": {
+          "sha256": "4d79e0ede6dd87a8e1c8e897fdfcf79fe5233d6d4ecd095c778ab16d72ea0502",
+          "bytes": 873911
         }
       }
     },
@@ -7500,6 +7504,18 @@
         "option-o-lagom-casa/visual_casa_power_button.xml": {
           "sha256": "d7044c092e04e3195b0b43d71f9cd6faf56c2af938589d8cc411f235af434a29",
           "bytes": 304
+        },
+        "overhead-workcell/manifest.json": {
+          "sha256": "4a1b04803aa80f71210cfa93825e501ec3ff23df220ef249d547451e49945470",
+          "bytes": 2137
+        },
+        "overhead-workcell/native.xml": {
+          "sha256": "99acc58a273cab04930199cf02cd6dff637b14ec4222a83c4e704ef3e9766e28",
+          "bytes": 34958
+        },
+        "overhead-workcell/setup.json": {
+          "sha256": "1ebea9e7d35e139693d88d344d3082412d6d95ebd37dffe1f27bd4ddcb4ffe14",
+          "bytes": 5231391
         },
         "panasonic-kz-ck1402/README.md": {
           "sha256": "d236bff100153991dfc3f6f64802e443919c419bdd7dbcc5a800cf21768904db",

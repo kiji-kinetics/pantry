@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Kiji Gantry · Oven exchange</title>
+    <link rel="stylesheet" href="./handoff.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>KIJI GANTRY &nbsp; / &nbsp; FR10 × 2</small>
+        <h1>Oven exchange</h1>
+        <div id="facts" hidden></div>
+      </div>
+      <nav aria-label="Camera">
+        <button data-view="overview" aria-pressed="true">Overview</button
+        ><button data-view="latch">Latch</button
+        ><button data-view="mouth">Oven</button
+        ><button data-view="rack">Rack</button
+        ><button data-view="overhead">Top</button>
+      </nav>
+    </header>
+    <section id="locations" aria-label="Environment">
+      <a href="/">Studio</a><a href="/?site=seki">Seki Kensetsu</a
+      ><a href="/?site=averu">Averu Sasaki</a>
+      <a href="/compare.html">Compare</a>
+    </section>
+    <section id="options" hidden>
+      <button id="fit" aria-pressed="true">Bakery</button
+      ><button id="empty" aria-pressed="false">Shell</button>
+      <details>
+        <summary>Plan notes</summary>
+        <p></p>
+      </details>
+    </section>
+    <main id="view"></main>
+    <aside>
+      <div>
+        <small>01 &nbsp; FRESH · 3 PIES</small
+        ><strong id="fresh">Loading scene…</strong>
+      </div>
+      <div>
+        <small>02 &nbsp; BAKED · 3 PIES</small><strong id="baked"></strong>
+      </div>
+    </aside>
+    <footer>
+      <div class="transport">
+        <button id="play" disabled>Play</button><output id="clock"></output
+        ><input
+          type="range"
+          min="0"
+          value="0"
+          step="1"
+          aria-label="Replay time"
+        /><select aria-label="Playback speed">
+          <option value=".5">0.5×</option>
+          <option selected value="1">1×</option>
+          <option value="2">2×</option>
+        </select>
+      </div>
+      <div id="chapters"></div>
+    </footer>
+    <script type="module" src="./handoff.mjs"></script>
+  </body>
+</html>

@@ -11,6 +11,7 @@ const MANIFESTS = [
   "assets/bakery-mujoco/fr10-workcell/native/assets.json",
   "assets/bakery-mujoco/gantry-workcell/manifest.json",
   "assets/bakery-mujoco/two-arm-workcell/manifest.json",
+  "assets/bakery-mujoco/overhead-workcell/manifest.json",
 ];
 
 /** The pinned manifest of the component packs (Plan 107, Phase 5). */
