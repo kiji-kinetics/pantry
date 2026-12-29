@@ -12,7 +12,6 @@ import {
   whatsAppSupportReplySend,
 } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/channels";
 import {
-  emailDraftEdit,
   emailDraftRead,
 } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/email-draft";
 import {
@@ -223,7 +222,6 @@ export const TOOLS = [
   menuPriceProposal,
   menuBoardScreenshot,
   emailDraftRead,
-  emailDraftEdit,
   configurationProposal,
   commerceActionProposal,
   menuPublicationProposal,

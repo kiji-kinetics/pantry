@@ -101,7 +101,7 @@ import {
 } from "@kiji-kinetics/area-commerce/server/actors/product-description-draft";
 import {
   EmailDraftRooms,
-  type EmailDraftAgentEdit,
+  type EmailDraftChange,
 } from "@kiji-kinetics/area-inbox/server/actors/email-draft";
 import {
   MailReplyDraftRooms,
@@ -2446,15 +2446,18 @@ export class OrganisationDO
     return this.#emailDrafts.read();
   }
 
-  async editEmailDraft(input: EmailDraftAgentEdit) {
+  /** A change of the email draft by an operation, or its undo (FND-12). */
+  async changeEmailDraft(
+    input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
+  ) {
     return this.command(
       input.organisationId,
-      this.admittedEditEmailDraft.bind(this, input),
+      this.admittedChangeEmailDraft.bind(this, input),
     );
   }
 
-  private async admittedEditEmailDraft(
-    input: EmailDraftAgentEdit,
+  private async admittedChangeEmailDraft(
+    input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
     scope: OrganisationExecutionScope,
   ) {
     const organisation = validateActionOrganisation(
@@ -2462,7 +2465,7 @@ export class OrganisationDO
       input.organisationId,
     );
     if (!organisation.ok) return organisation;
-    return this.#emailDrafts.edit(input, scope);
+    return this.#emailDrafts.change(input.organisationId, input, scope);
   }
 
   async readEmailDraftThread(

@@ -32,10 +32,7 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
-import {
-  issueControlSession,
-  type IssuedControlSession,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { organisationBootstrapMutation } from "../control-mutation-fixture";
 import {
@@ -67,7 +64,7 @@ type CollaborationScenario = Readonly<{
 }>;
 
 it(
-  "persists concurrent email drafting, agent receipts, and frozen review snapshots",
+  "persists concurrent email drafting, the changes of an operation with their records, and frozen review snapshots",
   emailDraftJourney,
 );
 it(
@@ -444,70 +441,66 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       )
       .bind(Date.now(), scenario.organisationId)
       .run();
-    const execution = await admitOperatorControlTurnFixture(
-      env,
-      scenario.organisationId,
-      scenario.editor.identity.userId,
-      scenario.editor.session.session.controlSessionId,
-    );
-    const editRequest = {
-      agent: { sessionId: execution.sessionId, displayName: "Menu editor" },
-      organisationId: scenario.organisationId,
-      request: {
-        field: "subject" as const,
-        oldText: "Friday",
-        newText: "Weekend",
-        expectedRevision: current.value.revision,
-      },
-      operationId: "email-agent-operation",
-      execution,
-      userId: scenario.editor.identity.userId,
-      deadlineAt: Date.now() + 60_000,
-    };
+    // A change of an operation (FND-12), as the gate sends it to the room:
+    // a list of passages, the key of the call and the person who asked.
+    const editRequest = emailChange(scenario, "email-agent-operation", [
+      { field: "subject", oldText: "Friday", newText: "Weekend" },
+    ]);
     const ownerAgentBroadcast = nextEmailMessage(ownerSocket, isEmailBroadcast);
     const editorAgentBroadcast = nextEmailMessage(
       editorSocket,
       isEmailBroadcast,
     );
+    // The room checks the person again: someone who is no member changes
+    // nothing.
+    const outsider = await createControlClient(
+      "collaboration-email-outsider",
+      "email Outsider",
+    );
     await expect(
-      scenario.organisation.editEmailDraft({
+      scenario.organisation.changeEmailDraft({
         ...editRequest,
-        agent: { sessionId: "wrong-session", displayName: "Other agent" },
+        userId: outsider.identity.userId,
       }),
     ).resolves.toMatchObject({ ok: false, error: { code: "access_revoked" } });
-    const edited = await scenario.organisation.editEmailDraft(editRequest);
+    const edited = await scenario.organisation.changeEmailDraft(editRequest);
     expect(edited).toMatchObject({
       ok: true,
       value: {
-        kind: "active",
-        draft: {
-          subject: "Weekend menu",
-          preview: "Order for Saturday pickup",
-          body: "Fresh pastries are ready.",
-        },
+        editId: expect.stringMatching(/^edit_[0-9a-f]{32}$/u),
+        changed: true,
+        revision: current.value.revision + 1,
       },
     });
+    if (!edited.ok) throw new Error("The email draft took no change");
     await Promise.all([ownerAgentBroadcast, editorAgentBroadcast]);
-    await expect(
-      scenario.organisation.editEmailDraft(editRequest),
-    ).resolves.toEqual(edited);
-    await expect(
-      scenario.organisation.editEmailDraft({
-        ...editRequest,
-        request: { ...editRequest.request, newText: "Monday" },
-      }),
-    ).resolves.toMatchObject({
-      ok: false,
-      error: { code: "operation_conflict" },
+    await expectEmailDraft(scenario.organisation, scenario, {
+      subject: "Weekend menu",
+      preview: "Order for Saturday pickup",
+      body: "Fresh pastries are ready.",
     });
+    // The same call again writes nothing and names the record of the first.
     await expect(
-      scenario.organisation.editEmailDraft({
-        ...editRequest,
-        operationId: "email-agent-stale",
-      }),
-    ).resolves.toMatchObject({
+      scenario.organisation.changeEmailDraft(editRequest),
+    ).resolves.toEqual({
+      ok: true,
+      value: { ...edited.value, changed: false },
+    });
+    // A list with one passage that the draft does not hold makes none of
+    // its changes, and names that change.
+    await expect(
+      scenario.organisation.changeEmailDraft(
+        emailChange(scenario, "email-agent-half", [
+          { field: "subject", oldText: "Weekend", newText: "Holiday" },
+          { field: "body", oldText: "No such passage", newText: "Nothing" },
+        ]),
+      ),
+    ).resolves.toEqual({
       ok: false,
-      error: { code: "revision_conflict" },
+      error: { code: "passage_conflict", index: 1 },
+    });
+    await expectEmailDraft(scenario.organisation, scenario, {
+      subject: "Weekend menu",
     });
 
     const concurrent = await concurrentEmailAgents(scenario, ownerSocket);
@@ -527,33 +520,41 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
         },
       },
     });
+    // The record of a change outlives the Actor in memory: after a restart,
+    // the undo of the first change gives the subject back, and the later
+    // changes of the two agents stay. A second undo has the first answer.
     await evictDurableObject(scenario.organisation);
     const restored = await requireActiveOrganisationActor({
       env,
       organisationId: scenario.organisationId,
       now: Date.now(),
     });
-    await expect(restored.editEmailDraft(editRequest)).resolves.toEqual(edited);
-    Object.assign(task.meta, {
-      receiptAfterEviction: "same original receipt; later edits preserved",
-    });
+    const undo = {
+      ...editRequest,
+      key: "email-agent-undo",
+      change: { kind: "undo" as const, editId: edited.value.editId },
+    };
+    const undone = await restored.changeEmailDraft(undo);
+    expect(undone).toMatchObject({ ok: true, value: { changed: true } });
+    if (!undone.ok) throw new Error("The email draft took no undo");
     await expect(
-      restored.readEmailDraft({ organisationId: scenario.organisationId }),
-    ).resolves.toMatchObject({
+      restored.changeEmailDraft({ ...undo, key: "email-agent-undo-again" }),
+    ).resolves.toEqual({
       ok: true,
-      value: {
-        kind: "active",
-        draft: {
-          subject: "Weekend menu",
-          preview: "Order for Sunday pickup",
-          body: "Warm pastries are ready.",
-        },
-      },
+      value: { ...undone.value, changed: false },
     });
     Object.assign(task.meta, {
-      receiptRetention: await receiptRetentionSteps(
+      recordAfterEviction: "the undo read its record; later changes stayed",
+    });
+    await expectEmailDraft(restored, scenario, {
+      subject: "Friday menu",
+      preview: "Order for Sunday pickup",
+      body: "Warm pastries are ready.",
+    });
+    Object.assign(task.meta, {
+      recordRetention: await recordRetentionSteps(
         scenario,
-        editRequest,
+        undone.value.editId,
         review,
       ),
     });
@@ -566,14 +567,13 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
 }
 
 /**
- * A receipt answers a retry of an agent edit for 7 days. Eight days later the
- * same retry runs as a new edit, which its old revision refuses, and the next
- * edit deletes the old receipt and keeps its own. Only the latest review
- * snapshot stays.
+ * The record of a change answers an undo for 7 days. Eight days later the
+ * undo finds no record, and the next change deletes the old record and keeps
+ * its own. Only the latest review snapshot stays.
  */
-async function receiptRetentionSteps(
+async function recordRetentionSteps(
   scenario: CollaborationScenario,
-  firstEdit: Parameters<OrganisationDO["editEmailDraft"]>[0],
+  firstEditId: string,
   firstReview: unknown,
 ): Promise<Record<string, unknown>> {
   const eightDaysAgo = Date.now() - 8 * 24 * 60 * 60 * 1_000;
@@ -581,52 +581,26 @@ async function receiptRetentionSteps(
     scenario.organisation,
     (_actor: OrganisationDO, state: DurableObjectState) => {
       state.storage.sql.exec(
-        "UPDATE email_draft_operation SET created_at = ? WHERE operation_id = ?",
+        "UPDATE collaboration_draft_edit SET created_at = ? WHERE room_kind = 'email_draft' AND edit_id = ?",
         eightDaysAgo,
-        firstEdit.operationId,
+        firstEditId,
       );
     },
   );
-  const lateRetry = await scenario.organisation.editEmailDraft({
-    ...firstEdit,
-    deadlineAt: Date.now() + 60_000,
-  });
-  expect(lateRetry).toMatchObject({
-    ok: false,
-    error: { code: "revision_conflict" },
-  });
+  await expect(
+    scenario.organisation.changeEmailDraft({
+      ...emailChange(scenario, "email-agent-late-undo", []),
+      change: { kind: "undo", editId: firstEditId },
+    }),
+  ).resolves.toEqual({ ok: false, error: { code: "edit_missing" } });
 
-  const current = await scenario.organisation.readEmailDraft({
-    organisationId: scenario.organisationId,
-  });
-  if (!current.ok || current.value.kind !== "active")
-    throw new Error("email draft was not active");
-  const session = await issueControlSession({
-    db: env.DB,
-    userId: scenario.editor.identity.userId,
-    now: Date.now(),
-    ttlMs: 60_000,
-  });
-  const later = {
-    ...emailAgentRequest(
-      scenario,
-      await admitEmailAgent(scenario, session),
-      "Menu editor",
-      "subject",
-      "Weekend",
-      "Holiday",
-      current.value.revision,
-    ),
-    operationId: "email-agent-week-later",
-  };
-  const edited = await scenario.organisation.editEmailDraft(later);
-  expect(edited).toMatchObject({
-    ok: true,
-    value: { draft: { subject: "Holiday menu" } },
-  });
-  await expect(scenario.organisation.editEmailDraft(later)).resolves.toEqual(
-    edited,
+  const edited = await scenario.organisation.changeEmailDraft(
+    emailChange(scenario, "email-agent-week-later", [
+      { field: "subject", oldText: "Friday", newText: "Holiday" },
+    ]),
   );
+  expect(edited).toMatchObject({ ok: true, value: { changed: true } });
+  if (!edited.ok) throw new Error("The email draft took no later change");
 
   const secondReview = await postReview(
     emailReviewUrl(scenario.organisationId),
@@ -639,9 +613,9 @@ async function receiptRetentionSteps(
   const stored = await runInDurableObject(
     scenario.organisation,
     (_actor: OrganisationDO, state: DurableObjectState) => ({
-      receipts: state.storage.sql
+      records: state.storage.sql
         .exec<{ id: string }>(
-          "SELECT operation_id AS id FROM email_draft_operation ORDER BY operation_id",
+          "SELECT edit_id AS id FROM collaboration_draft_edit WHERE room_kind = 'email_draft' ORDER BY edit_id",
         )
         .toArray()
         .map((row) => row.id),
@@ -651,13 +625,13 @@ async function receiptRetentionSteps(
         .map((row) => row.id),
     }),
   );
-  expect(stored.receipts).toContain("email-agent-week-later");
-  expect(stored.receipts).not.toContain(firstEdit.operationId);
+  expect(stored.records).toContain(edited.value.editId);
+  expect(stored.records).not.toContain(firstEditId);
   expect(stored.reviews).toEqual([reviewId(secondReview)]);
   expect(stored.reviews).not.toContain(reviewId(firstReview));
   return {
-    retryAfterEightDays: "ran again and was refused",
-    receipts: stored.receipts,
+    undoAfterEightDays: "found no record",
+    records: stored.records.length,
     reviewsKept: stored.reviews.length,
   };
 }
@@ -1545,88 +1519,41 @@ function menuSnapshotUrl(organisationId: OrganisationId): string {
   return `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/collaboration/menu-draft`;
 }
 
+/**
+ * Two agents of one person change different fields at the same time. The
+ * room makes one change after the other, so both stay, and an open page sees
+ * each agent by its name while its change runs.
+ */
 async function concurrentEmailAgents(
   scenario: CollaborationScenario,
   socket: WebSocket,
 ) {
-  const [firstSession, secondSession] = await Promise.all([
-    issueControlSession({
-      db: env.DB,
-      userId: scenario.editor.identity.userId,
-      now: Date.now(),
-      ttlMs: 60000,
-    }),
-    issueControlSession({
-      db: env.DB,
-      userId: scenario.editor.identity.userId,
-      now: Date.now(),
-      ttlMs: 60000,
-    }),
-  ]);
-  const [firstExecution, secondExecution] = await Promise.all([
-    admitEmailAgent(scenario, firstSession),
-    admitEmailAgent(scenario, secondSession),
-  ]);
-  const current = await scenario.organisation.readEmailDraft({
-    organisationId: scenario.organisationId,
-  });
-  if (!current.ok || current.value.kind !== "active")
-    throw new Error("Missing concurrent draft");
-  const first = emailAgentRequest(
+  const first = emailChange(
     scenario,
-    firstExecution,
+    "concurrent-preview",
+    [{ field: "preview", oldText: "Saturday", newText: "Sunday" }],
     "Pickup editor",
-    "preview",
-    "Saturday",
-    "Sunday",
-    current.value.revision,
   );
-  const second = emailAgentRequest(
+  const second = emailChange(
     scenario,
-    secondExecution,
+    "concurrent-body",
+    [{ field: "body", oldText: "Fresh", newText: "Warm" }],
     "Copy editor",
-    "body",
-    "Fresh",
-    "Warm",
-    current.value.revision,
   );
   const observer = new EmailAgentObserver(socket);
   try {
     const results = await Promise.all([
-      scenario.organisation.editEmailDraft(first),
-      scenario.organisation.editEmailDraft(second),
+      scenario.organisation.changeEmailDraft(first),
+      scenario.organisation.changeEmailDraft(second),
     ]);
-    expect(results.filter(successfulEmailEdit)).toHaveLength(1);
-    const latest = await scenario.organisation.readEmailDraft({
-      organisationId: scenario.organisationId,
-    });
-    if (!latest.ok || latest.value.kind !== "active")
-      throw new Error("Missing accepted concurrent draft");
-    const refused = results[0].ok ? second : first;
-    const retry = emailAgentRequest(
-      scenario,
-      refused.execution,
-      refused.agent.displayName,
-      refused.request.field,
-      refused.request.oldText,
-      refused.request.newText,
-      latest.value.revision,
-    );
-    const accepted = await scenario.organisation.editEmailDraft(retry);
-    expect(accepted).toMatchObject({
-      ok: true,
-      value: {
-        draft: {
-          preview: "Order for Sunday pickup",
-          body: "Warm pastries are ready.",
-        },
-      },
-    });
-    const replays = await Promise.all([
-      scenario.organisation.editEmailDraft(retry),
-      scenario.organisation.editEmailDraft(retry),
+    expect(results).toMatchObject([
+      { ok: true, value: { changed: true } },
+      { ok: true, value: { changed: true } },
     ]);
-    expect(replays).toEqual([accepted, accepted]);
+    await expectEmailDraft(scenario.organisation, scenario, {
+      preview: "Order for Sunday pickup",
+      body: "Warm pastries are ready.",
+    });
     expect(observer.invalidFrames).toBe(0);
     const visibleNames = observer.frames.flat().map(agentName);
     expect(visibleNames).toContain("Pickup editor");
@@ -1635,57 +1562,50 @@ async function concurrentEmailAgents(
       .poll(() => observer.frames.at(-1), { timeout: 15_000 })
       .toEqual([]);
     return {
-      actors: [first.agent.displayName, second.agent.displayName],
+      actors: ["Pickup editor", "Copy editor"],
       concurrentRequests: true,
       maximumVisibleCursors: Math.max(...observer.frames.map(agentCount)),
-      staleEdit: "refused then reread",
-      replay: "same receipt",
-      final: accepted,
+      bothChanges: "kept",
     };
   } finally {
     observer.close();
   }
 }
 
-function admitEmailAgent(
-  scenario: CollaborationScenario,
-  session: IssuedControlSession,
-) {
-  return admitOperatorControlTurnFixture(
-    env,
-    scenario.organisationId,
-    scenario.editor.identity.userId,
-    session.session.controlSessionId,
-  );
-}
+type EmailPassage = Readonly<{
+  field: "subject" | "preview" | "body";
+  oldText: string;
+  newText: string;
+}>;
 
-function emailAgentRequest(
+/** One change of the email draft as the gate of an operation sends it. */
+function emailChange(
   scenario: CollaborationScenario,
-  execution: Awaited<ReturnType<typeof admitEmailAgent>>,
-  displayName: string,
-  field: "subject" | "preview" | "body",
-  oldText: string,
-  newText: string,
-  expectedRevision: number,
-): import("@kiji-kinetics/area-inbox/server/actors/email-draft").EmailDraftAgentEdit {
+  key: string,
+  edits: readonly EmailPassage[],
+  displayName = "Menu editor",
+) {
   return {
-    agent: { sessionId: execution.sessionId, displayName },
     organisationId: scenario.organisationId,
-    execution,
-    operationId: `concurrent-${field}`,
+    change: { kind: "edit" as const, edits },
+    key,
     userId: scenario.editor.identity.userId,
-    deadlineAt: Date.now() + 60000,
-    request: { field, oldText, newText, expectedRevision },
+    through: "agent" as const,
+    agent: { sessionId: `session_${key}`, displayName },
   };
 }
 
-function successfulEmailEdit(
-  result: Awaited<
-    ReturnType<DurableObjectStub<OrganisationDO>["editEmailDraft"]>
-  >,
-): boolean {
-  return result.ok;
+/** The stored draft holds these fields now. */
+async function expectEmailDraft(
+  organisation: Pick<DurableObjectStub<OrganisationDO>, "readEmailDraft">,
+  scenario: CollaborationScenario,
+  draft: Partial<Record<EmailPassage["field"], string>>,
+): Promise<void> {
+  await expect(
+    organisation.readEmailDraft({ organisationId: scenario.organisationId }),
+  ).resolves.toMatchObject({ ok: true, value: { kind: "active", draft } });
 }
+
 function agentName(
   activity: import("@kiji-kinetics/collaboration").CollaborationAgentActivity,
 ): string {

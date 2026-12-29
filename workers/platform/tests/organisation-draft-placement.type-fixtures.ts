@@ -13,9 +13,10 @@ declare const productEdit: Parameters<ProductDescriptionDraftRooms["edit"]>[0];
 // @ts-expect-error Product edits cannot select placement after admission.
 void product.edit(productEdit);
 declare const email: EmailDraftRooms;
-declare const emailEdit: Parameters<EmailDraftRooms["edit"]>[0];
-// @ts-expect-error Email edits require the same admitted scope.
-void email.edit(emailEdit);
+declare const emailOrganisation: Parameters<EmailDraftRooms["change"]>[0];
+declare const emailChange: Parameters<EmailDraftRooms["change"]>[1];
+// @ts-expect-error Email changes require the same admitted scope.
+void email.change(emailOrganisation, emailChange);
 
 const { origin, ...originlessAuthority } = authority;
 void origin;
@@ -27,10 +28,10 @@ const { execution, ...originlessProductEdit } = productEdit;
 void execution;
 // @ts-expect-error Agent edits require their captured Session execution.
 void product.edit(originlessProductEdit, scope);
-const { execution: emailExecution, ...originlessEmailEdit } = emailEdit;
-void emailExecution;
-// @ts-expect-error Email edits require their captured Session execution.
-void email.edit(originlessEmailEdit, scope);
+const { key: emailKey, ...keylessEmailChange } = emailChange;
+void emailKey;
+// @ts-expect-error An email change names the key of its call, for its record.
+void email.change(emailOrganisation, keylessEmailChange, scope);
 
 declare const controlSessionId: import("@kiji-kinetics/kernel/ids").ControlSessionId;
 const invalidHumanOrigin: CollaborationMutationAuthority = {

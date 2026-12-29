@@ -1,10 +1,7 @@
 import type {
   IntegrationAccountReference,
 } from "@kiji-kinetics/authority/access-control/integration-discovery";
-import type {
-  EmailDraftEditRequest,
-  EmailDraftRead,
-} from "../../actors/email-draft";
+import type { EmailDraftRead } from "../../actors/email-draft";
 import type { EmailSelfTestRequest } from "../../data/email-self-test";
 import type { EmailReplyCitation } from "../../mail-inbox/reply-sources";
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
@@ -158,12 +155,6 @@ type WhatsAppSupportReplySend = (
 
 type EmailDraftReadTool = () => Promise<EmailDraftRead>;
 
-type EmailDraftEditTool = (
-  request: EmailDraftEditRequest,
-  operationId: string,
-  boundary: CatalogExecutionContext,
-) => Promise<PreparedEffect>;
-
 /** What a turn gives to the mail and WhatsApp tools. */
 export type ChannelToolServices = {
   readonly searchEmailMailbox: EmailMailboxSearch;
@@ -174,7 +165,6 @@ export type ChannelToolServices = {
   readonly readWhatsAppSupport: WhatsAppSupportRead;
   readonly sendWhatsAppSupportReply: WhatsAppSupportReplySend;
   readonly readEmailDraft: EmailDraftReadTool;
-  readonly editEmailDraft: EmailDraftEditTool;
 };
 
 export const defineChannelTool =

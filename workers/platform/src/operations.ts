@@ -15,6 +15,10 @@ import {
   discountTurnOff,
 } from "@kiji-kinetics/area-commerce/server/operations/discounts";
 import { productPriceChange } from "@kiji-kinetics/area-commerce/server/operations/products";
+import {
+  emailDraftEdit,
+  emailDraftEditUndo,
+} from "@kiji-kinetics/area-inbox/server/operations/email-draft";
 import { bakeLevelSet } from "@kiji-kinetics/area-kitchen/server/operations/bakes";
 import {
   costsPlanSave,
@@ -79,6 +83,8 @@ export const AGENT_OPERATIONS = [
   menuDraftEditUndo,
   menuBoardEdit,
   menuBoardEditUndo,
+  emailDraftEdit,
+  emailDraftEditUndo,
 ] as const satisfies readonly Operation<Env>[];
 
 /** The one list for the control route, the activity and the decisions. */

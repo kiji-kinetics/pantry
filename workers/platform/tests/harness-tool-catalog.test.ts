@@ -40,7 +40,6 @@ function fixtureServices(
     menu: { readMenuDraft: unavailableMenuDraft, ...services.menu },
     channels: {
       readEmailDraft: rejectEmailDraftRead,
-      editEmailDraft: rejectEmailDraftEdit,
       ...services.channels,
     },
     files: { queryWorkspace, ...services.files },
@@ -842,12 +841,6 @@ function rejectProductDescriptionDraftEdit(): Promise<never> {
 function rejectEmailDraftRead(): Promise<never> {
   return Promise.reject(
     new Error("email draft read is not part of this fixture"),
-  );
-}
-
-function rejectEmailDraftEdit(): Promise<never> {
-  return Promise.reject(
-    new Error("email draft edit is not part of this fixture"),
   );
 }
 
