@@ -2445,6 +2445,7 @@ it(
       agent: [
         { operation: "costs_plan.save", status: "done", n: 2 },
         { operation: "costs_plan.save", status: "failed", n: 1 },
+        { operation: "costs_sheet.edit", status: "done", n: 1 },
         { operation: "lot_cost.save", status: "done", n: 1 },
         { operation: "lot_cost.save", status: "failed", n: 1 },
         { operation: "supply_cost.save", status: "done", n: 1 },

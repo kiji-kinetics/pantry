@@ -1,6 +1,7 @@
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { DRAFT_EDIT_ID_PATTERN } from "@kiji-kinetics/collaboration";
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
   META_SAVED_AT_CELL_KEY,
@@ -21,11 +22,13 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import {
+  draftChangeDone,
+  draftChangeOutcome,
+  type DraftChangeOutcome,
+} from "@kiji-kinetics/operations/draft-change";
 import { Type } from "typebox";
-import type {
-  CostsSheetChange,
-  CostsSheetChanged,
-} from "../actors/costs-sheet-draft";
+import type { CostsSheetChange } from "../actors/costs-sheet-draft";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
 import { NONE } from "./stock-parts";
 
@@ -73,17 +76,9 @@ type EditInput = Readonly<{
   changes: readonly Readonly<{ cellKey: string; value: string | null }>[];
 }>;
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
+type Changed = DraftChangeOutcome;
 
-const changedSchema = Type.Object(
-  {
-    /** The record of the change: the undo takes it. */
-    edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
-    changed: Type.Boolean(),
-    revision: Type.Integer({ minimum: 0 }),
-  },
-  { additionalProperties: false },
-);
+const changedSchema = draftChangeOutcome(DRAFT_EDIT_ID_PATTERN);
 
 const EDIT_REFUSALS = {
   sheet_edit_invalid: {
@@ -169,17 +164,6 @@ async function changeSheet(
   });
 }
 
-function done(changed: CostsSheetChanged): OperationRun<Changed, never> {
-  return {
-    kind: "done",
-    outcome: {
-      edit: changed.editId,
-      changed: changed.changed,
-      revision: changed.revision,
-    },
-  };
-}
-
 /** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
@@ -214,21 +198,31 @@ export const costsSheetEdit = defineOperation({
     "'recipe:<recipeId>:input:<inventoryItemId>' (the quantity of one recipe line in one batch, a decimal above 0 in the unit of that line; the Recipes stage lists each cell). " +
     "This edits the shared working draft only; live Offer prices, saved plans and recipes change only when staff click Save changes or when you call costs_plan_save / supply_cost_save / recipe_save. " +
     "The result names the edit and holds no cell. To take the whole call back, call costs_sheet_edit_undo with it: each later change of a person stays. changed false: the draft had these values already, and nothing was written.",
-  input: Type.Object(
-    {
-      changes: Type.Array(
-        Type.Object(
-          {
-            cellKey: Type.String({ minLength: 1, maxLength: 220 }),
-            value: Type.Union([Type.String({ maxLength: 160 }), Type.Null()]),
+  input: Type.Unsafe<EditInput>({
+    type: "object",
+    properties: {
+      changes: {
+        type: "array",
+        minItems: 1,
+        maxItems: SHEET_CHANGES_LIMIT,
+        items: {
+          type: "object",
+          properties: {
+            cellKey: textLimit({
+              type: "string",
+              minLength: 1,
+              maxLength: 220,
+            }),
+            value: textLimit({ type: ["string", "null"], maxLength: 160 }),
           },
-          { additionalProperties: false },
-        ),
-        { minItems: 1, maxItems: SHEET_CHANGES_LIMIT },
-      ),
+          required: ["cellKey", "value"],
+          additionalProperties: false,
+        },
+      },
     },
-    { additionalProperties: false },
-  ),
+    required: ["changes"],
+    additionalProperties: false,
+  }),
   outcome: changedSchema,
   refusals: EDIT_REFUSALS,
   subject: () => ({ type: "costs_sheet", id: "costs-sheet" }),
@@ -297,7 +291,7 @@ export const costsSheetEdit = defineOperation({
     const changes = cellsOf(input);
     if ("kind" in changes) return changes;
     const changed = await changeSheet(context, { kind: "edit", changes });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     switch (changed.error.code) {
       case "cell_invalid":
       case "invalid_document_shape":
@@ -390,7 +384,7 @@ export const costsSheetEditUndo = defineOperation({
     { edit },
   ): Promise<OperationRun<Changed, UndoRefusal>> => {
     const changed = await changeSheet(context, { kind: "undo", editId: edit });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     switch (changed.error.code) {
       case "edit_missing":
         return refused("sheet_edit_missing");

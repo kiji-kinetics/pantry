@@ -195,6 +195,115 @@ export function undoDraftEdit<State, Update, Failure>(
   return { ok: true, value: { kind: "undone", update: undone.value } };
 }
 
+/** A document state or an update, as a room stores it. */
+type Encoded = Readonly<{ encode(): Uint8Array }>;
+
+/** `editId` names the record that the undo takes. */
+export type DraftChanged = Readonly<{
+  editId: string;
+  changed: boolean;
+  revision: number;
+}>;
+
+/**
+ * One change of an operation, inside the room of a draft: the edit of a call
+ * as one update, or the undo of the change that a record names. The room
+ * gives the document of now, how the edit changes it, and how the new state
+ * is stored. A change that writes gets its record. An edit that finds its
+ * values in the draft writes nothing: the answer names the record of the call
+ * that wrote them, or of this call when no call of the same input wrote.
+ */
+export function applyDraftChange<
+  State extends Encoded,
+  Update extends Encoded,
+  Failure,
+>(
+  sql: SqlStorage,
+  input: Readonly<{
+    document: DraftDocument;
+    draft: Readonly<{
+      state(): Checked<State, Failure>;
+      undo(before: State, edit: Update): Checked<Update | null, Failure>;
+    }>;
+    /** The revision of the stored document before the change. */
+    revision: number;
+    change:
+      | Readonly<{
+          kind: "edit";
+          /** Null: the draft has each value already. */
+          apply: () => Checked<Update | null, Failure>;
+        }>
+      | Readonly<{ kind: "undo"; editId: string }>;
+    editId: string;
+    inputDigest: string;
+    userId: string;
+    parseState: (bytes: Uint8Array) => Checked<State, unknown>;
+    parseUpdate: (bytes: Uint8Array) => Checked<Update, unknown>;
+    /** Stores the state after the change, with the next revision. */
+    persist: (state: State) => void;
+  }>,
+): Checked<
+  Readonly<{ value: DraftChanged; update: Update | null }>,
+  Failure | Readonly<{ code: "edit_missing" }>
+> {
+  const { document, draft, revision, change, editId, inputDigest } = input;
+  const now = Date.now();
+  const unchanged = (recordId: string) =>
+    ({
+      ok: true,
+      value: {
+        value: { editId: recordId, changed: false, revision },
+        update: null,
+      },
+    }) as const;
+  const before = draft.state();
+  if (!before.ok) return before;
+  let update: Update;
+  if (change.kind === "edit") {
+    const made = change.apply();
+    if (!made.ok) return made;
+    if (made.value === null)
+      return unchanged(
+        repeatedDraftEdit(sql, { document, inputDigest, revision }) ?? editId,
+      );
+    update = made.value;
+  } else {
+    const undone = undoDraftEdit(sql, {
+      document,
+      editId: change.editId,
+      undoneBy: editId,
+      now,
+      parseState: input.parseState,
+      parseUpdate: input.parseUpdate,
+      undo: draft.undo.bind(draft),
+    });
+    if (!undone.ok) return undone;
+    if (undone.value.kind === "unchanged")
+      return unchanged(undone.value.editId);
+    update = undone.value.update;
+  }
+  const state = draft.state();
+  if (!state.ok) return state;
+  input.persist(state.value);
+  recordDraftEdit(sql, {
+    document,
+    editId,
+    inputDigest,
+    before: before.value.encode(),
+    update: update.encode(),
+    revisionAfter: revision + 1,
+    userId: input.userId,
+    now,
+  });
+  return {
+    ok: true,
+    value: {
+      value: { editId, changed: true, revision: revision + 1 },
+      update,
+    },
+  };
+}
+
 /**
  * Deletes each record of a document. A room calls it when it writes the
  * document again with no history: an undo needs the history of its change.

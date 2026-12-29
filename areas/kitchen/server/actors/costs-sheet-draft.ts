@@ -21,12 +21,11 @@ import {
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
 import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
+  applyDraftChange,
   createDraftEditSchema,
   draftEditId,
   forgetDraftEdits,
-  recordDraftEdit,
-  repeatedDraftEdit,
-  undoDraftEdit,
+  type DraftChanged,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
@@ -123,12 +122,7 @@ export type CostsSheetChange = Readonly<{
   agent: CollaborationAgent | null;
 }>;
 
-/** `editId` names the record that the undo takes. */
-export type CostsSheetChanged = Readonly<{
-  editId: string;
-  changed: boolean;
-  revision: number;
-}>;
+export type CostsSheetChanged = DraftChanged;
 
 type CostsSheetChangeError = Readonly<{
   code: CostsSheetCrdtError["code"] | CostsSheetFailureCode | "edit_missing";
@@ -811,68 +805,24 @@ function applySheetChange(
   if (stored.value === null)
     return { ok: false, error: { code: "edit_missing" } };
   const { document, revision } = stored.value;
-  const now = Date.now();
-  const unchanged = (recordId: string) =>
-    ({
-      ok: true,
-      value: {
-        value: { editId: recordId, changed: false, revision },
-        update: null,
-      },
-    }) as const;
   try {
-    const before = document.state();
-    if (!before.ok) return before;
-    let update: CostsSheetUpdate;
-    if (change.kind === "edit") {
-      const set = document.setCells(change.changes);
-      if (!set.ok) return set;
-      // The sheet has the values already: the answer of the call that wrote
-      // them, or of this call when no call of the list wrote.
-      if (set.value === null)
-        return unchanged(
-          repeatedDraftEdit(sql, {
-            document: SHEET_DOCUMENT,
-            inputDigest,
-            revision,
-          }) ?? editId,
-        );
-      update = set.value;
-    } else {
-      const undone = undoDraftEdit(sql, {
-        document: SHEET_DOCUMENT,
-        editId: change.editId,
-        undoneBy: editId,
-        now,
-        parseState: parseCostsSheetState,
-        parseUpdate: costsSheetDocument.parseUpdate,
-        undo: document.undo.bind(document),
-      });
-      if (!undone.ok) return undone;
-      if (undone.value.kind === "unchanged")
-        return unchanged(undone.value.editId);
-      update = undone.value.update;
-    }
-    const state = document.state();
-    if (!state.ok) return state;
-    persistSheet(sql, state.value.encode(), input.userId);
-    recordDraftEdit(sql, {
+    return applyDraftChange(sql, {
       document: SHEET_DOCUMENT,
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? { kind: "edit", apply: () => document.setCells(change.changes) }
+          : change,
       editId,
       inputDigest,
-      before: before.value.encode(),
-      update: update.encode(),
-      revisionAfter: revision + 1,
       userId: input.userId,
-      now,
-    });
-    return {
-      ok: true,
-      value: {
-        value: { editId, changed: true, revision: revision + 1 },
-        update,
+      parseState: parseCostsSheetState,
+      parseUpdate: costsSheetDocument.parseUpdate,
+      persist: (state) => {
+        persistSheet(sql, state.encode(), input.userId);
       },
-    };
+    });
   } finally {
     document.destroy();
   }

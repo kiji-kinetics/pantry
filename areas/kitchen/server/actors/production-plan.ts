@@ -20,12 +20,11 @@ import {
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
 import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
+  applyDraftChange,
   createDraftEditSchema,
   draftEditId,
   forgetDraftEdits,
-  recordDraftEdit,
-  repeatedDraftEdit,
-  undoDraftEdit,
+  type DraftChanged,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
@@ -96,12 +95,7 @@ export type ProductionPlanChange = Readonly<{
   agent: CollaborationAgent | null;
 }>;
 
-/** `editId` names the record that the undo takes. */
-export type ProductionPlanChanged = Readonly<{
-  editId: string;
-  changed: boolean;
-  revision: number;
-}>;
+export type ProductionPlanChanged = DraftChanged;
 
 type ProductionPlanChangeError = Readonly<{
   code: ProductionPlanCrdtError["code"] | PlanFailureCode | "edit_missing";
@@ -592,70 +586,38 @@ function applyPlanChange(
   if (stored.value === null)
     return { ok: false, error: { code: "edit_missing" } };
   const { document, revision } = stored.value;
-  const plan = planDocument(locationId);
-  const now = Date.now();
-  const unchanged = (recordId: string) =>
-    ({
-      ok: true,
-      value: {
-        value: { editId: recordId, changed: false, revision },
-        update: null,
-      },
-    }) as const;
   try {
-    const before = document.state();
-    if (!before.ok) return before;
-    let update: ProductionPlanUpdate;
-    if (change.kind === "edit") {
-      const set = document.setQuantities(change.lines);
-      if (!set.ok) {
-        if (set.error.code !== "record_conflict") return set;
-        // The plan has the quantities already: the answer of the call that
-        // wrote them, or of this call when no call of the list wrote.
-        return unchanged(
-          repeatedDraftEdit(sql, { document: plan, inputDigest, revision }) ??
-            editId,
-        );
-      }
-      update = set.value;
-    } else {
-      const undone = undoDraftEdit(sql, {
-        document: plan,
-        editId: change.editId,
-        undoneBy: editId,
-        now,
-        parseState: parseProductionPlanState,
-        parseUpdate: productionPlanDocument.parseUpdate,
-        undo: document.undo.bind(document),
-      });
-      if (!undone.ok) return undone;
-      if (undone.value.kind === "unchanged")
-        return unchanged(undone.value.editId);
-      update = undone.value.update;
-    }
-    const state = document.state();
-    if (!state.ok) return state;
-    persistPlan(sql, locationId, state.value.encode(), input.userId);
-    recordDraftEdit(sql, {
-      document: plan,
+    return applyDraftChange(sql, {
+      document: planDocument(locationId),
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? { kind: "edit", apply: () => setPlanLines(document, change.lines) }
+          : change,
       editId,
       inputDigest,
-      before: before.value.encode(),
-      update: update.encode(),
-      revisionAfter: revision + 1,
       userId: input.userId,
-      now,
-    });
-    return {
-      ok: true,
-      value: {
-        value: { editId, changed: true, revision: revision + 1 },
-        update,
+      parseState: parseProductionPlanState,
+      parseUpdate: productionPlanDocument.parseUpdate,
+      persist: (state) => {
+        persistPlan(sql, locationId, state.encode(), input.userId);
       },
-    };
+    });
   } finally {
     document.destroy();
   }
+}
+
+/** The lines of a list as one update. Null: the plan has each quantity. */
+function setPlanLines(
+  document: ProductionPlanDoc,
+  lines: readonly ProductionPlanLine[],
+): ReturnType<ProductionPlanDoc["setQuantities"]> | { ok: true; value: null } {
+  const set = document.setQuantities(lines);
+  return !set.ok && set.error.code === "record_conflict"
+    ? { ok: true, value: null }
+    : set;
 }
 
 function persistPlan(
