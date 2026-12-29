@@ -252,6 +252,7 @@
         "inbox-whatsapp",
         "whatsapp-*",
         "slack-email-draft-label",
+        "email-draft-operation",
         "slack-message-draft",
         "reads-inbox"
       ]

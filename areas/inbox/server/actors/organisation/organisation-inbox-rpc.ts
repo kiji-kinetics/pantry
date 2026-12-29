@@ -9,9 +9,9 @@ import type {
   OrganisationCommandFailure,
   OrganisationStateError,
 } from "@kiji-kinetics/tenancy/actors/organisation/types";
+import type { DraftChanged } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import type {
   EmailDraftChange,
-  EmailDraftChanged,
   EmailDraftRead,
   EmailDraftSharedThread,
 } from "../email-draft";
@@ -53,7 +53,7 @@ export interface OrganisationInboxRpc {
     input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
   ): Promise<
     Result<
-      EmailDraftChanged,
+      DraftChanged,
       OrganisationCommandFailure | Readonly<{ code: string; index?: number }>
     >
   >;

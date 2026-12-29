@@ -1,11 +1,11 @@
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
 import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import {
+  applyDraftChange,
   createDraftEditSchema,
   draftEditId,
-  recordDraftEdit,
   repeatedDraftEdit,
-  undoDraftEdit,
+  type DraftChanged,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import {
   EMAIL_DRAFT_SCHEMA,
@@ -84,13 +84,6 @@ export type EmailDraftChange = Readonly<{
   agent: CollaborationAgent | null;
 }>;
 
-/** `editId` names the record that the undo takes. */
-export type EmailDraftChanged = Readonly<{
-  editId: string;
-  changed: boolean;
-  revision: number;
-}>;
-
 /** `index`: the change of the list that the draft refused. */
 type EmailDraftChangeError = Readonly<{
   code: EmailDraftFailureCode | "passage_conflict" | "edit_missing";
@@ -141,6 +134,11 @@ type EmailDraftRoom = CollaborationRoom<
   EmailDraftDoc
 >;
 type StoredEmailDraft = Readonly<{ document: EmailDraftDoc; revision: number }>;
+/** The stored form of the whole draft. */
+type EmailDraftState = Extract<
+  ReturnType<EmailDraftDoc["state"]>,
+  { ok: true }
+>["value"];
 
 export class EmailDraftRooms {
   readonly #rooms = new Map<OrganisationId, EmailDraftRoom>();
@@ -351,7 +349,7 @@ export class EmailDraftRooms {
     scope: OrganisationExecutionScope,
   ): Promise<
     Result<
-      EmailDraftChanged,
+      DraftChanged,
       Readonly<{
         code:
           | EmailDraftChangeError["code"]
@@ -697,7 +695,7 @@ function applyEmailChange(
     userId: UserId;
   }>,
 ): Result<
-  Readonly<{ value: EmailDraftChanged; update: EmailDraftUpdate | null }>,
+  Readonly<{ value: DraftChanged; update: EmailDraftUpdate | null }>,
   EmailDraftChangeError
 > {
   const { change, editId, inputDigest } = input;
@@ -712,71 +710,53 @@ function applyEmailChange(
   const stored = readEmailDraft(sql);
   if (!stored.ok) return stored;
   const { document, revision } = stored.value;
-  const now = Date.now();
-  const unchanged = (recordId: string) =>
-    ({
-      ok: true,
-      value: {
-        value: { editId: recordId, changed: false, revision },
-        update: null,
-      },
-    }) as const;
   try {
-    const before = document.state();
-    const vector = document.stateVector();
-    if (!before.ok) return before;
-    if (!vector.ok) return vector;
-    let update: EmailDraftUpdate;
-    if (change.kind === "edit") {
-      // The same list, and nobody changed the draft after it: the answer of
-      // the call that wrote. A passage that its new text holds would be
-      // replaced a second time.
-      const first = repeatedDraftEdit(sql, {
-        document: EMAIL_DRAFT,
-        inputDigest,
-        revision,
-      });
-      if (first !== null) return unchanged(first);
-      const replaced = replaceEmailDraftPassages(document, change.edits);
-      if (!replaced.ok) return replaced;
-      const made = document.syncUpdate(vector.value);
-      if (!made.ok) return made;
-      update = made.value;
-    } else {
-      const undone = undoDraftEdit(sql, {
-        document: EMAIL_DRAFT,
-        editId: change.editId,
-        undoneBy: editId,
-        now,
-        parseState: parseEmailDraftState,
-        parseUpdate: parseEmailDraftUpdate,
-        undo: document.undo.bind(document),
-      });
-      if (!undone.ok) return undone;
-      if (undone.value.kind === "unchanged")
-        return unchanged(undone.value.editId);
-      update = undone.value.update;
-    }
-    const state = document.state();
-    if (!state.ok) return state;
-    persistEmailDraft(sql, state.value.encode(), input.userId);
-    recordDraftEdit(sql, {
+    return applyDraftChange<
+      EmailDraftState,
+      EmailDraftUpdate,
+      EmailDraftChangeError
+    >(sql, {
       document: EMAIL_DRAFT,
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? {
+              kind: "edit",
+              apply: (): Result<
+                EmailDraftUpdate | null,
+                EmailDraftChangeError
+              > => {
+                // The same list, and nobody changed the draft after it: the
+                // call wrote already. A passage that its new text holds
+                // would be replaced a second time.
+                const repeated = repeatedDraftEdit(sql, {
+                  document: EMAIL_DRAFT,
+                  inputDigest,
+                  revision,
+                });
+                if (repeated !== null) return { ok: true, value: null };
+                const vector = document.stateVector();
+                if (!vector.ok) return vector;
+                const replaced = replaceEmailDraftPassages(
+                  document,
+                  change.edits,
+                );
+                return replaced.ok
+                  ? document.syncUpdate(vector.value)
+                  : replaced;
+              },
+            }
+          : change,
       editId,
       inputDigest,
-      before: before.value.encode(),
-      update: update.encode(),
-      revisionAfter: revision + 1,
       userId: input.userId,
-      now,
-    });
-    return {
-      ok: true,
-      value: {
-        value: { editId, changed: true, revision: revision + 1 },
-        update,
+      parseState: parseEmailDraftState,
+      parseUpdate: parseEmailDraftUpdate,
+      persist: (state) => {
+        persistEmailDraft(sql, state.encode(), input.userId);
       },
-    };
+    });
   } finally {
     document.destroy();
   }

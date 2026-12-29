@@ -9,6 +9,12 @@ import {
 } from "@kiji-kinetics/email-draft-crdt";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  draftChangeCall,
+  draftChangeDone,
+  draftChangeOutcome,
+  type DraftChangeOutcome,
+} from "@kiji-kinetics/operations/draft-change";
+import {
   defineOperation,
   refused,
   type OperationCard,
@@ -20,10 +26,7 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { Type } from "typebox";
-import type {
-  EmailDraftChange,
-  EmailDraftChanged,
-} from "../actors/email-draft";
+import type { EmailDraftChange } from "../actors/email-draft";
 import type { InboxOrganisationActor } from "../actors/organisation/organisation-inbox-rpc";
 import {
   EMAIL_DRAFT_CHANGES_LIMIT,
@@ -82,17 +85,7 @@ const LABELS = {
 
 type EditInput = Readonly<{ edits: readonly EmailDraftPassage[] }>;
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
-
-const changedSchema = Type.Object(
-  {
-    /** The record of the change: the undo takes it. */
-    edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
-    changed: Type.Boolean(),
-    revision: Type.Integer({ minimum: 0 }),
-  },
-  { additionalProperties: false },
-);
+const changedSchema = draftChangeOutcome(DRAFT_EDIT_ID_PATTERN);
 
 const EDIT_REFUSALS = {
   email_edit_invalid: {
@@ -143,27 +136,9 @@ async function changeDraft(
 ) {
   const organisation = await draftActor(context);
   return organisation.changeEmailDraft({
-    organisationId: context.scope.organisationId,
+    ...(await draftChangeCall(context, resolveCollaborationAgent)),
     change,
-    key: context.key,
-    userId: context.actor.member.userId,
-    through: context.actor.through,
-    agent:
-      context.agent === undefined
-        ? null
-        : await resolveCollaborationAgent(context.scope, context.agent),
   });
-}
-
-function done(changed: EmailDraftChanged): OperationRun<Changed, never> {
-  return {
-    kind: "done",
-    outcome: {
-      edit: changed.editId,
-      changed: changed.changed,
-      revision: changed.revision,
-    },
-  };
 }
 
 /** A failure of the room that is no refusal of the change itself. */
@@ -324,14 +299,14 @@ export const emailDraftEdit = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<Changed, EditRefusal>> => {
+  ): Promise<OperationRun<DraftChangeOutcome, EditRefusal>> => {
     const same = sameText(input);
     if (same !== null) return same;
     const changed = await changeDraft(context, {
       kind: "edit",
       edits: input.edits,
     });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     return editRefusal(changed.error) ?? notChanged(changed.error.code);
   },
 });
@@ -412,9 +387,9 @@ export const emailDraftEditUndo = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { edit },
-  ): Promise<OperationRun<Changed, UndoRefusal>> => {
+  ): Promise<OperationRun<DraftChangeOutcome, UndoRefusal>> => {
     const changed = await changeDraft(context, { kind: "undo", editId: edit });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     switch (changed.error.code) {
       case "edit_missing":
         return refused("email_edit_missing");

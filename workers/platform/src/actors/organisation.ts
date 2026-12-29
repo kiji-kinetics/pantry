@@ -2460,22 +2460,9 @@ export class OrganisationDO
   async changeEmailDraft(
     input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
-    return this.command(
-      input.organisationId,
-      this.admittedChangeEmailDraft.bind(this, input),
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#emailDrafts.change(input.organisationId, input, scope),
     );
-  }
-
-  private async admittedChangeEmailDraft(
-    input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
-    scope: OrganisationExecutionScope,
-  ) {
-    const organisation = validateActionOrganisation(
-      this.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    return this.#emailDrafts.change(input.organisationId, input, scope);
   }
 
   async readEmailDraftThread(

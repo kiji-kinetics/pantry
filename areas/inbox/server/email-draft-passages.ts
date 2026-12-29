@@ -22,7 +22,7 @@ export type EmailDraftPassage = Readonly<{
 export const EMAIL_DRAFT_CHANGES_LIMIT = 20;
 
 /** `index`: the change of the list that the draft refused. */
-export type EmailDraftPassageError = Readonly<{
+type EmailDraftPassageError = Readonly<{
   code: EmailDraftCrdtError["code"] | "passage_conflict";
   index: number;
 }>;
