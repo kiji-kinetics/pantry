@@ -65,7 +65,7 @@ const replySchema = Type.Union([
 ]);
 type Reply = Static<typeof replySchema>;
 export type Frame = Static<typeof frame>;
-export type Report = Static<typeof report>;
+type Report = Static<typeof report>;
 export type Status =
   | { kind: "starting" }
   | { kind: "running"; fraction: number }
