@@ -228,11 +228,21 @@ function show(boxes: Boxes, look: ListLook): void {
     box.dataset["notes"] = look.notes ? "on" : "off";
     box.style.setProperty("--list-scale", String(look.text / 100));
     box.style.setProperty("--list-gap", String(look.gap / 100));
+    // One column is the list as it is, with no column layout (the CSS).
+    box.style.removeProperty("--list-columns");
+  }
+  const inColumns = boxes.filter(
+    (box) => Math.min(look.columns, columnLimit(box)) > 1,
+  );
+  // Safari keeps the height of a column layout when its text gets another
+  // size, and the list then seems too long for its box. So each list is laid
+  // out with no columns first, and takes its columns anew.
+  inColumns[0]?.getBoundingClientRect();
+  for (const box of inColumns)
     box.style.setProperty(
       "--list-columns",
       String(Math.min(look.columns, columnLimit(box))),
     );
-  }
   shareHeights(boxes.filter(hasLabels));
 }
 

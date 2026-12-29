@@ -141,15 +141,19 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   The board's `itemRow` is also on the board as `data-item-row`, so that a design can
   style its heading.
 - A list fits its box (`board-fit.ts`). The board measures its lists where it shows: in
-  the editor, in a small picture, in the screenshot and on each TV, with the fonts and the
-  languages of that device. A list that is too long gives up the room between its items
-  first, then takes a smaller text (12 units or more), and then shows no descriptions. All
+  the editor, in a small picture, in the screenshot and on each TV, in the fonts of the
+  board and with the languages of that screen. A list that is too long gives up the room
+  between its items first, then takes a smaller text (12 units or more), and then shows no
+  descriptions. All
   lists of a board share one text size, and the photo labels share another, so one long
   list also makes the others smaller. A list that is still cut off, or whose text is
   below 60 per cent of the style's, takes two or three columns in its box, each 220 units
   or wider (`--list-columns`). The board keeps the columns when they show more whole
   lists, the descriptions or a larger text. A list above 60 per cent stays in one column,
-  where its names break in fewer lines. A row that is a grid of its own (`tiles`,
+  where its names break in fewer lines. Safari keeps the height of a column layout when
+  its text gets another size: so a list in one column has no column layout, and a list in
+  more columns is laid out anew for each size that the board tries. A row that is a grid
+  of its own (`tiles`,
   `compact` and the photo rows) has no such columns. A photo keeps at least half of its cell's width as
   its height (up to 88 units; 115 units above descriptions). A box that is too small for
   the smallest text does not count for the other lists, and its rest is cut off: Sous
@@ -764,6 +768,21 @@ what is wrong and to look again, before it says that the menu is ready.
   player of a TV keeps the files for a start with no network. A board measures its lists
   again when a font arrives. A text in a script that these fonts do not hold shows in a
   font of the device.
+- Each font choice names its fonts in one place (`board-view.css`): a Latin font, then a
+  Japanese font, which also holds the signs that the Latin font lacks. `serif` is Fraunces
+  and Noto Serif JP, `sans` is Inter and Noto Sans JP, `rounded` is Zen Maru Gothic and
+  Noto Sans JP, `mono` is JetBrains Mono and Noto Sans JP, and the condensed capitals of a
+  price list are Roboto Condensed and Noto Sans JP. The fonts of the device come after
+  them: a text shows in one of them while its font loads (`font-display: swap`), and when
+  the Portal gave no font.
+- A board with 24 items loads 40 to 120 KB of fonts in English, and 250 to 550 KB in
+  Japanese or in both languages (87 boards drawn on 29 December 2026). The style sheet of
+  a board lists each part of each font: 410 KB, or 68 KB in Brotli. On these boards no
+  letter came from a font of the device, also not a sign such as ★ or ℃.
+- Chrome and Safari show an English board with the same line breaks and text sizes. On
+  12 of the 58 boards with Japanese, Safari broke a name at another letter or took a text
+  one step larger or smaller, and cut no text off: it sets some Japanese serif pairs
+  wider, and it rounds a layout in another way. Each screen measures its own lists.
 - The page of the screenshot loads the fonts from the Portal's public origin
   (`PANTRY_PUBLIC_ORIGIN`). It waits at most 5 seconds for them, then measures the lists
   in them. When a font did not arrive, or no font at all did, the report has

@@ -2,16 +2,28 @@
    scaled to its frame. The board keeps its own dark palette in both
    Portal themes, because it shows what the shop's screen shows. */
 
-/* The font families of a board (`fontDisplay`, `fontBody`). The first name of
-   each is a font that the Portal ships (`board-fonts.ts`), so each screen and
-   Sous Chef's picture set a text in the same letters. The next names show
-   while that font loads, and for a script that it does not hold. */
-.menu-board-frame,
-.menu-board {
-  --board-serif: "Fraunces Variable", Fraunces, Georgia, "Noto Serif JP Variable", "Noto Serif JP", "Times New Roman", serif;
-  --board-sans: "Inter Variable", Inter, "Helvetica Neue", Arial, "Noto Sans JP Variable", "Noto Sans JP", sans-serif;
-  --board-rounded: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, "Nunito", sans-serif;
-  --board-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+/* The font families of a board (`fontDisplay`, `fontBody`) and the condensed
+   capitals of a price list. The first names of each are fonts that the Portal
+   ships (`board-fonts.ts`): a Latin one, then a Japanese one, which also holds
+   the signs that the Latin one lacks. So each screen and Sous Chef's picture
+   set a text in the same letters. The names after them are fonts of the
+   device: they show while a font loads, and when the Portal gave none. */
+:root {
+  --board-serif:
+    "Fraunces Variable", "Noto Serif JP Variable", Fraunces, Georgia,
+    "Noto Serif JP", "Times New Roman", serif;
+  --board-sans:
+    "Inter Variable", "Noto Sans JP Variable", Inter, "Helvetica Neue", Arial,
+    "Noto Sans JP", sans-serif;
+  --board-rounded:
+    "Zen Maru Gothic", "Noto Sans JP Variable", "Hiragino Maru Gothic ProN",
+    ui-rounded, "Nunito", sans-serif;
+  --board-mono:
+    "JetBrains Mono Variable", "Noto Sans JP Variable", "JetBrains Mono",
+    ui-monospace, SFMono-Regular, Menlo, monospace;
+  --board-condensed:
+    "Roboto Condensed Variable", "Noto Sans JP Variable", "Roboto Condensed",
+    "DIN Condensed", "Arial Narrow", "Noto Sans JP", sans-serif-condensed;
 }
 
 .menu-board-frame {
@@ -185,8 +197,11 @@
   margin: calc(12px * var(--list-gap, 1)) 0 0;
   padding: 0;
   /* A long list takes two or three columns in its box (`board-fit.ts`, which
-     reads this gap). A row that is a grid keeps its own columns. */
-  column-count: var(--list-columns, 1);
+     reads this gap). A row that is a grid keeps its own columns. A list in
+     one column has no column layout at all: Safari keeps the height of a
+     column layout when its text gets smaller, and the list then seems too
+     long for its box. */
+  column-count: var(--list-columns, auto);
   column-gap: 40px;
 }
 
@@ -531,7 +546,7 @@
 .menu-board-product-items {
   margin: 0;
   /* One product: the columns of a long list beside it are not for it. */
-  column-count: 1;
+  column-count: auto;
 }
 
 .menu-board-product-items[data-row="tiles"] {
@@ -919,7 +934,7 @@
    before its name and notes. A row with no photo keeps the names in line. */
 .menu-board[data-item-row="thumbnail"] h1,
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
-  font-family: "Roboto Condensed Variable", "Roboto Condensed", "DIN Condensed", "Arial Narrow", "Noto Sans JP Variable", "Noto Sans JP", sans-serif-condensed, var(--board-font-display, sans-serif);
+  font-family: var(--board-condensed), var(--board-font-display, sans-serif);
   font-stretch: condensed;
   font-weight: 700;
   text-transform: uppercase;
