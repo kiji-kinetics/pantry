@@ -496,6 +496,30 @@ plan on its page, and only then a request changes.
   now be set to "with approval".
 - **Open:** the costs sheet, the mail draft and the marketing mail.
 
+**The seventh slice (29 December 2026): the other shared drafts.**
+
+The owner chose to finish the drafts before the other changes of wave 3.
+
+- **The costs sheet** is the fourth draft on the undo of the fourth slice. `costs_sheet.edit`
+  sets or clears 1 to 100 draft cells of Costs & margins in one call, and
+  `costs_sheet.edit_undo` takes one such call back. The older tool had the list already,
+  so the gain is the card and the undo: in a private chat the person allows one card,
+  which names each cell with its value before and after. Before, the call stopped at the
+  information flow, and the person had to allow and then ask again.
+- The pull of a linked Google Sheet into the draft keeps its path. It is the row "Costs
+  sheet pull" of the list.
+- **One helper for a room.** The change of an operation in a room and its undo are one
+  function of the record module now (`applyDraftChange`). A draft whose change adds no
+  record of its own needs about 25 lines for it. The answer of such an operation is one
+  schema of the operations module.
+
+| Operation               | Level | Who asks | What the agent gives | Undo                    |
+| ----------------------- | ----: | -------- | -------------------- | ----------------------- |
+| `costs_sheet.edit`      |     1 | Operator | The list of cells    | `costs_sheet.edit_undo` |
+| `costs_sheet.edit_undo` |     1 | Operator | The id of the edit   | Itself: the edit again  |
+
+- No new capability and no data patch.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
