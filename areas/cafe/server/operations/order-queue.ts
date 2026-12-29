@@ -73,7 +73,8 @@ export const orderQueueAdvance = defineOperation({
   description:
     "Move one order through the shop's order queue, as staff do on the order queue page. Give the fulfillmentId of the order from order_queue_read, which finds an order by its pickup code. " +
     "action start: staff begin to prepare the order. ready: the order waits for pickup. hand_over: the buyer has the order, and it leaves the queue. " +
-    "An order must be ready before it is handed over. Hand over only when the person says that the buyer has the order. It moves no money. The order queue page and the pickup board show the step.",
+    "Start and ready run immediately. Only mark an order ready when the person says it is ready. The pickup board shows the step. " +
+    "Hand over only when the person says that the buyer has the order. This needs a ready order and a confirmation card. It moves no money.",
   input: Type.Unsafe<OrderQueueAdvanceInput>({
     type: "object",
     properties: {
@@ -100,7 +101,7 @@ export const orderQueueAdvance = defineOperation({
         ja: "その注文は今その段階にないか、すでに一覧にありません。お渡しの前に「受け取り可能」にしてください。変更していません。",
       },
       agent:
-        "Call order_queue_read and tell the person what the queue shows now. Do not call the tool again in this turn.",
+        "Read the queue again. If the order is unambiguous and the requested step is now valid, retry that step once. Otherwise tell the person what the queue shows.",
     },
     order_queue_payment_missing: {
       status: 409,
@@ -108,7 +109,8 @@ export const orderQueueAdvance = defineOperation({
         en: "That order has no payment, so it cannot be handed over. Nothing changed.",
         ja: "その注文は支払いが確認できないため、お渡しにできません。変更していません。",
       },
-      agent: "Tell the person. Do not call the tool again in this turn.",
+      agent:
+        "Explain the problem. Leave this hand-over pending and continue with other orders.",
     },
     order_queue_busy: {
       status: 409,
@@ -125,7 +127,8 @@ export const orderQueueAdvance = defineOperation({
         en: "The shop refused the hand-over because the stock of this order has expired. Receive fresh stock, or cancel the order in Orders.",
         ja: "この注文の在庫は期限切れのため、お渡しにできません。新しい在庫を入荷するか、「注文」でキャンセルしてください。",
       },
-      agent: "Tell the person. Do not call the tool again in this turn.",
+      agent:
+        "Explain the problem. Leave this hand-over pending and continue with other orders.",
     },
     order_queue_refused: {
       status: 422,
@@ -134,7 +137,7 @@ export const orderQueueAdvance = defineOperation({
         ja: "この注文の操作は受け付けられませんでした。",
       },
       agent:
-        "The detail gives the step and the code of the shop. Tell the person. Do not call the tool again in this turn.",
+        "Report the refused step and the shop code. Continue with other orders.",
     },
   },
   subject: ({ fulfillmentId }) => ({ type: "pickup", id: fulfillmentId }),
@@ -149,15 +152,16 @@ export const orderQueueAdvance = defineOperation({
     reaches: "organisation",
     readers: "asker",
   },
-  // The buyer sees the step on the pickup board, and no step takes it back.
-  level: 2,
+  // Staff can report progress directly. Hand-over closes the pickup.
+  level: ({ action }) =>
+    action === "start" || action === "ready" ? "immediate" : 2,
   repeat: "value",
   undo: { kind: "final" },
   readBack: "order_queue_read",
   card: async (
     context: OperationCardContext<Env>,
     { fulfillmentId, action },
-  ): Promise<OperationCard<AdvanceRefusal>> => {
+  ): Promise<OperationCard<AdvanceRefusal, AdvanceOutcome>> => {
     const queue = await openQueue(context);
     const entry = queue.entries.find(
       (each) => each.fulfillmentId === fulfillmentId,
@@ -182,6 +186,12 @@ export const orderQueueAdvance = defineOperation({
         after: STAGE[move === "done" ? stageOf(entry) : AFTER[action]],
       },
     ];
+    if (move === "done")
+      return {
+        kind: "unchanged",
+        facts,
+        outcome: { fulfillmentId, action, moved: false },
+      };
     return { kind: "card", facts };
   },
   say: {

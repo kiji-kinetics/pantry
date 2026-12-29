@@ -90,7 +90,7 @@ const REQUEST_REFUSALS = {
       ja: "この依頼の変更は記録できません。",
     },
     agent:
-      "The detail gives the code of the shop. Tell the person. Do not call the tool again in this turn.",
+      "Explain the refusal. Retry once only if the shop code identifies a field you can correct from the request.",
   },
 } as const;
 
@@ -100,7 +100,8 @@ const PRODUCTION_NOT_SET_UP = {
     en: "Production requests are not on in this shop. An owner or admin turns them on from the Production requests page.",
     ja: "この店舗では製造依頼が有効になっていません。オーナーまたは管理者が「製造依頼」ページで有効にします。",
   },
-  agent: "Tell the person. Do not call the tool again in this turn.",
+  agent:
+    "Tell the person how to turn on production requests. Continue with other requests.",
 } as const;
 
 const LABELS = {
@@ -548,7 +549,16 @@ async function planAdvance(desk: Desk, input: ProductionRequestAdvanceInput) {
       after: statusWords(PRODUCTION_STATUS, input.status),
     },
   ] satisfies readonly OperationFact[];
-  if (fields.status === input.status) return { kind: "made", facts } as const;
+  if (fields.status === input.status)
+    return {
+      kind: "unchanged",
+      facts,
+      outcome: {
+        requestId: input.requestId,
+        status: input.status,
+        changed: false,
+      },
+    } as const;
   if (
     fields.status !== (input.status === "accepted" ? "requested" : "accepted")
   )
@@ -603,14 +613,13 @@ export const productionRequestAdvance = defineOperation({
   card: async (
     context: OperationCardContext<Env>,
     input,
-  ): Promise<OperationCard<AdvanceRefusal>> => {
+  ): Promise<OperationCard<AdvanceRefusal, AdvanceOutcome>> => {
     const desk = await openDesk(context);
     const planned = desk === null ? null : await planAdvance(desk, input);
     if (planned === null)
       throw new Error("Commerce gave no production request");
-    return planned.kind === "refused"
-      ? planned
-      : { kind: "card", facts: planned.facts };
+    if (planned.kind !== "planned") return planned;
+    return { kind: "card", facts: planned.facts };
   },
   say: {
     en: ({ status, changed }) =>
@@ -629,12 +638,8 @@ export const productionRequestAdvance = defineOperation({
     const planned = await planAdvance(desk, input);
     if (planned === null) return { kind: "unavailable" };
     if (planned.kind === "refused") return planned;
-    const done = (changed: boolean) =>
-      ({
-        kind: "done",
-        outcome: { requestId: input.requestId, status: input.status, changed },
-      }) as const;
-    if (planned.kind === "made") return done(false);
+    if (planned.kind === "unchanged")
+      return { kind: "done", outcome: planned.outcome };
     const { read, fields, revision } = planned;
     const nonce = (await sha256Hex(context.key)).slice(0, 32);
     const rejection = await send(
@@ -652,7 +657,15 @@ export const productionRequestAdvance = defineOperation({
       }),
       "the step of a production request",
     );
-    if (rejection === null) return done(true);
+    if (rejection === null)
+      return {
+        kind: "done",
+        outcome: {
+          requestId: input.requestId,
+          status: input.status,
+          changed: true,
+        },
+      };
     return rejection.code === "invalid_attribute_value" &&
       rejection.attributeId === "status"
       ? refused("production_request_step", { status: fields.status })
@@ -783,7 +796,11 @@ async function planUpdate(
     before.expectedDeliveryAt === expectedDeliveryAt &&
     before.notes === notes
   )
-    return { kind: "made", status, facts } as const;
+    return {
+      kind: "unchanged",
+      facts,
+      outcome: { requestId: input.requestId, status, changed: false },
+    } as const;
   if (input.expectedRevision !== null && input.expectedRevision !== revision)
     return refused("request_changed", { revision });
   return {
@@ -861,14 +878,13 @@ export const purchaseRequestUpdate = defineOperation({
   card: async (
     context: OperationCardContext<Env>,
     input,
-  ): Promise<OperationCard<UpdateRefusal>> => {
+  ): Promise<OperationCard<UpdateRefusal, UpdateOutcome>> => {
     const desk = await openDesk(context);
     const planned =
       desk === null ? null : await planUpdate(context, desk, input);
     if (planned === null) throw new Error("Commerce gave no purchase request");
-    return planned.kind === "refused"
-      ? planned
-      : { kind: "card", facts: planned.facts };
+    if (planned.kind !== "planned") return planned;
+    return { kind: "card", facts: planned.facts };
   },
   say: {
     en: ({ changed }) =>
@@ -887,16 +903,8 @@ export const purchaseRequestUpdate = defineOperation({
     const planned = await planUpdate(context, desk, input);
     if (planned === null) return { kind: "unavailable" };
     if (planned.kind === "refused") return planned;
-    const done = (changed: boolean) =>
-      ({
-        kind: "done",
-        outcome: {
-          requestId: input.requestId,
-          status: planned.status,
-          changed,
-        },
-      }) as const;
-    if (planned.kind === "made") return done(false);
+    if (planned.kind === "unchanged")
+      return { kind: "done", outcome: planned.outcome };
     const nonce = (await sha256Hex(context.key)).slice(0, 32);
     const rejection = await send(
       context,
@@ -910,7 +918,15 @@ export const purchaseRequestUpdate = defineOperation({
       }),
       "the order of a purchase request",
     );
-    if (rejection === null) return done(true);
+    if (rejection === null)
+      return {
+        kind: "done",
+        outcome: {
+          requestId: input.requestId,
+          status: planned.status,
+          changed: true,
+        },
+      };
     return rejection.code === "invalid_attribute_value" &&
       rejection.attributeId === "status"
       ? refused("purchase_request_step", { status: planned.beforeStatus })

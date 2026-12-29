@@ -324,7 +324,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     label: capabilityText("Move orders through the shop's order queue"),
     description: capabilityText(
-      "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.",
+      "Start an order, mark it ready and hand it over, as staff do on the order queue page. Start and Ready normally run immediately. Hand-over needs confirmation. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

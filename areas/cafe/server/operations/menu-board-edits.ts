@@ -113,9 +113,6 @@ const ACCESS_ENDED = {
   },
 } as const;
 
-/** A card of more changes than this gives the number of the others. */
-const MAX_FACT_CHANGES = 12;
-
 const KIND: Readonly<Record<MenuBoardChangeKind, Words>> = {
   rename_board: { en: "Rename the board", ja: "ボード名を変更" },
   set_text: { en: "Change a text", ja: "テキストを変更" },
@@ -222,21 +219,11 @@ export const menuBoardEdit = defineOperation({
       draft: { kind: "menu_board", boardId: input.boardId, edits: edits.edits },
     })) as Result<readonly MenuBoardChange[], RoomError>;
     if (!planned.ok) return cardRefusal(editRefusal(planned.error));
-    const shown = edits.edits.slice(0, MAX_FACT_CHANGES);
     return {
       kind: "card",
-      facts: [
-        ...shown.map((edit, index) => changeFact(edit, planned.value[index])),
-        ...(edits.edits.length > shown.length
-          ? [
-              {
-                label: { en: "More changes", ja: "ほかの変更" },
-                before: null,
-                after: String(edits.edits.length - shown.length),
-              },
-            ]
-          : []),
-      ],
+      facts: edits.edits.map((edit, index) =>
+        changeFact(edit, planned.value[index]),
+      ),
     };
   },
   say: {

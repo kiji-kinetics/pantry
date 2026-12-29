@@ -45,9 +45,6 @@ import { PLACE_LABELS, RECORD_ID, written } from "./stock-parts";
 
 /** One call holds at most this many quantities. */
 const PLAN_CHANGES_LIMIT = 20;
-/** A card of more changes than this gives the number of the others. */
-const MAX_FACT_CHANGES = 8;
-
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceProductionPlanEdit,
   // The page lets an operator write a quantity into the plan.
@@ -73,7 +70,6 @@ const ACCESS_ENDED = {
 const LABELS = {
   item: PLACE_LABELS.item,
   planned: { en: "Planned quantity", ja: "計画数量" },
-  more: { en: "More changes", ja: "ほかの変更" },
   change: { en: "Change", ja: "変更" },
 } as const satisfies Readonly<Record<string, Words>>;
 
@@ -309,31 +305,19 @@ export const productionPlanEdit = defineOperation({
     const planned = new Map(
       plan.value.lines.map((line) => [line.requestId, line.quantity]),
     );
-    const shown = lines.slice(0, MAX_FACT_CHANGES);
     return {
       kind: "card",
-      facts: [
-        ...shown.flatMap((line): OperationFact[] => [
-          written(LABELS.item, line.item),
-          {
-            label: LABELS.planned,
-            before: textWithUnit(
-              planned.get(line.requestId) ?? line.requested,
-              line.unit,
-            ),
-            after: textWithUnit(line.quantity, line.unit),
-          },
-        ]),
-        ...(lines.length > shown.length
-          ? [
-              {
-                label: LABELS.more,
-                before: null,
-                after: String(lines.length - shown.length),
-              },
-            ]
-          : []),
-      ],
+      facts: lines.flatMap((line): OperationFact[] => [
+        written(LABELS.item, line.item),
+        {
+          label: LABELS.planned,
+          before: textWithUnit(
+            planned.get(line.requestId) ?? line.requested,
+            line.unit,
+          ),
+          after: textWithUnit(line.quantity, line.unit),
+        },
+      ]),
     };
   },
   say: {

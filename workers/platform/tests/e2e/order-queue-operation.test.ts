@@ -7,7 +7,7 @@
 // nothing, and the same step a second time moves nothing. She hands the
 // order over, and it leaves the queue. An administrator asks the agent about the second
 // order by its pickup code and tells it that the order is ready. The order
-// keeps its stage until she allows the card.
+// keeps its stage until an operator approves it under the shop's stricter policy.
 //
 // The model answers from a script and only chooses the tool calls. Product
 // code finds the order, makes the card, asks the person and runs the steps in
@@ -23,6 +23,7 @@ import {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { isRecord } from "@kiji-kinetics/std";
 
+import { enableCapability } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
 import { ChatSteps, heard } from "./chat-steps-support";
@@ -177,7 +178,13 @@ it(
     // 3. The chat agent. The administrator asks about the second order by
     //    its code, and the agent reads it with the id of the step. A step for
     //    an order that is not in the queue gets words. The right step waits
-    //    on a card for the person who asked, and the order keeps its stage.
+    //    on a card because this shop requires approval even for Ready.
+    await enableCapability(
+      organisationId,
+      owner.session,
+      CAPABILITY_KEYS.commerceOrderQueueAdvance,
+      "approval_required",
+    );
     const chat = newConversationId();
     await createConversation(admin, chat, fixture.route);
     await model.turn(fixture, admin, chat, `How far is order ${tea.code}?`, [
@@ -216,7 +223,7 @@ it(
     const agentCard = await onlyCard(admin);
     expect(agentCard).toMatchObject({
       operation: "order_queue.advance",
-      level: 2,
+      level: 3,
       title: { ja: "注文を進める" },
       facts: [
         { label: { en: "Order" }, after: tea.code },
@@ -225,12 +232,18 @@ it(
       ],
     });
     expect(await stages()).toEqual({ [teaOrderId]: before[teaOrderId] });
-    // The card is for the person who asked.
+    // The shop's policy lets another operator confirm. A viewer cannot.
     expect(
-      (await decideOperation(fixture, operator, agentCard, "allow")).status,
+      (await decideOperation(fixture, fixture.viewer, agentCard, "allow"))
+        .status,
     ).toBe(404);
     model.add(model.tell("The order waits for the guest."));
-    const allowed = await decideOperation(fixture, admin, agentCard, "allow");
+    const allowed = await decideOperation(
+      fixture,
+      operator,
+      agentCard,
+      "allow",
+    );
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     expect(allowed.body).toMatchObject({
       outcome: {
@@ -243,7 +256,20 @@ it(
     expect(await stages()).toEqual({
       [teaOrderId]: expect.stringMatching(/^ready\//u),
     });
-    results.agent = { read, card: agentCard, answer: allowed.body };
+    await model.turn(fixture, admin, chat, "Mark that tea ready again.", [
+      model.find("order_queue_advance"),
+      model.call("order_queue_advance", {
+        fulfillmentId: tea.fulfillmentId,
+        action: "ready",
+      }),
+      model.reply("The tea is already ready."),
+    ]);
+    const repeated = model.lastValue();
+    expect(repeated).toMatchObject({
+      kind: "operation_done",
+      outcome: { action: "ready", moved: false },
+    });
+    results.agent = { read, card: agentCard, answer: allowed.body, repeated };
 
     // 4. One line of the activity for each step, whoever asked. A step that
     //    the queue refused has a line that says so.
@@ -258,7 +284,7 @@ it(
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
       agent: [
-        { operation: "order_queue.advance", status: "done", n: 1 },
+        { operation: "order_queue.advance", status: "done", n: 2 },
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
     });

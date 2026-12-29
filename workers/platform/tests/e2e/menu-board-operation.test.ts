@@ -55,7 +55,15 @@ type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
 /** A text at a rect of a free canvas, as one change of a list. */
 function addText(text: string, y: number): Record<string, unknown> {
-  return { kind: "add_text", frameId: "canvas", x: 80, y, width: 600, height: 120, text };
+  return {
+    kind: "add_text",
+    frameId: "canvas",
+    x: 80,
+    y,
+    width: 600,
+    height: 120,
+    text,
+  };
 }
 
 it(
@@ -310,6 +318,37 @@ it(
       });
       expect(unknown.status).toBe(404);
       expect(unknown.body).toMatchObject({ error: "menu_board_edit_missing" });
+      // A removal at the end of a long list must be visible before approval.
+      const drinks = [
+        "Latte",
+        "Mocha",
+        "Cappuccino",
+        "Americano",
+        "Flat white",
+        "Cortado",
+        "Matcha",
+        "Chai",
+        "Oolong",
+        "Jasmine tea",
+        "Hojicha",
+        "Cocoa",
+      ];
+      const edits = drinks.map(drinkLabel);
+      edits.push({ kind: "remove_element", elementId: "element_open_daily" });
+      const specials = await ask(
+        "Add the twelve drink specials and remove the opening notice.",
+        "menu_board_edit",
+        { boardId, edits },
+      );
+      expect(specials.changed).toBe(true);
+      expect(cards.at(-1)?.facts.at(-1)).toMatchObject({
+        label: { en: "Remove an element" },
+        before: "Open daily",
+        after: null,
+      });
+      await expect
+        .poll(texts)
+        .toEqual([...start, "Espresso", ...drinks].sort());
       results.agent = { cards, called, undone };
       results.undo = { twice: twice.body, redone: redone.body };
     } finally {
@@ -323,7 +362,7 @@ it(
     };
     expect(lines).toMatchObject({
       agent: [
-        { operation: "menu_board.edit", status: "done", n: 1 },
+        { operation: "menu_board.edit", status: "done", n: 2 },
         { operation: "menu_board.edit_undo", status: "done", n: 1 },
       ],
     });
@@ -345,3 +384,10 @@ it(
     });
   },
 );
+
+function drinkLabel(text: string, index: number): Record<string, unknown> {
+  return {
+    ...addText(text, 240 + (index % 6) * 130),
+    x: index < 6 ? 80 : 800,
+  };
+}

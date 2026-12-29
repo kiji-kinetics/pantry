@@ -401,9 +401,11 @@ costs only the next timed read.
   costs a repeat, at most 10 steps (`STEP_LIMIT`).
 - A move is the operation `order_queue.advance` (FND-12): the page and the agent pass one
   gate, and each move writes one line of the activity. A press on the page is the
-  decision, also when a short voice command presses for the person (VOX-01). For the
-  agent the step waits on a card for the person who asked, because the buyer sees the
-  step on the pickup board and no step takes it back. A refusal has words in both
+  decision, also when a short voice command presses for the person (VOX-01).
+  With queue access, the chat agent starts an order and marks it ready immediately.
+  The pickup board shows the result. Hand-over closes the pickup, so the person
+  confirms it first. Shop approval rules and checks on private content still apply.
+  A refusal has words in both
   languages; `order_queue_refused` (422) names the step and the Commerce code.
 - If the engine gives no answer to a step, nobody knows the stage. The outcome is then
   "not known", and not "nothing changed": the page reads the queue again, and the agent

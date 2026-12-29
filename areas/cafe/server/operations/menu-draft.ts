@@ -93,9 +93,6 @@ const changedSchema = Type.Object(
   { additionalProperties: false },
 );
 
-/** A card of more changes than this gives the number of the others. */
-const MAX_FACT_CHANGES = 8;
-
 const SUBJECT = { type: "menu_draft", id: "cafe-menu" } as const;
 
 const ACCESS_ENDED = {
@@ -247,22 +244,13 @@ export const menuDraftEdit = defineOperation({
         throw new Error("The menu draft could not be read");
       return refusal;
     }
-    const shown = planned.value.slice(0, MAX_FACT_CHANGES);
-    return {
-      kind: "card",
-      facts: [
-        ...shown.flatMap(({ edit, before }) => editFacts(edit, before) ?? []),
-        ...(planned.value.length > shown.length
-          ? [
-              {
-                label: { en: "More changes", ja: "ほかの変更" },
-                before: null,
-                after: String(planned.value.length - shown.length),
-              },
-            ]
-          : []),
-      ],
-    };
+    const facts: OperationFact[] = [];
+    for (const [index, { edit, before }] of planned.value.entries()) {
+      const values = editFacts(edit, before);
+      if (values === null) return refused("menu_record_missing", { index });
+      facts.push(...values);
+    }
+    return { kind: "card", facts };
   },
   say: {
     en: ({ changed, records }) =>

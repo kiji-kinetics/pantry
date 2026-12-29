@@ -149,7 +149,7 @@ export async function runOperation<Bindings>(
   }
   const flow = call.flow === null ? null : await call.flow();
   if (flow?.answer === "refused") return { kind: "forbidden", because: "flow" };
-  const reason = whyDecide(call, flow?.answer ?? "passes");
+  const reason = whyDecide(call, input, flow?.answer ?? "passes");
   // The reads come first: one that fails here changed nothing.
   const [card, twins] = await Promise.all([
     reason === null ? null : readCard(operation, call, input),
@@ -194,6 +194,14 @@ export async function runOperation<Bindings>(
     await activity.settle({ status: "failed", reference: null });
     return card;
   }
+  if (card?.kind === "unchanged" && actor.kind === "person")
+    return recordOutcome(
+      operation,
+      { ...context, actor },
+      input,
+      activity,
+      card.outcome,
+    );
   if (reason !== null && card !== null)
     return stage(
       call,
@@ -218,7 +226,7 @@ async function recoverStep<Bindings>(
   { operation, actor, context }: GateCall<Bindings>,
   lost: OperationDecision,
   reason: DecisionReason | null,
-  card: OperationCard<string> | null,
+  card: OperationCard<string, unknown> | null,
 ): Promise<GateAnswer | null> {
   const unknown = { kind: "unknown", activityId: lost.activityId } as const;
   // It runs now, in another request.
@@ -243,7 +251,7 @@ async function recoverStep<Bindings>(
   if (today.kind === "card" && !allowedOrMade(today.facts, lost.facts))
     return null;
   if (!(await takeForRecovery(scope, lost, now))) return unknown;
-  const answer = await runAllowed(operation, lost, {
+  const answer = await runAllowed(operation, lost, today, {
     ...context,
     actor: { kind: "person", member: decider, through: "page" },
   });
@@ -350,7 +358,7 @@ export async function allowOperation<Bindings>(
   });
   return answered === null
     ? { kind: "not_waiting" }
-    : runAllowed(operation, answered, context);
+    : runAllowed(operation, answered, card, context);
 }
 
 async function whyStop<Bindings>(
@@ -386,19 +394,26 @@ async function whyStop<Bindings>(
 async function runAllowed<Bindings>(
   operation: Operation<Bindings>,
   decision: OperationDecision,
+  card: OperationCard<string, unknown>,
   context: Omit<OperationContext<Bindings>, "key">,
 ): Promise<GateAnswer> {
   const { activityId } = decision;
-  const answer = await execute(
-    operation,
-    { ...context, key: decision.decisionId },
-    decision.input,
-    {
-      activityId,
-      settle: (outcome) =>
-        settleActivity(context.scope, activityId, outcome, Date.now()),
-    },
-  );
+  const activity: Line = {
+    activityId,
+    settle: (outcome) =>
+      settleActivity(context.scope, activityId, outcome, Date.now()),
+  };
+  const execution = { ...context, key: decision.decisionId };
+  const answer =
+    card.kind === "unchanged"
+      ? await recordOutcome(
+          operation,
+          execution,
+          decision.input,
+          activity,
+          card.outcome,
+        )
+      : await execute(operation, execution, decision.input, activity);
   await finishOperationDecision(context.scope, decision.decisionId, {
     state:
       answer.kind === "done"
@@ -434,15 +449,18 @@ function callerOf(actor: OperationActor): ActivityCaller {
 /** Null when the step runs at once. */
 function whyDecide<Bindings>(
   call: GateCall<Bindings>,
+  input: unknown,
   flow: FlowAnswer,
 ): DecisionReason | null {
   // The press on a page is the decision of that person.
   if (pressedByPerson(call.actor)) return null;
   if (flow === "asks") return "flow";
   if (flow === "approval") return "policy";
-  return call.actor.kind === "workflow" || call.operation.level >= 2
-    ? "level"
-    : null;
+  if (call.actor.kind === "workflow") return "level";
+  const { level } = call.operation;
+  if (typeof level === "function")
+    return level(input) === "immediate" ? null : "level";
+  return level >= 2 ? "level" : null;
 }
 
 /** The card of the step as it is today. */
@@ -456,7 +474,7 @@ async function readCard<Bindings>(
     context: Omit<OperationCardContext<Bindings>, "actor">;
   }>,
   input: unknown,
-): Promise<OperationCard<string> | Readonly<{ kind: "unavailable" }>> {
+): Promise<OperationCard<string, unknown> | Readonly<{ kind: "unavailable" }>> {
   try {
     return await operation.card({ env, scope, actor, now, guard }, input);
   } catch (error) {
@@ -488,8 +506,8 @@ async function stage<Bindings>(
   // An approval rule of the Organisation raises the step to level 3, which
   // asks each person with the role. A flow question is about what the asker
   // saw, so only the asker answers it.
-  const level =
-    reason === "policy" && operation.level < 3 ? 3 : operation.level;
+  const baseLevel = typeof operation.level === "number" ? operation.level : 2;
+  const level = reason === "policy" && baseLevel < 3 ? 3 : baseLevel;
   const askerPersonId =
     actor.kind === "person" && (reason === "flow" || level <= 2)
       ? actor.member.personId
@@ -541,7 +559,7 @@ async function execute<Bindings>(
   operation: Operation<Bindings>,
   context: OperationContext<Bindings>,
   input: unknown,
-  { activityId, settle }: Line,
+  activity: Line,
 ): Promise<GateAnswer> {
   let result;
   try {
@@ -553,14 +571,22 @@ async function execute<Bindings>(
       operation: operation.id,
       error: errorMessage(error),
     });
-    return { kind: "unknown", activityId };
+    return { kind: "unknown", activityId: activity.activityId };
   }
   if (result.kind !== "done") {
-    await settle({ status: "failed", reference: null });
+    await activity.settle({ status: "failed", reference: null });
     return result;
   }
-  // The change happened. A record that fails now must not say otherwise.
-  const { outcome } = result;
+  return recordOutcome(operation, context, input, activity, result.outcome);
+}
+
+async function recordOutcome<Bindings>(
+  operation: Operation<Bindings>,
+  context: OperationContext<Bindings>,
+  input: unknown,
+  { activityId, settle }: Line,
+  outcome: unknown,
+): Promise<GateAnswer> {
   await keepRecords(operation, [
     settle({
       status: "done",
