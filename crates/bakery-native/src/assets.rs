@@ -287,6 +287,15 @@ impl Assets {
         )
     }
 
+    pub fn overhead(&self) -> Result<(PathBuf, PathBuf, String)> {
+        self.workcell_manifest(
+            "assets/bakery-mujoco/overhead-workcell",
+            env!("BAKERY_OVERHEAD_ASSETS_HASH"),
+            "overhead-v1",
+            "Overhead exchange",
+        )
+    }
+
     /// The loose-tin spanner-oven fixture's base XML, setup and identity.
     pub fn loose_tin(
         &self,

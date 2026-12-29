@@ -55,10 +55,15 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (url.pathname.startsWith("/assets/") || url.pathname === "/tv.webmanifest") {
-    // Hashed assets never change: the kept copy first. A server may answer
-    // with `Vary: Origin`, and a module script's request carries an Origin
-    // that the kept request lacks, so the lookup ignores Vary.
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/fonts/") ||
+    url.pathname === "/tv.webmanifest"
+  ) {
+    // Hashed assets and the fonts of a board never change: the kept copy
+    // first. A server may answer with `Vary: Origin`, and a module script's
+    // request carries an Origin that the kept request lacks, so the lookup
+    // ignores Vary.
     event.respondWith(
       caches.match(request, { ignoreVary: true }).then(
         (kept) =>

@@ -77,3 +77,157 @@ The [lift comparison](compare_loads.py) uses the same tray and tab with three pi
 It tests flat jaws at 100 N per jaw with a friction coefficient of 0.6. Depth errors are −0.5, 0, +0.5 and +1 mm.
 Positive depth points away from the gripper. The result shows the initial count, retained count, tilt and tab offset.
 A pass applies only to the simulated case.
+
+## Watch the overhead exchange
+
+In the Portal, open **Simulator → Recipes → Robots → Two-arm overhead gantry**.
+Choose **Oven exchange** and select **Run exchange**. The Portal runs the Rust engine in a WebAssembly worker.
+The worker loads the pinned overhead model and FR10 collision meshes on demand. No Python process, saved replay or robot connection is needed.
+The three fault scenarios show a missed latch, a failed tray pickup and a wrist collision.
+Closing the viewer stops the calculation. Use the camera buttons, pause and time slider to inspect the measured motion.
+
+### Rebuild and verify
+
+Run from the Pantry root. After a change to the motion or equipment, regenerate the input model and the 500 Hz setpoints.
+The [exporter](overhead_cell.py) uses [the physics dependencies](../requirements-physics.txt) and Node.js.
+Build the [native runner](../../../crates/bakery-native/README.md) and refresh the Portal runtime and execution bundles after the export.
+
+```sh
+scripts/bakery-robots/.venv/bin/python scripts/bakery-robots/gantry/overhead_cell.py
+cargo build --release --locked --bin bakery-native --manifest-path crates/bakery-native/Cargo.toml
+out=output/gantry/check-$(date +%Y%m%d-%H%M%S)
+node scripts/production-simulation/run-journeys.mjs --id overhead-exchange --output "$out"
+cp "$out/overhead-exchange/overhead.json" output/gantry/overhead.json
+```
+
+The last command supplies the separate Blender and shop preview. For this preview, run the following commands.
+
+```sh
+cd scripts/bakery-robots/gantry
+../../../apps/portal/node_modules/.bin/vite
+```
+
+[Play the cycle](http://127.0.0.1:3298/?play) or [inspect the exchange](http://127.0.0.1:3298/).
+
+Two inverted FR10 arms share a 3.84 m rail at a mount height of 2.23 m.
+The loader grips the adapter on the right-hinged oven, turns the latch and opens the door 100°.
+The unloader takes three baked pies to the rack. The loader lifts three fresh pies over the open door,
+sets them on the shelf, withdraws and closes the door. Both arms use the same flat parallel jaws.
+The unloading arm mounts at a half turn to keep its base joint in range.
+
+[The motion program](exchange.mjs) supplies joint and carriage targets at 500 Hz.
+[The native controller](../../../crates/bakery-native/src/native/overhead.rs) advances both arms, both trays, six tins and the door in [one MuJoCo model](overhead_cell.py).
+The arms move separate loads. They share the Reflex velocity limits, 6 ms filter and measured motion checks.
+The controller compensates for gravity and each load independently. A shared-tray squeeze command would pull these arms together.
+
+The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
+The jaws close on the tabs by contact. The door and spring-loaded handle have no motors. The handle adapter stays level through a joint constraint.
+The fresh load is 2.330 kg. The baked load is 2.255 kg. Both include a 40 g tab. The tin spacing is 120 mm.
+
+At 4,000 steps per second, the simulation checks actual arm clearance, contact pairs, grip and tray tilt.
+It rejects unexpected contact, a gap outside the 43–45 mm grip window, arm clearance below 15 mm or tilt above 2°.
+The tray must stay supported after release for the last 0.25 seconds. Tin movement and final placement must remain within 10 mm.
+Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
+The overlay shows the current tilt of each tray. Blender checks the export against measured positions at eight points in the cycle.
+
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, completed exchanges and five faults.
+The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch and a 2 mm pickup error.
+The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
+To repeat it, run `PYTHONPATH=../kiji-reflex/src scripts/bakery-robots/.venv/bin/python scripts/bakery-robots/gantry/verify_overhead.py` from the repository root.
+A failed check stops the simulation. It does not attempt automatic recovery.
+
+Servo gains, friction, spring preload, rail mass and drive limits are estimates. The collision checks cover the modeled workcell.
+The surrounding shops, people, thermal effects and latch locking mechanism remain outside this study.
+The native fork-clamp cell and the fixed-arm rim-gripper model use different equipment.
+
+## Watch the two-arm shelf handoff
+
+Use the installed workspace, model assets and Python environment from the checks above.
+From the repository root, run the following commands.
+
+```sh
+python scripts/bakery-robots/gantry/handoff.py
+cd scripts/bakery-robots/gantry
+../../../apps/portal/node_modules/.bin/vite
+```
+
+Open the [fixed-arm replay](http://127.0.0.1:3298/?fixed&play) or [pause at the exchange](http://127.0.0.1:3298/?fixed).
+Use the chapter buttons to inspect the lift, shelf clearance, insertion and final positions.
+Drag to orbit. Use the wheel to zoom. The camera buttons restore preset views.
+
+The two fixed FR10 arms exchange access to shelf 2. Each arm grips its own tray by the rims.
+The oven starts open. Arm 1 stages three fresh pies. Arm 2 removes three baked pies and carries them to the rack.
+Arm 1 waits for Arm 2 to clear the entrance before it inserts the fresh tray.
+This test excludes direct gripper-to-gripper transfer, oven door operation, baking and pie assembly.
+
+The script loads the existing cell in memory. Each tin and its pie form one independent rigid body.
+The fresh tray weighs 2.29 kg. The baked tray weighs 2.215 kg with an assumed loss of 25 g per pie.
+These trays have no locking tabs. A 130 mm tin pitch caused contact with an upper ledge.
+The replay uses 120 mm between centres.
+
+MuJoCo advances at 500 Hz. The script checks contact pairs at every step.
+It measures tray-relative tin displacement at 50 Hz and final placement against the target centres.
+It rejects unexpected contacts or a displacement or placement error above 10 mm.
+Both trays must touch both destination rails without pad contact throughout the last 0.25 seconds.
+That tolerance is a simulation check. It does not establish safe limits for equipment.
+The script writes the frames, contact pairs and measurements to `output/gantry/handoff.json`.
+
+## Compare the two Taito properties
+
+Start the local preview as described above. Select a site at the lower left.
+[Shin-Okachimachi](http://127.0.0.1:3298/?site=seki) and
+[Asakusa](http://127.0.0.1:3298/?site=averu) use the same overhead exchange.
+**Shell** hides the proposed furniture, signs and robots. **Bakery** restores them.
+The site links retain the selected camera and layout. In the top view, cyan lines show glazing.
+Gold lines show doors or the shutter. The stair and shared hall sit outside the Seki tenancy.
+
+- **Seki Kensetsu.** The original flyer shows 36.383 m² inside the plan and 35.324 m² in the particulars.
+  The traced outline covers about 34.82 m². The flyer gives a 3.123 m ceiling, 1.19 m entrance and 1.586 m passage.
+  The model estimates the unmarked offsets and the 1.12 m rise from photographs of the former café.
+- **Averu Sasaki 1.** The broker brief lists 36.42 m². The red outline scales to about 10.1 × 3.72 m before the two recesses.
+  We assumed 3 m to the ceiling. The plan shows a west shutter marked W2115, north glazing and southeast services.
+  The window widths, shaft sizes and column locations are approximate. The glass entrance is a proposal.
+
+[Compare the two shops](http://127.0.0.1:3298/compare.html) at the same scale.
+Select **Windows** for the glazed cutaways and **Street** for the proposed façades.
+The top view places the street at the bottom. It hides the beam to show the arms.
+Each proposal has two tables, four seats, a self-service bread shelf and a staffed pie and coffee counter.
+The two staff and five customers show one possible occupancy. They do not simulate a queue.
+The equipment includes the espresso machine, grinder, register, pie case, dough bench, refrigerator, mixer, scale,
+hob, freezer, ingredient shelves, sinks, hand basin, dishwasher, bins and two-arm oven station.
+The furniture and utility locations are proposals. The people do not participate in the robot collision checks.
+
+Confirm dimensions, utilities, toilet provision, structural support and permissions on site.
+The model excludes the upper floors and adjacent tenancies. The room views do not constitute an installation or permit plan.
+
+## Render the shops in Blender
+
+The local preview can export the complete shop with 37 motion channels at 24 fps.
+The people retain their poses. The arms, grippers, oven, trays and six tins follow the overhead replay.
+Use Blender 5.2 with Cycles. The production render used Metal on macOS.
+The lettering and film captions use the macOS Georgia and Arial fonts.
+
+Start the preview. Open [Seki](http://127.0.0.1:3298/?site=seki&blender)
+and [Averu](http://127.0.0.1:3298/?site=averu&blender).
+Save the two downloads as `seki.glb` and `averu.glb` under `output/gantry/blender/`.
+Run this from the repository root.
+
+```sh
+set -e
+blender=/Applications/Blender.app/Contents/MacOS/Blender
+src=scripts/bakery-robots/gantry
+out=output/gantry/blender
+for shop in seki averu; do
+  "$blender" -b --factory-startup --python-exit-code 1 -P "$src/render_shop.py" -- "$out/$shop.glb"
+  "$blender" -b "$out/$shop.blend" --python-exit-code 1 -P "$src/shop_views.py"
+  "$blender" -b "$out/Kiji-$shop.blend" --python-exit-code 1 -P "$src/film.py" -- "$shop" --direct
+  "$blender" -b "$out/$shop.blend" --python-exit-code 1 -P "$src/film.py" -- "$shop" --visit
+  "$blender" -b "$out/$shop.blend" --python-exit-code 1 -P "$src/film.py" -- "$shop"
+done
+sh "$src/finish-film.sh"
+```
+
+Open the files in `Models/` for the full-speed camera sequence. Each file starts with a two-second customer view.
+Frames 0–948 contain the 39.5-second exchange. Use the timeline markers to examine each operation.
+The shorter MP4 cuts between shops and plays the exchange at four times speed.
+The decorative surfaces, menu and light placement are design proposals. They do not change the physics model.

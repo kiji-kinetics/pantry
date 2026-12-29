@@ -79,20 +79,10 @@ import {
   finish as forkFinish,
 } from "./spatial/furniture-parts";
 function transferTool(wrist, parallel = inlinePrep) {
-  const mount = new THREE.Group();
-  mount.rotation.x = Math.PI;
-  wrist.add(mount);
-  const tool = new THREE.Group();
-  mount.add(tool);
-  tool.rotation.y = flangeClock;
-  const steel = forkFinish(0xaebdc4, 0.65, 0.29);
-  const dark = forkFinish(0x22394c, 0.4, 0.32);
-  const orange = forkFinish(0xd8723f, 0.25, 0.42);
-  forkBlock(tool, orange, 0.092, 0.025, 0.087, 0, -0.126, 0, 0.009);
-  forkBlock(tool, dark, 0.061, 0.15, 0.054, 0, -0.212, 0, 0.006);
-  const seat = new THREE.Group();
-  seat.position.set(0, -toolHeight, forkOffset);
-  tool.add(seat);
+  const { mount, seat, tool, steel, dark, orange } = gripper.mountTool(
+    wrist,
+    flangeClock,
+  );
   if (parallel)
     return {
       mount,

@@ -7,7 +7,8 @@ body,
   margin: 0;
   background: #17140f;
   color: #f2ebdd;
-  font-family: Inter, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif;
+  /* The fonts of the boards (`board-view.css`), which the player loads. */
+  font-family: var(--board-sans, sans-serif);
   overflow: hidden;
   cursor: none;
 }
@@ -27,7 +28,7 @@ body,
 
 .tv-message h1 {
   margin: 0;
-  font-family: Fraunces, Georgia, "Times New Roman", serif;
+  font-family: var(--board-serif, serif);
   font-weight: 300;
   font-size: clamp(36px, 7vh, 76px);
 }

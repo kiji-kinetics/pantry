@@ -636,6 +636,17 @@ function job(state: Booted, request: JobRequest) {
   }
 }
 
+async function overhead(
+  state: Booted,
+  command: Variant<WorkerRequest, "overhead">["command"],
+) {
+  const reply = parseJson(
+    await state.raw.exchange(JSON.stringify({ op: "overhead", command })),
+  );
+  if (isRecord(reply) && reply.kind === "overhead") return reply.reply;
+  return refused("overhead_failed", isRecord(reply) ? reply.message : null);
+}
+
 /** A station cell observed in its own namespace. */
 async function observe(
   state: Booted,
@@ -667,6 +678,8 @@ function answerWorker(state: Booted, request: WorkerRequest): Promise<unknown> {
     case "job-advance":
     case "job-close":
       return job(state, request);
+    case "overhead":
+      return overhead(state, request.command);
     case "gantry-observation":
       return observe(state, "gantry", request.cell);
     case "two-arm-observation":

@@ -1,4 +1,5 @@
 import {
+  MENU_BOARD_SCREENSHOT_BASE,
   MENU_BOARD_SCREENSHOT_INPUT,
   MENU_BOARD_SCREENSHOT_PAGE,
   MENU_BOARD_SCREENSHOT_REPORT,
@@ -10,12 +11,13 @@ import {
 import type { ToolPicture } from "@kiji-kinetics/agent-tools/picture-result";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { MENU_BOARD_LAYOUTS } from "@kiji-kinetics/menu-board-crdt/board";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
-/** The page waits at most 8 seconds for the images of the board. */
+/** The page waits at most 8 seconds for the images of the board, then 5 for its fonts. */
 const PAGE_LIMIT_MS = 15_000;
 const EMPTY_INPUT = `<script type="application/json" id="${MENU_BOARD_SCREENSHOT_INPUT}"></script>`;
 const REPORT = new RegExp(
@@ -32,10 +34,11 @@ type MenuBoardScreenshot = Readonly<{
  * Draws a board's draft in a browser, as a screen shows it, and takes a
  * screenshot. The page comes from the Portal's build and has the renderer of
  * the editor and the TV. The draft goes into the page here, so no address
- * serves a draft that nobody published.
+ * serves a draft that nobody published. The page loads the fonts of the
+ * boards from the Portal, as a screen does.
  */
 export async function takeMenuBoardScreenshot(
-  env: Pick<Env, "ASSETS" | "BROWSER">,
+  env: Pick<Env, "ASSETS" | "BROWSER" | "PANTRY_PUBLIC_ORIGIN">,
   input: MenuBoardScreenshotInput,
 ): Promise<Result<MenuBoardScreenshot, { code: "busy" | "unavailable" }>> {
   const requestId = newRequestId();
@@ -45,10 +48,16 @@ export async function takeMenuBoardScreenshot(
     );
     const html = await page.text();
     // The assets answer the Portal for a file that they do not hold.
-    if (!html.includes(EMPTY_INPUT))
+    if (
+      !html.includes(EMPTY_INPUT) ||
+      !html.includes(MENU_BOARD_SCREENSHOT_BASE)
+    )
       throw new Error("The assets hold no screenshot page");
+    const portal = requirePublicOrigin(env.PANTRY_PUBLIC_ORIGIN);
     const answer = await env.BROWSER.quickAction("snapshot", {
-      html: html.replace(EMPTY_INPUT, () => filledInput(input)),
+      html: html
+        .replace(MENU_BOARD_SCREENSHOT_BASE, () => `<base href="${portal}/" />`)
+        .replace(EMPTY_INPUT, () => filledInput(input)),
       viewport:
         MENU_BOARD_SCREENSHOT_WINDOW[
           MENU_BOARD_LAYOUTS[input.board.layout].shape

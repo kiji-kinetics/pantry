@@ -13,6 +13,13 @@
 /bakery-physics/visuals/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The fonts of the menu boards (`font-assets.ts`). A file name holds the hash
+# of its content. The page of a board's screenshot has no origin of its own,
+# so its browser asks for the fonts from another origin.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: *
+
 # The image library of the demo: a file has the name of its media ID, with no
 # extension (`src/demo/media-id.ts`).
 /demo-media/*

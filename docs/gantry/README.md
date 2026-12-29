@@ -3,6 +3,12 @@
 Develop and test the robot workflow independently of any lease. Use each property as a test environment.
 The project lives in Pantry. The single-arm replay runs with Node.js alone, without the Portal, a browser or a property model.
 
+In the Portal, select **Simulator → Recipes → Robots → Two-arm overhead gantry → Run exchange**.
+
+[Watch the overhead exchange](../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange)
+to inspect two rail-mounted arms, parallel jaws and the oven latch. The overhead study runs both inverted arms and their separate loads in one MuJoCo model.
+The fixed-arm replay tests the two arms together with different grippers.
+
 ## Run the reference cycle
 
 From the repository root, run the two profiles with the same code.
@@ -56,12 +62,13 @@ Use the same policy across properties. Keep equipment differences explicit.
 | 4. Connect assembly to the oven | Admit only a complete tray. Reserve the oven entrance for one arm. Release it after withdrawal. | Run two batches through bake and cool. Block the rack and interrupt a grip. Recover without a lost or duplicate tray. |
 | 5. Compare properties | Run the same integrated job on the reference profiles and the next candidate. | Report finished pies, wait times, contacts, minimum clearance and failed cases by site. |
 
-The recipe uses three pies per tray. The rail animation carries six. The fixed arms use rim grippers.
+The recipe and the overhead exchange use three pies per tray. The single-arm replay carries six. The fixed arms use rim grippers.
 Keep these results separate until the handoff test connects them. The recipe times are estimates, not measured robot speeds.
 
 ## First results and next steps
 
-Milestones 1 and 2 passed in separate simulations. Milestone 3 has initial lift results.
+Milestones 1 and 2 passed in separate simulations. Milestone 3 has lift results and a [3D shelf handoff](../../scripts/bakery-robots/gantry/README.md#watch-the-two-arm-shelf-handoff).
+The two fixed arms move separate three-pie trays. A direct exchange at the prep fixture remains open.
 Use the [repeatable checks](../../scripts/bakery-robots/gantry/README.md#repeat-the-coordination-studies) to reproduce them.
 
 | Test | Result | Limit |

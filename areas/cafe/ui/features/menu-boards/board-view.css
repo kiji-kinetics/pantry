@@ -2,6 +2,30 @@
    scaled to its frame. The board keeps its own dark palette in both
    Portal themes, because it shows what the shop's screen shows. */
 
+/* The font families of a board (`fontDisplay`, `fontBody`) and the condensed
+   capitals of a price list. The first names of each are fonts that the Portal
+   ships (`board-fonts.ts`): a Latin one, then a Japanese one, which also holds
+   the signs that the Latin one lacks. So each screen and Sous Chef's picture
+   set a text in the same letters. The names after them are fonts of the
+   device: they show while a font loads, and when the Portal gave none. */
+:root {
+  --board-serif:
+    "Fraunces Variable", "Noto Serif JP Variable", Fraunces, Georgia,
+    "Noto Serif JP", "Times New Roman", serif;
+  --board-sans:
+    "Inter Variable", "Noto Sans JP Variable", Inter, "Helvetica Neue", Arial,
+    "Noto Sans JP", sans-serif;
+  --board-rounded:
+    "Zen Maru Gothic", "Noto Sans JP Variable", "Hiragino Maru Gothic ProN",
+    ui-rounded, "Nunito", sans-serif;
+  --board-mono:
+    "JetBrains Mono Variable", "Noto Sans JP Variable", "JetBrains Mono",
+    ui-monospace, SFMono-Regular, Menlo, monospace;
+  --board-condensed:
+    "Roboto Condensed Variable", "Noto Sans JP Variable", "Roboto Condensed",
+    "DIN Condensed", "Arial Narrow", "Noto Sans JP", sans-serif-condensed;
+}
+
 .menu-board-frame {
   position: relative;
   width: 100%;
@@ -42,7 +66,7 @@
   overflow: hidden;
   background: var(--board-bg, #17140f);
   color: var(--board-ink, #f2ebdd);
-  font-family: var(--board-font-body, Inter, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif);
+  font-family: var(--board-font-body, var(--board-sans));
   /* A board looks the same everywhere. A small picture of it can lie in a
      button, which centres its text and keeps it on one line. */
   line-height: normal;
@@ -90,7 +114,7 @@
 
 .menu-board h1 {
   margin: 0;
-  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
+  font-family: var(--board-font-display, var(--board-serif));
   font-weight: 300;
   font-size: var(--board-step-6, 76px);
   line-height: 1;
@@ -172,6 +196,13 @@
   list-style: none;
   margin: calc(12px * var(--list-gap, 1)) 0 0;
   padding: 0;
+  /* A long list takes two or three columns in its box (`board-fit.ts`, which
+     reads this gap). A row that is a grid keeps its own columns. A list in
+     one column has no column layout at all: Safari keeps the height of a
+     column layout when its text gets smaller, and the list then seems too
+     long for its box. */
+  column-count: var(--list-columns, auto);
+  column-gap: 40px;
 }
 
 .menu-board-item {
@@ -181,6 +212,7 @@
   gap: 16px;
   padding: calc(15px * var(--list-gap, 1)) 0;
   border-bottom: 1px solid var(--board-rule, #2e2922);
+  break-inside: avoid;
 }
 
 /* `board-fit.ts` gives each box of a list its text size (--list-scale) and
@@ -259,7 +291,7 @@
 }
 
 .menu-board-featured-name {
-  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
+  font-family: var(--board-font-display, var(--board-serif));
   font-size: var(--board-step-3, 36px);
   line-height: 1.1;
 }
@@ -513,6 +545,8 @@
 /* Plan 40B, the Products panel: one product as a row, a tile or a big price. */
 .menu-board-product-items {
   margin: 0;
+  /* One product: the columns of a long list beside it are not for it. */
+  column-count: auto;
 }
 
 .menu-board-product-items[data-row="tiles"] {
@@ -528,7 +562,7 @@
 }
 
 .menu-board-product-price-name {
-  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
+  font-family: var(--board-font-display, var(--board-serif));
   font-size: var(--board-step-3, 35px);
   font-weight: 600;
   line-height: 1.1;
@@ -900,7 +934,7 @@
    before its name and notes. A row with no photo keeps the names in line. */
 .menu-board[data-item-row="thumbnail"] h1,
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
-  font-family: "DIN Condensed", "Roboto Condensed", "Arial Narrow", "Noto Sans JP", sans-serif-condensed, var(--board-font-display, sans-serif);
+  font-family: var(--board-condensed), var(--board-font-display, sans-serif);
   font-stretch: condensed;
   font-weight: 700;
   text-transform: uppercase;
@@ -919,7 +953,8 @@
   letter-spacing: 0.04em;
   line-height: 1;
   text-align: center;
-  color: var(--board-ink, #3b3b3a);
+  /* The ink of the board; a board with no colour token has the default look. */
+  color: var(--board-ink, #f2ebdd);
 }
 
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) {

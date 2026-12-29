@@ -57,6 +57,24 @@ async function runCommand(
       };
     case "board_picture":
       return parts.boards.picture(command.boardId);
+    case "board_on_screens": {
+      const picture = parts.boards.picture(command.boardId);
+      if (!picture.ok) return picture;
+      const languages = new Map(
+        parts.screens
+          .list()
+          .filter((screen) => screen.boardId === command.boardId)
+          .map((screen) => [screen.languages.join(" "), screen.languages]),
+      );
+      return {
+        ok: true,
+        value: {
+          picture: picture.value,
+          menu: parts.drafts.currentDraft(),
+          screenLanguages: [...languages.values()],
+        },
+      };
+    }
     case "set_board_archived":
       return parts.boards.setArchived({
         organisationId: scope.organisationId,

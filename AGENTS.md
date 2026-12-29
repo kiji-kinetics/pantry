@@ -322,3 +322,7 @@ that each kind of change must include. `workers/platform/tests/AGENTS.md` adds r
   [the sandbox runbook](docs/runbooks/code-mode-sandbox-release.md) when the
   sandbox Worker or the pinned Pi packages change. A change of a Worker name,
   a public origin or an OAuth callback path is a release of its own.
+- Each production version names its commit. `pnpm production:versions` prints
+  what each production Worker runs. Deploy only with the deploy scripts: they
+  write that stamp and refuse a source that is not committed or not pushed.
+  They warn when the commit has no passed CI run, and the stamp records it.

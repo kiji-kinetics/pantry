@@ -198,11 +198,11 @@ export async function activityCounts(
   return rows.results;
 }
 
-/** The commerce of a journey, with the products of the demo café. */
+/** The commerce of a journey, with the products of the demo café; gives their ids. */
 export async function openDemoShop(
   owner: Member,
   merchantId: string,
-): Promise<void> {
+): Promise<readonly string[]> {
   await connectCommerceFixture(owner.organisationId, owner.userId, merchantId);
   const demo = await providerClient().provisionDemo({
     schemaVersion: "commerce.provision-demo.v2",
@@ -212,6 +212,7 @@ export async function openDemoShop(
     createdAt: new Date().toISOString(),
   });
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+  return demo.value.resources.products.map((product) => product.id);
 }
 
 type GrantedRole = "owner" | "admin" | "operator";

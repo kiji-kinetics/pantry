@@ -141,11 +141,20 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   The board's `itemRow` is also on the board as `data-item-row`, so that a design can
   style its heading.
 - A list fits its box (`board-fit.ts`). The board measures its lists where it shows: in
-  the editor, in a small picture, in the screenshot and on each TV, with the fonts and the
-  languages of that device. A list that is too long gives up the room between its items
-  first, then takes a smaller text (12 units or more), and then shows no descriptions. All
+  the editor, in a small picture, in the screenshot and on each TV, in the fonts of the
+  board and with the languages of that screen. A list that is too long gives up the room
+  between its items first, then takes a smaller text (12 units or more), and then shows no
+  descriptions. All
   lists of a board share one text size, and the photo labels share another, so one long
-  list also makes the others smaller. A photo keeps at least half of its cell's width as
+  list also makes the others smaller. A list that is still cut off, or whose text is
+  below 60 per cent of the style's, takes two or three columns in its box, each 220 units
+  or wider (`--list-columns`). The board keeps the columns when they show more whole
+  lists, the descriptions or a larger text. A list above 60 per cent stays in one column,
+  where its names break in fewer lines. Safari keeps the height of a column layout when
+  its text gets another size: so a list in one column has no column layout, and a list in
+  more columns is laid out anew for each size that the board tries. A row that is a grid
+  of its own (`tiles`,
+  `compact` and the photo rows) has no such columns. A photo keeps at least half of its cell's width as
   its height (up to 88 units; 115 units above descriptions). A box that is too small for
   the smallest text does not count for the other lists, and its rest is cut off: Sous
   Chef's look reports it. A list that fits keeps the text size of the style. The board
@@ -177,10 +186,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   14 items for each list column takes the side column too: the board then has no featured
   item, and keeps the QR code at the foot of its last column.
 
-  On a free canvas, each start shows the 24 items of the pâtisserie menu whole in one and
-  in two languages, and 48 items in one language. The fixed layouts keep their columns, so
-  they hold less: `portrait_list` about 30 items in one language and 16 in two, and
-  `two_columns` and `tablet_two_columns` about 36.
+  Each start, on a free canvas and on a fixed layout, shows the 24 items of the pâtisserie
+  menu whole in one and in two languages, and 48 items in one language (75 boards drawn
+  on 29 December 2026, with no text cut off). A list of a fixed layout takes two columns
+  in its frame for that: `two_columns`, `portrait_list` and `tablet_two_columns` do,
+  `three_columns` has frames that are too narrow and holds the 48 items in its three. A
+  menu of 48 items in two languages is too long for most boards: 10 of 25 show it whole,
+  and the look of Sous Chef names the cut text of the others. These numbers are for the item
+  row of each start. A row with a photo for each item needs more room: in `thumbnail`, a
+  fixed layout shows 24 items whole and cuts 48 off, and `three_columns` cuts 24 off.
 
   The Portal start screen makes only landscape boards.
 
@@ -276,7 +290,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 ### Publication and archive
 
 - Staff (`operator`) and above publish the draft revision that they saw, with the operation
-  `menu_board.publish` (FND-12). The release
+  `menu_board.publish` (FND-12). When an agent asks, the gate first draws the draft in a
+  browser as each screen of the board shows it: with the languages of its screens (at
+  most three different sets; the language of the menu when no screen plays the board)
+  and with the live prices (`menu-board-draft-look.ts`). A draft that cuts text off gets
+  `menu_board_text_cut_off` (422) with the IDs of the elements and the number of texts,
+  and nobody gets a card: the agent corrects the draft first. With `publishCutText` the
+  card names the number of cut texts, and the person decides. A press in the board
+  editor has no such check, because the person has the board in front of them. If the
+  browser gives no answer, the publication goes on without the check. The release
   freezes the title, the layout, the style, the elements and the menu copy that they
   name, with a SHA-256 digest of its canonical JSON. When the same person repeats the
   publish of the same document and release revision, the answer is the release again. A repeat by another member gets `menu_board_release_conflict`. A stale draft
@@ -691,7 +713,7 @@ or restore a person.
 | `roster_read`                       | `portal.pages.read`               | Read      | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `roster_shifts_set`                 | `cafe.roster.save`                | Operation | Sets the shifts of people on dates (none, one, or a split shift). Level 1, with an exact undo                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `shop_hours_change`                 | `organisation.shop_hours.propose` | Operation | Changes one date or one weekday, or ends a special day. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens, after the check for cut text. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
   `menu_board_text_changed`, and the agent reads the board again. A new element takes its
@@ -725,7 +747,8 @@ what is wrong and to look again, before it says that the menu is ready.
   1200 × 900 pixels. The pickup codes are samples.
 - The page measures each text and image (`board-faults.ts`) and names the element:
   `text_cut_off` with the board units that a text goes past the part that shows,
-  `text_covered` with the element in front, `image_missing`, and `low_contrast`. A text in
+  `text_covered` with the element in front, `image_missing`, `low_contrast`, and
+  `font_missing` with the fonts of the board that did not load. A text in
   the ink or the accent below 24 pixels needs a contrast of 4.5, and each other text needs 3. The name of a
   sold-out item and a text on an image have no contrast check.
 - The picture goes to the model beside the text of the answer (`PictureToolResult`,
@@ -736,11 +759,38 @@ what is wrong and to look again, before it says that the menu is ready.
   not see the menu.
 - An idle Organisation costs nothing: only a call starts a browser. The trace
   `menu_board.screenshot` has the browser time of each call.
-- The browser has other fonts than a TV may have: the Portal ships no font, so each device
-  uses its own. The lists fit again on each device, but a heading or a text that just fits
-  in the picture can be cut off on a TV.
-- `wrangler dev` has no quick actions, so the tool gives no picture there. The journey
-  `pi-menu-board-screenshot` uses a local Chrome in the place of Browser Run.
+- The fonts of a board come with the Portal (`board-fonts.ts`): Fraunces, Inter, Noto Sans
+  JP, Noto Serif JP, Zen Maru Gothic, JetBrains Mono and Roboto Condensed, each in parts
+  by script, so that a browser loads only the parts of its own texts. The build puts the
+  files in `/fonts/` (`apps/portal/font-assets.ts`), which answers each origin and never
+  changes a file (`_headers`). A TV, the editor and the page of the screenshot load the
+  same files, so a text has the same letters and the same width in each of them. The
+  player of a TV keeps the files for a start with no network. A board measures its lists
+  again when a font arrives. A text in a script that these fonts do not hold shows in a
+  font of the device.
+- Each font choice names its fonts in one place (`board-view.css`): a Latin font, then a
+  Japanese font, which also holds the signs that the Latin font lacks. `serif` is Fraunces
+  and Noto Serif JP, `sans` is Inter and Noto Sans JP, `rounded` is Zen Maru Gothic and
+  Noto Sans JP, `mono` is JetBrains Mono and Noto Sans JP, and the condensed capitals of a
+  price list are Roboto Condensed and Noto Sans JP. The fonts of the device come after
+  them: a text shows in one of them while its font loads (`font-display: swap`), and when
+  the Portal gave no font.
+- A board with 24 items loads 40 to 120 KB of fonts in English, and 250 to 550 KB in
+  Japanese or in both languages (87 boards drawn on 29 December 2026). The style sheet of
+  a board lists each part of each font: 410 KB, or 68 KB in Brotli. On these boards no
+  letter came from a font of the device, also not a sign such as ★ or ℃.
+- Chrome and Safari show an English board with the same line breaks and text sizes. On
+  12 of the 58 boards with Japanese, Safari broke a name at another letter or took a text
+  one step larger or smaller, and cut no text off: it sets some Japanese serif pairs
+  wider, and it rounds a layout in another way. Each screen measures its own lists.
+- The page of the screenshot loads the fonts from the Portal's public origin
+  (`PANTRY_PUBLIC_ORIGIN`). It waits at most 5 seconds for them, then measures the lists
+  in them. When a font did not arrive, or no font at all did, the report has
+  `font_missing`: the picture then has other letters than a screen.
+- `wrangler dev` has no quick actions, so the tool gives no picture there. The journeys
+  `pi-menu-board-screenshot` and `menu-board-publish-check` use a local Chrome in the
+  place of Browser Run. That Chrome reaches no network: the Portal's build of the journey
+  answers its requests for the fonts.
 
 ### What an agent reads
 
@@ -965,7 +1015,8 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `menu-board-operation.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `menu-board-operation.test.ts`,
+  `menu-board-publish-check.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,

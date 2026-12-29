@@ -9,7 +9,9 @@ import { assertNever } from "@kiji-kinetics/std";
  * What a guest cannot read on a drawn board, measured in the page: a text
  * that a box or the edge of the board hides, a text behind another element,
  * a text in a colour close to its background, and an image that did not
- * load. The screenshot shows the rest, such as an empty corner.
+ * load. The screenshot shows the rest, such as an empty corner. It also
+ * names a font of the board that did not load: the letters of the picture
+ * then differ from those of a screen.
  */
 
 /** The texts that a fault names; its count tells of the others. */
@@ -32,7 +34,10 @@ type BoardText = Readonly<{
   lines: readonly DOMRect[];
 }>;
 
-type TextFault = Exclude<MenuBoardFault, { kind: "image_missing" }>;
+type TextFault = Exclude<
+  MenuBoardFault,
+  { kind: "image_missing" | "font_missing" }
+>;
 
 export function boardFaults(page: Document): MenuBoardFault[] {
   const board = page.querySelector<HTMLElement>(".menu-board");
@@ -43,7 +48,11 @@ export function boardFaults(page: Document): MenuBoardFault[] {
     ...(cutOff(board, text) ?? covered(page, texts, text) ?? []),
     ...(lowContrast(page, contrastOf, text) ?? []),
   ]);
-  return [...byElement(found), ...missingImages(board)];
+  return [
+    ...byElement(found),
+    ...missingImages(board),
+    ...missingFonts(page, texts.some(isLatin)),
+  ];
 }
 
 function boardTexts(page: Document, board: HTMLElement): readonly BoardText[] {
@@ -348,6 +357,33 @@ function missingImages(board: HTMLElement): readonly MenuBoardFault[] {
     elementId: elementIdOf(box.closest("[data-element-id]")),
     altText,
   }));
+}
+
+/** Whether a text has a Latin letter or a digit: each family of a board holds them. */
+function isLatin(text: BoardText): boolean {
+  return /[0-9A-Za-z]/u.test(text.words);
+}
+
+/**
+ * The fonts that the texts of the page asked for and did not get. A board
+ * with a Latin text (`latin`) sets it in a font of the Portal: when no font
+ * at all is there, the page did not get to the Portal's fonts, and the fault
+ * names no family.
+ */
+function missingFonts(
+  page: Document,
+  latin: boolean,
+): readonly MenuBoardFault[] {
+  const families = new Set<string>();
+  let loaded = 0;
+  page.fonts.forEach((font) => {
+    if (font.status === "loaded") loaded += 1;
+    else if (font.status === "error" || font.status === "loading")
+      families.add(font.family.replaceAll(/^["']|["']$/gu, ""));
+  });
+  return families.size > 0 || (latin && loaded === 0)
+    ? [{ kind: "font_missing", families: [...families].sort() }]
+    : [];
 }
 
 function elementIdOf(element: Element | null): string {

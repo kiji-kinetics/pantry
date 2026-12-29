@@ -73,7 +73,7 @@ const bakeEnd = 45;
 export const duration = 80;
 const gripApproach = 0.065;
 
-function trayPose(target, offset, label, grip = 0) {
+export function trayPose(target, offset, label, grip = 0) {
   const [x, y, z] = target;
   return {
     x,
@@ -103,7 +103,7 @@ function handlePoint([x, y, z], angle, latch) {
   };
 }
 
-function doorPose(cell, t, closing) {
+export function doorPose(cell, t, closing) {
   const u = closing ? 8 - t : t;
   const door = 100 * easeStep(u, 2, 6);
   const latch = 0.35 * (easeStep(u, 1, 2) - easeStep(u, 6, 7));
@@ -256,17 +256,26 @@ export function sampleCycle(cell, t) {
   if (!Number.isFinite(t) || t < 0 || t > duration)
     throw new RangeError("Time outside transfer cycle");
   const pose = transferPose(cell, t);
-  const { height, z, left, right } = cell.rail;
-  const angles = solveArm(pose, height, z, parallelClock);
-  if (!angles.every(Number.isFinite))
-    throw new RangeError("FR10 cannot reach " + pose.label + " at " + t + " s");
-  const halfWidth = 0.175;
-  if (!(pose.rail >= left + halfWidth && pose.rail <= right - halfWidth))
-    throw new RangeError("Carriage outside rail at " + t + " s");
+  const angles = solveOnRail(cell.rail, pose, 0);
   const { Prep, Oven, Rack } = cell.targets;
   let tray = [pose.x, pose.y, pose.z];
   if (t < 17) tray = Prep;
   else if (t >= 29.4 && t < 57.5) tray = Oven;
   else if (t >= 66.5) tray = Rack;
   return { pose, angles, tray, browning: easeStep(t, bakeStart, bakeEnd) };
+}
+
+export function solveOnRail({ height, z, left, right }, pose, mountYaw) {
+  const angles = solveArm(pose, height, z, parallelClock);
+  // Keep the reverse-mounted shoulder continuous through the atan2 cut.
+  if (mountYaw === Math.PI && angles[0] < 0) {
+    angles[0] += 2 * Math.PI;
+    angles[5] -= 2 * Math.PI;
+  }
+  angles[0] -= mountYaw;
+  if (!angles.every(Number.isFinite))
+    throw new RangeError("FR10 cannot reach " + pose.label);
+  if (!(pose.rail >= left + 0.175 && pose.rail <= right - 0.175))
+    throw new RangeError("Carriage outside rail at " + pose.label);
+  return angles;
 }

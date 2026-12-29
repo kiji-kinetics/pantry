@@ -443,7 +443,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 40
+- Folders: 41
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -474,6 +474,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/ui/features/production-run/latte/`
   - `areas/kitchen/ui/features/production-run/linea/`
   - `areas/kitchen/ui/features/production-run/loose-tin/`
+  - `areas/kitchen/ui/features/production-run/overhead/`
   - `areas/kitchen/ui/features/production-run/pastry-bench/`
   - `areas/kitchen/ui/features/production-run/pour-over/`
   - `areas/kitchen/ui/features/production-run/shared/`

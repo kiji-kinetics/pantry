@@ -3,9 +3,36 @@
 This runbook gives the steps of a production deploy of the Platform Worker and
 the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 
+## What production runs
+
+Each production version names its commit: the release stamp
+(`scripts/release-stamp.mjs`). To read it for each production Worker:
+
+```bash
+pnpm production:versions
+```
+
+It prints the live version, the time of its upload, the commit, the CI run of
+the stamp and how many commits `origin/dev` is ahead. It only reads. With
+`--json` (`node scripts/production-versions.mjs --json`) a script can read it.
+"not recorded" means that the version has no stamp: it is older than the stamp,
+or its upload did not go through the deploy scripts.
+
+The stamp is the tag and the message of the version, so
+`wrangler versions view <id>` shows it too:
+
+| Field   | Value                                             | Example                                                          |
+| ------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| Tag     | The first 12 characters of the commit             | `3e0eab262e50`                                                   |
+| Message | `commit`, the full commit, then `ci:<run number>` | `commit 3e0eab262e506a4edde5790bb88a060527900d37 ci:52323921689` |
+
+A commit with no passed CI run has `ci:none` in the place of the run. An
+exception (see "The guard of the release source") adds a word to the message:
+`dirty` or `unpushed`. The tag of a dirty release ends with `-dirty`.
+
 ## Production deploy
 
-1. Use a clean worktree at the release commit. Do not deploy from a checkout
+1. Use a clean worktree at the release commit. The upload refuses a checkout
    that holds work that is not committed.
 2. Install the packages:
 
@@ -111,7 +138,8 @@ the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier test
 | `affected` | A release with a large change of the foundation, the Worker or a package | About 12 minutes (estimate, not measured)                     |
 | `full`     | A promotion of `dev` to `main`, and when you want the complete proof     | 30 to 38 minutes (measured)                                   |
 
-1. Read the commit that production runs. It is the base of the run.
+1. Read the commit that production runs (`pnpm production:versions`). It is the
+   base of the run.
 2. Start the run on the release commit:
 
    ```bash
@@ -136,6 +164,35 @@ the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier test
   read in the tab, so a new field of a read needs a demo answer too. Before a release
   that changes a Portal read or the demo, start the Portal dev server and run
   `PANTRY_PORTAL_URL=<its address> pnpm frontend:journeys --demo`.
+
+## The guard of the release source
+
+Each production upload of each Worker goes through `uploadProductionWorker`
+(`scripts/release-stamp.mjs`). It refuses the upload in two cases:
+
+| Case                                                             | Do this                                              | Exception  |
+| ---------------------------------------------------------------- | ---------------------------------------------------- | ---------- |
+| A path differs from the commit, or a file is new and not ignored | Commit the work, or use a clean worktree             | `dirty`    |
+| The commit is on no branch of `origin`                           | Push it. If another clone pushed it, run `git fetch` | `unpushed` |
+
+- To upload in spite of a case, name its exception:
+  `PANTRY_RELEASE_ALLOW=dirty pnpm portal:deploy` (a comma list for both). The
+  stamp then records the exception, so production shows it. Use an exception
+  only with the owner's word for that release.
+- The guard also reads CI with
+  `gh run list --commit <commit> --workflow pantry.yml`. If the commit has no
+  run with the conclusion `success`, or `gh` fails, the guard prints a warning
+  and the upload continues. The stamp then says `ci:none`, so production shows
+  each release with no passed run. You judge the CI result: the tier and the
+  base of the run, and a red job Lints, which does not hold a release (owner,
+  2026-12-08).
+- To read the guard with no upload, run `node scripts/release-stamp.mjs`. It
+  prints the stamp, the CI line and each case, and its exit code is 1 when an
+  upload is refused. A `--dry-run` prints the same and refuses nothing.
+- A Cloudflare sign-in in its own `XDG_CONFIG_HOME` hides the `gh` sign-in. The
+  guard then reads `gh` again without that variable. `GH_CONFIG_DIR` also works.
+- Do not run `wrangler deploy` by hand: the version then has no stamp, and no
+  guard reads its source.
 
 ## Guards before the upload
 

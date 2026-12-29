@@ -36,6 +36,7 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { fitLists } from "./board-fit";
+import "./board-fonts";
 import type { BoardContent } from "./board-languages";
 import "./board-view.css";
 
@@ -199,6 +200,7 @@ function BoardSurface(props: Readonly<{
     fitSurface.bind(null, surface, props.shown),
     [room, props.size.width, props.size.height, props.shown],
   );
+  React.useEffect(fitWithLoadedFonts.bind(null, surface, props.shown), [props.shown]);
   const shape = MENU_BOARD_LAYOUTS[content.layout];
   const entries = new Map<string, MenuScreenEntry>();
   for (const entry of props.facts.facts?.entries ?? []) entries.set(entry.menuEntryId, entry);
@@ -288,6 +290,18 @@ function listRoom(content: BoardContent, facts: MenuScreenFacts | null): string 
 
 function fitSurface(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): void {
   if (shown && surface.current !== null) fitLists(surface.current);
+}
+
+/**
+ * Measures the lists again when a font of the board arrives. A text shows in
+ * a font of the device until then, and its letters have other widths.
+ */
+function fitWithLoadedFonts(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): () => void {
+  const fonts = surface.current?.ownerDocument.fonts;
+  if (!shown || fonts === undefined) return noCleanup;
+  const fit = fitSurface.bind(null, surface, shown);
+  fonts.addEventListener("loadingdone", fit);
+  return () => fonts.removeEventListener("loadingdone", fit);
 }
 
 function isColumnFrame(frame: MenuBoardFrameId): boolean {
@@ -794,11 +808,12 @@ export function draftBoardContent(
   };
 }
 
+/** The families of `board-view.css`, which names the fonts of each. */
 const FONT_STACKS: Readonly<Record<MenuBoardFontFamily, string>> = {
-  serif: 'Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif',
-  sans: 'Inter, "Helvetica Neue", Arial, "Noto Sans JP", sans-serif',
-  rounded: '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, "Nunito", sans-serif',
-  mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+  serif: "var(--board-serif)",
+  sans: "var(--board-sans)",
+  rounded: "var(--board-rounded)",
+  mono: "var(--board-mono)",
 };
 
 /** The type scale's steps that the board's CSS reads, below and above the body. */

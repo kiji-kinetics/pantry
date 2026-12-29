@@ -6,12 +6,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createRequire } from "node:module";
 import {
+  readWranglerProfile,
   requireReleaseTarget,
   workerDeployArguments,
   wranglerEnvironment,
 } from "../worker-environment.mjs";
+import { uploadProductionWorker } from "../release-stamp.mjs";
 
 export const platformDirectory = resolve(
   import.meta.dirname,
@@ -63,16 +64,17 @@ export function checkAndDeploy({
     rmSync(bundle, { recursive: true, force: true });
   }
   if (operation === "deploy") {
-    const { unstable_readConfig } = createRequire(
-      join(platformDirectory, "package.json"),
-    )("wrangler");
-    requireReleaseTarget(
-      unstable_readConfig({
-        config: join(platformDirectory, profile),
-        env: environment,
-      }),
+    const config = readWranglerProfile(
+      join(platformDirectory, profile),
+      environment,
     );
-    wrangler([...workerDeployArguments(environment), ...target], environment);
+    requireReleaseTarget(config);
+    const status = uploadProductionWorker({
+      label: config.name,
+      directory: platformDirectory,
+      args: [...workerDeployArguments(environment), ...target],
+    });
+    if (status !== 0) process.exit(status);
   }
 }
 

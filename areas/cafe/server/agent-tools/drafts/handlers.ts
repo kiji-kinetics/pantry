@@ -13,10 +13,7 @@ import {
   type MenuBoardEdit,
   type MenuBoardEditResult,
 } from "../../actors/menu-boards";
-import type {
-  MenuBoardElement,
-  MenuBoardTranslationWrite,
-} from "@kiji-kinetics/menu-board-crdt";
+import type { MenuBoardTranslationWrite } from "@kiji-kinetics/menu-board-crdt";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
@@ -24,12 +21,9 @@ import {
   withoutBoardTranslations,
 } from "./menu-draft-agent-read";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
-import {
-  readCafeImageContents,
-  readCafeImages,
-} from "@kiji-kinetics/area-cafe-contract/server/media";
+import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
 import { PicturedValue } from "@kiji-kinetics/agent-tools/picture-result";
-import type { Env } from "@kiji-kinetics/kernel/env";
+import { screenshotImages } from "../../menu-board-draft-look";
 import { takeMenuBoardScreenshot } from "../../menu-board-screenshot";
 import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { readMenuStockItems } from "../../menu-option-import";
@@ -50,7 +44,7 @@ import type {
 } from "./drafts";
 import { readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { assertNever, encodeBase64 } from "@kiji-kinetics/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
@@ -253,9 +247,6 @@ async function readBoards(context: SessionToolContext, boardId: string | null) {
   return { ...result.value, published };
 }
 
-/** The most bytes of library images that one screenshot carries. */
-const SCREENSHOT_IMAGE_BYTES = 12 * 1024 * 1024;
-
 /**
  * A screenshot of one board's draft for an agent, as a screen shows it, with
  * the faults that the page measured. It has the checks of the board read.
@@ -314,35 +305,6 @@ export async function screenshotMenuBoardForEmbeddedHarness(
             : "The live prices. An item that is not on the published menu shows none.",
     },
     [taken.value.picture],
-  );
-}
-
-/**
- * The library images that a board places, as data addresses by media ID. The
- * report of the page names an image that is not here as missing.
- */
-async function screenshotImages(
-  env: Env,
-  organisationId: OrganisationId,
-  elements: readonly MenuBoardElement[],
-): Promise<Readonly<Record<string, string>>> {
-  const mediaIds = new Set(
-    elements.flatMap((element) =>
-      element.kind === "image" ? [element.mediaId] : [],
-    ),
-  );
-  if (mediaIds.size === 0) return {};
-  const contents = await readCafeImageContents(
-    env,
-    organisationId,
-    mediaIds,
-    SCREENSHOT_IMAGE_BYTES,
-  );
-  return Object.fromEntries(
-    [...contents].map(([mediaId, { bytes, contentType }]) => [
-      mediaId,
-      `data:${contentType};base64,${encodeBase64(bytes)}`,
-    ]),
   );
 }
 

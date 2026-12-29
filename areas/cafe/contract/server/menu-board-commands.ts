@@ -13,6 +13,7 @@ import type {
   MenuBoardLayout,
   MenuBoardStart,
 } from "@kiji-kinetics/menu-board-crdt";
+import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
@@ -31,6 +32,8 @@ export type MenuBoardCommand =
   | Readonly<{ kind: "list_boards" }>
   // The board gallery: one board's draft, also of an archived board.
   | Readonly<{ kind: "board_picture"; boardId: string }>
+  // The look at a draft before an agent publishes it (CAFE-01).
+  | Readonly<{ kind: "board_on_screens"; boardId: string }>
   | Readonly<{
       kind: "create_board";
       title: string;
@@ -109,6 +112,17 @@ export type MenuBoardCommand =
       controlSessionId: ControlSessionId;
     }>;
 
+/**
+ * What a browser needs to draw a board's draft as its screens show it: the
+ * draft, the menu copy that it names, and the languages of each screen that
+ * plays the board, one entry for each different set.
+ */
+export type MenuBoardOnScreens = Readonly<{
+  picture: MenuBoardPicture;
+  menu: MenuDraftSnapshot;
+  screenLanguages: readonly (readonly MenuLanguage[])[];
+}>;
+
 export type MenuBoardVersionsResult = Result<
   Readonly<{ versions: readonly MenuBoardVersionSummary[] }>,
   MenuBoardEditError
@@ -139,6 +153,10 @@ export type MenuBoardCommandResults = Readonly<{
   >;
   board_picture: Result<
     MenuBoardPicture,
+    Readonly<{ code: "menu_board_missing" | "menu_board_unavailable" }>
+  >;
+  board_on_screens: Result<
+    MenuBoardOnScreens,
     Readonly<{ code: "menu_board_missing" | "menu_board_unavailable" }>
   >;
   set_board_archived: MenuBoardArchiveResult;

@@ -8,10 +8,13 @@ import {
 import { sleep } from "@kiji-kinetics/std";
 import { localizeBoardContent } from "./board-languages";
 import { boardFaults } from "./board-faults";
+import { fitLists } from "./board-fit";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 
 /** How long the page waits for the images of the board. */
 const IMAGE_LIMIT_MS = 8_000;
+/** How long the page then waits for the fonts of the board. */
+const FONT_LIMIT_MS = 5_000;
 
 /**
  * Draws a board's draft as a screen shows it, for the screenshot that Sous
@@ -45,8 +48,21 @@ export async function showBoardScreenshot(
     image.decode().catch(() => undefined),
   );
   await Promise.race([Promise.all(images), sleep(IMAGE_LIMIT_MS)]);
-  await page.fonts.ready;
+  await Promise.race([showInFonts(page), sleep(FONT_LIMIT_MS)]);
   addReport(page, { faults: boardFaults(page) });
+}
+
+/**
+ * Waits for the fonts of the board, and measures its lists in them. A list
+ * with another look can show one more text, which can load one more part of
+ * a font.
+ */
+async function showInFonts(page: Document): Promise<void> {
+  do {
+    await page.fonts.ready;
+    for (const board of page.querySelectorAll<HTMLElement>(".menu-board"))
+      fitLists(board);
+  } while (page.fonts.status === "loading");
 }
 
 function addReport(page: Document, report: MenuBoardScreenshotReport): void {

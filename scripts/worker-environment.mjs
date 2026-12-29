@@ -136,6 +136,14 @@ function routeTarget(route) {
     : route.pattern;
 }
 
+/** The resolved Wrangler profile of the file at `path`. */
+export function readWranglerProfile(path, environment) {
+  return unstable_readConfig({
+    config: path,
+    ...(environment === undefined ? {} : { env: environment }),
+  });
+}
+
 /** The source folder of a Worker service. */
 export function workerDirectory(service) {
   if (service === "platform") return resolve(root, "workers/platform");
