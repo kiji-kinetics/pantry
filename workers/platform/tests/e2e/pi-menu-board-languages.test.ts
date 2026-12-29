@@ -164,12 +164,6 @@ it(
       expect(script.headingBefore).toEqual([
         {
           elementId: script.headingId,
-          prop: "eyebrow",
-          source: "秋のメニュー",
-          translations: { en: { text: null, state: "missing", by: null } },
-        },
-        {
-          elementId: script.headingId,
           prop: "title",
           source: BOARD_TITLE,
           translations: { en: { text: null, state: "missing", by: null } },
@@ -185,7 +179,6 @@ it(
         "not one of the menu's translation languages",
       );
       expect(textsOf(script.written, script.headingId)).toEqual({
-        eyebrow: { text: null, state: "missing", by: null },
         title: { text: BOARD_TITLE_EN, state: "current", by: "agent" },
         detail: { text: null, state: "missing", by: null },
       });
@@ -222,7 +215,7 @@ it(
       const bilingual = shown(await feed(bilingualToken));
       expect(english.languages).toEqual(["en"]);
       expect(english.heading).toEqual({
-        eyebrow: "秋のメニュー",
+        eyebrow: "",
         title: BOARD_TITLE_EN,
         detail: DETAIL,
       });
@@ -233,7 +226,7 @@ it(
       });
       expect(bilingual.languages).toEqual(["ja", "en"]);
       expect(bilingual.heading).toEqual({
-        eyebrow: "秋のメニュー",
+        eyebrow: "",
         title: BOARD_TITLE,
         detail: DETAIL,
       });

@@ -164,7 +164,9 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - A new board starts from one of `template`, `blank`, `poster`, `catalogue`, `gallery`,
   `price_list`, `leaflet` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
   `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
-  the designs fill the board from the menu draft. Each designed menu shows the heading
+  the designs fill the board from the menu draft. The heading of a start has the title of
+  the board and no small line above it: a person or Sous Chef writes one in the editor.
+  Each designed menu shows the heading
   and the order QR code beside it (a square code with its title on a portrait board), in
   its preset and its item row:
   - Poster, Catalogue and Gallery: one band for each section, on shelves in menu order. A

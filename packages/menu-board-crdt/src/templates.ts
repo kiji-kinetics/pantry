@@ -97,7 +97,7 @@ function frameElements(
   const lists = side ? columns.slice(0, -1) : columns;
   const foot = side || portrait ? 0 : QR_HEIGHT + GAP;
   const elements: MenuBoardElement[] = [
-    heading(title, menu, { frameId: "header", order: 0 }),
+    heading(title, { frameId: "header", order: 0 }),
   ];
   let order = 0;
   sectionColumns(menu, lists.length, FRAME_LIST_HEIGHT, foot).forEach((sections, index) => {
@@ -244,7 +244,6 @@ function canvasElements(
   const elements: MenuBoardElement[] = [
     heading(
       title,
-      menu,
       place(
         { x: MARGIN, y: MARGIN, width: inner, height: HEADING_HEIGHT[shape] },
         { horizontal: "stretch", vertical: "top" },
@@ -332,7 +331,6 @@ function designFrame(
   return {
     heading: heading(
       title,
-      menu,
       place(
         { x: MARGIN, y: MARGIN, width: inner - qrWidth - GAP, height: PHOTO_HEADER_HEIGHT },
         { horizontal: "stretch", vertical: "top" },
@@ -577,16 +575,19 @@ function leafletElements(
   ];
 }
 
+/**
+ * The heading of a start: the title of the board, with no small line above
+ * it. A person or Sous Chef can write one in the editor.
+ */
 function heading(
   title: string,
-  menu: MenuDraftSnapshot,
   placement: MenuBoardElement["placement"],
 ): MenuBoardElement {
   return {
     id: elementId(),
     kind: "heading",
     placement,
-    eyebrow: menu.title.slice(0, 280),
+    eyebrow: "",
     title: title.slice(0, 280),
     detail: "Prices include tax",
   };
