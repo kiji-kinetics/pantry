@@ -14,6 +14,7 @@ import {
   workerDirectory,
   wranglerEnvironment,
 } from "./worker-environment.mjs";
+import { uploadProductionWorker } from "./release-stamp.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
 import { stageSimulationImage } from "./production-simulation/build-simulation-server.mjs";
@@ -130,16 +131,28 @@ if (operation === "schema") {
   process.exitCode = check.status ?? 1;
 }
 for (const args of commands) {
-  const result = spawnSync("pnpm", ["exec", "wrangler", ...args, ...extra], {
+  const status =
+    operation === "deploy"
+      ? uploadProductionWorker({
+          label: config.name,
+          directory: workerDirectory(service),
+          args: [...args, ...extra],
+        })
+      : runWrangler([...args, ...extra]);
+  if (status !== 0) {
+    process.exitCode = status;
+    break;
+  }
+}
+
+function runWrangler(args) {
+  const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     cwd: workerDirectory(service),
     stdio: "inherit",
     env: wranglerEnvironment(environment),
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) {
-    process.exitCode = result.status ?? 1;
-    break;
-  }
+  return result.status ?? 1;
 }
 
 /**

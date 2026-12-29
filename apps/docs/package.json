@@ -11,7 +11,7 @@
     "check:fences": "node scripts/check-code-fences.mjs",
     "check:translations": "node scripts/check-translations.mjs",
     "check": "pnpm check:links && pnpm check:fences && pnpm check:translations && pnpm type-check",
-    "deploy": "node ../../scripts/check-release-target.mjs wrangler.jsonc && pnpm check && VITE_DOCS_ORIGIN=https://docs.kiji.sh pnpm build && wrangler deploy"
+    "deploy": "node ../../scripts/check-release-target.mjs wrangler.jsonc && pnpm check && VITE_DOCS_ORIGIN=https://docs.kiji.sh pnpm build && node ../../scripts/deploy-site-worker.mjs wrangler.jsonc"
   },
   "devDependencies": {
     "@kiji-kinetics/std": "workspace:*",

@@ -295,10 +295,20 @@ privacy page `https://pantry.kiji.sh/docs/privacy` and the terms page
   `commerce.pantry.kiji.sh` and `checkout.kiji.sh`). It refuses every Worker while
   `WORKER_DOMAINS` names hosts in two zones. It refuses a profile whose `account_id` is
   not `PRODUCTION_ACCOUNT_ID`. It does not check a D1 or KV id.
+- **Release stamp.** Each production upload goes through `uploadProductionWorker` in
+  `scripts/release-stamp.mjs`: `run-worker.mjs`, `side-worker.mjs` and
+  `deploy-site-worker.mjs` (the docs site and the shop) call it. It gives the version
+  the commit as its tag and message. It refuses a tree with a change that is not
+  committed and a commit that is on no branch of `origin`. `PANTRY_RELEASE_ALLOW` names
+  an exception, and the stamp then records it. A commit with no passed run of the
+  workflow Pantry gets a warning and `ci:none` in its stamp, not a refusal.
+  `pnpm production:versions` reads the stamp of each production Worker
+  ([the deploy runbook](../../runbooks/platform-production-deploy.md)).
 - **No new resources.** `run-worker.mjs` and `side-worker.mjs` deploy with
   `--experimental-provision=false`, so Wrangler cannot create a missing D1, KV or R2
   resource. `run-worker.mjs` also refuses resource creation options and target overrides.
-  The docs site and the shop use plain `wrangler deploy`, and they bind no such resource.
+  The docs site and the shop deploy through `deploy-site-worker.mjs` without this
+  option, and they bind no such resource.
 - **Old names.** Do not add an old Worker name to `WORKER_NAMES`. Do not add a reader, a
   redirect or an adapter for an old cookie, header, storage key, host or provider id to
   the code. One exception: the browser keys `pantry:cafeos:sidebar-expanded` and
