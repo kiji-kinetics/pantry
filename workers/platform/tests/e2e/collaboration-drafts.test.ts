@@ -479,12 +479,15 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       preview: "Order for Saturday pickup",
       body: "Fresh pastries are ready.",
     });
-    // The same call again writes nothing and names the record of the first.
+    // The same call again, with the key of the first run, writes nothing and
+    // has the answer of that run.
     await expect(
       scenario.organisation.changeEmailDraft(editRequest),
-    ).resolves.toEqual({
-      ok: true,
-      value: { ...edited.value, changed: false },
+    ).resolves.toEqual(edited);
+    await expectEmailDraft(scenario.organisation, scenario, {
+      subject: "Weekend menu",
+      preview: "Order for Saturday pickup",
+      body: "Fresh pastries are ready.",
     });
     // A list with one passage that the draft does not hold makes none of
     // its changes, and names that change.
