@@ -2,8 +2,10 @@ import {
   COSTS_SHEET_SCHEMA,
   CostsSheetDoc,
   SCENARIO_PRESET_CELL_KEY,
+  costsSheetDocument,
   parseCostsSheetState,
   type CostsSheetCell,
+  type CostsSheetCrdtError,
   type CostsSheetCellChange,
   type CostsSheetSelection,
   type CostsSheetStateVector,
@@ -17,7 +19,15 @@ import {
   type CostsSheetRoomMetadata,
 } from "@kiji-kinetics/costs-sheet-crdt/protocol";
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  applyDraftChange,
+  createDraftEditSchema,
+  draftEditId,
+  forgetDraftEdits,
+  type DraftChanged,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
@@ -95,6 +105,34 @@ export type CostsSheetEdit = Readonly<{
   deadlineAt: number;
   origin: CostsSheetChangeOrigin;
 }>;
+
+/**
+ * A change of draft cells by an operation (FND-12): the cells of one request,
+ * which the room sets as one change, or the undo of one such change.
+ */
+export type CostsSheetChange = Readonly<{
+  change:
+    | Readonly<{ kind: "edit"; changes: readonly CostsSheetCellChange[] }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
+  userId: UserId;
+  through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the room names it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
+}>;
+
+export type CostsSheetChanged = DraftChanged;
+
+type CostsSheetChangeError = Readonly<{
+  code: CostsSheetCrdtError["code"] | CostsSheetFailureCode | "edit_missing";
+}>;
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
+
+/** The sheet, as the records of its changes name it. */
+const SHEET_DOCUMENT = { kind: "costs_sheet", key: COSTS_SHEET_ID } as const;
 
 /**
  * The Google Sheet that a person linked to Costs & margins (KIT-04). The
@@ -275,6 +313,73 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
       return edited;
     }
     return this.read();
+  }
+
+  /**
+   * A change by an operation (FND-12): the room sets each cell of the list,
+   * or none. Open pages show it at once, with the agent on the first cell
+   * that a page labels. Each change that writes has a record, which its undo
+   * reads. A list that finds its values in the sheet writes nothing.
+   */
+  async change(
+    organisationId: OrganisationId,
+    input: CostsSheetChange,
+    scope: OrganisationExecutionScope,
+  ): Promise<
+    Result<
+      CostsSheetChanged,
+      Readonly<{
+        code:
+          | CostsSheetChangeError["code"]
+          | "organisation_placement_conflict"
+          | "access_revoked"
+          | "room_full"
+          | "stored_access_ended";
+      }>
+    >
+  > {
+    const { change } = input;
+    // An undo makes no sheet: a shop with none has no change to take back.
+    if (change.kind === "edit") {
+      const created = this.#storage.transactionSync(
+        initializeCostsSheet.bind(null, this.#storage.sql, input.userId, false),
+      );
+      if (!created.ok) return created;
+    }
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? canonicalJson(["edit", change.changes])
+        : canonicalJson(["undo", change.editId]),
+    );
+    const editId = draftEditId(await sha256Hex(input.key));
+    const target =
+      change.kind === "edit"
+        ? change.changes.map(({ cellKey }) => cellKey).find(isLabelledCell)
+        : undefined;
+    return this.room(organisationId).mutate(
+      {
+        scope,
+        origin: { kind: "operation", through: input.through },
+        userId: input.userId,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
+      },
+      applySheetChange.bind(null, this.#storage.sql, {
+        change,
+        editId,
+        inputDigest,
+        userId: input.userId,
+      }),
+      input.through === "agent" && target !== undefined
+        ? {
+            agent: input.agent ?? {
+              sessionId: `operation_${editId}`,
+              displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+            },
+            operationId: editId.slice(0, 64),
+            target,
+          }
+        : null,
+    );
   }
 
   readGoogleSheetLink(): CostsGoogleSheetLinkRecord | null {
@@ -556,6 +661,7 @@ function createCostsSheetSchema(sql: SqlStorage): void {
     updated_by_app_user TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
+  createDraftEditSchema(sql);
 }
 
 function initializeCostsSheet(
@@ -635,6 +741,8 @@ function compactSheet(sql: SqlStorage, userId: UserId): SheetResult<null> {
         Date.now(),
         COSTS_SHEET_ID,
       );
+      // An undo reads the history of its change, and that history is gone.
+      forgetDraftEdits(sql, SHEET_DOCUMENT);
       return { ok: true, value: null };
     } finally {
       compact.value.destroy();
@@ -670,6 +778,51 @@ function applySheetCellChanges(
       persistSheet(sql, state.value.encode(), userId);
     }
     return { ok: true, value: { value: null, update: applied.value } };
+  } finally {
+    document.destroy();
+  }
+}
+
+/**
+ * One change of an operation, inside the room: the cells of a list as one
+ * update, or the undo of the change that a record names.
+ */
+function applySheetChange(
+  sql: SqlStorage,
+  input: Readonly<{
+    change: CostsSheetChange["change"];
+    editId: string;
+    inputDigest: string;
+    userId: UserId;
+  }>,
+): Result<
+  Readonly<{ value: CostsSheetChanged; update: CostsSheetUpdate | null }>,
+  CostsSheetChangeError
+> {
+  const { change, editId, inputDigest } = input;
+  const stored = readStoredSheetIfAny(sql);
+  if (!stored.ok) return stored;
+  if (stored.value === null)
+    return { ok: false, error: { code: "edit_missing" } };
+  const { document, revision } = stored.value;
+  try {
+    return applyDraftChange(sql, {
+      document: SHEET_DOCUMENT,
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? { kind: "edit", apply: () => document.setCells(change.changes) }
+          : change,
+      editId,
+      inputDigest,
+      userId: input.userId,
+      parseState: parseCostsSheetState,
+      parseUpdate: costsSheetDocument.parseUpdate,
+      persist: (state) => {
+        persistSheet(sql, state.encode(), input.userId);
+      },
+    });
   } finally {
     document.destroy();
   }

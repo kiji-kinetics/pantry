@@ -101,7 +101,6 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 import {
-  allowHeldStep,
   chatDirect,
   finished,
   messageWord,
@@ -115,7 +114,6 @@ declare module "vitest" {
 }
 
 const MERCHANT_ID = "merchant_costs_margins";
-const STOPPED = "Kiji Pantry stopped this step";
 
 type SupplyCostArgs = Readonly<{
   inventoryItemId: string;
@@ -1268,8 +1266,8 @@ it(
     // 5. Plan 86 Phase 3 Full Multiplayer: hibernatable WebSocket Yjs room,
     //    Origin & outsider refusal, viewer read-only enforcement, Figma live
     //    pointers & colored cell focus borders, concurrent cell merge, chat
-    //    agent costs_sheet_edit + IFC shared-draft exit gate + live agent
-    //    cursor, Save changes partial settlement + meta:savedAt, and Reset.
+    //    agent costs_sheet_edit as one operation with one card, Save changes
+    //    partial settlement + meta:savedAt, and Reset.
     const sheetHttpUrl = `https://localhost${paths.organisation}/commerce/costs/sheet`;
     const sheetSocketUrl = `${sheetHttpUrl}/socket`;
     const sheetResetUrl = `${sheetHttpUrl}/reset`;
@@ -1386,8 +1384,8 @@ it(
         },
       });
 
-      // Chat agent costs_sheet_edit holds at private-chat -> shared-draft IFC exit,
-      // then broadcasts live agent cell cursor + Yjs update once approved.
+      // The chat agent's costs_sheet_edit is one operation: in the private chat
+      // it waits on one card, and the room has each cell after the allow.
       const plainSpoilKey = productSpoilCellKey(plainProduct.productId);
       const plainCogsKey = productCogsCellKey(plainProduct.productId);
       const plainWasteKey = productWasteCellKey(plainProduct.productId);
@@ -1426,13 +1424,29 @@ it(
           },
         ],
       };
-      await chatDirect(fixture, author, "EDITSHEET");
-      expect(lastOutput("EDITSHEET")).toContain(STOPPED);
+      const sheetChat = await chatDirect(fixture, author, "EDITSHEET");
+      expect(lastOutput("EDITSHEET")).toContain("operation_staged");
       expect(authorRoom.cells()[OVERHEAD_RENT_CELL_KEY]).toBeUndefined();
+      const [sheetCard] = await waitingOperations(fixture, author);
+      expect(sheetCard).toMatchObject({
+        operation: "costs_sheet.edit",
+        level: 1,
+      });
+      expect(sheetCard?.facts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            label: { en: OVERHEAD_RENT_CELL_KEY, ja: OVERHEAD_RENT_CELL_KEY },
+            after: "12500",
+          }),
+        ]),
+      );
 
-      await allowHeldStep(fixture);
-      await chatDirect(fixture, author, "EDITSHEET");
-      expect(lastOutput("EDITSHEET")).toContain("costs-sheet");
+      const sheetEdited = await allowWaitingOperation(
+        fixture,
+        author,
+        sheetChat,
+      );
+      expect(sheetEdited.body).toMatchObject({ outcome: { changed: true } });
 
       const expectedAfterAgentCells = {
         ...expectedConcurrentCells,
@@ -2431,6 +2445,7 @@ it(
       agent: [
         { operation: "costs_plan.save", status: "done", n: 2 },
         { operation: "costs_plan.save", status: "failed", n: 1 },
+        { operation: "costs_sheet.edit", status: "done", n: 1 },
         { operation: "lot_cost.save", status: "done", n: 1 },
         { operation: "lot_cost.save", status: "failed", n: 1 },
         { operation: "supply_cost.save", status: "done", n: 1 },

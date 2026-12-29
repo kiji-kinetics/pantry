@@ -78,6 +78,7 @@ import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/acto
 import {
   CostsSheetRooms,
   type CostsGoogleSheetLinkRecord,
+  type CostsSheetChange,
   type CostsSheetEdit,
   type CostsSheetSettleInput,
 } from "@kiji-kinetics/area-kitchen/server/actors/costs-sheet-draft";
@@ -1492,6 +1493,15 @@ export class OrganisationDO
   async editCostsSheetDraft(input: CostsSheetEdit) {
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#costsSheets.edit(input, scope),
+    );
+  }
+
+  /** A change of the shared costs sheet by an operation, or its undo. */
+  async changeCostsSheetDraft(
+    input: CostsSheetChange & Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#costsSheets.change(input.organisationId, input, scope),
     );
   }
 

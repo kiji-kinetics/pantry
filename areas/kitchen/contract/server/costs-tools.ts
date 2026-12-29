@@ -1,8 +1,4 @@
 import type {
-  CostsSheetCell,
-  CostsSheetCellChange,
-} from "@kiji-kinetics/costs-sheet-crdt";
-import type {
   CostUnit,
   MarketIndicatorCatalogResponse,
   MarketIndicatorCategory,
@@ -22,23 +18,6 @@ export type MarketIndicatorsSearchRequest = Readonly<{
 export type MarketIndicatorsSearchTool = (
   request: MarketIndicatorsSearchRequest,
 ) => Promise<MarketIndicatorCatalogResponse>;
-
-export type CostsSheetEditRequest = Readonly<{
-  changes: readonly CostsSheetCellChange[];
-}>;
-
-export type CostsSheetEditResult = Readonly<{
-  documentId: "costs-sheet";
-  revision: number;
-  generation: number;
-  cells: readonly CostsSheetCell[];
-}>;
-
-export type CostsSheetEditTool = (
-  request: CostsSheetEditRequest,
-  operationId: string,
-  execution: CatalogExecutionContext,
-) => Promise<PreparedEffect>;
 
 /**
  * KIT-04: the agent pushes the saved model to the Google Sheet that a person

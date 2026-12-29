@@ -19,12 +19,14 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
+import {
+  draftChangeDone,
+  draftChangeOutcome,
+  type DraftChangeOutcome,
+} from "@kiji-kinetics/operations/draft-change";
 import { Type } from "typebox";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
-import type {
-  ProductionPlanChange,
-  ProductionPlanChanged,
-} from "../actors/production-plan";
+import type { ProductionPlanChange } from "../actors/production-plan";
 import { quantityText, textWithUnit } from "../quantity-text";
 import {
   PRODUCTION_LIST,
@@ -82,17 +84,9 @@ type EditInput = Readonly<{
   edits: readonly Readonly<{ requestId: string; quantity: string }>[];
 }>;
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
+type Changed = DraftChangeOutcome;
 
-const changedSchema = Type.Object(
-  {
-    /** The record of the change: the undo takes it. */
-    edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
-    changed: Type.Boolean(),
-    revision: Type.Integer({ minimum: 0 }),
-  },
-  { additionalProperties: false },
-);
+const changedSchema = draftChangeOutcome(DRAFT_EDIT_ID_PATTERN);
 
 const EDIT_REFUSALS = {
   plan_edit_invalid: {
@@ -224,17 +218,6 @@ async function changePlan(
   });
 }
 
-function done(changed: ProductionPlanChanged): OperationRun<Changed, never> {
-  return {
-    kind: "done",
-    outcome: {
-      edit: changed.editId,
-      changed: changed.changed,
-      revision: changed.revision,
-    },
-  };
-}
-
 /** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
@@ -359,7 +342,7 @@ export const productionPlanEdit = defineOperation({
       kind: "edit",
       lines: lines.map(({ requestId, quantity }) => ({ requestId, quantity })),
     });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     switch (changed.error.code) {
       case "quantity_invalid":
       case "invalid_document_shape":
@@ -458,7 +441,7 @@ export const productionPlanEditUndo = defineOperation({
       kind: "undo",
       editId: edit,
     });
-    if (changed.ok) return done(changed.value);
+    if (changed.ok) return draftChangeDone(changed.value);
     switch (changed.error.code) {
       case "edit_missing":
         return refused("plan_edit_missing");

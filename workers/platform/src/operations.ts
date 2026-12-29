@@ -26,6 +26,10 @@ import {
   supplyCostSave,
 } from "@kiji-kinetics/area-kitchen/server/operations/costs";
 import {
+  costsSheetEdit,
+  costsSheetEditUndo,
+} from "@kiji-kinetics/area-kitchen/server/operations/costs-sheet";
+import {
   productionPlanEdit,
   productionPlanEditUndo,
 } from "@kiji-kinetics/area-kitchen/server/operations/production-plan";
@@ -75,6 +79,8 @@ export const AGENT_OPERATIONS = [
   supplyCostSave,
   lotCostSave,
   costsPlanSave,
+  costsSheetEdit,
+  costsSheetEditUndo,
   rosterShiftsSet,
   shopHoursChange,
   menuBoardPublish,

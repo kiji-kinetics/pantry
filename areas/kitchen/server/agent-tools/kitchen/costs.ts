@@ -1,13 +1,6 @@
 import { textLimit } from "@kiji-kinetics/contract-schema";
+import { isRecord } from "@kiji-kinetics/std";
 import {
-  META_SAVED_AT_CELL_KEY,
-  isCostsSheetCellEntry,
-  isCostsSheetCellKey,
-  type CostsSheetCellChange,
-} from "@kiji-kinetics/costs-sheet-crdt";
-import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
-import {
-  COST_SCENARIO_LIMITS,
   MARKET_INDICATOR_CATEGORIES,
   type CostUnit,
   type MarketIndicatorCategory,
@@ -16,10 +9,7 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
 import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type {
-  CostsSheetEditRequest,
-  MarketIndicatorsSearchRequest,
-} from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
+import type { MarketIndicatorsSearchRequest } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 
 const COST_UNITS: ReadonlySet<string> = new Set([
   "each",
@@ -119,64 +109,6 @@ export const marketIndicatorsSearch = defineKitchenTool({
       : (request) => searchMarketIndicators(request),
 });
 
-export const costsSheetEdit = defineKitchenTool({
-  name: "costs_sheet_edit",
-  description:
-    "Edit cells in the Organisation's shared multiplayer Costs & margins workbook draft so open Portal tabs see the changes and your cursor immediately before anyone clicks Save changes. " +
-    "Pass changes as [{ cellKey, value }], where value is a string or null to clear the draft override back to the saved baseline. " +
-    `Valid cellKey values: 'overhead:dailyLabor' (minor integer), 'overhead:dailyRent' (minor integer), 'scenario:bakeShelfWastePct' (0-${COST_SCENARIO_LIMITS.bakeShelfWastePct}), 'scenario:prepRejectPct' (0-${COST_SCENARIO_LIMITS.prepRejectPct}), 'scenario:channelFeeBps' (0-${COST_SCENARIO_LIMITS.channelFeeBps}), 'scenario:includedTaxBps' (0-${COST_SCENARIO_LIMITS.includedTaxBps}), 'scenario:applyBulkTiers' ('true'|'false'), ` +
-    "'product:<productId>:daily' (0-100000), 'product:<productId>:day:<0..6>' (Mon=0..Sun=6), 'product:<productId>:spoil' ('default' or 0-9500 bps), 'product:<productId>:price' (minor integer), " +
-    "'product:<productId>:sensitivity' (how much sales fall when the price rises, for the price test: 'little'|'normal'|'a_lot', or 'default' for the saved level), " +
-    "'product:<productId>:cogs' ('default' or minor integer override), 'product:<productId>:waste' ('default' or minor integer override), 'product:<productId>:fx:<units|spoil|price|cogs|waste|unitNet|margin|netDay>' ('default' or '=...' formula), " +
-    "'forecast:<opening_cash|demand_curve|supplier_terms|extra_shift_pct|extra_shift_minor|capex_minor>', 'forecast:week_idx:<0..11>' (10-500%), or " +
-    "'supply:<inventoryItemId>:<packQuantity|packUnit|packPriceMajor|bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor>', or " +
-    "'recipe:<recipeId>:input:<inventoryItemId>' (the quantity of one recipe line in one batch, a decimal above 0 in the unit of that line; the Recipes stage lists each cell). " +
-    "This edits the shared working draft only; live Offer prices, saved plans and recipes change only when staff click Save changes or when you call costs_plan_save / supply_cost_save / recipe_save." +
-    STORED_ACCESS_ENDED_NOTE,
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      changes: {
-        type: "array",
-        minItems: 1,
-        maxItems: 100,
-        items: {
-          type: "object",
-          properties: {
-            cellKey: textLimit({
-              type: "string",
-              minLength: 1,
-              maxLength: 220,
-            }),
-            value: textLimit({
-              type: ["string", "null"],
-              maxLength: 160,
-            }),
-          },
-          required: ["cellKey", "value"],
-          additionalProperties: false,
-        },
-      },
-    },
-    required: ["changes"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseCostsSheetEditArgs,
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceSupplyCostSave,
-  },
-  unavailable: "costs sheet edit is unavailable",
-  prepare: ({ editCostsSheet }) =>
-    editCostsSheet === undefined
-      ? undefined
-      : (request, call) =>
-          editCostsSheet(request, call.operationId, call.execution),
-});
-
 const NO_ARGUMENTS = jsonSchema({
   type: "object",
   properties: {},
@@ -232,42 +164,3 @@ export const costsGoogleSheetPull = defineKitchenTool({
       : (_request, call) =>
           pullCostsGoogleSheet(call.operationId, call.execution),
 });
-
-function parseCostsSheetEditArgs(input: unknown): CostsSheetEditRequest {
-  if (
-    !isRecord(input) ||
-    !hasExactKeys(input, ["changes"]) ||
-    !Array.isArray(input.changes) ||
-    input.changes.length === 0 ||
-    input.changes.length > 100
-  ) {
-    throw new TypeError("costs_sheet_edit arguments are invalid");
-  }
-  const changes: CostsSheetCellChange[] = input.changes.map((raw: unknown) => {
-    if (
-      !isRecord(raw) ||
-      !hasExactKeys(raw, ["cellKey", "value"]) ||
-      typeof raw.cellKey !== "string"
-    ) {
-      throw new TypeError("costs_sheet_edit change entry is invalid");
-    }
-    const cellKey = raw.cellKey.trim();
-    if (cellKey === META_SAVED_AT_CELL_KEY || !isCostsSheetCellKey(cellKey)) {
-      throw new TypeError(`costs_sheet_edit cellKey is invalid: ${cellKey}`);
-    }
-    if (raw.value === null) {
-      return { cellKey, value: null };
-    }
-    if (typeof raw.value !== "string") {
-      throw new TypeError(`costs_sheet_edit value for ${cellKey} is invalid`);
-    }
-    const trimmed = raw.value.trim();
-    if (!isCostsSheetCellEntry(cellKey, trimmed)) {
-      throw new TypeError(
-        `costs_sheet_edit value '${trimmed}' is invalid for ${cellKey}`,
-      );
-    }
-    return { cellKey, value: trimmed };
-  });
-  return { changes };
-}
