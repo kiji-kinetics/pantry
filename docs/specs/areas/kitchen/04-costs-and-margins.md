@@ -623,8 +623,10 @@ saved rows.
   Organisation, the exit holds the call and asks the person. Any other refusal stops the
   call (FND-07). `costs_sheet_edit` is an operation (FND-12): a cell goes into a draft
   that each member reads, so in a private chat the person who asked allows one card,
-  which names each cell with its value before and after. Its undo holds an id and asks
-  nobody.
+  which names each cell with its value before and after. The card names a cell as the
+  page does, such as "Daily labor cost". The name of a product, an item or a recipe is
+  text of a person, so the card has it in the value and never in a label: a card in a
+  Slack thread shows its labels. Its undo holds an id and asks nobody.
 - **Information flow of the Sheets sync.** A push writes only the saved model, never
   content of the turn, to the Sheet that a person linked; the agent's push is a staff
   page effect with the same checks as the save tools. A pull writes only typed cell

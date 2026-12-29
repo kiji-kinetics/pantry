@@ -54,6 +54,12 @@ import { LOCATION, PlanRoomClient } from "./production-plan-support";
 
 const MERCHANT = "merchant_production_plan_operation";
 const DAY = 86_400_000;
+/** A line of a card: the item with the day of its request, then the quantity. */
+function line(quantity: string): unknown {
+  return expect.stringMatching(
+    new RegExp(String.raw` \(\d{4}-\d{2}-\d{2}\) · ${quantity}$`, "u"),
+  );
+}
 
 type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
@@ -286,10 +292,20 @@ it(
           operation: "production_plan.edit",
           level: 1,
           facts: [
-            { label: { en: "Item" }, written: true },
-            { label: { en: "Planned quantity" }, before: "30", after: "48" },
-            { label: { en: "Item" }, written: true },
-            { label: { en: "Planned quantity" }, before: "18", after: "20" },
+            // One line for each request. Both are for the same cookie, so
+            // each line names the day that the kitchen needs it.
+            {
+              label: { en: "Planned quantity" },
+              before: line("30"),
+              after: line("48"),
+              written: true,
+            },
+            {
+              label: { en: "Planned quantity" },
+              before: line("18"),
+              after: line("20"),
+              written: true,
+            },
           ],
         },
       ]);

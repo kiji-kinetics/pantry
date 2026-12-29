@@ -1,4 +1,8 @@
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import {
+  operationShop,
+  type OperationShop,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { DRAFT_EDIT_ID_PATTERN } from "@kiji-kinetics/collaboration";
 import { textLimit } from "@kiji-kinetics/contract-schema";
@@ -31,7 +35,7 @@ import {
 import { Type } from "typebox";
 import type { CostsSheetChange } from "../actors/costs-sheet-draft";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
-import { NONE } from "./stock-parts";
+import { sheetCellName, type SheetRecordNames } from "./costs-sheet-cells";
 
 /**
  * The shared draft of Costs & margins (KIT-04), as operations (FND-12): the
@@ -67,6 +71,40 @@ const ACCESS_ENDED = {
     ja: "コストと利益の下書きを変更できなくなりました。",
   },
 } as const;
+
+/** A cell with no draft value: the page shows the value that is saved. */
+const SAVED_VALUE = { en: "Saved value", ja: "保存済みの値" } as const;
+
+/**
+ * The value of a cell on a card, after the name of its record. The name is
+ * text of a person, so it is in the value and not in the label.
+ */
+function valueOf(subject: string | null, value: string | null): Words | string {
+  if (subject === null) return value ?? SAVED_VALUE;
+  return value === null
+    ? {
+        en: `${subject} · ${SAVED_VALUE.en}`,
+        ja: `${subject} · ${SAVED_VALUE.ja}`,
+      }
+    : `${subject} · ${value}`;
+}
+
+/** The names of the products, the items and the recipes of the shop of now. */
+function recordNames(shop: OperationShop | null): SheetRecordNames {
+  const resources = shop?.snapshot.commerce.resources;
+  const item = (id: string) =>
+    resources?.inventoryItems.find((each) => each.id === id)?.name ?? id;
+  const product = (id: string) =>
+    resources?.products.find((each) => each.id === id)?.title ?? id;
+  return {
+    item,
+    product,
+    recipe: (id) =>
+      shop?.snapshot.foodService.resources.recipeRevisions.find(
+        (each) => each.recipeId === id,
+      )?.name ?? id,
+  };
+}
 
 const LABELS = {
   more: { en: "More cells", ja: "ほかのセル" },
@@ -245,17 +283,20 @@ export const costsSheetEdit = defineOperation({
     const cells = new Map(
       sheet.value.cells.map((cell) => [cell.cellKey, cell.value]),
     );
+    const names = recordNames(await operationShop(context));
     const shown = changes.slice(0, MAX_FACT_CHANGES);
     return {
       kind: "card",
       facts: [
-        ...shown.map((change): OperationFact => ({
-          // The key of a cell, as the sheet and the tool name it.
-          label: { en: change.cellKey, ja: change.cellKey },
-          before: cells.get(change.cellKey) ?? NONE,
-          after: change.value ?? NONE,
-          written: true,
-        })),
+        ...shown.map((change): OperationFact => {
+          const { label, subject } = sheetCellName(change.cellKey, names);
+          return {
+            label,
+            before: valueOf(subject, cells.get(change.cellKey) ?? null),
+            after: valueOf(subject, change.value),
+            written: true,
+          };
+        }),
         ...(changes.length > shown.length
           ? [
               {

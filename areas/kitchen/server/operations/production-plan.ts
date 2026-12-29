@@ -36,7 +36,7 @@ import {
   openDesk,
   type Desk,
 } from "./requests";
-import { PLACE_LABELS, RECORD_ID, written } from "./stock-parts";
+import { RECORD_ID } from "./stock-parts";
 
 /**
  * The shared production plan of a location (KIT-04), as operations (FND-12):
@@ -74,7 +74,6 @@ const ACCESS_ENDED = {
 } as const;
 
 const LABELS = {
-  item: PLACE_LABELS.item,
   planned: { en: "Planned quantity", ja: "計画数量" },
   more: { en: "More changes", ja: "ほかの変更" },
   change: { en: "Change", ja: "変更" },
@@ -140,7 +139,14 @@ type PlannedLine = Readonly<{
   unit: ProductionRequestFields["quantity"]["unit"];
   /** The quantity that the request asks for: the plan has it with no line. */
   requested: string;
+  /** The moment when the kitchen needs it. */
+  neededBy: string;
 }>;
+
+/** The name of a line on a card: its item, and its day when two lines share the item. */
+function lineName(line: PlannedLine, withDay: boolean): string {
+  return withDay ? `${line.item} (${line.neededBy.slice(0, 10)})` : line.item;
+}
 
 /**
  * The requests of the list as the shop has them now. Null: Commerce gave no
@@ -186,6 +192,7 @@ async function planLines(
       item: itemName(desk, String(read.entry.entityRef.entityId)),
       unit: fields.quantity.unit,
       requested: quantityText(fields.quantity),
+      neededBy: fields.neededBy,
     });
   }
   return lines;
@@ -287,20 +294,25 @@ export const productionPlanEdit = defineOperation({
       plan.value.lines.map((line) => [line.requestId, line.quantity]),
     );
     const shown = lines.slice(0, MAX_FACT_CHANGES);
+    // Two requests of one item: the day that each is needed tells them apart.
+    const items = lines.map(({ item }) => item);
     return {
       kind: "card",
       facts: [
-        ...shown.flatMap((line): OperationFact[] => [
-          written(LABELS.item, line.item),
-          {
+        ...shown.map((line): OperationFact => {
+          // The name of the item is text of a person: it is in the value.
+          const name = lineName(
+            line,
+            items.indexOf(line.item) !== items.lastIndexOf(line.item),
+          );
+          const before = planned.get(line.requestId) ?? line.requested;
+          return {
             label: LABELS.planned,
-            before: textWithUnit(
-              planned.get(line.requestId) ?? line.requested,
-              line.unit,
-            ),
-            after: textWithUnit(line.quantity, line.unit),
-          },
-        ]),
+            before: `${name} · ${textWithUnit(before, line.unit)}`,
+            after: `${name} · ${textWithUnit(line.quantity, line.unit)}`,
+            written: true,
+          };
+        }),
         ...(lines.length > shown.length
           ? [
               {

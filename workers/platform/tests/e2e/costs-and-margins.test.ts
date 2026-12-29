@@ -1435,7 +1435,7 @@ it(
       expect(sheetCard?.facts).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            label: { en: OVERHEAD_RENT_CELL_KEY, ja: OVERHEAD_RENT_CELL_KEY },
+            label: { en: "Daily rent cost", ja: "1日の家賃" },
             after: "12500",
           }),
         ]),

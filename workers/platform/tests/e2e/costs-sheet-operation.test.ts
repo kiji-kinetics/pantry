@@ -30,6 +30,7 @@ import {
   OVERHEAD_LABOR_CELL_KEY,
   OVERHEAD_RENT_CELL_KEY,
   SCENARIO_CHANNEL_FEE_CELL_KEY,
+  productPriceCellKey,
 } from "@kiji-kinetics/costs-sheet-crdt";
 
 import { writeArtifact } from "./bake-support";
@@ -50,6 +51,7 @@ import {
   operate,
   waitingOperations,
 } from "./operation-support";
+import { providerClient } from "./pi-sdk-effect-support";
 
 const MERCHANT = "merchant_costs_sheet_operation";
 const LABOR = OVERHEAD_LABOR_CELL_KEY;
@@ -213,10 +215,12 @@ it(
         await model.settled(admin, chat);
         return (allowed.body as { outcome: Changed }).outcome;
       };
+      const product = await firstProduct();
+      const PRICE = productPriceCellKey(product.id);
       const called = await ask(
-        "Plan 21,000 yen of labor a day, and use the saved rent again.",
+        "Plan 21,000 yen of labor a day, use the saved rent again, and try a price of 580 yen.",
         "costs_sheet_edit",
-        cells([LABOR, "21000"], [RENT, null]),
+        cells([LABOR, "21000"], [RENT, null], [PRICE, "580"]),
       );
       expect(called.changed).toBe(true);
       expect(cards).toMatchObject([
@@ -225,19 +229,30 @@ it(
           level: 1,
           facts: [
             {
-              label: { en: LABOR },
+              label: { en: "Daily labor cost", ja: "1日の人件費" },
               before: "19500",
               after: "21000",
               written: true,
             },
-            { label: { en: RENT }, before: "12500", after: { en: "None" } },
+            {
+              label: { en: "Daily rent cost" },
+              before: "12500",
+              after: { en: "Saved value" },
+            },
+            // The name of a product is text of a person: the card has it in
+            // the value, and the label holds words of Pantry only.
+            {
+              label: { en: "Offer price", ja: "価格" },
+              after: `${product.title} · 580`,
+              written: true,
+            },
           ],
         },
       ]);
       expect(await waitingOperations(fixture, admin)).toEqual([]);
       await expect
         .poll(() => page.cells(), { timeout: 15_000 })
-        .toEqual({ [LABOR]: "21000", [FEE]: "350" });
+        .toEqual({ [LABOR]: "21000", [FEE]: "350", [PRICE]: "580" });
 
       // 5. The operator changes the labor by hand, after the agent.
       await page.submit(
@@ -271,7 +286,7 @@ it(
       });
       await expect
         .poll(() => page.cells(), { timeout: 15_000 })
-        .toEqual({ [LABOR]: "22000", [FEE]: "350" });
+        .toEqual({ [LABOR]: "22000", [FEE]: "350", [PRICE]: "580" });
       const secondUndo = await operate(
         fixture,
         operator,
@@ -324,3 +339,14 @@ it(
     });
   },
 );
+
+/** A product that the café sells, by its id and its name. */
+async function firstProduct(): Promise<
+  Readonly<{ id: string; title: string }>
+> {
+  const stock = await providerClient().readStockSnapshot(MERCHANT);
+  if (!stock.ok) throw new Error(JSON.stringify(stock.error));
+  const product = stock.value.commerce.resources.products[0];
+  if (product === undefined) throw new Error("The café sells no product");
+  return { id: product.id, title: product.title };
+}
