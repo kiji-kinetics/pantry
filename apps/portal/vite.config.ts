@@ -2,6 +2,7 @@ import { defineConfig, normalizePath } from "vite";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { assetFileNames } from "./font-assets";
 import { DEMO_MEDIA_BASE, demoMediaId } from "./src/demo/media-id";
 
 export default defineConfig({
@@ -68,6 +69,7 @@ export default defineConfig({
         ),
         tv: fileURLToPath(new URL("./tv.html", import.meta.url)),
       },
+      output: { assetFileNames },
     },
   },
   resolve: {

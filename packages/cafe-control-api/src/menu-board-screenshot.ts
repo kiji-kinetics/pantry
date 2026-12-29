@@ -23,6 +23,13 @@ import type { MenuScreenFacts } from "./menu-boards.ts";
  */
 export const MENU_BOARD_SCREENSHOT_PAGE = "/menu-board-screenshot.txt";
 
+/**
+ * The element of the page that names the Portal. The Worker writes the
+ * Portal's public origin into it, and the page loads the fonts of the boards
+ * from there.
+ */
+export const MENU_BOARD_SCREENSHOT_BASE = '<base href="/" />';
+
 /** The element of the page that holds the draft, as JSON. */
 export const MENU_BOARD_SCREENSHOT_INPUT = "menu-board-screenshot-input";
 
@@ -90,6 +97,14 @@ const menuBoardFault = Type.Union([
     kind: Type.Literal("image_missing"),
     elementId,
     altText: Type.String(),
+  }),
+  /**
+   * Fonts of the board that did not load. The picture then sets their texts
+   * in other letters than a screen, so a text can fit in only one of them.
+   */
+  Type.Object({
+    kind: Type.Literal("font_missing"),
+    families: Type.Array(Type.String()),
   }),
 ]);
 export type MenuBoardFault = Static<typeof menuBoardFault>;

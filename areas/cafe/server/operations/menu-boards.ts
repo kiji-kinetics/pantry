@@ -7,6 +7,7 @@ import type {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { menuBoardCutText } from "../menu-board-draft-look";
 import {
   defineOperation,
   type OperationCard,
@@ -30,14 +31,16 @@ type PublishRefusal =
   | "menu_board_release_conflict"
   | "menu_board_empty"
   | "menu_board_unplaced"
-  | "menu_board_binding_missing";
+  | "menu_board_binding_missing"
+  | "menu_board_text_cut_off";
 
 export const menuBoardPublish = defineOperation({
   id: "menu_board.publish",
   title: { en: "Publish a menu board", ja: "メニューボードを公開" },
   description:
     "Publish the draft of a menu board, so that each screen that plays the board shows it. If you changed the draft, look at it with menu_board_screenshot first and correct what is wrong. Read menu_board_read first: give boardId, the documentRevision of the draft that you read, and expectedReleaseRevision, the release revision that the board has now (null for a board that was never published). " +
-    "A draft that changed after your read is refused, so that nobody publishes a change that nobody saw. A board holds no price of its own: a screen shows the prices of the menu.",
+    "A draft that changed after your read is refused, so that nobody publishes a change that nobody saw. A board holds no price of its own: a screen shows the prices of the menu. " +
+    "Before the person gets the card, a browser draws your draft as each screen of the board shows it. A draft that cuts text off is refused (menu_board_text_cut_off): correct it first. Give publishCutText true only when the person told you to publish the draft with its cut text.",
   input: Type.Object(
     {
       boardId: Type.String(textLimit({ minLength: 1, maxLength: 200 })),
@@ -46,6 +49,7 @@ export const menuBoardPublish = defineOperation({
         type: ["integer", "null"],
         minimum: 1,
       }),
+      publishCutText: Type.Optional(Type.Boolean()),
     },
     { additionalProperties: false },
   ),
@@ -101,6 +105,15 @@ export const menuBoardPublish = defineOperation({
       },
       agent: "Tell the person which elements, and offer to change them.",
     },
+    menu_board_text_cut_off: {
+      status: 422,
+      words: {
+        en: "A screen cuts text of this draft off.",
+        ja: "この下書きには、画面で切れる文字があります。",
+      },
+      agent:
+        "elementIds names the elements, and texts the number of cut texts. Look with menu_board_screenshot, correct the draft with menu_board_edit, read the board again and publish its new revision.",
+    },
   },
   subject: ({ boardId }) => ({ type: "menu_board", id: boardId }),
   authority: {
@@ -121,7 +134,7 @@ export const menuBoardPublish = defineOperation({
   readBack: "menu_board_read",
   card: async (
     context: OperationCardContext<Env>,
-    { boardId, documentRevision, expectedReleaseRevision },
+    { boardId, documentRevision, expectedReleaseRevision, publishCutText },
   ): Promise<OperationCard<PublishRefusal>> => {
     const listed = await boardCommand(context, { kind: "list_boards" });
     if (!listed.ok) throw new Error(listed.error.code);
@@ -140,6 +153,19 @@ export const menuBoardPublish = defineOperation({
         kind: "refused",
         code: "menu_board_release_conflict",
         detail: { releaseRevision },
+      };
+    // Sous Chef looks at its draft before a person gets the card. A person
+    // who publishes from the editor has the board in front of them.
+    const { actor } = context;
+    const cut =
+      actor.kind === "person" && actor.through !== "agent"
+        ? null
+        : await cutText(context, boardId);
+    if (cut !== null && cut.texts > 0 && publishCutText !== true)
+      return {
+        kind: "refused",
+        code: "menu_board_text_cut_off",
+        detail: { elementIds: cut.elementIds, texts: cut.texts },
       };
     const facts: readonly OperationFact[] = [
       {
@@ -169,6 +195,19 @@ export const menuBoardPublish = defineOperation({
         before: null,
         after: String(board.screens),
       },
+      // With `publishCutText`, the card tells the person what they publish.
+      ...(cut === null || cut.texts === 0
+        ? []
+        : [
+            {
+              label: {
+                en: "Texts that a screen cuts off",
+                ja: "画面で切れる文字の数",
+              },
+              before: null,
+              after: String(cut.texts),
+            },
+          ]),
     ];
     return { kind: "card", facts };
   },
@@ -178,11 +217,13 @@ export const menuBoardPublish = defineOperation({
   },
   run: async (
     context: OperationContext<Env>,
-    input,
+    { boardId, documentRevision, expectedReleaseRevision },
   ): Promise<OperationRun<Release, PublishRefusal>> => {
     const published = await boardCommand(context, {
       kind: "publish_board",
-      ...input,
+      boardId,
+      documentRevision,
+      expectedReleaseRevision,
       userId: context.actor.member.userId,
     });
     if (published.ok) {
@@ -221,6 +262,24 @@ export const menuBoardPublish = defineOperation({
     }
   },
 });
+
+/**
+ * The texts that the draft cuts off on its screens; null when the draft or
+ * the browser gave no answer, and the publication then goes on without the
+ * check.
+ */
+async function cutText(
+  context: OperationCardContext<Env>,
+  boardId: string,
+): Promise<Awaited<ReturnType<typeof menuBoardCutText>>> {
+  const draft = await boardCommand(context, {
+    kind: "board_on_screens",
+    boardId,
+  });
+  return draft.ok
+    ? menuBoardCutText(context.env, context.scope.organisationId, draft.value)
+    : null;
+}
 
 /** One board command at the Organisation Actor, which owns the boards. */
 async function boardCommand<C extends MenuBoardCommand>(

@@ -25,6 +25,13 @@
     "./ui/shop-open-glance": "./ui/shop-open-glance.tsx"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "6.0.2",
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource-variable/noto-sans-jp": "6.0.0",
+    "@fontsource-variable/noto-serif-jp": "6.0.0",
+    "@fontsource-variable/roboto-condensed": "6.0.1",
+    "@fontsource/zen-maru-gothic": "6.0.0",
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",

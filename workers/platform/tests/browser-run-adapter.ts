@@ -3,7 +3,9 @@
 // `BROWSER` of a journey carries the options of a `snapshot` to this side.
 // Here one Chrome draws the page that the Worker made, waits for the selector
 // and answers the page's HTML and its screenshot, as Browser Run does. The
-// browser reaches no network. PANTRY_CHROME names another Chrome.
+// browser reaches no network: the Portal's build answers each request of the
+// page, which asks for the fonts of the boards. PANTRY_CHROME names another
+// Chrome.
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +13,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 
-import { Response, type Request } from "miniflare";
+import { Request, Response } from "miniflare";
+
+import { portalAssets } from "./portal-assets";
 
 const CHROME_PATHS = [
   process.env.PANTRY_CHROME ?? "",
@@ -49,6 +53,12 @@ type Send = (
   sessionId?: string,
 ) => Promise<Record<string, unknown>>;
 
+/** A DevTools event of one page; `connect` gives each event to its listener. */
+type Listen = (
+  event: string,
+  listener: (params: Record<string, unknown>, sessionId?: string) => void,
+) => void;
+
 /** One browser for one page: it leaves no process when the journeys end. */
 async function snapshot(
   options: SnapshotOptions,
@@ -57,8 +67,8 @@ async function snapshot(
   const chrome = startChrome(profile);
   const ended = new Promise((resolve) => chrome.once("exit", resolve));
   try {
-    const send = await connect(chrome);
-    return await drawPage(send, options);
+    const { send, listen } = await connect(chrome);
+    return await drawPage(send, listen, options);
   } finally {
     chrome.kill("SIGKILL");
     await ended;
@@ -68,6 +78,7 @@ async function snapshot(
 
 async function drawPage(
   send: Send,
+  listen: Listen,
   options: SnapshotOptions,
 ): Promise<{ content: string; screenshot: string }> {
   const { targetId } = await send("Target.createTarget", {
@@ -83,6 +94,10 @@ async function drawPage(
     { ...options.viewport, deviceScaleFactor: 1, mobile: false },
     page,
   );
+  listen("Fetch.requestPaused", (paused, sessionId) => {
+    if (sessionId === page) void answerFromPortal(send, page, paused);
+  });
+  await send("Fetch.enable", { patterns: [{ urlPattern: "http*" }] }, page);
   // The main frame of a page has the ID of its target.
   await send(
     "Page.setDocumentContent",
@@ -111,6 +126,42 @@ async function drawPage(
     page,
   );
   return { content, screenshot: String(data) };
+}
+
+/** Answers one request of the page from the Portal's build, as its network does. */
+async function answerFromPortal(
+  send: Send,
+  page: string,
+  paused: Record<string, unknown>,
+): Promise<void> {
+  const { requestId, request } = paused as {
+    requestId: string;
+    request: { url: string };
+  };
+  try {
+    const answer = await portalAssets(new Request(request.url));
+    await send(
+      "Fetch.fulfillRequest",
+      {
+        requestId,
+        responseCode: answer.status,
+        responseHeaders: [...answer.headers].map(([name, value]) => ({
+          name,
+          value,
+        })),
+        body: Buffer.from(await answer.arrayBuffer()).toString("base64"),
+      },
+      page,
+    );
+  } catch {
+    // The browser ended, or the Portal gave no answer: the page keeps the
+    // fonts of this computer and reports the fonts that it lacks.
+    await send(
+      "Fetch.failRequest",
+      { requestId, errorReason: "Failed" },
+      page,
+    ).catch(() => undefined);
+  }
 }
 
 async function evaluate(
@@ -146,7 +197,7 @@ function startChrome(
       "--no-default-browser-check",
       "--disable-background-networking",
       "--hide-scrollbars",
-      // The page carries all that it needs.
+      // No name resolves: the Portal's files answer each request of the page.
       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
       ...(process.env.CI === undefined ? [] : ["--no-sandbox"]),
       "about:blank",
@@ -158,7 +209,7 @@ function startChrome(
 /** The DevTools connection to a Chrome that starts. */
 async function connect(
   chrome: ChildProcessByStdio<null, null, Readable>,
-): Promise<Send> {
+): Promise<{ send: Send; listen: Listen }> {
   const address = await new Promise<string>((resolve, reject) => {
     chrome.once("exit", () => reject(new Error("Chrome ended")));
     createInterface({ input: chrome.stderr }).on("line", (line) => {
@@ -175,23 +226,35 @@ async function connect(
     number,
     PromiseWithResolvers<Record<string, unknown>>
   >();
+  const listeners = new Map<string, Parameters<Listen>[1]>();
   socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(String(data)) as {
       id?: number;
+      method?: string;
+      params?: Record<string, unknown>;
+      sessionId?: string;
       result?: Record<string, unknown>;
       error?: unknown;
     };
-    const call = waiting.get(message.id ?? 0);
+    if (message.id === undefined) {
+      listeners.get(message.method ?? "")?.(
+        message.params ?? {},
+        message.sessionId,
+      );
+      return;
+    }
+    const call = waiting.get(message.id);
     if (message.error !== undefined)
       call?.reject(new Error(JSON.stringify(message.error)));
     else call?.resolve(message.result ?? {});
   });
   let last = 0;
-  return (method, params, sessionId) => {
+  const send: Send = (method, params, sessionId) => {
     const id = (last += 1);
     const call = Promise.withResolvers<Record<string, unknown>>();
     waiting.set(id, call);
     socket.send(JSON.stringify({ id, method, params, sessionId }));
     return call.promise;
   };
+  return { send, listen: (event, listener) => listeners.set(event, listener) };
 }
