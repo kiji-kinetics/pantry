@@ -517,8 +517,27 @@ The owner chose to finish the drafts before the other changes of wave 3.
 | ----------------------- | ----: | -------- | -------------------- | ----------------------- |
 | `costs_sheet.edit`      |     1 | Operator | The list of cells    | `costs_sheet.edit_undo` |
 | `costs_sheet.edit_undo` |     1 | Operator | The id of the edit   | Itself: the edit again  |
+| `email_draft.edit`      |     1 | Operator | The list of passages | `email_draft.edit_undo` |
+| `email_draft.edit_undo` |     1 | Operator | The id of the edit   | Itself: the edit again  |
 
-- No new capability and no data patch.
+- **The email draft** is the fifth draft. `email_draft.edit` replaces 1 to 20 exact
+  passages of the subject, the preview text and the body in one call, and
+  `email_draft.edit_undo` takes one such call back. The older tool replaced one passage
+  in each call and needed the revision of the draft. In a Slack thread the card shows no
+  text of the draft: it opens the Portal, and the person allows it there.
+- **A second run of one call writes nothing.** The gate runs a step again when its first
+  run had no certain end. The record of the first run now answers that second run, also
+  after a person changed the draft in between.
+- **Not built: the reply draft of a Gmail reply.** Only a Portal chat of an owner or an
+  admin edits it, but its edit does three things that a step of the gate cannot do yet:
+  it records on the reply the sources that the chat read, it uses a capability for one
+  mailbox on the mail lease of the Case, and its readers are the readers of the
+  proposal, not each member and not the asker alone. This is work of wave 4, with the
+  other changes of the mailbox.
+- No new capability and no data patch. An Actor that has the table `email_draft_operation`
+  keeps it, and no code reads it.
+- **Open of the drafts:** the reply draft (wave 4), the pull of a Google Sheet, the
+  translations of the menu, and the comments and versions of a board.
 
 ### Wave 4 — The office
 

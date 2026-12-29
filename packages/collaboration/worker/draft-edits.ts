@@ -195,6 +195,34 @@ export function undoDraftEdit<State, Update, Failure>(
   return { ok: true, value: { kind: "undone", update: undone.value } };
 }
 
+/**
+ * The revision that the call of this record left, when the record is of the
+ * same ask. The gate runs a step again with the key of its first run when
+ * that run had no certain end (FND-12). The first run wrote this record, so
+ * the second run writes nothing and has the answer of the first, also after a
+ * person changed the draft in between.
+ */
+export function ranDraftEdit(
+  sql: SqlStorage,
+  input: Readonly<{
+    document: DraftDocument;
+    editId: string;
+    inputDigest: string;
+  }>,
+): number | null {
+  const row = sql
+    .exec(
+      `SELECT revision_after FROM collaboration_draft_edit
+       WHERE room_kind = ? AND document_key = ? AND edit_id = ? AND input_digest = ?`,
+      input.document.kind,
+      input.document.key,
+      input.editId,
+      input.inputDigest,
+    )
+    .toArray()[0];
+  return typeof row?.revision_after === "number" ? row.revision_after : null;
+}
+
 /** A document state or an update, as a room stores it. */
 type Encoded = Readonly<{ encode(): Uint8Array }>;
 
@@ -247,6 +275,15 @@ export function applyDraftChange<
   Failure | Readonly<{ code: "edit_missing" }>
 > {
   const { document, draft, revision, change, editId, inputDigest } = input;
+  const ran = ranDraftEdit(sql, { document, editId, inputDigest });
+  if (ran !== null)
+    return {
+      ok: true,
+      value: {
+        value: { editId, changed: true, revision: ran },
+        update: null,
+      },
+    };
   const now = Date.now();
   const unchanged = (recordId: string) =>
     ({

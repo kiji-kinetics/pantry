@@ -23,6 +23,7 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import {
+  draftChangeCall,
   draftChangeDone,
   draftChangeOutcome,
   type DraftChangeOutcome,
@@ -152,15 +153,8 @@ async function changeSheet(
 ) {
   const organisation = await sheetActor(context);
   return organisation.changeCostsSheetDraft({
-    organisationId: context.scope.organisationId,
+    ...(await draftChangeCall(context, resolveCollaborationAgent)),
     change,
-    key: context.key,
-    userId: context.actor.member.userId,
-    through: context.actor.through,
-    agent:
-      context.agent === undefined
-        ? null
-        : await resolveCollaborationAgent(context.scope, context.agent),
   });
 }
 

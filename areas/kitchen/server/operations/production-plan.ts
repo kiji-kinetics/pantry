@@ -20,6 +20,7 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import {
+  draftChangeCall,
   draftChangeDone,
   draftChangeOutcome,
   type DraftChangeOutcome,
@@ -205,16 +206,9 @@ async function changePlan(
 ) {
   const organisation = await planActor(context);
   return organisation.changeProductionPlan({
-    organisationId: context.scope.organisationId,
+    ...(await draftChangeCall(context, resolveCollaborationAgent)),
     locationId,
     change,
-    key: context.key,
-    userId: context.actor.member.userId,
-    through: context.actor.through,
-    agent:
-      context.agent === undefined
-        ? null
-        : await resolveCollaborationAgent(context.scope, context.agent),
   });
 }
 

@@ -292,7 +292,7 @@ has no document, no sync and no storage.
 - After the write and the broadcast, the room checks the Organisation, the turn and the
   deadline again. If a check fails then, the change stays stored and the room returns
   `stored_access_ended` with no document content. Each agent edit tool (the description,
-  email, reply, menu, menu board, costs and canvas tools) then returns
+  reply, menu, menu board, costs and canvas tools) then returns
   `{kind: "stored_access_ended", result}` (`storedAccessEnded`). The result tells the
   agent that the edit is saved and holds no text of the draft. A retry meets the
   admission and is refused, so the tool descriptions tell the agent not to read the
@@ -361,6 +361,18 @@ has no document, no sync and no storage.
   first: a request that does not wait at the location, and a part of a piece, are
   refused with the place of the change in the list. An accepted request has no line, so
   an undo leaves it as it is.
+- The gate runs a step again with the key of its first run when that run had no certain
+  end (FND-12). The first run wrote a record with the id of that key, so the second run
+  writes nothing and has the answer of the first, also when a person changed the draft
+  in between. The menu draft, the production plan, the costs sheet and the email draft
+  have this rule.
+- The email draft has the operations too (INB-01): `email_draft.edit` replaces 1 to 20
+  exact, unique passages of the subject, the preview text and the body, and
+  `email_draft.edit_undo` takes one such call back. The older receipts of an agent edit
+  (`email_draft_operation`) are gone: the record of a change answers a repeated call.
+- The reply draft of a Gmail reply keeps the older path. Its edit records the sources
+  that the chat read on the reply, with a capability for one mailbox, and the gate has
+  no such step yet (Plan 200, wave 4).
 - The costs sheet has them too (KIT-04): `costs_sheet.edit` sets or clears 1 to 100 draft
   cells, and `costs_sheet.edit_undo` takes one such call back. A pull of a linked Google
   Sheet keeps the older path of an agent edit.
@@ -550,19 +562,19 @@ Portal origin (`PANTRY_PUBLIC_ORIGIN`). The role "Admin" includes the owner.
 | `product_description_draft_operation` | The receipt of each agent edit of the last 7 days: the request, the product at the edit, the draft text after it and the time                  |
 | `product_description_draft_thread`    | The connected Slack thread of a product: the Case, the Slack account, the channel, the link, `approved_by` and the state `shared` or `revoked` |
 | `email_draft`                         | The one row: `schema_version`, `encoded_state`, `revision`, `updated_by_app_user` and the times                                                |
-| `email_draft_operation`               | The receipt of each agent edit of the last 7 days: the request, the revision, the result and the time                                          |
 | `email_draft_review`                  | The latest frozen review: the revision, the three texts, the person and the time                                                               |
 | `collaboration_draft_edit`            | The record of each change that an operation made, for each draft kind: the document before, the update, the input digest, the person, the time |
 | `email_draft_thread`                  | The connected Slack thread, as for a product                                                                                                   |
 
 `hibernatable_socket_sweep` holds the time of the next sweep (FND-02).
 
-| Agent tool                       | A turn offers it with                     | Effect | What it does                                                                                                                                                                                                                           |
-| -------------------------------- | ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `product_description_draft_read` | `commerce.entity_plane.context`           | Read   | Returns the product and the saved draft. It makes no draft. `productId: null` reads the draft that is connected to the Slack thread of the turn. It fails if the thread has no connected draft, or the drafts of more than one product |
-| `product_description_draft_edit` | `commerce.product_description_draft.edit` | Draft  | Replaces one exact passage of the description. It starts the draft if none exists                                                                                                                                                      |
-| `email_draft_read`               | `marketing.email_draft.edit`              | Read   | Returns the email draft and its revision                                                                                                                                                                                               |
-| `email_draft_edit`               | `marketing.email_draft.edit`              | Draft  | Replaces one exact passage of one field, at `expectedRevision`                                                                                                                                                                         |
+| Agent tool                       | A turn offers it with                     | Effect    | What it does                                                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `product_description_draft_read` | `commerce.entity_plane.context`           | Read      | Returns the product and the saved draft. It makes no draft. `productId: null` reads the draft that is connected to the Slack thread of the turn. It fails if the thread has no connected draft, or the drafts of more than one product |
+| `product_description_draft_edit` | `commerce.product_description_draft.edit` | Draft     | Replaces one exact passage of the description. It starts the draft if none exists                                                                                                                                                      |
+| `email_draft_read`               | `marketing.email_draft.edit`              | Read      | Returns the email draft and its revision                                                                                                                                                                                               |
+| `email_draft_edit`               | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit`: 1 to 20 exact passages of one request, each replaced or none                                                                                                                                         |
+| `email_draft_edit_undo`          | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit_undo`: takes one such call back                                                                                                                                                                        |
 
 The tools are in `areas/commerce/server/agent-tools/commerce/description-draft.ts` and
 `agent-tools/channels/email-draft.ts`, and Code Mode can call them. The two edit

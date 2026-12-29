@@ -42,6 +42,7 @@ import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/w
 import {
   createDraftEditSchema,
   draftEditId,
+  ranDraftEdit,
   recordDraftEdit,
   repeatedDraftEdit,
   undoDraftEdit,
@@ -862,6 +863,31 @@ function applyMenuChange(
       },
     }) as const;
   try {
+    // The gate runs a step again with the key of its first run. That run
+    // wrote this record: the second run has its answer and writes nothing.
+    const ran = ranDraftEdit(sql, {
+      document: MENU_DRAFT,
+      editId,
+      inputDigest,
+    });
+    if (ran !== null)
+      return {
+        ok: true,
+        value: {
+          value: {
+            editId,
+            changed: true,
+            revision: ran,
+            records:
+              change.kind === "edit"
+                ? change.edits.map((edit, index) =>
+                    newRecordId(edit, input.seeds[index] ?? ""),
+                  )
+                : [],
+          },
+          update: null,
+        },
+      };
     const before = document.state();
     const vector = document.stateVector();
     if (!before.ok) return before;
