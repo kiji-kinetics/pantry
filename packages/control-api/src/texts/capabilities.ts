@@ -204,8 +204,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change one existing workflow object's shared position within the canvas bounds.":
     "既存のワークフローの要素1つの共有の位置を、キャンバスの範囲内で変更します。",
   "Edit the shared email draft": "共有のメールの下書きを編集する",
-  "Read and replace one exact passage in the organisation's shared email draft.":
-    "組織の共有のメールの下書きを読み、指定した1か所の文章を置き換えます。",
+  "Read the organisation's shared email draft and replace exact passages in it. This sends no email.":
+    "組織の共有のメールの下書きを読み、指定した文章を置き換えます。メールは送信しません。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

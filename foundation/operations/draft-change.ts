@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import type { OperationRun } from "./operation";
+import type { OperationContext, OperationRun } from "./operation";
 
 /**
  * The answer of a change of a shared draft and of its undo (FND-10, FND-12),
@@ -38,5 +38,32 @@ export function draftChangeDone(
       changed: changed.changed,
       revision: changed.revision,
     },
+  };
+}
+
+type Step = OperationContext<unknown>;
+
+/**
+ * What the room of a draft gets from a step of the gate, beside the change
+ * itself: the Organisation, the key of the call, the person who asked, the
+ * caller, and the agent of the turn as the room names it (null: no turn
+ * runs). The module of the rooms gives `nameAgent`.
+ */
+export async function draftChangeCall<Agent>(
+  context: Step,
+  nameAgent: (
+    scope: Step["scope"],
+    agent: NonNullable<Step["agent"]>,
+  ) => Promise<Agent>,
+) {
+  return {
+    organisationId: context.scope.organisationId,
+    key: context.key,
+    userId: context.actor.member.userId,
+    through: context.actor.through,
+    agent:
+      context.agent === undefined
+        ? null
+        : await nameAgent(context.scope, context.agent),
   };
 }

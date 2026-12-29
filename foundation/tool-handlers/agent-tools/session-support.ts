@@ -349,7 +349,6 @@ type SharedDraftEdit = Readonly<{
   caseId: string;
   capabilityId:
     | typeof CAPABILITY_KEYS.commerceProductDescriptionDraftEdit
-    | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
     | typeof CAPABILITY_KEYS.commerceMenuDraftEdit
     | typeof CAPABILITY_KEYS.commerceWorkflowCanvasMove
     | typeof CAPABILITY_KEYS.commerceRecipeSave

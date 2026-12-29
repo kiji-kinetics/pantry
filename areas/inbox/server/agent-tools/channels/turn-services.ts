@@ -1,7 +1,6 @@
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
-  editEmailDraftForEmbeddedHarness,
   readEmailDraftForEmbeddedHarness,
 } from "./email-draft-handlers";
 import {
@@ -22,7 +21,6 @@ export function channelToolServices(
   const tool = withToolContext(turn);
   return {
     readEmailDraft: tool(readEmailDraftForEmbeddedHarness),
-    editEmailDraft: tool(editEmailDraftForEmbeddedHarness),
     searchEmailMailbox: tool(searchEmailMailboxForEmbeddedHarness),
     proposeEmailReply: tool(proposeEmailReplyForEmbeddedHarness),
     readEmailReplyDraft: tool(readEmailReplyDraftForEmbeddedHarness),

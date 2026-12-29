@@ -9,7 +9,12 @@ import type {
   OrganisationCommandFailure,
   OrganisationStateError,
 } from "@kiji-kinetics/tenancy/actors/organisation/types";
-import type { EmailDraftSharedThread } from "../email-draft";
+import type { DraftChanged } from "@kiji-kinetics/collaboration/worker/draft-edits";
+import type {
+  EmailDraftChange,
+  EmailDraftRead,
+  EmailDraftSharedThread,
+} from "../email-draft";
 import type {
   MailReplyDraftAgentEdit,
   MailReplyDraftError,
@@ -36,6 +41,22 @@ type MailReplyDraftCommandResult<T> = Result<
  * comment of each method.
  */
 export interface OrganisationInboxRpc {
+  readEmailDraft(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<
+      EmailDraftRead,
+      OrganisationCommandFailure | Readonly<{ code: string }>
+    >
+  >;
+  changeEmailDraft(
+    input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<
+      DraftChanged,
+      OrganisationCommandFailure | Readonly<{ code: string; index?: number }>
+    >
+  >;
   readEmailDraftThread(
     input: Readonly<{ organisationId: OrganisationId; caseId: string }>,
   ): Promise<EmailDraftSharedThread | null>;

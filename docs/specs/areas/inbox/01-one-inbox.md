@@ -271,6 +271,13 @@ or opens an approval.
 - `packages/mail-reply-crdt` (protocol `mail_reply_sync.v1`) and
   `packages/inbox-control-api` (Portal frame parsers). `packages/email-draft-crdt` is
   the separate marketing email draft of a Slack thread.
+- The agent changes that email draft with two operations (FND-12,
+  `server/operations/email-draft.ts`). `email_draft.edit` replaces 1 to 20 exact
+  passages of the subject, the preview text and the body in one call: either each
+  change is made, or none. `email_draft.edit_undo` takes one such call back, and each
+  later text of a person stays (FND-10). In a private chat and in a Slack thread, the
+  person who asked allows one card for each call. The tool `email_draft_read` stays, and
+  it reads the draft only in the Slack thread that an owner or an admin connected.
 - The Portal: `areas/inbox/ui/features/mail-inbox/` (`route.tsx`, `conversation.tsx`,
   `whatsapp-conversation.tsx`, `reply-draft-editor.tsx`, `reply-composer.tsx`,
   `agent-sheet.tsx`, `turn-on-sheet.tsx`). `draft-sources.tsx` and `claim-trace.tsx`

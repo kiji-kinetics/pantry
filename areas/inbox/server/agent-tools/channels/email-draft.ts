@@ -1,9 +1,6 @@
-import { textLimit } from "@kiji-kinetics/contract-schema";
-import type { EmailDraftEditRequest } from "../../actors/email-draft";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
-import { STORED_ACCESS_ENDED_NOTE } from "@kiji-kinetics/agent-tools/tool-effect";
 import { defineChannelTool } from "./services";
 
 export const emailDraftRead = defineChannelTool({
@@ -30,39 +27,6 @@ export const emailDraftRead = defineChannelTool({
     readEmailDraft === undefined ? undefined : () => readEmailDraft(),
 });
 
-export const emailDraftEdit = defineChannelTool({
-  name: "email_draft_edit",
-  description:
-    "Replace one exact, unique passage in one field of the shared email draft. " +
-    "Use the field text and expectedRevision returned by email_draft_read." +
-    STORED_ACCESS_ENDED_NOTE,
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      field: { type: "string", enum: ["subject", "preview", "body"] },
-      oldText: textLimit({ type: "string", maxLength: 50000 }),
-      newText: textLimit({ type: "string", maxLength: 50000 }),
-      expectedRevision: { type: "integer", minimum: 0 },
-    },
-    required: ["field", "oldText", "newText", "expectedRevision"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: (input) => parseEmailDraftEditArgs([input]),
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.marketingEmailDraftEdit,
-  },
-  unavailable: "email draft edit is unavailable",
-  prepare: ({ editEmailDraft }) =>
-    editEmailDraft === undefined
-      ? undefined
-      : (request, call) =>
-          editEmailDraft(request, call.operationId, call.execution),
-});
-
 function parseEmailDraftReadArgs(
   args: readonly unknown[],
 ): Readonly<Record<string, never>> {
@@ -70,37 +34,4 @@ function parseEmailDraftReadArgs(
     throw new TypeError("email_draft_read arguments are invalid");
   }
   return {};
-}
-
-function parseEmailDraftEditArgs(
-  args: readonly unknown[],
-): EmailDraftEditRequest {
-  if (
-    args.length !== 1 ||
-    !isRecord(args[0]) ||
-    !hasExactKeys(args[0], [
-      "field",
-      "oldText",
-      "newText",
-      "expectedRevision",
-    ]) ||
-    (args[0].field !== "subject" &&
-      args[0].field !== "preview" &&
-      args[0].field !== "body") ||
-    typeof args[0].oldText !== "string" ||
-    args[0].oldText.length > 50_000 ||
-    typeof args[0].newText !== "string" ||
-    args[0].newText.length > 50_000 ||
-    typeof args[0].expectedRevision !== "number" ||
-    !Number.isSafeInteger(args[0].expectedRevision) ||
-    args[0].expectedRevision < 0
-  ) {
-    throw new TypeError("email_draft_edit arguments are invalid");
-  }
-  return {
-    field: args[0].field,
-    oldText: args[0].oldText,
-    newText: args[0].newText,
-    expectedRevision: args[0].expectedRevision,
-  };
 }

@@ -819,13 +819,13 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.marketingEmailDraftEdit]: {
     label: capabilityText("Edit the shared email draft"),
     description: capabilityText(
-      "Read and replace one exact passage in the organisation's shared email draft.",
+      "Read the organisation's shared email draft and replace exact passages in it. This sends no email.",
     ),
     category: "customer_data",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceActionPropose]: {
     label: capabilityText("Propose governed commerce actions"),

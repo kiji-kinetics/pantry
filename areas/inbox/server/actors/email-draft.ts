@@ -1,12 +1,18 @@
-import { sha256Hex } from "@kiji-kinetics/std";
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
-import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  applyDraftChange,
+  createDraftEditSchema,
+  draftEditId,
+  repeatedDraftEdit,
+  type DraftChanged,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
 import {
   EMAIL_DRAFT_SCHEMA,
   EmailDraftDoc,
   parseEmailDraftState,
+  parseEmailDraftUpdate,
   type EmailDraftCrdtResult,
-  type EmailDraftField,
   type EmailDraftSelection,
   type EmailDraftSnapshot,
   type EmailDraftStateVector,
@@ -48,31 +54,48 @@ import {
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
 import {
-  addAgentEditReceiptTime,
-  oldestAnsweringReceiptAt,
-} from "@kiji-kinetics/collaboration/worker/agent-edit-receipts";
-import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
+  assertNever,
+  canonicalJson,
+  hasExactKeys,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import {
+  replaceEmailDraftPassages,
+  type EmailDraftPassage,
+} from "../email-draft-passages";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 
 const EMAIL_DRAFT_ID = "active";
 
-export type EmailDraftEditRequest = Readonly<{
-  field: EmailDraftField;
-  oldText: string;
-  newText: string;
-  expectedRevision: number;
-}>;
-export type EmailDraftAgentEdit = Readonly<{
-  agent: CollaborationAgent;
-  execution: SessionTurnExecution;
-  organisationId: OrganisationId;
-  request: EmailDraftEditRequest;
-  operationId: string;
+/**
+ * The changes of the draft by an operation (FND-12): a list of passages that
+ * the room replaces as one change, or the undo of one such change.
+ */
+export type EmailDraftChange = Readonly<{
+  change:
+    | Readonly<{ kind: "edit"; edits: readonly EmailDraftPassage[] }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
   userId: UserId;
-  deadlineAt: number;
+  through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the room names it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
 }>;
+
+/** `index`: the change of the list that the draft refused. */
+type EmailDraftChangeError = Readonly<{
+  code: EmailDraftFailureCode | "passage_conflict" | "edit_missing";
+  index?: number;
+}>;
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
+
+/** The one email draft of an Organisation, as the records of its changes name it. */
+const EMAIL_DRAFT = { kind: "email_draft", key: "active" } as const;
+
 export type EmailDraftRead =
   | Readonly<{
       kind: "not_started";
@@ -102,15 +125,6 @@ export type EmailDraftSharedThread = Readonly<{
   approvedBy: UserId;
 }>;
 
-type EmailDraftOperationError = Readonly<{
-  code:
-    | EmailDraftFailureCode
-    | "passage_conflict"
-    | "operation_conflict"
-    | "revision_conflict"
-    | "organisation_placement_conflict"
-    | "stored_access_ended";
-}>;
 type EmailDraftRoom = CollaborationRoom<
   EmailDraftUpdate,
   EmailDraftStateVector,
@@ -120,6 +134,11 @@ type EmailDraftRoom = CollaborationRoom<
   EmailDraftDoc
 >;
 type StoredEmailDraft = Readonly<{ document: EmailDraftDoc; revision: number }>;
+/** The stored form of the whole draft. */
+type EmailDraftState = Extract<
+  ReturnType<EmailDraftDoc["state"]>,
+  { ok: true }
+>["value"];
 
 export class EmailDraftRooms {
   readonly #rooms = new Map<OrganisationId, EmailDraftRoom>();
@@ -313,27 +332,72 @@ export class EmailDraftRooms {
     return Response.json({ ok: true, threadUrl: target.value.threadUrl });
   }
 
-  read(): Result<EmailDraftRead, EmailDraftOperationError> {
+  read(): EmailDraftCrdtResult<EmailDraftRead> {
     return readEmailDraftSnapshot(this.#storage.sql);
   }
 
-  async edit(
-    input: EmailDraftAgentEdit,
+  /**
+   * A change by an operation (FND-12): the room replaces each passage of the
+   * list, or none. Open pages show it at once, with the agent at the field of
+   * the last change. Each change that writes has a record, which its undo
+   * reads. The same list a second time, with nothing changed after the first,
+   * writes nothing.
+   */
+  async change(
+    organisationId: OrganisationId,
+    input: EmailDraftChange,
     scope: OrganisationExecutionScope,
-  ): Promise<Result<EmailDraftRead, EmailDraftOperationError>> {
-    return this.#room(input.organisationId).mutate(
+  ): Promise<
+    Result<
+      DraftChanged,
+      Readonly<{
+        code:
+          | EmailDraftChangeError["code"]
+          | "organisation_placement_conflict"
+          | "stored_access_ended";
+        index?: number;
+      }>
+    >
+  > {
+    const { change } = input;
+    // An undo starts no draft: an Organisation with none has no change to
+    // take back.
+    if (change.kind === "edit") {
+      const created = this.#storage.transactionSync(
+        initializeEmailDraft.bind(null, this.#storage.sql, input.userId),
+      );
+      if (!created.ok) return created;
+      created.value.document.destroy();
+    }
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? canonicalJson(["edit", change.edits])
+        : canonicalJson(["undo", change.editId]),
+    );
+    const editId = draftEditId(await sha256Hex(input.key));
+    return this.#room(organisationId).mutate(
       {
         scope,
-        origin: { kind: "session_turn", execution: input.execution },
+        origin: { kind: "operation", through: input.through },
         userId: input.userId,
-        deadlineAt: input.deadlineAt,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
       },
-      editEmailDraftPassage.bind(null, this.#storage.sql, input),
-      {
-        agent: input.agent,
-        operationId: await sha256Hex(input.operationId),
-        target: input.request.field,
-      },
+      applyEmailChange.bind(null, this.#storage.sql, {
+        change,
+        editId,
+        inputDigest,
+        userId: input.userId,
+      }),
+      input.through === "agent" && change.kind === "edit"
+        ? {
+            agent: input.agent ?? {
+              sessionId: `operation_${editId}`,
+              displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+            },
+            operationId: editId.slice(0, 64),
+            target: change.edits.at(-1)?.field ?? "body",
+          }
+        : null,
     );
   }
 
@@ -482,14 +546,6 @@ function createEmailDraftSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
-  sql.exec(`CREATE TABLE IF NOT EXISTS email_draft_operation (
-    operation_id TEXT PRIMARY KEY,
-    request_json TEXT NOT NULL,
-    revision INTEGER NOT NULL,
-    snapshot_json TEXT NOT NULL,
-    created_at INTEGER
-  )`);
-  addAgentEditReceiptTime(sql, "email_draft_operation");
   sql.exec(`CREATE TABLE IF NOT EXISTS email_draft_review (
     review_id TEXT PRIMARY KEY,
     document_revision INTEGER NOT NULL,
@@ -507,6 +563,7 @@ function createEmailDraftSchema(sql: SqlStorage): void {
     state TEXT NOT NULL CHECK (state IN ('shared', 'revoked')),
     changed_at INTEGER NOT NULL
   )`);
+  createDraftEditSchema(sql);
 }
 
 function initializeEmailDraft(
@@ -625,149 +682,82 @@ function readEmailDraftSnapshot(
   }
 }
 
-function editEmailDraftPassage(
+/**
+ * One change of an operation, inside the room: the passages of a list as one
+ * update, or the undo of the change that a record names.
+ */
+function applyEmailChange(
   sql: SqlStorage,
-  input: EmailDraftAgentEdit,
+  input: Readonly<{
+    change: EmailDraftChange["change"];
+    editId: string;
+    inputDigest: string;
+    userId: UserId;
+  }>,
 ): Result<
-  Readonly<{ value: EmailDraftRead; update: EmailDraftUpdate | null }>,
-  EmailDraftOperationError
+  Readonly<{ value: DraftChanged; update: EmailDraftUpdate | null }>,
+  EmailDraftChangeError
 > {
-  const requestJson = JSON.stringify([
-    input.request.field,
-    input.request.oldText,
-    input.request.newText,
-    input.request.expectedRevision,
-    input.userId,
-  ]);
-  const now = Date.now();
-  const prior = sql
-    .exec(
-      "SELECT request_json, revision, snapshot_json FROM email_draft_operation WHERE operation_id = ? AND created_at >= ?",
-      input.operationId,
-      oldestAnsweringReceiptAt(now),
-    )
-    .toArray()[0];
-  if (prior !== undefined) return replayEmailOperation(prior, requestJson);
-  const beforeExists =
+  const { change, editId, inputDigest } = input;
+  const exists =
     sql
       .exec(
         "SELECT singleton_id FROM email_draft WHERE singleton_id = ?",
         EMAIL_DRAFT_ID,
       )
       .toArray().length > 0;
-  if (!beforeExists && input.request.expectedRevision !== 0) {
-    return { ok: false, error: { code: "revision_conflict" } };
-  }
-  const stored = initializeEmailDraft(sql, input.userId);
+  if (!exists) return { ok: false, error: { code: "edit_missing" } };
+  const stored = readEmailDraft(sql);
   if (!stored.ok) return stored;
+  const { document, revision } = stored.value;
   try {
-    const expectedRevision = beforeExists ? stored.value.revision : 0;
-    if (input.request.expectedRevision !== expectedRevision) {
-      return { ok: false, error: { code: "revision_conflict" } };
-    }
-    const before = stored.value.document.readField(input.request.field);
-    const start = before.indexOf(input.request.oldText);
-    if (
-      (input.request.oldText.length === 0 && before.length !== 0) ||
-      start < 0 ||
-      (input.request.oldText.length > 0 &&
-        before.indexOf(input.request.oldText, start + 1) !== -1)
-    )
-      return { ok: false, error: { code: "passage_conflict" } };
-    const next =
-      before.slice(0, start) +
-      input.request.newText +
-      before.slice(start + input.request.oldText.length);
-    const update = stored.value.document.edit(input.request.field, next, {
-      start,
-      end: start + input.request.oldText.length,
+    return applyDraftChange<
+      EmailDraftState,
+      EmailDraftUpdate,
+      EmailDraftChangeError
+    >(sql, {
+      document: EMAIL_DRAFT,
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? {
+              kind: "edit",
+              apply: (): Result<
+                EmailDraftUpdate | null,
+                EmailDraftChangeError
+              > => {
+                // The same list, and nobody changed the draft after it: the
+                // call wrote already. A passage that its new text holds
+                // would be replaced a second time.
+                const repeated = repeatedDraftEdit(sql, {
+                  document: EMAIL_DRAFT,
+                  inputDigest,
+                  revision,
+                });
+                if (repeated !== null) return { ok: true, value: null };
+                const vector = document.stateVector();
+                if (!vector.ok) return vector;
+                const replaced = replaceEmailDraftPassages(
+                  document,
+                  change.edits,
+                );
+                return replaced.ok
+                  ? document.syncUpdate(vector.value)
+                  : replaced;
+              },
+            }
+          : change,
+      editId,
+      inputDigest,
+      userId: input.userId,
+      parseState: parseEmailDraftState,
+      parseUpdate: parseEmailDraftUpdate,
+      persist: (state) => {
+        persistEmailDraft(sql, state.encode(), input.userId);
+      },
     });
-    if (!update.ok) return update;
-    const state = stored.value.document.state();
-    if (!state.ok) return state;
-    persistEmailDraft(sql, state.value.encode(), input.userId);
-    const value: EmailDraftRead = {
-      kind: "active",
-      documentId: EMAIL_DRAFT_ID,
-      revision: stored.value.revision + 1,
-      observedAt: Date.now(),
-      draft: stored.value.document.read(),
-    };
-    sql.exec(
-      "DELETE FROM email_draft_operation WHERE created_at IS NULL OR created_at < ?",
-      oldestAnsweringReceiptAt(now),
-    );
-    sql.exec(
-      "INSERT INTO email_draft_operation (operation_id, request_json, revision, snapshot_json, created_at) VALUES (?, ?, ?, ?, ?)",
-      input.operationId,
-      requestJson,
-      value.revision,
-      JSON.stringify(value),
-      now,
-    );
-    return { ok: true, value: { value, update: update.value } };
   } finally {
-    stored.value.document.destroy();
+    document.destroy();
   }
-}
-
-function replayEmailOperation(
-  row: Record<string, SqlStorageValue>,
-  requestJson: string,
-): Result<
-  Readonly<{ value: EmailDraftRead; update: null }>,
-  EmailDraftOperationError
-> {
-  if (row.request_json !== requestJson)
-    return { ok: false, error: { code: "operation_conflict" } };
-  if (typeof row.snapshot_json !== "string")
-    return { ok: false, error: { code: "invalid_state" } };
-  try {
-    const parsed: unknown = JSON.parse(row.snapshot_json);
-    const value = parseStoredEmailRead(parsed);
-    return value === null
-      ? { ok: false, error: { code: "invalid_state" } }
-      : { ok: true, value: { value, update: null } };
-  } catch {
-    return { ok: false, error: { code: "invalid_state" } };
-  }
-}
-
-function parseStoredEmailRead(
-  value: unknown,
-): Variant<EmailDraftRead, "active"> | null {
-  if (!isRecord(value)) return null;
-  const raw = value;
-  if (
-    !hasExactKeys(raw, [
-      "kind",
-      "documentId",
-      "revision",
-      "observedAt",
-      "draft",
-    ]) ||
-    raw.kind !== "active" ||
-    raw.documentId !== EMAIL_DRAFT_ID ||
-    typeof raw.revision !== "number" ||
-    !Number.isSafeInteger(raw.revision) ||
-    raw.revision < 1 ||
-    typeof raw.observedAt !== "number" ||
-    !isRecord(raw.draft)
-  )
-    return null;
-  const draft = raw.draft;
-  if (
-    !hasExactKeys(draft, ["subject", "preview", "body"]) ||
-    typeof draft.subject !== "string" ||
-    typeof draft.preview !== "string" ||
-    typeof draft.body !== "string"
-  )
-    return null;
-  return {
-    kind: "active",
-    documentId: EMAIL_DRAFT_ID,
-    revision: raw.revision,
-    observedAt: raw.observedAt,
-    draft: { subject: draft.subject, preview: draft.preview, body: draft.body },
-  };
 }
