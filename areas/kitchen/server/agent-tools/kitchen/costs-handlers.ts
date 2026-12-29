@@ -1,5 +1,4 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import { META_SAVED_AT_CELL_KEY } from "@kiji-kinetics/costs-sheet-crdt";
 import type {
   CaseAssignment,
   HarnessTurnLease,
@@ -19,9 +18,6 @@ import type {
   CostsGoogleSheetPullResult,
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
-  CostsSheetEditRequest,
-  CostsSheetEditResult,
-  CostsSheetEditTool,
   MarketIndicatorsSearchTool,
 } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 import {
@@ -41,8 +37,6 @@ import { queryJapanMarketIndicators } from "../../market-indicators/domain";
 import type { MarketIndicatorStoreEnv } from "../../market-indicators/store";
 import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
 import type { CostsSheetChangeOrigin } from "../../actors/costs-sheet-draft";
 import {
   runCostsGoogleSheetAction,
@@ -116,14 +110,6 @@ type SessionCostsHost = Readonly<{
       }>,
     ) => Promise<Result>,
   ) => Promise<ToolEffect<Result>>;
-  editSheetDraft: (
-    request: CostsSheetEditRequest,
-    edit: Readonly<{
-      member: OrganisationMember;
-      deadlineAt: number;
-      origin: CostsSheetChangeOrigin;
-    }>,
-  ) => Promise<CostsSheetEditResult | StoredAccessEnded>;
   /** One Google Sheets action of KIT-04 for the person of this turn. */
   syncGoogleSheet: (
     action: CostsGoogleSheetAction,
@@ -160,7 +146,6 @@ export function embeddedHarnessCostsTools(
   commerce: CostsCommerce,
 ): Readonly<{
   searchMarketIndicators: MarketIndicatorsSearchTool;
-  editCostsSheet: CostsSheetEditTool;
   pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   pullCostsGoogleSheet: CostsGoogleSheetPullTool;
 }> {
@@ -224,37 +209,6 @@ export function embeddedHarnessCostsTools(
           await requireSessionExecution(execution, lease);
           return changed;
         },
-      };
-    },
-    editSheetDraft: async (request, edit) => {
-      const organisation =
-        await requireActiveOrganisationActorAtPlacement<KitchenOrganisationActor>(
-          {
-            env,
-            organisationId,
-            placement: execution.scope.placement,
-            now: Date.now(),
-          },
-        );
-      const result = await organisation.editCostsSheetDraft({
-        organisationId,
-        changes: request.changes,
-        userId: edit.member.userId,
-        deadlineAt: edit.deadlineAt,
-        origin: edit.origin,
-      });
-      if (!result.ok) {
-        if (result.error.code === "stored_access_ended")
-          return storedAccessEnded("costs sheet");
-        throw new Error(`Costs sheet edit failed: ${result.error.code}`);
-      }
-      return {
-        documentId: "costs-sheet",
-        revision: result.value.revision,
-        generation: result.value.generation,
-        cells: result.value.cells.filter(
-          (cell) => cell.cellKey !== META_SAVED_AT_CELL_KEY,
-        ),
       };
     },
     syncGoogleSheet: (action, userId, overview) =>
@@ -381,7 +335,6 @@ export function embeddedHarnessCostsTools(
 
 function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
   searchMarketIndicators: MarketIndicatorsSearchTool;
-  editCostsSheet: CostsSheetEditTool;
   pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   pullCostsGoogleSheet: CostsGoogleSheetPullTool;
 }> {
@@ -393,12 +346,6 @@ function createEmbeddedHarnessCostsTools(host: SessionCostsHost): Readonly<{
         compatibleBaseUnit: request.unit,
         nowMs: Date.now(),
       }),
-    editCostsSheet: (request, operationId, boundary) =>
-      host.changeSheetDraft(
-        operationId,
-        boundary,
-        host.editSheetDraft.bind(null, request),
-      ),
     pushCostsGoogleSheet: (operationId) =>
       pushGoogleSheetForSession(host, operationId),
     pullCostsGoogleSheet: (operationId, boundary) =>

@@ -40,7 +40,6 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CostsGoogleSheetPullTool,
   CostsGoogleSheetPushTool,
-  CostsSheetEditTool,
   MarketIndicatorsSearchTool,
 } from "../../costs-tools";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -427,7 +426,6 @@ export type KitchenToolServices = {
   /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
-  readonly editCostsSheet: CostsSheetEditTool;
   readonly pushCostsGoogleSheet: CostsGoogleSheetPushTool;
   readonly pullCostsGoogleSheet: CostsGoogleSheetPullTool;
   readonly readSuppliers: SupplierReadTool;

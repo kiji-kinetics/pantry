@@ -398,7 +398,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `supply_cost_save`                                                               | `commerce.supply_cost.save` | Operation | The operation `supply_cost.save`: the pack price, unit and bulk tier of one stock item       |
 | `lot_cost_save`                                                                  | `commerce.supply_cost.save` | Operation | The operation `lot_cost.save`: the invoice cost of one lot                                   |
 | `costs_plan_save`                                                                | `commerce.supply_cost.save` | Operation | The operation `costs_plan.save`: labor, rent, the weekday units, the spoilage, the forecast  |
-| `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Draft     | Edits at most 100 draft cells, with the agent's cursor on the first cell                     |
+| `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit`: 1 to 100 draft cells of one request, each set or none      |
+| `costs_sheet_edit_undo`                                                          | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit_undo`: takes one such call back (FND-10)                     |
 | `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Receipt   | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
 | `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Draft     | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
 | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface   | Open a tab, filter by category or select a product on the person's screen. They save nothing |
@@ -466,7 +467,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   (`singleton_id = 'costs-sheet'`), schema `costs_sheet_crdt.v1`, and a state of at
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
-  `editCostsSheetDraft`, `settleCostsSheetDraft` and `costsSheetChanged`.
+  `changeCostsSheetDraft` (an operation and its undo), `editCostsSheetDraft` (the pull
+  of a Sheet), `settleCostsSheetDraft` and `costsSheetChanged`.
 - `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
 - `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
@@ -616,16 +618,18 @@ saved rows.
 - **Retention.** The draft cells stay until a save or a reset. The Organisation purge
   erases the three D1 tables (`areas/kitchen/server/data/purge-entries.ts`).
 - **Information flow.** `costs_read` passes the gate of a read (FND-12): the turn records
-  one observation, for each member of the Organisation. The save tools are staff page effects with a `tool_effect` sink, and
-  `costs_sheet_edit` is a shared draft for every member. If the label of the turn does
+  one observation, for each member of the Organisation. The save tools are staff page effects with a `tool_effect` sink. If the label of the turn does
   not let that audience read the result, or the turn read content from outside the
   Organisation, the exit holds the call and asks the person. Any other refusal stops the
-  call (FND-07).
+  call (FND-07). `costs_sheet_edit` is an operation (FND-12): a cell goes into a draft
+  that each member reads, so in a private chat the person who asked allows one card,
+  which names each cell with its value before and after. Its undo holds an id and asks
+  nobody.
 - **Information flow of the Sheets sync.** A push writes only the saved model, never
   content of the turn, to the Sheet that a person linked; the agent's push is a staff
   page effect with the same checks as the save tools. A pull writes only typed cell
-  entries into the draft, and the agent's pull is a shared draft effect, as
-  `costs_sheet_edit` is. The pull result holds counts, and an agent refusal names no text
+  entries into the draft, and the agent's pull is a shared draft effect for every
+  member. The pull result holds counts, and an agent refusal names no text
   of Google or of the Sheet. The **Sheets** popover shows the Sheet title and the provider
   error to the members of the page only.
 - **Out of scope:** labor and energy costs from the recipe workflows; a change to stock,

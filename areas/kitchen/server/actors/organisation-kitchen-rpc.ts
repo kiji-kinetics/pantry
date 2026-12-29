@@ -21,6 +21,8 @@ import type { BakeCommand, BakeCommandOutcome } from "../bakes/commands";
 import type { BakeCommandError } from "../bakes/rules";
 import type {
   CostsGoogleSheetLinkRecord,
+  CostsSheetChange,
+  CostsSheetChanged,
   CostsSheetDraftRead,
   CostsSheetEdit,
   CostsSheetSettleInput,
@@ -71,6 +73,14 @@ export interface OrganisationKitchenRpc {
       | OrganisationCommandFailure
       | Readonly<{ code: CostsSheetFailureCode }>
       | RoomChangeFailure
+    >
+  >;
+  changeCostsSheetDraft(
+    input: CostsSheetChange & Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<
+    Result<
+      CostsSheetChanged,
+      OrganisationCommandFailure | Readonly<{ code: string }>
     >
   >;
   readCostsGoogleSheetLink(

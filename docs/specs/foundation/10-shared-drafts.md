@@ -350,9 +350,10 @@ has no document, no sync and no storage.
 - A draft can take several changes as one: the room makes each of them on the document
   and stores one update, so one record takes all of them back.
 - A room that writes a document again with no history deletes the records of that
-  document, because an undo needs the history of its change. Only the production plan
-  does this: when no page has the plan open and its history is past 32 KiB, the room
-  writes the same lines into a new document.
+  document, because an undo needs the history of its change. The production plan and the
+  costs sheet do this: when no page has the draft open and its history is past a size
+  (32 KiB for a plan, 48 KiB for the sheet), the room writes the same content into a new
+  document.
 - The menu draft and the menu boards have these operations (CAFE-01), and so does the
   production plan of a location: `production_plan.edit` sets the planned quantity of 1
   to 20 production requests that wait for acceptance, and `production_plan.edit_undo`
@@ -360,6 +361,9 @@ has no document, no sync and no storage.
   first: a request that does not wait at the location, and a part of a piece, are
   refused with the place of the change in the list. An accepted request has no line, so
   an undo leaves it as it is.
+- The costs sheet has them too (KIT-04): `costs_sheet.edit` sets or clears 1 to 100 draft
+  cells, and `costs_sheet.edit_undo` takes one such call back. A pull of a linked Google
+  Sheet keeps the older path of an agent edit.
 - An agent needs no shared conversation to change a plan. Before, an owner or an admin
   shared a Slack thread or a Project chat with the plan of a location. The gate now asks
   the person of a private chat on one card, as for each draft that each member reads.
