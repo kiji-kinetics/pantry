@@ -13,6 +13,8 @@ import "./exchange.css";
 const MESSAGES = defineMessages({
   en: {
     title: "Two-arm overhead gantry",
+    equipment: "2 FR10 arms · MuJoCo 4.0",
+    millimetres: "mm",
     intro:
       "Two FR10 arms share a rail and exchange three-pie trays at one oven. Run the 39.5-second cycle in this browser.",
     case: "Simulation",
@@ -55,6 +57,8 @@ const MESSAGES = defineMessages({
   },
   ja: {
     title: "天井ガントリーの2台連動",
+    equipment: "FR10 2台 · MuJoCo 4.0",
+    millimetres: "mm",
     intro:
       "1本のレールを共有するFR10がパイ3個ずつの天板を入れ替えます。39.5秒の動作をこのブラウザーで計算します。",
     case: "シミュレーション",
@@ -348,7 +352,7 @@ class Viewer extends React.Component<Props, State> {
       >
         <header>
           <div>
-            <small>FR10 × 2 &nbsp; / &nbsp; MuJoCo 4.0</small>
+            <small>{text.equipment}</small>
             <h2>{text.scenarios[scenario]}</h2>
           </div>
           {frame && <nav>{views.map(this.viewButton)}</nav>}
@@ -395,13 +399,16 @@ class Viewer extends React.Component<Props, State> {
                 <>
                   <span>
                     {text.clearance}{" "}
-                    <b>{report.minArmDistanceMm.toFixed(1)} mm</b>
+                    <b>
+                      {report.minArmDistanceMm.toFixed(1)} {text.millimetres}
+                    </b>
                   </span>
                   <span>
                     {text.error}{" "}
                     <b>
                       {report.loader.placementErrorMm.toFixed(2)} /{" "}
-                      {report.unloader.placementErrorMm.toFixed(2)} mm
+                      {report.unloader.placementErrorMm.toFixed(2)}{" "}
+                      {text.millimetres}
                     </b>
                   </span>
                 </>
