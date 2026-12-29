@@ -5,6 +5,15 @@ loading and retrieval, espresso and pour-over station cells, and 35 standalone
 appliance models. TypeScript owns authoring, scheduling, resource allocation,
 evidence acceptance and the synchronized portal views. There is no hardware I/O.
 
+## Shared overhead exchange
+
+The `serve` host and Portal worker support the same `overhead` commands. Each host owns one live exchange.
+Start with `{"op":"overhead","command":{"op":"start","scenario":"exchange"}}`.
+Send `{"op":"overhead","command":{"op":"advance","steps":2000}}` until the reply reports `completed` or `stopped`.
+Each advance accepts 1–4,000 steps. The host releases the world at either terminal result.
+Use `{"op":"overhead","command":{"op":"close"}}` to abandon an active run.
+The [gantry guide](../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange) describes the model export and verification.
+
 ## Build without Python
 
 Install Rust 1.97 and libclang, then install the checksum-pinned MuJoCo 4.0.0 SDK:

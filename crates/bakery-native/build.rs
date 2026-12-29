@@ -133,6 +133,7 @@ fn main() {
         "src/native/loose_tin.rs",
         "src/native/transfer.rs",
         "src/native/two_arm.rs",
+        "src/native/overhead.rs",
         "src/native/appliance.rs",
         "src/native/station.rs",
         "src/gantry_cell.rs",
@@ -224,21 +225,19 @@ fn main() {
         "cargo:rustc-env=BAKERY_COMPONENT_PACKS_HASH={:x}",
         Sha256::digest(fs::read("component-packs.json").unwrap())
     );
-    let gantry_assets = "../../assets/bakery-mujoco/gantry-workcell/manifest.json";
-    println!("cargo:rerun-if-changed={gantry_assets}");
-    let gantry_bytes = fs::read(gantry_assets).unwrap();
-    hash.update(&gantry_bytes);
-    println!(
-        "cargo:rustc-env=BAKERY_GANTRY_ASSETS_HASH={:x}",
-        Sha256::digest(gantry_bytes)
-    );
-    let two_arm_assets = "../../assets/bakery-mujoco/two-arm-workcell/manifest.json";
-    println!("cargo:rerun-if-changed={two_arm_assets}");
-    let two_arm_bytes = fs::read(two_arm_assets).unwrap();
-    hash.update(&two_arm_bytes);
-    println!(
-        "cargo:rustc-env=BAKERY_TWO_ARM_ASSETS_HASH={:x}",
-        Sha256::digest(two_arm_bytes)
-    );
+    for (folder, key) in [
+        ("gantry", "GANTRY"),
+        ("two-arm", "TWO_ARM"),
+        ("overhead", "OVERHEAD"),
+    ] {
+        let path = format!("../../assets/bakery-mujoco/{folder}-workcell/manifest.json");
+        println!("cargo:rerun-if-changed={path}");
+        let bytes = fs::read(&path).unwrap_or_else(|err| panic!("{path}: {err}"));
+        hash.update(&bytes);
+        println!(
+            "cargo:rustc-env=BAKERY_{key}_ASSETS_HASH={:x}",
+            Sha256::digest(bytes)
+        );
+    }
     println!("cargo:rustc-env=BAKERY_RUNNER_HASH={:x}", hash.finalize());
 }

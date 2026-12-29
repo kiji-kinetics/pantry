@@ -70,6 +70,7 @@ export abstract class SpannerStationScene<
     initialPreset: Preset,
     options: Readonly<{
       fov: number;
+      environment?: "room" | "bakery";
       minDistance: number;
       maxDistance: number;
     }>,
@@ -85,6 +86,7 @@ export abstract class SpannerStationScene<
           exposure: 1.04,
           background: 0xf4f1ec,
           environmentIntensity: 0.72,
+          environment: options.environment ?? "room",
         },
         size: { minHeight: 360 },
       },

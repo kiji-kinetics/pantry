@@ -15,6 +15,7 @@ import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot"
 export type CatalogSection =
   | "active-production"
   | "rehearsal-production"
+  | "overhead-exchange"
   | "ceiling-gantry"
   | "spanner-oven-cobot"
   | "two-arm-bake"

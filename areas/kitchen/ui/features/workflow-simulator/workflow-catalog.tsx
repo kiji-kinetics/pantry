@@ -127,6 +127,11 @@ const MESSAGES = defineMessages({
         name: "Robot tray rehearsal",
         does: "A robot moves a tray from rack to rack",
       },
+      "overhead-exchange": {
+        name: "Two-arm overhead gantry",
+        does: "Open the oven, swap two pie trays and check clearance",
+        kit: "2× FR10 · MBCO-4ME · MuJoCo",
+      },
       "ceiling-gantry": {
         name: "Ceiling gantry bake",
         does: "Overhead FR10 loads and unloads the MBCO-4ME oven",
@@ -238,6 +243,11 @@ const MESSAGES = defineMessages({
         name: "ロボットの天板リハーサル",
         does: "ロボットが天板をラックからラックへ移します",
       },
+      "overhead-exchange": {
+        name: "天井ガントリーの2台連動",
+        does: "オーブンを開け、パイの天板2枚を入れ替えて隙間を確認",
+        kit: "FR10 ×2 · MBCO-4ME · MuJoCo",
+      },
       "ceiling-gantry": {
         name: "天井ガントリー焼成",
         does: "天井レールの FR10 が MBCO-4ME オーブンへ天板を出し入れします",
@@ -347,6 +357,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "robot",
     icon: Bot,
   },
+  "overhead-exchange": { kind: "robot", icon: Bot },
   "ceiling-gantry": {
     kind: "robot",
     icon: Bot,
@@ -438,6 +449,7 @@ export function catalogRows(
   }>,
 ): readonly CatalogRow[] {
   const ids: readonly CatalogEntryId[] = [
+    "overhead-exchange",
     "ceiling-gantry",
     "spanner-oven-cobot",
     "two-arm-bake",
