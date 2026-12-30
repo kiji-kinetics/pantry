@@ -43,7 +43,12 @@ impl Clock for SystemClock {
 enum Command {
     Subscribe {
         device: usize,
+        connection: u64,
         subscriber: Subscriber,
+    },
+    Unsubscribe {
+        device: usize,
+        connection: u64,
     },
     DeviceOp {
         device: usize,
@@ -74,9 +79,23 @@ pub struct SimHandle {
 }
 
 impl SimHandle {
-    pub fn subscribe(&self, device: usize, subscriber: Subscriber) -> Result<(), OwnerGone> {
+    pub fn subscribe(
+        &self,
+        device: usize,
+        connection: u64,
+        subscriber: Subscriber,
+    ) -> Result<(), OwnerGone> {
         assert!(device < DEVICES.len(), "no device {device}");
-        self.send(Command::Subscribe { device, subscriber })
+        self.send(Command::Subscribe {
+            device,
+            connection,
+            subscriber,
+        })
+    }
+
+    pub fn unsubscribe(&self, device: usize, connection: u64) -> Result<(), OwnerGone> {
+        assert!(device < DEVICES.len(), "no device {device}");
+        self.send(Command::Unsubscribe { device, connection })
     }
 
     pub fn device_op(&self, device: usize, line: String) -> Result<(), OwnerGone> {
@@ -138,7 +157,12 @@ impl<C: Clock> Owner<C> {
 
     fn apply(&mut self, command: Command) {
         match command {
-            Command::Subscribe { device, subscriber } => self.sim.subscribe(device, subscriber),
+            Command::Subscribe {
+                device,
+                connection,
+                subscriber,
+            } => self.sim.subscribe(device, connection, subscriber),
+            Command::Unsubscribe { device, connection } => self.sim.unsubscribe(device, connection),
             Command::DeviceOp { device, line } => self.sim.device_op(device, &line),
             Command::Control { line, reply } => {
                 let _ = reply.send(self.sim.control(&line));

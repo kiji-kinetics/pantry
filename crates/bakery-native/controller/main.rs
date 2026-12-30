@@ -14,10 +14,10 @@ mod port;
 mod receipt;
 mod sim;
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
@@ -58,6 +58,12 @@ struct Args {
     #[arg(long, value_enum, default_value_t = Cell::Separate)]
     cell: Cell,
 }
+
+const CONNECTIONS_COUNT_MAX: usize = 32;
+const LINE_BYTES_MAX: usize = 65_536;
+
+const _: () = assert!(CONNECTIONS_COUNT_MAX > 0);
+const _: () = assert!(LINE_BYTES_MAX > 0);
 
 fn main() -> Result<()> {
     let args = Args::parse();
@@ -142,39 +148,91 @@ fn prepare(stream: &TcpStream) -> std::io::Result<()> {
     stream.set_write_timeout(Some(Duration::from_secs(1)))
 }
 
+fn read_line(reader: &mut impl BufRead) -> Option<String> {
+    let mut bytes = Vec::new();
+    let read_bytes_max = LINE_BYTES_MAX as u64 + 1;
+    reader
+        .by_ref()
+        .take(read_bytes_max)
+        .read_until(b'\n', &mut bytes)
+        .ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+    if bytes.last() == Some(&b'\n') {
+        bytes.pop();
+        if bytes.last() == Some(&b'\r') {
+            bytes.pop();
+        }
+    }
+    if bytes.len() > LINE_BYTES_MAX {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+#[derive(Default)]
+struct Connections {
+    readers: Vec<JoinHandle<()>>,
+}
+
+impl Connections {
+    fn has_room(&mut self) -> bool {
+        self.readers.retain(|reader| !reader.is_finished());
+        self.readers.len() < CONNECTIONS_COUNT_MAX
+    }
+
+    fn add(&mut self, reader: JoinHandle<()>) {
+        assert!(self.readers.len() < CONNECTIONS_COUNT_MAX, "a port is full");
+        self.readers.push(reader);
+    }
+}
+
 /// Each connection of a device port gets every event of the device.
 fn serve_device(listener: TcpListener, index: usize, sim: SimHandle) {
+    let mut connections = Connections::default();
+    let mut connection_next: u64 = 0;
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
+        if !connections.has_room() {
+            continue;
+        }
         let Ok(writer) = prepare(&stream).and_then(|()| stream.try_clone()) else {
             continue;
         };
-        if sim.subscribe(index, Box::new(writer)).is_err() {
+        let connection = connection_next;
+        connection_next += 1;
+        if sim.subscribe(index, connection, Box::new(writer)).is_err() {
             return;
         }
         let sim = sim.clone();
-        thread::spawn(move || {
-            for line in BufReader::new(stream).lines() {
-                let Ok(line) = line else { break };
+        connections.add(thread::spawn(move || {
+            let mut reader = BufReader::new(stream);
+            while let Some(line) = read_line(&mut reader) {
                 if !line.trim().is_empty() && sim.device_op(index, line).is_err() {
-                    break;
+                    return;
                 }
             }
-        });
+            let _ = sim.unsubscribe(index, connection);
+        }));
     }
 }
 
 /// One JSON line in, one line out.
 fn serve_control(listener: TcpListener, sim: SimHandle) {
+    let mut connections = Connections::default();
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
+        if !connections.has_room() {
+            continue;
+        }
         let sim = sim.clone();
-        thread::spawn(move || {
+        connections.add(thread::spawn(move || {
             let Ok(reader) = prepare(&stream).and_then(|()| stream.try_clone()) else {
                 return;
             };
-            for line in BufReader::new(reader).lines() {
-                let Ok(line) = line else { break };
+            let mut reader = BufReader::new(reader);
+            while let Some(line) = read_line(&mut reader) {
                 if line.trim().is_empty() {
                     continue;
                 }
@@ -185,6 +243,6 @@ fn serve_control(listener: TcpListener, sim: SimHandle) {
                     break;
                 }
             }
-        });
+        }));
     }
 }

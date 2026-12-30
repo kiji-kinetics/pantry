@@ -35,6 +35,11 @@ Each connection has its own thread. It puts its lines on a bounded queue of 64
 commands. When the queue is full, the connection waits. If the owner thread
 fails, the process ends and every connection closes.
 
+Each port takes 32 connections (`CONNECTIONS_COUNT_MAX`), and one line has at
+most 65,536 bytes (`LINE_BYTES_MAX`). Over a limit, the simulator closes that
+connection only. A client that ends its side of a device connection gets no more
+events.
+
 At start the simulator runs each physics case one time and prints one line:
 `{"event":"ready","ports":{...},"timeScale":10,"physics":[...]}`.
 

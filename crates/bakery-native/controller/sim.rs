@@ -184,7 +184,7 @@ struct Device {
     fault: Option<FaultCode>,
     current: Option<String>,
     armed: Option<(Fault, Option<f64>)>,
-    subscribers: Vec<Subscriber>,
+    subscribers: BTreeMap<u64, Subscriber>,
     sent: VecDeque<(bool, String)>,
     ops: BTreeMap<&'static str, u64>,
     since_clock: f64,
@@ -207,7 +207,7 @@ impl Device {
             fault: None,
             current: None,
             armed: None,
-            subscribers: Vec::new(),
+            subscribers: BTreeMap::new(),
             sent: VecDeque::new(),
             ops: BTreeMap::new(),
             since_clock: 0.,
@@ -282,8 +282,14 @@ impl Sim {
         &self.physics.coupled_two_arm
     }
 
-    pub fn subscribe(&mut self, device: usize, subscriber: Subscriber) {
-        self.devices[device].subscribers.push(subscriber);
+    pub fn subscribe(&mut self, device: usize, connection: u64, subscriber: Subscriber) {
+        let subscribers = &mut self.devices[device].subscribers;
+        let replaced = subscribers.insert(connection, subscriber);
+        assert!(replaced.is_none(), "a connection subscribes one time");
+    }
+
+    pub fn unsubscribe(&mut self, device: usize, connection: u64) {
+        self.devices[device].subscribers.remove(&connection);
     }
 
     /// Makes one event with the device's next sequence and its clock, and
@@ -340,7 +346,11 @@ impl Sim {
         let op: DeviceOp = match serde_json::from_str(line) {
             Ok(op) => op,
             Err(error) => {
-                eprintln!("{}: refused line {line}: {error}", DEVICES[index]);
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "{}: refused line {line}: {error}",
+                    DEVICES[index]
+                );
                 return;
             }
         };
@@ -1447,8 +1457,8 @@ fn slip_plan(slip: &Timeline, nominal_seconds: f64) -> Plan {
     }
 }
 
-fn write_line(subscribers: &mut Vec<Subscriber>, line: &str) {
-    subscribers.retain_mut(|stream| {
+fn write_line(subscribers: &mut BTreeMap<u64, Subscriber>, line: &str) {
+    subscribers.retain(|_, stream| {
         stream
             .write_all(line.as_bytes())
             .and_then(|()| stream.write_all(b"\n"))
