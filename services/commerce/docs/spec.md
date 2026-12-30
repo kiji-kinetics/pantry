@@ -1138,7 +1138,8 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `requested` five minutes after its command, because the object stopped
   before it recorded an answer. The gateway looks for the earlier refund before
   it asks for a new one. One pass of due work
-  runs at a time.
+  runs at a time. If the same refund runs two times at once,
+  both commands answer the receipt of the first one.
 - A refund that is still `requested` 24 hours after its command is not sent
   again by the alarm or by due work, because KOMOJU keeps an idempotency key
   for 24 hours. Commerce opens a staff item for it in the list of unplaced

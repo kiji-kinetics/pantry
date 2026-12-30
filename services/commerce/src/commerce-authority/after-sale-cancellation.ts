@@ -332,6 +332,8 @@ export class AfterSaleCommandAuthority {
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
       executionResult = await answer(request.value, stored?.attempt);
+      if (this.#movedMeanwhile(command.merchantId, attempt))
+        return this.#cancelOrder(rawCommand, answer);
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
     if (currentMerchant === undefined) {
@@ -505,6 +507,8 @@ export class AfterSaleCommandAuthority {
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
       executionResult = await answer(request.value, stored?.attempt);
+      if (this.#movedMeanwhile(command.merchantId, attempt))
+        return this.#refundOrder(rawCommand, answer);
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
     if (currentMerchant === undefined) {
@@ -845,6 +849,21 @@ export class AfterSaleCommandAuthority {
     }
   };
 
+  /**
+   * Whether the same refund, sent two times at once, moved on while this one
+   * waited for the provider. The command then runs again: it answers the
+   * receipt of the other one, or reads a refund that still waits.
+   */
+  #movedMeanwhile(merchantId: string, attempt: RefundAttempt): boolean {
+    return (
+      readRefundAttempt(
+        this.#options.database,
+        merchantId,
+        attempt.refundAttemptId,
+      )?.attempt.revision !== attempt.revision
+    );
+  }
+
   #leaveRefundToStaff({ merchantId, refundAttemptId }: RefundIdentity): void {
     const { database } = this.#options;
     const attempt = readRefundAttempt(
@@ -945,6 +964,15 @@ export class AfterSaleCommandAuthority {
       request.value,
       stored.attempt,
     );
+    const receipt = this.#options.readReceiptOfKey(
+      merchantId,
+      stored.attempt.idempotencyIdentity,
+    );
+    if (
+      receipt !== undefined &&
+      this.#movedMeanwhile(merchantId, stored.attempt)
+    )
+      return receipt;
     const currentMerchant = this.#options.readMerchant(merchantId);
     const currentSnapshot = this.#options.readSnapshot(merchantId);
     if (currentMerchant === undefined || currentSnapshot === undefined) {
