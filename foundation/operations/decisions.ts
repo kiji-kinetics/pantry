@@ -475,8 +475,9 @@ export async function finishOperationDecision(
   await scope.database
     .prepare(
       `UPDATE operation_decision SET state = ?1, refusal_code = ?2
-        WHERE organisation_id = ?3 AND decision_id = ?4 AND state = 'allowed'
-          AND decided_at = ?5`,
+        WHERE organisation_id = ?3 AND decision_id = ?4
+          AND ((state = 'allowed' AND decided_at = ?5)
+            OR (?1 = 'done' AND state IN ('allowed', 'refused', 'unknown')))`,
     )
     .bind(
       end.state,
