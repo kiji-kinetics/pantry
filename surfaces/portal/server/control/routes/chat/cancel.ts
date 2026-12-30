@@ -29,6 +29,7 @@ import {
 } from "../../../chat/turn/admission";
 import { selectStoredConversationModel } from "@kiji-kinetics/conversation/chat/turn/model";
 import { publicConversation } from "../../../chat/public-conversation";
+import { operatorMayReadChat } from "../chat";
 import {
   chatError,
   chatNotFoundError,
@@ -45,7 +46,7 @@ export async function handlePortalChatCancel(
     request,
     env,
     organisationIdRaw,
-    "admin",
+    "operator",
     true,
     "chat_cancel_request_invalid",
   );
@@ -62,6 +63,11 @@ export async function handlePortalChatCancel(
     userId: authorized.authenticated.session.userId,
   };
   const placement = authorized.executionScope;
+  if (
+    authorized.membership.role === "operator" &&
+    !(await operatorMayReadChat(placement.database, scope, body.conversationId))
+  )
+    return controlError("organisation_role_insufficient", 404);
 
   await reconcileRevokedConversationRun(
     placement,

@@ -255,14 +255,11 @@ The link reader (`messages/link-reader.ts`) works as follows:
   permit reads the tail of its own Case only (scope `case`): no Memory and no workspace
   search. The Session's check before inference and the read of the chat's own history
   (`authorizeForkHistoryAccess`, `own_private_chat`) take the same rule. The history
-  read asks one more thing: each source that the chat's Sessions observed is the chat's
-  own Case, the chat itself or the chat's Project (`readsOnlyOwnCase`,
-  `readSessionObservedSources`); the Project's flow label names its readers, and the
-  flow check reads it again. A chat that read Memory, a saved record, a connected
-  resource, another Case or another chat while the person held the grant needs the
-  grant to show that history again. An inherited
-  history of a fork still needs the grant. An owner and an admin hold the grant, so the
-  rule matters for an operator's Register chat (Plan 90 D9).
+  read checks each source (`readsWithoutCaseGrant`, `readSessionObservedSources`).
+  A private chat can include its own Case, the chat, its Project, and the shop's
+  order queue and production request lists. Each source must still pass the current
+  audience check. Other records, Memory, connected resources, other chats and
+  inherited history still need the Case grant.
 - The assembler reads the tail of the Case, the searchable projections (Case entries and
   file segments) and the accepted Memory. It admits a candidate only when its
   visibility and its flow label let this turn read it. The search also finds what the
@@ -393,13 +390,13 @@ The agent loads more context with its tools, when the task needs it.
   (FND-02).
 - **Routes.** `POST /v1/control/organisations/:id/chat` takes the multipart message. It
   needs the admin role, or the operator role with the `canvas` query parameter. An
-  operator may also send a message of a private chat that carries Café › Register
-  (`operatorChatPage`, Plan 90 D9); the turn runs while that holds for the latest
-  message (`authorizeConversationExecution`). `GET …/chat` needs the admin role, except
-  that an operator reads one private chat of their own whose latest message carries
-  Café › Register, with `view=state` or the whole chat (`operatorMayReadChat`). That
-  read holds this chat and no list of chats or Projects. Another person's chat, a
-  shared chat and the list stay refused (`organisation_role_insufficient`).
+  operator can also send a private message from Register, Order queue or Production
+  requests (`isOperatorChatPage`). An operator can continue, read, stream or stop
+  only their own private chat whose latest user message carries an allowed page.
+  The server checks the page again before the turn runs. To open a new chat,
+  `GET …/chat?page=<page>` returns model choices and an empty directory. A read with
+  `conversation` returns that chat or its state. Operators cannot search the directory,
+  list Projects or open a shared chat through these routes.
   `GET /v1/control/organisations/:id/chat/surface-effects` lists the pending effects of
   one browser id and conversation, and `POST …/chat/surface-effects/:effectId/receipt`
   returns a receipt. These two routes need the operator role. The receipt route checks

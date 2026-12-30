@@ -279,7 +279,7 @@ export async function authorizeConversationExecution(
       error: { kind: "authority_invalid" as const },
     };
   // An operator runs a workspace canvas chat, and a private chat whose
-  // latest message carries Café › Register (Plan 90 D9).
+  // latest message carries an operator chat page.
   return membership !== null &&
     (roleMayConfigure(membership.role) ||
       (membership.role === "operator" &&

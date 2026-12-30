@@ -199,6 +199,11 @@ search button. A footer shows these keys: ↑ ↓ Navigate, ↵ Open and Esc Clo
 
 ### Chat beside a page
 
+Operators can open **Ask** on Register, Order queue and Production requests.
+Each message carries the current page. The chat is private and shows no workspace
+directory or history search. An operator can stop a response and answer a card
+that they have permission to decide. The shop's tool permissions still apply.
+
 **Ask** opens the `chat` route and keeps the address of the page in the router state
 (`chatReturnPath`). The page stays on screen, with the record that it has open, such as an
 order or a product. A page link, a record link (`PageLink` of `foundation/ui`) and the
@@ -822,6 +827,7 @@ role, and the server checks each request.
 
 | Action                                                                                          | Viewer | Operator | Admin | Owner |
 | ----------------------------------------------------------------------------------------------- | ------ | -------- | ----- | ----- |
+| Use Ask on Register, Order queue and Production requests                                       | No     | Yes      | Yes   | Yes   |
 | Open a page, read Today, change own preferences                                                 | Yes    | Yes      | Yes   | Yes   |
 | Edit recipes and costs, receive stock, operate production requests (`canOperateCommerce`)       | No     | Yes      | Yes   | Yes   |
 | Manage settings and integrations, decide a commerce action (`canManageOrganisation`)            | No     | No       | Yes   | Yes   |

@@ -112,6 +112,7 @@ type PortalFrameProps =
       readonly voice?: React.ReactNode;
       readonly sidebar: {
         readonly activePage: WorkspaceDetailPage | null;
+        readonly mayChat?: boolean;
         readonly chatOpen: boolean;
         readonly footer: React.ReactNode;
         /** What waits behind a page, shown on its entry of the navigation. */
@@ -204,7 +205,9 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
         )
       : [];
   const askControl =
-    props.workspace === undefined || props.sidebar === undefined ? null : (
+    props.workspace === undefined ||
+    props.sidebar === undefined ||
+    props.sidebar.mayChat === false ? null : (
       <Link
         className="portal-chat-link"
         aria-label={messages.ask}
@@ -604,6 +607,7 @@ export function WorkspaceLayout(props: {
       }}
       sidebar={{
         activePage: props.activePage,
+        mayChat: props.mayChat,
         chatOpen: props.chatOpen,
         footer: props.sidebarFooter,
         attention,

@@ -22,7 +22,7 @@ short token that lets one member's device call one Mac.
 
 - A member opens **Voice control** in the chat composer or in the account menu. The dialog
   says what happens to the audio, and that fallback audio can be processed outside the
-  country. An operator has no chat, and opens the dialog from the account menu.
+  country. Operators can use the composer on Register, Order queue and Production requests.
 - The dialog lists the short commands under **Short commands that Pantry does at once**.
 - The setting is for one browser profile and one Organisation
   (`pantry.voice.on.<organisationId>` in `localStorage`). A reload keeps it.
@@ -171,7 +171,7 @@ the phrase of that card, or that the card is on Today.
   last bake or mark. An order has no way back, and "undo" says so.
 - A spoken approval comes first: while a card's phrase matches, the text is a
   confirmation attempt.
-- A member whose role has no chat (an operator) gets the short commands only. For other
+- On a page without chat access, a member gets the short commands only. For other
   speech the Portal says "Say a short command. For example: K-486 ready."
 - If the request fails, the Portal says "That did not work. Look at the screen."
 

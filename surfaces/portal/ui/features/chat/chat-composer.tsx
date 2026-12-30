@@ -59,11 +59,13 @@ export const chatComposerMethods = {
   },
 
   scheduleDraftSave(this: ChatPage): void {
+    if (!this.props.canManage) return;
     if (this.draftSaveTimer !== null) window.clearTimeout(this.draftSaveTimer);
     this.draftSaveTimer = window.setTimeout(this.saveDraft.bind(this), 500);
   },
 
   async saveDraft(this: ChatPage): Promise<void> {
+    if (!this.props.canManage) return;
     this.draftSaveTimer = null;
     if (this.draftSavePromise !== null) {
       await this.draftSavePromise;
@@ -167,12 +169,13 @@ export const chatComposerMethods = {
     if (!text || text.length > 8000 || this.state.steering || this.isArchived())
       return;
     const goalCommand = /^\/goal(?:\s+([\s\S]+))?$/.exec(text);
-    if (goalCommand !== null) {
+    if (this.props.canManage && goalCommand !== null) {
       void this.runGoalCommand(goalCommand[1]?.trim() ?? null);
       return;
     }
     if (holdSendForScreenQuestion(text)) return;
     if (this.isWorking()) {
+      if (!this.props.canManage) return;
       if (steer) {
         void this.steer(text);
         return;
@@ -613,6 +616,7 @@ export const chatComposerMethods = {
 
   canAttachFiles(this: ChatPage): boolean {
     if (
+      !this.props.canManage ||
       this.state.page.kind !== "ready" ||
       this.state.page.data.model.kind !== "ready" ||
       this.state.sending ||
@@ -681,6 +685,7 @@ export const chatComposerMethods = {
     if (!this.mounted || selectionVersion !== this.selectionVersion)
       throw new Error(this.text.composer.conversationChanged);
     if (
+      this.props.canManage &&
       this.state.page.kind === "ready" &&
       this.state.page.data.conversation !== null &&
       this.draftDirty

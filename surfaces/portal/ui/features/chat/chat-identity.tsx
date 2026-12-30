@@ -129,26 +129,30 @@ export const chatIdentityViews = {
       <>
         <div className="chat-underlay-heading">
           <h2>
-            <ThreadTitle title={this.openingTitle() ?? conversation?.title ?? agent} />
+            <ThreadTitle
+              title={this.openingTitle() ?? conversation?.title ?? agent}
+            />
           </h2>
-          <div className="chat-underlay-sidebar-controls">
-            <button
-              type="button"
-              className="dashboard-sidebar-toggle"
-              aria-label={
-                this.state.threadsExpanded
-                  ? this.text.page.collapseThreads
-                  : this.text.page.expandThreads
-              }
-              aria-expanded={this.state.threadsExpanded}
-              aria-controls="chat-threads-content"
-              onClick={this.toggleThreads.bind(this)}
-            >
-              <DashboardSidebarToggleIcon
-                expanded={this.state.threadsExpanded}
-              />
-            </button>
-          </div>
+          {this.props.canManage ? (
+            <div className="chat-underlay-sidebar-controls">
+              <button
+                type="button"
+                className="dashboard-sidebar-toggle"
+                aria-label={
+                  this.state.threadsExpanded
+                    ? this.text.page.collapseThreads
+                    : this.text.page.expandThreads
+                }
+                aria-expanded={this.state.threadsExpanded}
+                aria-controls="chat-threads-content"
+                onClick={this.toggleThreads.bind(this)}
+              >
+                <DashboardSidebarToggleIcon
+                  expanded={this.state.threadsExpanded}
+                />
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="chat-context-workspace">
           <ChatContextChip

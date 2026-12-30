@@ -174,7 +174,7 @@ async function startPantryTurn(
         turn.controlSessionId,
         stored.conversation,
       );
-      // An operator runs a private chat only with the Register page on the
+      // An operator runs a private chat only with an allowed page on the
       // message, and this input carries no page.
       if (
         !allowed.ok ||

@@ -56,6 +56,7 @@ const SCREEN_CHIP_MESSAGES = defineMessages({
  */
 type ChipChat = Readonly<{
   conversationId: string | null;
+  required: boolean;
   started: boolean;
   shared: boolean;
 }>;
@@ -70,8 +71,9 @@ let openChat: ChipChat | null = null;
 let choice: ChipChoice | null = null;
 const listeners = new Set<() => void>();
 
-function chipChat(chat: Chat | null): ChipChat {
+function chipChat(chat: Chat | null, required: boolean): ChipChat {
   return {
+    required,
     conversationId: chat?.id ?? null,
     started: chat?.messages.some(isUserMessage) ?? false,
     shared: chat?.sharing?.visibility === "shared",
@@ -92,6 +94,7 @@ function blockedInSharedChat(
 
 function attaches(chat: ChipChat | null, screen: SurfaceOnScreenView): boolean {
   if (chat === null || blockedInSharedChat(chat, screen)) return false;
+  if (chat.required) return true;
   if (
     choice !== null &&
     choice.conversationId === chat.conversationId &&
@@ -124,7 +127,9 @@ export function useScreenChipDecision(chat: Chat | null): ScreenChipDecision {
   React.useSyncExternalStore(subscribe, readChoice);
   return {
     screen,
-    attached: screen !== null && attaches(chipChat(chat), screen),
+    attached:
+      screen !== null &&
+      attaches(chipChat(chat, openChat?.required === true), screen),
   };
 }
 
@@ -180,11 +185,13 @@ function leaveChat(chat: ChipChat): void {
 
 export function ScreenChip({
   chat,
+  required,
   organisationId,
   draft,
   onNewChat,
 }: {
   readonly chat: Chat | null;
+  readonly required: boolean;
   readonly organisationId: string;
   readonly draft: string;
   readonly onNewChat: (draft: string) => void;
@@ -194,9 +201,10 @@ export function ScreenChip({
   const text = SCREEN_CHIP_MESSAGES[language];
   React.useSyncExternalStore(subscribe, readChoice);
   useScreenSuggestion();
-  const current = chipChat(chat);
+  const current = chipChat(chat, required);
   React.useEffect(followChat.bind(null, current), [
     current.conversationId,
+    current.required,
     current.started,
     current.shared,
   ]);
@@ -214,6 +222,12 @@ export function ScreenChip({
   const title = workspacePageText(screen.page, language).title;
   const name =
     screen.record === null ? title : `${title} › ${screen.record.label}`;
+  if (required)
+    return (
+      <span className="chat-screen-chip" data-attached="true">
+        {name}
+      </span>
+    );
   if (blocked)
     return (
       <span className="chat-screen-chip" data-attached="blocked">

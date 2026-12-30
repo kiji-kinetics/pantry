@@ -42,6 +42,20 @@ export const PORTAL_PAGE_LABELS = {
 
 export type PortalPage = keyof typeof PORTAL_PAGE_LABELS;
 
+/** Operators can ask about these pages in their own private chat. */
+const OPERATOR_CHAT_PAGES = [
+  "register",
+  "order-queue",
+  "production-requests",
+] as const satisfies readonly PortalPage[];
+export type OperatorChatPage = (typeof OPERATOR_CHAT_PAGES)[number];
+
+export function isOperatorChatPage(
+  page: string | null | undefined,
+): page is OperatorChatPage {
+  return OPERATOR_CHAT_PAGES.some((allowed) => allowed === page);
+}
+
 /** The pages that the agent may open beside the chat: all but the chat. */
 type PortalOpenPage = Exclude<PortalPage, "chat">;
 

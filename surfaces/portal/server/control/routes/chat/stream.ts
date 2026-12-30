@@ -11,7 +11,11 @@ import {
   type ConversationScope,
 } from "@kiji-kinetics/conversation/chat/store";
 import { createPortalChatStreamResponse } from "../../../chat/portal-stream";
-import { type PortalChatExecution, authorizeStoredFork } from "../chat";
+import {
+  type PortalChatExecution,
+  authorizeStoredFork,
+  operatorMayReadChat,
+} from "../chat";
 
 export async function handlePortalChatStream(
   request: Request,
@@ -24,7 +28,7 @@ export async function handlePortalChatStream(
     request,
     env,
     organisationIdRaw,
-    "admin",
+    "operator",
     false,
   );
   if (!authorized.ok) return authorized.response;
@@ -46,6 +50,11 @@ export async function handlePortalChatStream(
     userId: authorized.authenticated.session.userId,
   };
   const placement = authorized.executionScope;
+  if (
+    authorized.membership.role === "operator" &&
+    !(await operatorMayReadChat(placement.database, scope, conversationId))
+  )
+    return controlError("organisation_role_insufficient", 404);
   const membershipRevision = await readActiveOrganisationMembershipRevision({
     db: authorized.executionScope.database,
     organisationId: scope.organisationId,

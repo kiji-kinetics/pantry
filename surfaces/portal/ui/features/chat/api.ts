@@ -10,7 +10,10 @@ import {
   controlWrite,
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
-import { isConversationId } from "@kiji-kinetics/control-api";
+import {
+  isConversationId,
+  type OperatorChatPage,
+} from "@kiji-kinetics/control-api";
 import { chatText } from "./chat-messages";
 import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -105,9 +108,12 @@ const NO_CHAT_LIST_CURSORS: ChatListCursors = {
   old: null,
 };
 
+export type ChatReadTarget =
+  ConversationId | null | Readonly<{ page: OperatorChatPage }>;
+
 export async function readChat(
   organisationId: string,
-  conversationId: ConversationId | null,
+  target: ChatReadTarget,
   search = "",
   mode: "reconnect" | "observe" = "reconnect",
   cursors: ChatListCursors = NO_CHAT_LIST_CURSORS,
@@ -116,7 +122,8 @@ export async function readChat(
   if (cursors.active !== null) params.set("activeAfter", cursors.active);
   if (cursors.archived !== null) params.set("archivedAfter", cursors.archived);
   if (cursors.old !== null) params.set("oldAfter", cursors.old);
-  if (conversationId !== null) params.set("conversation", conversationId);
+  if (typeof target === "string") params.set("conversation", target);
+  else if (target !== null) params.set("page", target.page);
   if (search.length > 0) params.set("search", search);
   if (mode === "observe") params.set("observe", "true");
   const query = params.toString().length === 0 ? "" : `?${params.toString()}`;

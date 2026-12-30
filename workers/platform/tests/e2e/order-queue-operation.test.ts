@@ -26,12 +26,15 @@ import { isRecord } from "@kiji-kinetics/std";
 import { enableCapability } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
+import { ask, sendMessage } from "./chat-permission-support";
+import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   createConversation,
   installMemoryFixture,
   joinMember,
+  post,
   type Member,
 } from "./memory-support";
 import {
@@ -175,6 +178,122 @@ it(
       handedOver: handed.body,
     };
 
+    // The operator opens Ask without loading the workspace chat directory.
+    const page = pageOnScreen("order-queue", null, "counter-tablet");
+    const welcome = await send(
+      `${controlBase(organisationId)}/chat?page=order-queue`,
+      operator.session,
+      "GET",
+    );
+    expect(welcome.body).toMatchObject({
+      model: { kind: "ready" },
+      conversation: null,
+      conversations: [],
+      projectDirectory: [],
+    });
+    const privateChat = newConversationId();
+    model.add(
+      model.find("order_queue_read"),
+      model.call("order_queue_read", { code: tea.code }),
+      model.reply("The tea is waiting for preparation."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Which pickup should I start?",
+      "queue",
+      page,
+    );
+    await model.settled(operator, privateChat);
+    expect(model.lastOutput()).toContain(tea.fulfillmentId);
+    const streamPath = `${fixture.paths.chat}/stream?conversation=${privateChat}&request=request_${privateChat}_queue`;
+    const stream = await post(operator, streamPath, null);
+    expect(stream.status).toBe(200);
+    const response = await stream.text();
+    expect(response).toContain('"kind":"complete"');
+    const otherOperator = await joinMember(
+      organisationId,
+      "other-counter",
+      "operator",
+    );
+    expect((await post(otherOperator, streamPath, null)).status).toBe(404);
+    model.add(
+      model.find("order_queue_advance"),
+      model.call("order_queue_advance", {
+        fulfillmentId: tea.fulfillmentId,
+        action: "start",
+      }),
+      model.reply("The kitchen started the tea."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Start that tea.",
+      "start",
+      page,
+    );
+    await model.settled(operator, privateChat);
+    const progress = model.lastValue();
+    expect(progress).toMatchObject({
+      kind: "operation_done",
+      outcome: { moved: true, action: "start" },
+    });
+    const preparing = await stages();
+    expect(preparing[teaOrderId]).toBe("preparing/preparing");
+    const thread = await send(
+      `${controlBase(organisationId)}/chat?conversation=${privateChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(thread.body).toMatchObject({
+      conversation: {
+        id: privateChat,
+        timeline: expect.arrayContaining([
+          expect.objectContaining({
+            kind: "assistant",
+            text: "The tea is waiting for preparation.",
+          }),
+          expect.objectContaining({
+            kind: "assistant",
+            text: "The kitchen started the tea.",
+          }),
+        ]),
+      },
+      conversations: [{ id: privateChat }],
+      projectDirectory: [],
+    });
+    const unrelated = await sendMessage(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Read the settings.",
+      "settings",
+      pageOnScreen("settings", null, "counter-tablet"),
+    );
+    expect(unrelated.status).toBe(404);
+    const denied = await sendMessage(
+      fixture.viewer,
+      fixture.paths.chat,
+      newConversationId(),
+      fixture.route.model,
+      "Start that tea.",
+      "viewer",
+      page,
+    );
+    expect(denied.status).toBe(404);
+    results.operatorChat = {
+      progress,
+      preparing,
+      stream: stream.status,
+      unrelated: unrelated.status,
+      viewer: denied.status,
+    };
+
     // 3. The chat agent. The administrator asks about the second order by
     //    its code, and the agent reads it with the id of the step. A step for
     //    an order that is not in the queue gets words. The right step waits
@@ -231,7 +350,7 @@ it(
         { label: { en: "Stage" }, after: { en: "ready for pickup" } },
       ],
     });
-    expect(await stages()).toEqual({ [teaOrderId]: before[teaOrderId] });
+    expect(await stages()).toEqual(preparing);
     // The shop's policy lets another operator confirm. A viewer cannot.
     expect(
       (await decideOperation(fixture, fixture.viewer, agentCard, "allow"))
@@ -284,7 +403,7 @@ it(
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
       agent: [
-        { operation: "order_queue.advance", status: "done", n: 2 },
+        { operation: "order_queue.advance", status: "done", n: 3 },
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
     });

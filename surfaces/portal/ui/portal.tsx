@@ -9,6 +9,7 @@ import {
   readAccountInvitationRoute,
 } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation";
 import { ConsoleToolsGate } from "@kiji-kinetics/ui/console-tools";
+import { isOperatorChatPage } from "@kiji-kinetics/control-api";
 import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
 import { BakeryWorkspaceReveal } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-workspace-reveal";
 import { revealBakeryWorkspace } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
@@ -1303,7 +1304,11 @@ export class ControlPortalApp extends React.Component<
     state: Variant<PortalState, "workspace_detail">,
   ): React.ReactNode {
     const canManage = canManageOrganisation(state.organisation.membership.role);
-    const chatOpen = isPortalChatRoute(this.props.route);
+    const mayChat =
+      canManage ||
+      (state.organisation.membership.role === "operator" &&
+        isOperatorChatPage(state.page));
+    const chatOpen = mayChat && isPortalChatRoute(this.props.route);
     const integrationsPage = state.page === "integrations";
     const accessPage = state.page === "access";
     const settingsPage = state.page === "settings";
@@ -1392,10 +1397,7 @@ export class ControlPortalApp extends React.Component<
         />
         <WorkspaceLayout
           organisationId={state.organisation.organisation.organisationId}
-          mayChat={
-            state.organisation.membership.role === "owner" ||
-            state.organisation.membership.role === "admin"
-          }
+          mayChat={mayChat}
           access={ACCESS_ROUTE_TRANSPORT}
           loadCodexUsage={fetchCodexUsagePercent}
           displayName={state.identity.displayName}
@@ -1434,7 +1436,7 @@ export class ControlPortalApp extends React.Component<
                           page: pageDescriptor.page,
                         }}
                         close={this.closeChatUnderlay}
-                        key={state.organisation.organisation.organisationId}
+                        key={`${state.organisation.organisation.organisationId}:${state.organisation.membership.role}`}
                         organisationId={
                           state.organisation.organisation.organisationId
                         }

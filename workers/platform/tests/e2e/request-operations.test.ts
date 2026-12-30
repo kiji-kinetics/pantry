@@ -26,6 +26,8 @@ import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
+import { ask } from "./chat-permission-support";
+import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
 import { controlBase, send } from "./device-fleet-support";
@@ -246,37 +248,94 @@ it(
     );
     expect(lateStep.status).toBe(409);
     expect(lateStep.body).toMatchObject({ error: "request_changed" });
-    // Another baker schedules the batch while the chat card is open.
-    await model.turn(fixture, admin, chat, "Schedule the cookies.", [
+    // An operator opens a private chat from Production requests.
+    const operatorChat = newConversationId();
+    const production = pageOnScreen(
+      "production-requests",
+      null,
+      "kitchen-tablet",
+    );
+    const welcome = await send(
+      `${controlBase(organisationId)}/chat?page=production-requests`,
+      operator.session,
+      "GET",
+    );
+    expect(welcome.body).toMatchObject({
+      model: { kind: "ready" },
+      conversations: [],
+      projectDirectory: [],
+    });
+    model.add(
+      model.find("production_requests_read"),
+      model.call("production_requests_read", { status: "accepted" }),
+      model.reply("The kitchen accepted the cookie request."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      operatorChat,
+      fixture.route.model,
+      "What did we accept?",
+      "accepted",
+      production,
+    );
+    await model.settled(operator, operatorChat);
+    expect(model.lastOutput()).toContain(request.id);
+    model.add(
       model.find("production_request_advance"),
       model.call("production_request_advance", {
         ...step,
         status: "scheduled",
       }),
       model.reply("Confirm the schedule."),
-    ]);
-    const scheduleCard = await onlyCard();
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      operatorChat,
+      fixture.route.model,
+      "Schedule the cookies.",
+      "schedule",
+      production,
+    );
+    await model.settled(operator, operatorChat);
+    const [scheduleCard] = await waitingOperations(fixture, operator);
+    if (scheduleCard === undefined)
+      throw new Error("The operator has no schedule card");
+    const thread = await send(
+      `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(thread.body).toMatchObject({
+      operationDecisions: [{ id: scheduleCard.id, mayDecide: true }],
+      conversations: [{ id: operatorChat }],
+      projectDirectory: [],
+    });
+    expect(await waitingOperations(fixture, admin)).toEqual([]);
+    // Another baker schedules the batch while the chat card is open.
     const scheduled = await operate(
       fixture,
-      operator,
+      admin,
       "production_request.advance",
       { ...step, status: "scheduled" },
     );
     expect(scheduled.status, JSON.stringify(scheduled.body)).toBe(200);
     expect(await requests()).toMatchObject([{ status: "scheduled" }]);
-    model.add(model.tell("The kitchen already scheduled the batch."));
     const alreadyScheduled = await decideOperation(
       fixture,
-      admin,
+      operator,
       scheduleCard,
       "allow",
     );
     expect(alreadyScheduled.body).toMatchObject({
       outcome: { requestId: request.id, status: "scheduled", changed: false },
     });
-    await model.settled(admin, chat);
-    expect(await waitingOperations(fixture, admin)).toEqual([]);
-    results.scheduledByColleague = alreadyScheduled.body;
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    results.operatorChat = {
+      scheduleCard,
+      scheduledByColleague: alreadyScheduled.body,
+    };
     results.advance = { card: acceptCard, answer: accepted.body };
 
     // 3. The order. The flour is under its reorder point, so Purchasing has

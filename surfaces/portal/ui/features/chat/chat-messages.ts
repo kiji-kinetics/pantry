@@ -202,7 +202,8 @@ export const CHAT_MESSAGES = defineMessages({
       branchDescription: "A new chat with the history up to this response.",
       chatHistory: "Chat history",
       loadingHistory: "Loading history…",
-      adminOnly: "A workspace admin can use chat to connect apps.",
+      askAboutPage:
+        "Ask about the work on this page. Only you can see this chat.",
       openingChat: "Opening chat…",
       retryOpeningChat: "Retry opening chat",
       aiConversation: "AI conversation",
@@ -515,8 +516,8 @@ export const CHAT_MESSAGES = defineMessages({
       branchDescription: "この回答までの履歴を持つ新しいチャットです。",
       chatHistory: "チャット履歴",
       loadingHistory: "履歴を読み込み中…",
-      adminOnly:
-        "チャットでアプリを接続できるのは、ワークスペースの管理者です。",
+      askAboutPage:
+        "このページの作業について質問できます。このチャットはあなただけに表示されます。",
       openingChat: "チャットを開いています…",
       retryOpeningChat: "チャットをもう一度開く",
       aiConversation: "AIとの会話",

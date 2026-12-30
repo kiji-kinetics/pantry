@@ -137,7 +137,8 @@ export const chatThreadSidebar = {
       const preview = this.takeThreadPreview(id);
       await this.flushDraftSave();
       const data =
-        (await preview) ?? (await readChat(this.props.organisationId, id));
+        (await preview) ??
+        (await readChat(this.props.organisationId, this.readTarget(id)));
       if (!this.mounted || navigationVersion !== this.navigationVersion) return;
       this.selectionVersion++;
       this.observedReadSequence = 0;
