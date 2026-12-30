@@ -19,7 +19,7 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { heardKey } from "@kiji-kinetics/operations/spoken";
 import { Type } from "typebox";
-import { moneyText } from "../money-text";
+import { moneyText } from "@kiji-kinetics/operations/card-text";
 import {
   createShopDiscount,
   readShopDiscounts,
@@ -328,7 +328,9 @@ function draftFacts(draft: ShopDiscountDraft | null): readonly OperationFact[] {
     ),
     ...fact(
       { en: "Minimum order", ja: "最低注文額" },
-      minimumSubtotalMinor === null ? null : moneyText(minimumSubtotalMinor),
+      minimumSubtotalMinor === null
+        ? null
+        : moneyText(minimumSubtotalMinor, "JPY"),
     ),
     ...fact({ en: "Starts", ja: "開始" }, draft.startsAt),
     ...fact({ en: "Ends", ja: "終了" }, draft.endsAt),
@@ -352,8 +354,8 @@ function offerText(offer: ShopDiscountDraft["offer"]): OperationFact["after"] {
       };
     case "amount":
       return {
-        en: `${moneyText(offer.amountMinor)} off`,
-        ja: `${moneyText(offer.amountMinor)}引き`,
+        en: `${moneyText(offer.amountMinor, "JPY")} off`,
+        ja: `${moneyText(offer.amountMinor, "JPY")}引き`,
       };
     case "free_shipping":
       return { en: "free shipping inside Japan", ja: "国内送料無料" };

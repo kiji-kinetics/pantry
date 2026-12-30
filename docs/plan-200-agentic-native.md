@@ -640,6 +640,33 @@ away, and a card from before a release still runs.
   the execution. The gate has no such binding yet. They move with the level 4 changes of
   wave 5.
 
+**The counter sale: six operations.**
+
+| Operation                         | Level | Who asks | What the agent gives                 |
+| --------------------------------- | ----: | -------- | ------------------------------------ |
+| `counter_sale.open`               |     2 | Operator | The items and their quantities       |
+| `counter_sale.cash`               |     2 | Operator | The sale and the cash that was given |
+| `counter_sale.cancel`             |     2 | Operator | The sale, when it is not paid        |
+| `counter_sale.reconcile`          |     2 | Operator | The sale                             |
+| `counter_sale.manual_cash_refund` |     3 | Admin    | The sale                             |
+| `counter_receipt.print`           |     2 | Operator | The sale                             |
+
+- A person can say "ring up two cookies, cash, 2,000 yen", and the agent prepares the
+  sale and the cash step. Each step waits for one press of the person: no sale opens, no
+  drawer opens and no receipt prints before that. A repeated request makes one sale.
+- The server reads the total and calculates the change. The agent gives no total.
+- The Register got faster by one request for a cash sale: the answer of a step holds the
+  sale, so the page reads nothing after it.
+- **This changes decision D9 of Plan 90,** which gave the agent no step for cash, the
+  drawer or a print. Its rule stays: a person decides each movement of money. Plan 90
+  has a dated note.
+- Two new capabilities: `commerce.counter_sale.take` and `commerce.counter_sale.refund`.
+- Kept on the older path: the card payment on a terminal (its answer for the terminal app
+  holds the shop name as text, and an outcome holds no text), the handoff result (only
+  the return page of the Register has it), and the five terminal changes (a pairing
+  shows a code, and the logic of the other three is in the route file). The cancel of a
+  paid sale is level 4.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so

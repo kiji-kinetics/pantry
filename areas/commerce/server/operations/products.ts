@@ -31,7 +31,7 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { errorMessage, isNormalizedText } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { Type, type Static } from "typebox";
-import { moneyText } from "../money-text";
+import { moneyText } from "@kiji-kinetics/operations/card-text";
 import {
   deleteProduct,
   editProduct,
