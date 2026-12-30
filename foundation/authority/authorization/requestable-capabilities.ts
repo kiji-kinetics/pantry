@@ -46,6 +46,14 @@ const REQUESTABLE = {
     when: "When the work moves an order through the shop's order queue",
     note: "; the person who asked still confirms each step",
   },
+  [CAPABILITY_KEYS.commerceCounterSaleTake]: {
+    when: "When the work rings up a sale at the counter, records its cash, checks or cancels its card payment, or prints its receipt",
+    note: "; a person still confirms each step",
+  },
+  [CAPABILITY_KEYS.commerceCounterSaleRefund]: {
+    when: "When the work refunds a counter sale in cash",
+    note: "; an owner or admin still confirms each refund",
+  },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     when: "When the work marks a menu item sold out today",
     note: ' and name "product"',

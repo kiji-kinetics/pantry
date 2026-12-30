@@ -22,9 +22,13 @@ import {
   openRegisterMenuSale,
   recordCounterSaleCash,
   type CounterSaleMutationTransport,
+  type CounterSaleOperationTransport,
   type CounterSaleReadTransport,
 } from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-api";
-import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import {
+  parseCounterSaleOutcome,
+  type CounterSale,
+} from "@kiji-kinetics/control-api/portal/counter-sale";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
@@ -32,7 +36,7 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
-import { controlBase } from "./device-fleet-support";
+import { controlBase, send } from "./device-fleet-support";
 import {
   PUBLIC_ORIGIN,
   controlReadHeaders,
@@ -343,37 +347,104 @@ export async function sellForCash(
         quantity: 1,
       })),
     },
-    portal.mutate,
-    portal.read,
+    portal.operate,
   );
   if (opened.quote === null) throw new Error("The sale has no quote");
   const paid = await recordCounterSaleCash(
     organisationId,
     opened,
     opened.quote.amount,
-    portal.mutate,
+    portal.operate,
   );
   expect(paid.state).toBe("complete");
   return paid;
 }
 
+/** One key of the Register in a sale, as `counter_sale.open` takes it. */
 export function menuLine(
-  id: string,
   menuEntryId: string,
   modifierOptionIds: readonly string[],
   quantity: number,
 ) {
   return {
-    cartLineId: `cl_${id}`,
-    checkoutLineId: `line_${id}`,
-    source: {
-      kind: "menu" as const,
-      menuId: MENU_ID,
-      menuEntryId,
-      modifierOptionIds: [...modifierOptionIds],
-    },
-    quantity: { amount: quantity, scale: 0, unit: "each" as const },
+    kind: "menu" as const,
+    menuId: MENU_ID,
+    menuEntryId,
+    modifierOptionIds: [...modifierOptionIds],
+    quantity,
   };
+}
+
+/** A new id of a counter sale, as the Register makes one for each sale. */
+export function newCheckoutId(): string {
+  return `checkout_counter_${crypto.randomUUID()}`;
+}
+
+type CounterStep =
+  | "counter_sale.open"
+  | "counter_sale.cash"
+  | "counter_sale.cancel"
+  | "counter_sale.reconcile"
+  | "counter_sale.manual_cash_refund"
+  | "counter_receipt.print";
+
+/**
+ * One step of a counter sale that is an operation (FND-12), as a page sends
+ * it. The same key is the same press a second time.
+ */
+export function counterStep(
+  session: IssuedControlSession,
+  organisationId: string,
+  step: CounterStep,
+  input: unknown,
+  key?: string,
+) {
+  return send(
+    `${controlBase(organisationId)}/operations/${step}`,
+    session,
+    "POST",
+    { input },
+    key,
+  );
+}
+
+/** Rings up one sale of Register keys. */
+export function openSale(
+  session: IssuedControlSession,
+  organisationId: string,
+  sale: Readonly<{
+    pantryLocationId: string;
+    checkoutId: string;
+    tenderMode: "terminal" | "cash";
+    lines: readonly ReturnType<typeof menuLine>[];
+  }>,
+) {
+  const { tenderMode, ...rest } = sale;
+  return counterStep(session, organisationId, "counter_sale.open", {
+    ...rest,
+    tender: tenderMode,
+  });
+}
+
+/** Takes cash for the total that `sale` shows. */
+export function takeCash(
+  session: IssuedControlSession,
+  organisationId: string,
+  sale: Pick<CounterSale, "checkoutId" | "quote">,
+  cashReceivedMinor: number,
+) {
+  return counterStep(session, organisationId, "counter_sale.cash", {
+    checkoutId: sale.checkoutId,
+    cashReceivedMinor,
+    quoteDigest: sale.quote?.quoteDigest ?? null,
+  });
+}
+
+/** The sale in the answer of a step. */
+export function saleOf(body: unknown): CounterSale {
+  if (!isRecord(body) || !isRecord(body.outcome))
+    throw new Error(`The step gave no sale: ${JSON.stringify(body)}`);
+  return parseCounterSaleOutcome(body.outcome);
 }
 
 export function extractRegister(body: unknown): CounterRegisterSnapshot {
@@ -465,9 +536,29 @@ export function portalCounterTransports(
   session: IssuedControlSession,
 ): Readonly<{
   mutate: CounterSaleMutationTransport;
+  /** A step of a sale that is an operation (FND-12), as the Register sends it. */
+  operate: CounterSaleOperationTransport;
   read: CounterSaleReadTransport;
 }> {
   return {
+    operate: async (organisationId, operation, input, key) => {
+      const path = `/v1/control/organisations/${organisationId}/operations/${operation}`;
+      const headers = commerceHeaders(session);
+      headers.set("idempotency-key", key);
+      const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ input }),
+      });
+      const answer = (await response.json()) as Readonly<{
+        outcome?: Readonly<Record<string, unknown>>;
+      }>;
+      if (!response.ok || answer.outcome === undefined)
+        throw new Error(
+          `${operation}: ${response.status} ${JSON.stringify(answer)}`,
+        );
+      return answer.outcome;
+    },
     mutate: async (path, method, body, key) => {
       const headers = commerceHeaders(session);
       headers.set("idempotency-key", key);

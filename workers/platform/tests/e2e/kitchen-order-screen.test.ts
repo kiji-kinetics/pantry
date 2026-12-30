@@ -9,7 +9,6 @@ import {
   parseOrderQueueEntries,
   type OrderQueueEntry,
 } from "@kiji-kinetics/control-api";
-import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
@@ -23,6 +22,10 @@ import {
   MENU_ID,
   OAT_MILK_MOD,
   menuLine,
+  newCheckoutId,
+  openSale,
+  saleOf,
+  takeCash,
   setupRegisterShop,
 } from "./counter-register-support";
 import { send } from "./device-fleet-support";
@@ -37,7 +40,7 @@ it(
 );
 
 async function kitchenOrdersJourney(): Promise<void> {
-  const { merchantId, locationId, base, owner, staff, viewer } =
+  const { organisationId, merchantId, locationId, base, owner, staff, viewer } =
     await setupRegisterShop("kitchen-screen");
   const queuePath = `${base}/commerce/order-queue`;
   const chosen = (minutes: number): string =>
@@ -98,41 +101,21 @@ async function kitchenOrdersJourney(): Promise<void> {
   const forThreeHours = await placeDrink("three-hours", threeHours);
   const forHalfHour = await placeDrink("half-hour", halfHour);
   const forNow = await placeDrink("now");
-  const checkoutId = `chk_kitchen_${crypto.randomUUID().slice(0, 8)}`;
-  const opened = await send(
-    `${base}/commerce/counter-sales`,
-    staff.session,
-    "POST",
-    {
-      pantryLocationId: locationId,
-      checkoutId,
-      tenderMode: "cash",
-      lines: [menuLine("l_cookie", COOKIE_ENTRY, [], 1)],
-    },
-  );
+  const opened = await openSale(staff.session, organisationId, {
+    pantryLocationId: locationId,
+    checkoutId: newCheckoutId(),
+    tenderMode: "cash",
+    lines: [menuLine(COOKIE_ENTRY, [], 1)],
+  });
   expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-  const quote = parseCounterSaleEnvelope(
-    (
-      await send(
-        `${base}/commerce/counter-sales/${checkoutId}`,
-        staff.session,
-        "GET",
-      )
-    ).body,
-  ).quote;
-  if (quote === null) throw new Error("The sale has no quote");
-  const paid = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
+  const paid = await takeCash(
     staff.session,
-    "POST",
-    {
-      checkoutRevision: quote.checkoutRevision,
-      quoteDigest: quote.quoteDigest,
-      cashReceived: { amountMinor: 2_000, currency: "JPY" },
-    },
+    organisationId,
+    saleOf(opened.body),
+    2_000,
   );
   expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-  const counterSale = parseCounterSaleEnvelope(paid.body).orderId;
+  const counterSale = saleOf(paid.body).orderId;
   if (counterSale === null) throw new Error("The sale has no order");
 
   // The owner gives the cookie a photo on Products; the drink has none.

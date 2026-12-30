@@ -64,15 +64,26 @@ export async function recordCounterCashAndOpenDrawer(
   if (!settled.ok) return settled;
   const drawer =
     settled.value.state === "complete"
-      ? await runPrinterTask(deps, {
-          locationId: settled.value.pantryLocationId,
-          checkoutId: input.checkoutId,
-          task: "cash_drawer_kick",
-          requestId: `drawer_sale_${input.checkoutId}`,
-          receipt: null,
-        })
+      ? await openCashSaleDrawer(deps, settled.value)
       : null;
   return { ok: true, value: { counterSale: settled.value, drawer } };
+}
+
+/**
+ * Opens the drawer for a sale that is paid in cash. The request id comes
+ * from the sale: a second call reads the first task, and opens nothing.
+ */
+export function openCashSaleDrawer(
+  deps: CounterRegisterDeps,
+  sale: Pick<CounterSaleView, "checkoutId" | "pantryLocationId">,
+): Promise<CounterPrinterJob> {
+  return runPrinterTask(deps, {
+    locationId: sale.pantryLocationId,
+    checkoutId: sale.checkoutId,
+    task: "cash_drawer_kick",
+    requestId: `drawer_sale_${sale.checkoutId}`,
+    receipt: null,
+  });
 }
 
 /**

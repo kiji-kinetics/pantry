@@ -68,7 +68,16 @@ export type CounterRegisterDeps = Readonly<{
 }>;
 
 export type CounterRegisterFailure =
-  | Readonly<{ kind: "commerce"; error: CommerceClientError }>
+  | Readonly<{
+      kind: "commerce";
+      error: CommerceClientError;
+      /**
+       * True: a command went to Commerce and got no certain answer, so nobody
+       * knows if it changed the sale. Absent: a read failed, or Commerce
+       * refused the command, so the sale is as it was.
+       */
+      sent?: true;
+    }>
   | Readonly<{
       kind: "error";
       code: string;

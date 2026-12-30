@@ -1,19 +1,13 @@
 import { isInvoiceRegistrationNumber } from "@kiji-kinetics/control-api";
 
 import {
-  printCounterSaleReceipt,
   readCounterReceiptSettings,
   readCounterSaleReceipt,
   writeCounterReceiptSettings,
 } from "../../counter-printing";
-import { isTimeZoneName } from "@kiji-kinetics/contract-schema/time-zone";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import {
-  controlError,
-  controlJson,
-  type JsonRecord,
-} from "@kiji-kinetics/control/worker/http";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   beginMutation,
   beginRead,
@@ -25,13 +19,14 @@ import {
 
 /**
  * The receipt routes of a café counter (Plan 90 Phase 5): the printer and
- * tasks of one sale, a print on the bound printer, and the receipt settings.
- * The drawer has no route: it opens only with a cash sale or a cash refund.
+ * tasks of one sale, and the receipt settings. A print on the bound printer
+ * is the operation `counter_receipt.print` (FND-12). The drawer has no route:
+ * it opens only with a cash sale or a cash refund.
  */
 
 export type CounterReceiptControlRoute =
   | Readonly<{
-      kind: "saleReceipt" | "saleReceiptPrint";
+      kind: "saleReceipt";
       organisationIdRaw: string;
       checkoutIdRaw: string;
     }>
@@ -44,11 +39,11 @@ export function matchCounterReceiptControlRoute(
 ): CounterReceiptControlRoute | null {
   const sale = match(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/(receipt|receipt-print)$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/receipt$/u,
   );
   if (sale !== null)
     return {
-      kind: sale[2] === "receipt" ? "saleReceipt" : "saleReceiptPrint",
+      kind: "saleReceipt",
       organisationIdRaw: decode(sale[0]),
       checkoutIdRaw: decode(sale[1]),
     };
@@ -69,8 +64,6 @@ export function handleCounterReceiptControlRoute(
   switch (route.kind) {
     case "saleReceipt":
       return handleSaleReceiptRead(request, env, route);
-    case "saleReceiptPrint":
-      return handleSaleReceiptPrint(request, env, route);
     case "receiptSettings":
       return request.method === "PUT"
         ? handleReceiptSettingsWrite(request, env, route.organisationIdRaw)
@@ -95,32 +88,6 @@ async function handleSaleReceiptRead(
   return result.ok
     ? controlJson(result.value)
     : failureResponse(result.failure);
-}
-
-async function handleSaleReceiptPrint(
-  request: Request,
-  env: Env,
-  route: Readonly<{ organisationIdRaw: string; checkoutIdRaw: string }>,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const started = await beginMutation(
-    request,
-    env,
-    route.organisationIdRaw,
-    "counter_sale.receipt_print",
-    "operator",
-  );
-  if (started instanceof Response) return started;
-  const parsed = parsePrintRequest(started.body);
-  if (parsed === null)
-    return controlError("counter_receipt_request_invalid", 422);
-  const printed = await printCounterSaleReceipt(started.deps, {
-    checkoutId: route.checkoutIdRaw,
-    requestId: `print_${started.boundary.idempotencyKey}`,
-    ...parsed,
-  });
-  if (!printed.ok) return failureResponse(printed.failure);
-  return finishMutation(request, started, { ok: true, job: printed.value });
 }
 
 async function handleReceiptSettingsRead(
@@ -181,18 +148,4 @@ async function handleReceiptSettingsWrite(
     },
   );
   return finishMutation(request, started, { ok: true, settings });
-}
-
-function parsePrintRequest(body: JsonRecord): Readonly<{
-  timeZone: string | null;
-  copy: "original" | "reprint";
-}> | null {
-  const { timeZone, copy } = body;
-  if (timeZone !== undefined && !isTimeZoneName(timeZone)) return null;
-  if (copy !== undefined && copy !== "original" && copy !== "reprint")
-    return null;
-  return {
-    timeZone: timeZone === undefined ? null : timeZone,
-    copy: copy ?? "original",
-  };
 }

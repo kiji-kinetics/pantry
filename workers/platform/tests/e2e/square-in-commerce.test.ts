@@ -33,6 +33,7 @@ import {
   TOKENS,
   connectSquare,
   counterControl,
+  openCookieSale,
   counterSale,
   openCafeCounter,
   pairTerminal,
@@ -199,18 +200,11 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
       },
     );
     expect(onIpad.status, JSON.stringify(onIpad.body)).toBe(200);
-    const ipadOpened = await counterControl(organisationId, owner.session, "", {
-      pantryLocationId: COUNTER,
-      checkoutId: "checkout_counter_ipad",
-      lines: [
-        {
-          cartLineId: "cart_line_ipad",
-          checkoutLineId: "checkout_line_ipad",
-          source: { kind: "catalog", variantId: "variant_sesame_cookie" },
-          quantity: { amount: 1, scale: 0, unit: "each" },
-        },
-      ],
-    });
+    const ipadOpened = await openCookieSale(
+      organisationId,
+      owner.session,
+      "checkout_counter_ipad",
+    );
     expect(ipadOpened.status, JSON.stringify(ipadOpened.body)).toBe(200);
     const ipadRung = await counterSale(
       organisationId,

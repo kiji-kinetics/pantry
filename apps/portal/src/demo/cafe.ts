@@ -202,35 +202,33 @@ type Checkout = {
 
 const checkouts = new Map<string, Checkout>();
 
-function linesOf(body: unknown): readonly SaleLine[] {
-  if (!isRecord(body) || !Array.isArray(body.lines)) return [];
-  return body.lines.flatMap((line: unknown): readonly SaleLine[] => {
-    if (!isRecord(line) || !isRecord(line.source) || !isRecord(line.quantity))
-      return [];
-    const { source, quantity } = line;
+/** The lines of the input of `counter_sale.open`. */
+function linesOf(
+  input: Readonly<Record<string, unknown>>,
+): readonly SaleLine[] {
+  if (!Array.isArray(input.lines)) return [];
+  return input.lines.flatMap((line: unknown): readonly SaleLine[] => {
+    if (!isRecord(line)) return [];
     const item =
-      itemBy("menuEntryId", String(source.menuEntryId)) ??
-      itemBy("variantId", String(source.variantId));
-    const modifiers = Array.isArray(source.modifierOptionIds)
-      ? source.modifierOptionIds.flatMap(
+      itemBy("menuEntryId", String(line.menuEntryId)) ??
+      itemBy("variantId", String(line.variantId));
+    const modifiers = Array.isArray(line.modifierOptionIds)
+      ? line.modifierOptionIds.flatMap(
           (id) => OPTION_NAMES.get(String(id)) ?? [],
         )
       : [];
     return item === undefined
       ? []
-      : [{ item, quantity: Number(quantity.amount), modifiers }];
+      : [{ item, quantity: Number(line.quantity), modifiers }];
   });
 }
 
-function counterSale(
-  shop: DemoShop,
-  checkoutId: string,
-  checkout: Checkout,
-): DemoAnswer {
+/** The sale as the Register reads it. */
+function counterSale(shop: DemoShop, checkoutId: string, checkout: Checkout) {
   const amountMinor = amountOf(checkout.lines);
   const { sale, cash } = checkout;
   const stage = sale === null ? null : shop.stageOf(sale).stage;
-  return ok({
+  return {
     counterSale: {
       schemaVersion: "pantry.counter-sale.v1",
       checkoutId,
@@ -283,6 +281,37 @@ function counterSale(
               refundState: "none",
             },
     },
+  };
+}
+
+/** The steps of a sale that are operations (FND-12): the sale is the outcome. */
+function saleOperation(request: DemoRequest): DemoAnswer | null {
+  const { shop } = request;
+  const opened = operationInput(request, "counter_sale.open");
+  if (opened !== null) {
+    const lines = linesOf(opened);
+    if (lines.length === 0) return NOT_SAVED;
+    checkouts.set(String(opened.checkoutId), {
+      lines,
+      state: "awaiting_collection",
+      sale: null,
+      cash: null,
+    });
+  }
+  const cash = operationInput(request, "counter_sale.cash");
+  const step =
+    opened ??
+    cash ??
+    operationInput(request, "counter_sale.cancel") ??
+    operationInput(request, "counter_sale.reconcile");
+  if (step === null) return null;
+  const checkoutId = String(step.checkoutId);
+  const checkout = checkouts.get(checkoutId);
+  if (checkout === undefined)
+    return refused("counter_sale_not_found", TEXT.noSale, 404);
+  if (cash !== null) pay(shop, checkout, Number(cash.cashReceivedMinor));
+  return ok({
+    outcome: { ...counterSale(shop, checkoutId, checkout), drawer: null },
   });
 }
 
@@ -302,18 +331,9 @@ function pay(shop: DemoShop, checkout: Checkout, cash: number | null): void {
 }
 
 function sales(request: DemoRequest): DemoAnswer | null {
-  const { path, shop, body } = request;
-  if (path === "/commerce/counter-sales" && request.method === "POST") {
-    const lines = linesOf(body);
-    if (lines.length === 0 || !isRecord(body)) return NOT_SAVED;
-    checkouts.set(String(body.checkoutId), {
-      lines,
-      state: "awaiting_collection",
-      sale: null,
-      cash: null,
-    });
-    return ok({ counterSale: { outcome: "applied" } });
-  }
+  const { path, shop } = request;
+  const operation = saleOperation(request);
+  if (operation !== null) return operation;
   const match = /^\/commerce\/counter-sales\/([^/]+)(?:\/([a-z-]+))?$/u.exec(
     path,
   );
@@ -323,12 +343,6 @@ function sales(request: DemoRequest): DemoAnswer | null {
   if (checkout === undefined)
     return refused("counter_sale_not_found", TEXT.noSale, 404);
   switch (match[2]) {
-    case "cash": {
-      const received = isRecord(body) ? body.cashReceived : null;
-      const cash = isRecord(received) ? Number(received.amountMinor) : 0;
-      pay(shop, checkout, cash);
-      break;
-    }
     case "collection":
       pay(shop, checkout, null);
       return ok({
@@ -346,13 +360,11 @@ function sales(request: DemoRequest): DemoAnswer | null {
       break;
     }
     case undefined:
-    case "cancel":
-    case "reconciliation":
       break;
     default:
       return NOT_SAVED;
   }
-  return counterSale(shop, checkoutId, checkout);
+  return ok(counterSale(shop, checkoutId, checkout));
 }
 
 function soldOut(request: DemoRequest): DemoAnswer | null {

@@ -3,7 +3,7 @@ import {
   isCounterRegisterPaymentMethod,
   type CounterRegisterPaymentMethod,
 } from "../counter-register.ts";
-import { exhaustiveList, hasExactKeys } from "@kiji-kinetics/std";
+import { exhaustiveList, hasExactKeys, sha256Hex } from "@kiji-kinetics/std";
 
 type CounterSaleManualTender = Readonly<{
   cashReceivedMinor: number | null;
@@ -75,6 +75,30 @@ const SALE_STATES = exhaustiveList<CounterSaleState>()([
   "complete",
   "expired",
 ]);
+
+/**
+ * The key of one counter request: of a press on the page, and of the command
+ * that the Platform sends to Commerce for it. A key holds at most 128
+ * characters, and a checkout id with a quote digest is longer, so the key
+ * holds a digest of the parts that make the request unique. The same parts
+ * give the same key, so a second run of one step replays it.
+ */
+export async function counterRequestKey(
+  action: string,
+  ...parts: readonly string[]
+): Promise<string> {
+  return `counter-${action}:${await sha256Hex(parts.join("\n"))}`;
+}
+
+/**
+ * The sale in the outcome of a counter operation (FND-12). The outcome also
+ * holds the task of the cash drawer, which stands apart from the sale.
+ */
+export function parseCounterSaleOutcome(
+  outcome: Readonly<Record<string, unknown>>,
+): CounterSale {
+  return parseSale(outcome.counterSale);
+}
 
 export function parseEnvelope(raw: unknown): CounterSale {
   const object = requireObject(raw, "counter sale response");

@@ -51,7 +51,7 @@ export const soldOutRead = defineCafeTool({
 export const counterSaleRead = defineCafeTool({
   name: "counter_sale_read",
   description:
-    "Read one counter sale from Café › Register by checkoutId: its state, quote total, pickup code, payment method, cash change, and fulfillment stage. Read-only: agents cannot charge terminals, accept cash, kick drawers, or issue unapproved refunds.",
+    "Read one counter sale from Café › Register by checkoutId: its state, quote total, pickup code, payment method, cash change, and fulfillment stage. It changes nothing. A step of a sale is an operation that a person confirms on a card: counter_sale_open, counter_sale_cash, counter_sale_reconcile, counter_sale_cancel and counter_receipt_print. No tool charges a card terminal.",
   input: Type.Object(
     {
       checkoutId: Type.String({ pattern: ID_PATTERN }),

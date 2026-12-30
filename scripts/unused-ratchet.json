@@ -1,8 +1,6 @@
 {
   "files": [],
   "exports": [
-    "areas/cafe/ui/features/terminals/counter-sale-api.ts#manualCashRefundCounterSale",
-    "areas/cafe/ui/features/terminals/counter-sale-api.ts#openCounterSale",
     "foundation/authority/credential-vault/external-import.ts#ExternalVaultSource",
     "foundation/authority/credential-vault/index.ts#ExternalVaultRead",
     "foundation/authority/credential-vault/index.ts#ExternalVaultReadError",

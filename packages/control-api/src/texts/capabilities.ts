@@ -62,6 +62,12 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Edit the shared menu draft": "共有のメニューの下書きを編集する",
   "Change the shared menu's title, sections and items, and the drafts of its screen boards. Publishing the menu or a board stays a separate action, and a price change needs an owner's approval.":
     "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。メニューや画面の公開は別の操作です。価格の変更にはオーナーの承認が必要です。",
+  "Take sales at the counter": "カウンターで会計する",
+  "Ring up a sale at the counter, record its cash, check or cancel its card payment and print its receipt, as staff do on the Register. A person confirms each step on a card: no sale opens, no drawer opens and no paper prints before that. Only for a person who may do this on the page.":
+    "スタッフが「レジ」で行うように、店頭の会計を始め、現金を記録し、カード決済を確認または取り消し、レシートを印刷します。操作ごとに人がカードで確認します。それまで会計は始まらず、ドロワーは開かず、レシートも印刷されません。このページでこの操作ができる人だけが使えます。",
+  "Refund counter sales in cash": "店頭の会計を現金で返金する",
+  "Record that the shop gives the whole amount of a paid counter sale back in cash from the drawer. An owner or admin confirms each refund on a card. It sends no money to a card. Only for a person who may do this on the page.":
+    "支払い済みの店頭の会計の全額を、ドロワーの現金で返したことを記録します。返金ごとにオーナーまたは管理者がカードで確認します。カードへの返金は行いません。このページでこの操作ができる人だけが使えます。",
   "Move orders through the shop's order queue":
     "ショップの注文キューで注文を進める",
   "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.":

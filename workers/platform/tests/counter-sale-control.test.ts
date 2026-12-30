@@ -22,7 +22,6 @@ const counterSaleMocks = vi.hoisted(() => ({
   readOrderRecord: vi.fn(),
   readCounterSale: vi.fn(),
   readPointOfSaleConfiguration: vi.fn(),
-  createInPersonCheckout: vi.fn(),
   collectInPersonCheckoutPayment: vi.fn(),
   reconcileCounterSaleRefund: vi.fn(),
 }));
@@ -88,7 +87,6 @@ vi.mock(
       readCounterSale: counterSaleMocks.readCounterSale,
       readPointOfSaleConfiguration:
         counterSaleMocks.readPointOfSaleConfiguration,
-      createInPersonCheckout: counterSaleMocks.createInPersonCheckout,
       collectInPersonCheckoutPayment:
         counterSaleMocks.collectInPersonCheckoutPayment,
       reconcileCounterSaleRefund: counterSaleMocks.reconcileCounterSaleRefund,
@@ -139,22 +137,6 @@ function assignment(
   });
   if (!parsed.ok) throw new Error(`fixture invalid: ${parsed.error.field}`);
   return parsed.value;
-}
-
-function saleRequest(body: Record<string, unknown> = {}): Request {
-  return counterRequest(BASE, {
-    pantryLocationId: "location_cafe",
-    checkoutId: "checkout_counter_1",
-    lines: [
-      {
-        cartLineId: "cart_line_1",
-        checkoutLineId: "checkout_line_1",
-        source: { kind: "catalog", variantId: "variant_cookie" },
-        quantity: { amount: 1, scale: 0, unit: "each" },
-      },
-    ],
-    ...body,
-  });
 }
 
 function collectionRequest(body: Record<string, unknown> = {}): Request {
@@ -327,10 +309,6 @@ describe("counter sale control routes", function counterSaleSuite() {
       ok: true,
       value: { pantryLocationId: "location_cafe", revision: 7 },
     });
-    counterSaleMocks.createInPersonCheckout.mockResolvedValue({
-      ok: true,
-      value: { outcome: "applied", checkoutId: "checkout_counter_1" },
-    });
     counterSaleMocks.readCounterSale.mockResolvedValue({
       ok: true,
       value: {
@@ -380,50 +358,6 @@ describe("counter sale control routes", function counterSaleSuite() {
       ok: true,
       value: placedCounterSale(),
     });
-  });
-
-  it("prices the sale by the policy and terminal actually in force", async function inForce() {
-    const response = await handleControlRequest(saleRequest(), env());
-    expect(response.status).toBe(200);
-    const [command] =
-      counterSaleMocks.createInPersonCheckout.mock.calls[0] ?? [];
-    // Neither revision came from the request body.
-    expect(command.posConfigurationRevision).toBe(7);
-    expect(command.terminalAssignmentRevision).toBe(4);
-    expect(command.expectedMerchantRevision).toBe(11);
-    expect(command.merchantId).toBe(MERCHANT_ID);
-    expect(command.operatorIdentity).toBe(
-      "user_7585a72f-b277-50a2-8525-d876e77d83f8",
-    );
-    expect(command.buyer).toEqual({ kind: "anonymous" });
-    // A counter sale pins no storefront profile: it is priced by the counter's
-    // own published configuration.
-    expect(command).not.toHaveProperty("checkoutProfile");
-  });
-
-  it("refuses to open a sale at a counter with no published policy", async function noPolicy() {
-    counterSaleMocks.readPointOfSaleConfiguration.mockResolvedValue({
-      ok: false,
-      error: { kind: "http", status: 404, message: "not found" },
-    });
-    const response = await handleControlRequest(saleRequest(), env());
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: "counter_policy_not_found",
-    });
-    expect(counterSaleMocks.createInPersonCheckout).not.toHaveBeenCalled();
-  });
-
-  it("refuses to open a sale at a counter with no terminal", async function noTerminal() {
-    const response = await handleControlRequest(
-      saleRequest({ pantryLocationId: "location_without_terminal" }),
-      env(),
-    );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: "terminal_assignment_not_found",
-    });
-    expect(counterSaleMocks.createInPersonCheckout).not.toHaveBeenCalled();
   });
 
   it("refuses to present an amount in a currency the terminal does not settle", async function currency() {

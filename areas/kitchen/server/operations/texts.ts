@@ -13,16 +13,7 @@ export function bakeWords<
   return { en: sentence, ja: BAKE_TEXTS.in("ja", sentence) };
 }
 
-/** An amount of money on a card, the same text in each language. */
-export function moneyText(amountMinor: number, currency: string): string {
-  try {
-    const format = new Intl.NumberFormat("en", { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(amountMinor / 10 ** digits);
-  } catch {
-    return `${String(amountMinor)} ${currency}`;
-  }
-}
+export { moneyText } from "@kiji-kinetics/operations/card-text";
 
 export function piecesText(pieces: number): Words {
   return { en: `${String(pieces)} pieces`, ja: `${String(pieces)}個` };

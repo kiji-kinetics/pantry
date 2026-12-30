@@ -24,6 +24,7 @@ import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data
 import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { TOOLS } from "../../src/agent-tools/registry";
+import { OPERATION_REGISTRY } from "../../src/operations";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -34,10 +35,15 @@ import {
   OAT_MILK_MOD,
   SQUARE_SANDBOX_APPROVING_DEVICE,
   connectSquareSandbox,
+  counterStep,
   extractRegister,
   menuLine,
+  newCheckoutId,
+  openSale,
   portalCounterTransports,
+  saleOf,
   setupRegisterShop,
+  takeCash,
 } from "./counter-register-support";
 import {
   connectGateway,
@@ -68,7 +74,7 @@ import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { offeredToolNames } from "./model-request-support";
 
 it(
-  "runs Café › Register as an operator for cash + modifiers + order queue handover, refuses viewer, and keeps Sous Chef free of money movement",
+  "runs Café › Register as an operator for cash + modifiers + order queue handover, refuses viewer, and gives Sous Chef no tool for the card terminal or the drawer",
   { timeout: 180_000 },
   operatorCashAndRbacJourney,
 );
@@ -338,17 +344,12 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  const viewerOpen = await send(
-    `${base}/commerce/counter-sales`,
-    viewer.session,
-    "POST",
-    {
-      pantryLocationId: locationId,
-      checkoutId: "chk_viewer_blocked",
-      tenderMode: "cash",
-      lines: [menuLine("l1", COOKIE_ENTRY, [], 1)],
-    },
-  );
+  const viewerOpen = await openSale(viewer.session, organisationId, {
+    pantryLocationId: locationId,
+    checkoutId: newCheckoutId(),
+    tenderMode: "cash",
+    lines: [menuLine(COOKIE_ENTRY, [], 1)],
+  });
   expect(viewerOpen.status).toBe(404);
   expect(viewerOpen.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -434,10 +435,12 @@ async function operatorCashAndRbacJourney(): Promise<void> {
         },
       ],
     },
-    portal.mutate,
-    portal.read,
+    portal.operate,
   );
   const checkoutId = opened.checkoutId;
+  // The answer of the step holds the sale with its total.
+  expect(opened).toMatchObject({ state: "awaiting_collection" });
+  expect(opened.quote).not.toBeNull();
 
   const saleBeforeCash = parseCounterSaleEnvelope(
     (
@@ -455,15 +458,11 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   expect(totalMinor).toBeGreaterThan(0);
 
   // Viewer is refused on cash settlement.
-  const viewerCash = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
+  const viewerCash = await takeCash(
     viewer.session,
-    "POST",
-    {
-      checkoutRevision: quote.checkoutRevision,
-      quoteDigest: quote.quoteDigest,
-      cashReceived: { amountMinor: 2_000, currency: "JPY" },
-    },
+    organisationId,
+    saleBeforeCash,
+    2_000,
   );
   expect(viewerCash.status).toBe(404);
   expect(viewerCash.body).toMatchObject({
@@ -476,7 +475,7 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     organisationId,
     saleBeforeCash,
     { amountMinor: 2_000, currency: "JPY" },
-    portal.mutate,
+    portal.operate,
   );
   expect(paidSale.state).toBe("complete");
   expect(paidSale.orderId).not.toBeNull();
@@ -491,7 +490,7 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     organisationId,
     saleBeforeCash,
     { amountMinor: 2_000, currency: "JPY" },
-    portal.mutate,
+    portal.operate,
   );
   expect(replayCash.orderId).toBe(paidSale.orderId);
 
@@ -537,18 +536,33 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   );
   expect(queueAfter?.some((e) => e.orderId === paidSale.orderId)).toBe(false);
 
-  // 6. Sous Chef safety invariant: read + basket staging only, ZERO money movement tools.
+  // 6. Sous Chef reads a sale and stages the basket on the Register. Its
+  //    steps that take or return money are operations, and each one waits
+  //    for a person (`counter-sale-agent`). It has no tool for the card
+  //    terminal and none for the drawer alone.
   const toolNames = TOOLS.map((t) => t.name);
   expect(toolNames).toContain("counter_sale_read");
   for (const cmd of REGISTER_VIEW_COMMANDS) {
     expect(toolNames).toContain(cmd);
   }
-  const forbiddenMoneyTool = TOOLS.find((t) =>
-    /counter_sale_(collect|cash|charge|drawer|refund)|terminal_collect|cash_drawer/u.test(
+  const moneyTool = TOOLS.find((t) =>
+    /counter_sale_(collect|charge|drawer)|terminal_collect|cash_drawer/u.test(
       t.name,
     ),
   );
-  expect(forbiddenMoneyTool).toBeUndefined();
+  expect(moneyTool).toBeUndefined();
+  expect(
+    OPERATION_REGISTRY.list
+      .filter(({ id }) => /^counter_(sale|receipt)\./u.test(id))
+      .map(({ id, level }) => [id, level]),
+  ).toEqual([
+    ["counter_sale.open", 2],
+    ["counter_sale.cash", 2],
+    ["counter_sale.cancel", 2],
+    ["counter_sale.reconcile", 2],
+    ["counter_sale.manual_cash_refund", 3],
+    ["counter_receipt.print", 2],
+  ]);
 
   // Keep owner / merchantId referenced so fixtures stay explicit.
   expect(owner.identity.userId.length).toBeGreaterThan(0);
@@ -646,18 +660,13 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   });
 
   // 3. Operator opens Sale #1 and dispatches a FeliCa payment to the LAN gateway.
-  const checkout1 = `chk_stera_1_${crypto.randomUUID().slice(0, 8)}`;
-  const open1 = await send(
-    `${base}/commerce/counter-sales`,
-    staff.session,
-    "POST",
-    {
-      pantryLocationId: locationId,
-      checkoutId: checkout1,
-      tenderMode: "terminal",
-      lines: [menuLine("l1", COOKIE_ENTRY, [], 1)],
-    },
-  );
+  const checkout1 = newCheckoutId();
+  const open1 = await openSale(staff.session, organisationId, {
+    pantryLocationId: locationId,
+    checkoutId: checkout1,
+    tenderMode: "terminal",
+    lines: [menuLine(COOKIE_ENTRY, [], 1)],
+  });
   expect(open1.status, JSON.stringify(open1.body)).toBe(200);
   const sale1 = parseCounterSaleEnvelope(
     (
@@ -739,12 +748,12 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   ).toMatchObject({ assigned: true, targetKind: "lan_gateway_device" });
 
   // 4. Exclusivity: second concurrent sale on the same terminal is refused with 409 terminal_busy!
-  const checkout2 = `chk_stera_2_${crypto.randomUUID().slice(0, 8)}`;
-  await send(`${base}/commerce/counter-sales`, staff.session, "POST", {
+  const checkout2 = newCheckoutId();
+  await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
     checkoutId: checkout2,
     tenderMode: "terminal",
-    lines: [menuLine("l2", COOKIE_ENTRY, [], 1)],
+    lines: [menuLine(COOKIE_ENTRY, [], 1)],
   });
   const sale2 = parseCounterSaleEnvelope(
     (
@@ -787,12 +796,12 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     .toBe(true);
 
   // While still in result_unknown (before terminal_result arrives), a new sale is STILL blocked!
-  const checkout3 = `chk_stera_3_${crypto.randomUUID().slice(0, 8)}`;
-  await send(`${base}/commerce/counter-sales`, staff.session, "POST", {
+  const checkout3 = newCheckoutId();
+  await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
     checkoutId: checkout3,
     tenderMode: "terminal",
-    lines: [menuLine("l3", COOKIE_ENTRY, [], 1)],
+    lines: [menuLine(COOKIE_ENTRY, [], 1)],
   });
   const sale3 = parseCounterSaleEnvelope(
     (
@@ -852,14 +861,14 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   );
   await expect
     .poll(async () => {
-      const rec = await send(
-        `${base}/commerce/counter-sales/${checkout1}/reconciliation`,
+      const rec = await counterStep(
         staff.session,
-        "POST",
-        {},
+        organisationId,
+        "counter_sale.reconcile",
+        { checkoutId: checkout1 },
       );
       if (rec.status !== 200) return "retry";
-      reconciledSale = parseCounterSaleEnvelope(rec.body);
+      reconciledSale = saleOf(rec.body);
       return reconciledSale.state;
     })
     .toBe("complete");
@@ -878,28 +887,37 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   );
   expect(refusedProviderRefund.status).toBe(409);
 
-  const operatorManualRefund = await send(
-    `${base}/commerce/counter-sales/${checkout1}/manual-cash-refund`,
+  const operatorManualRefund = await counterStep(
     staff.session,
-    "POST",
-    { reason: "Operator should not be allowed" },
+    organisationId,
+    "counter_sale.manual_cash_refund",
+    { checkoutId: checkout1 },
   );
   expect(operatorManualRefund.status).toBe(404);
   expect(operatorManualRefund.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
 
-  const ownerManualRefund = await send(
-    `${base}/commerce/counter-sales/${checkout1}/manual-cash-refund`,
+  const ownerManualRefund = await counterStep(
     owner.session,
-    "POST",
-    { reason: "Refunded Suica payment in cash at counter" },
+    organisationId,
+    "counter_sale.manual_cash_refund",
+    { checkoutId: checkout1 },
   );
   expect(ownerManualRefund.status, JSON.stringify(ownerManualRefund.body)).toBe(
     200,
   );
-  const refundedSale = parseCounterSaleEnvelope(ownerManualRefund.body);
+  const refundedSale = saleOf(ownerManualRefund.body);
   expect(refundedSale.afterSale?.refundState).toBe("completed");
+  // A second press of the refund answers the same sale: one refund.
+  const refundedAgain = await counterStep(
+    owner.session,
+    organisationId,
+    "counter_sale.manual_cash_refund",
+    { checkoutId: checkout1 },
+  );
+  expect(refundedAgain.status, JSON.stringify(refundedAgain.body)).toBe(200);
+  expect(saleOf(refundedAgain.body).afterSale).toEqual(refundedSale.afterSale);
 
   // 8. The sale records the payment, so the owner moves the counter to the
   // Square sandbox terminal. The operator then retires the counter, and the
