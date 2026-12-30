@@ -224,6 +224,47 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 - In VS Code, install the ESLint and Prettier extensions. Select Prettier as the
   formatter, and turn on format on save and `source.fixAll.eslint` on save.
 
+### Dependencies and explicit limits
+
+These rules apply to new and changed code. They take the parts of
+[TigerStyle](https://tigerstyle.dev/) that fit this repository.
+
+- **Limits.** Each loop, queue, retry, batch and fan-out has an explicit limit with a
+  named constant. An alarm that arms itself has an end. A loop over pages also stops when
+  the cursor does not advance.
+- **Recursion.** Recursion has a depth limit, or a loop replaces it.
+- **Assertions.** Check arguments and invariants at a boundary, the valid case and the
+  invalid case. A domain function returns a `Result`. Code throws only for a programmer
+  error.
+- **Interfaces.** Keep an interface small. Pass time and randomness in. Do not read them
+  inside a domain function.
+- **Names.** Use no abbreviation. Put the unit and the qualifier last, as in
+  `connection_delay_ms_max`, where the convention of the language allows it.
+- **Dependencies.** Add no dependency if short own code does the job. For each new one,
+  write the reason and the count of new packages in the commit message. Do not write own
+  cryptography, TLS or parsers of untrusted formats.
+- **Rust.** Use a fixed-width integer type for a value that a file, a wire or a protocol
+  holds.
+
+Three TigerStyle rules do not apply to TypeScript on Workers:
+
+- Static allocation at startup: the runtime owns the memory and can stop an isolate.
+- A zero-copy data plane: the platform APIs copy values between isolates and storage.
+- Fixed-width integers: a JavaScript number has one type. Check the range at the boundary.
+
+`pnpm-workspace.yaml` holds the install guards:
+
+| Setting                   | What it stops                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `minimumReleaseAge: 4320` | A new resolution takes no version that is less than three days old               |
+| `allowBuilds`             | Only `esbuild` and `workerd` run an install script                               |
+| `strictDepBuilds`         | An install fails when a package that `allowBuilds` does not name wants a script  |
+| `blockExoticSubdeps`      | A package below a direct dependency comes from no git repository or tarball link |
+| `saveExact`               | `pnpm add` writes an exact version, not a range                                  |
+
+CI installs with `--frozen-lockfile`. CI and the gateway release build with
+`cargo build --locked`, so a build does not change a lock file.
+
 ### One definition for each concern
 
 | Concern                   | The one place                                                                                                                                                                                                                                                                                                                             |
