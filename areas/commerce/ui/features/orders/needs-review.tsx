@@ -119,11 +119,16 @@ function captureRow(
   };
 }
 
-/** Why the payment placed no order, in words. */
+/** Why the payment needs a person, in words. */
 function captureReason(text: OrdersText, reason: string): string {
-  return reason === "checkout_expired"
-    ? text.review.paidAfterCheckout
-    : text.review.paidButRefused;
+  switch (reason) {
+    case "checkout_expired":
+      return text.review.paidAfterCheckout;
+    case "refund_unanswered":
+      return text.review.refundWithNoAnswer;
+    default:
+      return text.review.paidButRefused;
+  }
 }
 
 function disputeRow(

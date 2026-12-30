@@ -155,7 +155,11 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 - The provider can take the money when the engine places no order. Then the engine opens
   an `unplaced_capture` item. The item keeps the amount, the provider reference and the
   reason. The engine does not refund by itself. Staff resolve the item as `refunded` or `placed_by_hand`.
-- **Orders › Needs review (Pantry).** The Orders page lists the open unplaced captures and
+- A refund can get no recorded answer, because the engine stopped. The engine sends it
+  again for 24 hours only. Then the same list has an item with the reason
+  `refund_unanswered`. Staff look for the refund in the provider's dashboard, make it
+  there if it is missing, and resolve the item as `refunded`. That ends the refund.
+- **Orders › Needs review (Pantry).** The Orders page lists the open unplaced captures, the refunds with no answer and
   the open disputes (`GET …/commerce/needs-review`, operator). An owner or admin sends a
   resolution (`resolve_unplaced_capture`, verb `commerce.unplaced_capture.resolve`) through
   `POST …/commerce/actions`. The route reads the capture now and freezes its revision and

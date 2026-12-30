@@ -92,6 +92,7 @@ export const ORDERS_MESSAGES = defineMessages({
       resolve: "Resolve",
       paidAfterCheckout: "Paid after the checkout ended",
       paidButRefused: "Paid, but the order was refused",
+      refundWithNoAnswer: "Refund with no answer for a day",
       dispute: (reason: string) => `Buyer disputes a payment: ${reason}`,
       evidenceDue: (date: string) => `Evidence due ${date}`,
       providerReviews: "The provider reviews it",
@@ -100,6 +101,10 @@ export const ORDERS_MESSAGES = defineMessages({
       title: "Resolve a payment with no order",
       intro:
         "Refund the buyer or make the order in the provider's dashboard or on the Register first. Then record what you did. An owner or admin approves the record.",
+      refundTitle: "Record a refund with no answer",
+      refundIntro:
+        "Pantry sent this refund and got no answer, so it does not send it again. Look for the refund in the provider's dashboard, and make it there if it is missing. Then record it here. An owner or admin approves the record.",
+      refund: "Refund",
       whatStaffDid: "What staff did",
       choices: {
         refunded: "Refunded in the provider's dashboard",
@@ -291,6 +296,7 @@ export const ORDERS_MESSAGES = defineMessages({
       resolve: "対応する",
       paidAfterCheckout: "チェックアウトの終了後に支払い",
       paidButRefused: "支払い済みですが、注文は受け付けられませんでした",
+      refundWithNoAnswer: "1日以上応答のない返金",
       dispute: (reason) => `お客様が決済に異議を申し立てました: ${reason}`,
       evidenceDue: (date) => `証拠の提出期限 ${date}`,
       providerReviews: "決済サービスが審査中です",
@@ -299,6 +305,10 @@ export const ORDERS_MESSAGES = defineMessages({
       title: "注文のない決済に対応する",
       intro:
         "先に、決済サービスの管理画面でお客様に返金するか、管理画面かレジで注文を作成してください。その後、対応した内容を記録します。記録はオーナーまたは管理者が承認します。",
+      refundTitle: "応答のない返金を記録する",
+      refundIntro:
+        "Pantryはこの返金を送信しましたが応答がなかったため、再送信しません。決済サービスの管理画面で返金を確認し、なければそこで返金してください。その後、ここで記録します。記録はオーナーまたは管理者が承認します。",
+      refund: "返金",
       whatStaffDid: "スタッフの対応",
       choices: {
         refunded: "決済サービスの管理画面で返金済み",

@@ -1139,6 +1139,17 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   before it recorded an answer. The gateway looks for the earlier refund before
   it asks for a new one. One pass of due work
   runs at a time.
+- A refund that is still `requested` 24 hours after its command is not sent
+  again by the alarm or by due work, because KOMOJU keeps an idempotency key
+  for 24 hours. Commerce opens a staff item for it in the list of unplaced
+  captures, with the reason `refund_unanswered`. The `paymentAttemptId` of the
+  item is the id of the refund attempt, and its amount is the refund's. Staff
+  look for the refund on the provider, make it there if it is missing, and
+  resolve the item as `refunded`; `placed_by_hand` answers 422. The resolution
+  ends the refund attempt as succeeded with the reference
+  `provider:<refundAttemptId>`. If staff send the refund command again and the
+  provider answers, the item goes away. The payment has an order, so the shop
+  day and the buyer's checkout do not read the item.
 - Square's documentation does not name the answer to a repeated idempotency key
   while the first request is in progress. So a 409, `IDEMPOTENCY_KEY_REUSED` or
   `REFUND_ALREADY_PENDING` leaves a Square refund `indeterminate`, and the
@@ -2698,13 +2709,13 @@ stateDiagram-v2
 
 States of `RefundAttemptLifecycle`:
 
-| State           | Kind         | Meaning                                                                                                         |
-| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
-| `requested`     | initial      | Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again. |
-| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again.                                                   |
-| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.                                                       |
-| `succeeded`     | terminal     | The money went back, to the card or to stored value.                                                            |
-| `failed`        | terminal     | The provider refused the refund.                                                                                |
+| State           | Kind         | Meaning                                                                                                                                            |
+| --------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requested`     | initial      | Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again; after 24 hours, staff get an item. |
+| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again.                                                                                      |
+| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.                                                                                          |
+| `succeeded`     | terminal     | The money went back, to the card or to stored value.                                                                                               |
+| `failed`        | terminal     | The provider refused the refund.                                                                                                                   |
 
 | Event                  | From                                       | To              | By               | Guards |
 | ---------------------- | ------------------------------------------ | --------------- | ---------------- | ------ |
@@ -2857,10 +2868,10 @@ stateDiagram-v2
 
 States of `UnplacedCaptureLifecycle`:
 
-| State              | Kind     | Meaning                                                                                           | Exit                             |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `capture_unplaced` | initial  | The provider took the money, and Commerce placed no order. Commerce does not refund it by itself. | staff: `admin_unplaced_captures` |
-| `resolved`         | terminal | Staff refunded the buyer on the provider, or made the order by hand.                              | none                             |
+| State              | Kind     | Meaning                                                                                                                                | Exit                             |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `capture_unplaced` | initial  | The provider took the money, and Commerce placed no order, or a refund got no answer for 24 hours. Commerce sends no refund by itself. | staff: `admin_unplaced_captures` |
+| `resolved`         | terminal | Staff refunded the buyer on the provider, or made the order by hand.                                                                   | none                             |
 
 | Event     | From               | To         | By    | Guards |
 | --------- | ------------------ | ---------- | ----- | ------ |

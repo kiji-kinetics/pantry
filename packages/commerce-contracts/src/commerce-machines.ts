@@ -775,7 +775,7 @@ const REFUND_ATTEMPT_MACHINE = {
     requested: {
       kind: "initial",
       meaning:
-        "Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again.",
+        "Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again; after 24 hours, staff get an item.",
     },
     processing: {
       kind: "intermediate",
@@ -1070,7 +1070,7 @@ const UNPLACED_CAPTURE_MACHINE = {
     capture_unplaced: {
       kind: "initial",
       meaning:
-        "The provider took the money, and Commerce placed no order. Commerce does not refund it by itself.",
+        "The provider took the money, and Commerce placed no order, or a refund got no answer for 24 hours. Commerce sends no refund by itself.",
       exit: { kind: "person", surface: "admin_unplaced_captures" },
     },
     resolved: {

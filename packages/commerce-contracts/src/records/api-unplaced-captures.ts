@@ -17,6 +17,13 @@ import {
 
 const text = normalizedTextSchema;
 
+/**
+ * The reason of a staff item for a refund that got no answer for a day. Its
+ * `paymentAttemptId` is the refund attempt's id, its amount is the refund's,
+ * and staff can resolve it only as `refunded`.
+ */
+export const UNANSWERED_REFUND_REASON = "refund_unanswered";
+
 const unplacedCaptureResolutionSchema = Type.Union([
   Type.Literal("refunded"),
   Type.Literal("placed_by_hand"),
@@ -45,7 +52,10 @@ const commerceUnplacedCaptureV1Schema = ReadonlyStrictObject({
   }),
   /** The provider's payment, for a refund on the provider's dashboard. */
   providerPaymentReference: text,
-  /** Why no order was placed: `checkout_expired`, or the refusal's code. */
+  /**
+   * Why no order was placed: `checkout_expired`, or the refusal's code. A
+   * refund with no answer for a day has `refund_unanswered`.
+   */
   reason: text,
   openedAt: utcTimestampSchema,
   lifecycle: unplacedCaptureLifecycleSchema,

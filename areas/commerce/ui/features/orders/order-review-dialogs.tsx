@@ -34,7 +34,7 @@ import {
 
 const RESOLUTIONS = ["refunded", "placed_by_hand"] as const;
 
-/** What staff did for a payment that placed no order. */
+/** What staff did for a payment with no order, or a refund with no answer. */
 export function CaptureResolutionDialog(
   props: Readonly<{
     organisationId: string;
@@ -58,6 +58,7 @@ export function CaptureResolutionDialog(
   // The payment stays in view while the dialog fades out.
   const shown = useHeldWhileClosed(capture, open);
   const state = send.state("resolution");
+  const isRefund = shown?.reason === "refund_unanswered";
   const submit = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (capture === null) return;
@@ -84,17 +85,21 @@ export function CaptureResolutionDialog(
       aria-labelledby="orders-capture-resolution-title"
       onCancel={cancelDialog.bind(null, props.onClose)}
     >
-      <form aria-busy={state.kind === "running"} onSubmit={submit}>
+      <form
+        key={shown?.paymentAttemptId}
+        aria-busy={state.kind === "running"}
+        onSubmit={submit}
+      >
         <DialogHeading
           id="orders-capture-resolution-title"
-          title={text.resolution.title}
+          title={isRefund ? text.resolution.refundTitle : text.resolution.title}
           close={props.onClose}
         />
-        <p>{text.resolution.intro}</p>
+        <p>{isRefund ? text.resolution.refundIntro : text.resolution.intro}</p>
         {shown === null ? null : (
           <dl className="access35-dialog-review">
             <div>
-              <dt>{text.payment}</dt>
+              <dt>{isRefund ? text.resolution.refund : text.payment}</dt>
               <dd>
                 {formatMoneyMinor(
                   shown.amount.amountMinor,
@@ -110,12 +115,18 @@ export function CaptureResolutionDialog(
             </div>
           </dl>
         )}
-        <label>
-          <span>{text.resolution.whatStaffDid}</span>
-          <Select.Root name="resolution" items={items} defaultValue="refunded">
-            {renderCommerceSelectParts(items)}
-          </Select.Root>
-        </label>
+        {isRefund ? null : (
+          <label>
+            <span>{text.resolution.whatStaffDid}</span>
+            <Select.Root
+              name="resolution"
+              items={items}
+              defaultValue="refunded"
+            >
+              {renderCommerceSelectParts(items)}
+            </Select.Root>
+          </label>
+        )}
         <label>
           <span>{text.resolution.note}</span>
           <textarea name="note" maxLength={500} />

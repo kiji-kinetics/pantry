@@ -179,10 +179,15 @@ type PendingRefund = Readonly<{
   merchantId: string;
   refundAttemptId: string;
   reconcileAfter: string;
+  /** When the refund was asked for, while no answer to it is recorded. */
+  unansweredSince: string | null;
   command: unknown;
 }>;
 
-/** The refunds that wait on the payment provider, the earliest due first. */
+/**
+ * The refunds that wait on the payment provider, the earliest due first. A
+ * refund that waits for staff is not one of them.
+ */
 export function listPendingRefunds(
   database: CommerceDatabase,
   limit: number,
@@ -198,12 +203,20 @@ export function listPendingRefunds(
                 ELSE json_extract(attempt.attempt_json,
                   '$.lifecycle.reconcileAfter')
               END AS reconcileAfter,
+              CASE attempt.lifecycle_state
+                WHEN 'requested'
+                  THEN json_extract(command.command_json, '$.requestedAt')
+              END AS unansweredSince,
               command.command_json AS commandJson
        FROM refund_attempt AS attempt
        JOIN refund_command AS command
          ON command.merchant_id = attempt.merchant_id
         AND command.refund_attempt_id = attempt.refund_attempt_id
        WHERE attempt.lifecycle_state IN ('requested', 'processing', 'indeterminate')
+         AND NOT EXISTS (
+           SELECT 1 FROM checkout_capture_unplaced AS item
+           WHERE item.merchant_id = attempt.merchant_id
+             AND item.payment_attempt_id = attempt.refund_attempt_id)
        ORDER BY reconcileAfter, attempt.refund_attempt_id
        LIMIT ?`,
     )
@@ -212,6 +225,7 @@ export function listPendingRefunds(
         merchantId: string;
         refundAttemptId: string;
         reconcileAfter: string;
+        unansweredSince: string | null;
         commandJson: string;
       }>
     >(limit)
@@ -219,6 +233,7 @@ export function listPendingRefunds(
       merchantId: row.merchantId,
       refundAttemptId: row.refundAttemptId,
       reconcileAfter: row.reconcileAfter,
+      unansweredSince: row.unansweredSince,
       command: JSON.parse(row.commandJson) as unknown,
     }));
 }
