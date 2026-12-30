@@ -96,12 +96,14 @@ export const BAKES_MESSAGES = defineMessages({
       keptUntil: (date: string) => `Kept until ${date}`,
       accept: "Accept",
       keep: "Keep",
-      proposePrice: "Propose price",
+      proposePrice: "Change price",
       acceptAll: (count: number) => `Accept all ${count}`,
       acceptFor: (name: string) => `Accept the suggestion for ${name}`,
       keepFor: (name: string) => `Keep the level of ${name}`,
-      priceFor: (name: string) => `Propose price for ${name}`,
+      priceFor: (name: string) => `Change the price of ${name}`,
       priceScope: "for this product only",
+      priceChanged:
+        "The new price is live. The boards and the order page show it.",
       priceSent:
         "Price proposal sent. An owner or an admin approves the new price on its card.",
       readOnly: "An owner or an admin accepts a suggestion.",
@@ -585,12 +587,14 @@ export const BAKES_MESSAGES = defineMessages({
       keptUntil: (date) => `${date}まで現状維持`,
       accept: "採用",
       keep: "このまま",
-      proposePrice: "価格を提案",
+      proposePrice: "価格を変更",
       acceptAll: (count) => `${count}件をすべて採用`,
       acceptFor: (name) => `${name}の提案を採用`,
       keepFor: (name) => `${name}の目安をこのままにする`,
-      priceFor: (name) => `${name}の価格を提案`,
+      priceFor: (name) => `${name}の価格を変更`,
       priceScope: "この商品だけを対象に",
+      priceChanged:
+        "新しい価格を反映しました。ボードと注文ページに表示されます。",
       priceSent:
         "価格の提案を送りました。新しい価格は、オーナーか管理者がカードで承認します。",
       readOnly: "提案の採用は、オーナーか管理者が行います。",

@@ -15,10 +15,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { activityReaderKey } from "@kiji-kinetics/operations/activity";
 import { DECISION_MEANING } from "@kiji-kinetics/operations/decisions";
 import { runOperation, type GateAnswer } from "@kiji-kinetics/operations/gate";
-import type {
-  Operation,
-  OperationActor,
-  OperationFact,
+import {
+  decideRoleOf,
+  type Operation,
+  type OperationActor,
+  type OperationFact,
 } from "@kiji-kinetics/operations/operation";
 import type { OperationRegistry } from "@kiji-kinetics/operations/registry";
 import { assertNever } from "@kiji-kinetics/std";
@@ -141,13 +142,15 @@ function toolValue(
         })),
         waitsFor:
           answer.askerPersonId === null
-            ? `a person with the ${operation.authority.role} role or higher`
-            : "the person who asked",
+            ? `a person with the ${answer.role} role or higher`
+            : answer.passesOn
+              ? `the person who asked, and then a person with the ${answer.role} role or higher`
+              : "the person who asked",
         expiresAt: new Date(answer.expiresAt).toISOString(),
         note:
           answer.state !== "waiting"
             ? `A person answered this step already. ${DECISION_MEANING[answer.state]} Do not call the tool again for the same change.`
-            : `Nothing has changed yet. ${STAGED_BECAUSE[answer.reason]} ${cardWords(place)} Pantry runs this exact step after an allow, and a new turn then tells you the result. Do not call the tool again for the same change; activity_read shows the state.`,
+            : `Nothing has changed yet. ${STAGED_BECAUSE[answer.reason]}${whoDecides(operation, answer)} ${cardWords(place)} Pantry runs this exact step after an allow, and a new turn then tells you the result. Do not call the tool again for the same change; activity_read shows the state.`,
       };
     case "unknown":
       return {
@@ -183,6 +186,20 @@ function toolValue(
     default:
       return assertNever(answer);
   }
+}
+
+/**
+ * For a step with a decide role: the person who asked has no button that runs
+ * it, so the agent must not tell them to press one.
+ */
+function whoDecides(
+  operation: Operation<Env>,
+  answer: Extract<GateAnswer, Readonly<{ kind: "staged" }>>,
+): string {
+  if (decideRoleOf(operation) === operation.authority.role) return "";
+  return answer.passesOn
+    ? ` The person who asked can only allow the content of this chat; a person with the ${answer.role} role or higher then decides the step.`
+    : ` Only a person with the ${answer.role} role or higher can allow it: a person with a lower role sees the card and cannot answer it.`;
 }
 
 function english(value: OperationFact["before"]): string | null {

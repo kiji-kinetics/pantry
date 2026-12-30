@@ -114,7 +114,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       billing: billingToolServices(turn),
       menu: {
         ...menuToolServices(turn),
-        proposeMenuPrice: commerce.proposeMenuPrice,
       },
       // The reads of the pages, through the one read gate (FND-12).
       reads: {

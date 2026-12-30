@@ -1,25 +1,20 @@
 // Plan 81 slice 4: an agent edits the shared menu draft in the room that
-// people use, and proposes its publication. Nothing goes live before an owner
-// approves with a step-up sign-in; then Commerce serves exactly the approved
-// menu, one time. A draft edit after the proposal stays in the draft. A
-// proposal for a stale draft revision and one with an item that the café
-// cannot sell are refused in words that the agent can act on. An approved
-// publication that the shop has since overtaken is refused at commit and
-// leaves the live menu alone. An agent's publication keeps the serving hours
-// that a person set.
+// people use, and asks for its publication with the operation
+// `cafe_menu.publish` (FND-12). Nothing goes live before an owner or an admin
+// allows the card, which names what goes on the menu. A request for a stale
+// draft revision and one with an item that the café cannot sell are refused
+// in words that the agent can act on, and no card waits for them. A card is
+// for one revision of the draft: a draft that changed after the request is
+// not published, and the agent asks again. When the shop published a menu
+// after the card was made, the card shows the new values, and the person
+// answers again. A publication of the agent keeps the serving hours that a
+// person set.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
-import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
-import {
-  parseCommerceActionRecordResponse,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { enableCapability, mutationHeaders } from "./access-route-support";
-import {
-  approveAndExecute,
-  readMenuDraftAs,
-} from "./cafe-menu-journey-support";
+import { readMenuDraftAs } from "./cafe-menu-journey-support";
 import {
   menuDraftEditArgs,
   menuDraftReadCall,
@@ -32,8 +27,6 @@ import {
   LISTING_OUTCOME_REPLY,
   MERCHANT,
   installEffectAuthority,
-  listingNonce,
-  postControl,
   providerClient,
   sendListingMessage,
   answeringApprovalFollowUps,
@@ -73,7 +66,7 @@ type Script = {
   draftRevision: number;
 };
 
-it("publishes an agent's menu only after an owner approves that exact menu", async ({
+it("publishes an agent's menu only after an owner allows the card of that draft revision", async ({
   task,
 }) => {
   const fixture = await installSlackActorFixture();
@@ -134,56 +127,53 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
     },
   });
   const liveBefore = await liveMenu();
+  const organisation = { organisationId: ORGANISATION_ID };
+  const person = { session };
+  const cards = () => waitingOperations(organisation, person);
 
-  // Turn 1: the agent edits the draft. Two proposals are refused in words it
-  // can act on; the third waits for approval.
+  // Turn 1: the agent edits the draft. Two requests are refused in words it
+  // can act on, and no card waits for them. The third waits for the owner.
   await sendListingMessage(
     "app_mention",
     "EvPiMenuFirst",
     ROOT_TS,
     "<@U0PANTRY> Call the menu Autumn menu, put the sesame cookie on it and set it up to publish.",
   );
-  await expect.poll(slack.visibleMessageCount, { timeout: 20_000 }).toBe(2);
+  await expect
+    .poll(delivered.bind(null, slack), { timeout: 30_000 })
+    .toContain("PI_MENU_AWAITING_APPROVAL");
   const draft = await readMenuDraftAs(BASE, session);
   expect(draft.draft.title).toBe("Autumn menu");
   expect(draft.draft.items.map((item) => item.displayName)).toEqual([
     "Sesame cookie",
   ]);
-  expect(slack.messages.map((message) => message.text).join("\n")).toContain(
-    'Publish the menu "Autumn menu"',
-  );
-  expect(await liveMenu()).toEqual(liveBefore);
-  const firstNonce = listingNonce(requests);
-
-  // The owner's card reads the record that the approval signs, by the Portal's
-  // own parser: the exact menu, by name, with what is new.
-  const card = parseCommerceActionRecordResponse(
-    await (
-      await exports.default.fetch(`${BASE}/commerce/actions/${firstNonce}`, {
-        headers: mutationHeaders(session),
-      })
-    ).json(),
-  );
-  expect(commerceActionTitle(card.verb, "en")).toBe("Publish café menu");
-  if (card.details.kind !== "publish_cafe_menu")
-    throw new Error(`Unexpected card ${card.details.kind}`);
-  expect(card.details.menu.name).toBe("Autumn menu");
-  expect(card.details.entryNames).toEqual([
-    { menuEntryId: script.cookieItemId, displayName: "Sesame cookie" },
-  ]);
-  expect(card.details.addedEntryIds).toEqual([script.cookieItemId]);
-
-  // The approval comes later, so execution before it changes nothing.
-  const early = await postControl(
-    session,
-    `/${firstNonce}/execute`,
-    {},
-    "pi-menu-early",
-  );
-  expect(early.status).toBe(409);
   expect(await liveMenu()).toEqual(liveBefore);
 
-  // Turn 2: a later draft edit from another thread, while the approval waits.
+  // The card names what the publication puts on the menu. The name of an
+  // item is text of a person, so the card in the thread shows no name.
+  const [first, ...others] = await cards();
+  expect(others).toEqual([]);
+  expect(first).toMatchObject({
+    operation: "cafe_menu.publish",
+    level: 3,
+    facts: [
+      { label: { en: "Items on the menu" }, before: "0", after: "1" },
+      {
+        label: { en: "New on the menu" },
+        after: "Sesame cookie",
+        written: true,
+      },
+    ],
+  });
+  if (first === undefined) throw new Error("No card of the publication");
+  const inThread = slack.messages.find((message) =>
+    message.blocks?.includes("Publish the café menu"),
+  );
+  if (inThread === undefined) throw new Error("No card in the thread");
+  expect(inThread.blocks).toContain("Items on the menu");
+  expect(inThread.blocks).not.toContain("Sesame cookie");
+
+  // Turn 2: a later draft edit from another thread, while the card waits.
   await sendListingMessage(
     "app_mention",
     "EvPiMenuLater",
@@ -195,33 +185,21 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_LATTE_IN_DRAFT");
   expect(
-    (await readMenuDraftAs(BASE, session)).draft.items.map((item) => item.displayName),
+    (await readMenuDraftAs(BASE, session)).draft.items.map(
+      (item) => item.displayName,
+    ),
   ).toEqual(["Sesame cookie", "Hojicha latte"]);
 
-  // The owner approves the first proposal: the live menu is what they saw.
-  const result = await approveAndExecute(session, firstNonce, "first");
-  expect(result).toMatchObject({
-    ok: true,
-    action: { state: "confirmed" },
-    receipt: { resourceId: MENU_ID, projectionKind: "cafe_menu" },
-  });
-  const live = await liveMenu();
-  if (live === undefined) throw new Error("The menu did not go live");
-  expect(live.name).toBe("Autumn menu");
-  expect(live.entries.map((entry) => entry.menuEntryId)).toEqual([
-    script.cookieItemId,
-  ]);
-  const replayed = await postControl(
-    session,
-    `/${firstNonce}/execute`,
-    {},
-    "pi-menu-first-execute",
-  );
-  expect(await replayed.json()).toEqual(result);
-  expect((await liveMenu())?.revision).toBe(live.revision);
+  // The owner allows the first card. It is for the draft that the agent
+  // read, and the draft changed: nothing goes live.
+  const late = await decideOperation(organisation, person, first, "allow");
+  expect(late.status, JSON.stringify(late.body)).toBe(409);
+  expect(late.body).toMatchObject({ error: "menu_draft_changed" });
+  expect(await liveMenu()).toEqual(liveBefore);
+  expect(await cards()).toEqual([]);
 
-  // Turn 3: the agent proposes the newer draft, but the owner publishes from
-  // the Menu Designer page first. The approved action is refused at commit.
+  // Turn 3: the agent asks for the newer draft, and the owner allows its
+  // card. The menu that buyers see is that draft.
   await sendListingMessage(
     "message",
     "EvPiMenuSecond",
@@ -232,30 +210,30 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
   await expect
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_SECOND_WAITING");
-  const secondNonce = listingNonce(requests);
-  expect(secondNonce).not.toBe(firstNonce);
-  const person = await exports.default.fetch(
-    `${BASE}/commerce/menu-publication`,
-    {
-      method: "POST",
-      headers: mutationHeaders(session),
-      body: JSON.stringify({
-        documentRevision: (await readMenuDraftAs(BASE, session)).revision,
-        hours: SERVING_HOURS,
-      }),
-    },
-  );
-  expect(person.status, await person.clone().text()).toBe(200);
-  const afterPerson = await liveMenu();
-  expect(afterPerson?.revision).toBe(live.revision + 1);
-  expect(afterPerson?.entries.length).toBe(2);
-  const overtaken = await approveAndExecute(session, secondNonce, "second", {
-    expectedStatus: 502,
+  const [second] = await cards();
+  if (second === undefined) throw new Error("No card of the second request");
+  expect(second.id).not.toBe(first.id);
+  const allowed = await decideOperation(organisation, person, second, "allow");
+  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  expect(allowed.body).toMatchObject({
+    outcome: { menuId: MENU_ID, entries: 2 },
   });
-  expect(overtaken).toMatchObject({ ok: false });
-  expect((await liveMenu())?.revision).toBe(live.revision + 1);
+  const live = await liveMenu();
+  if (live === undefined) throw new Error("The menu did not go live");
+  expect(live.name).toBe("Autumn menu");
+  expect(live.entries.map((entry) => entry.menuEntryId)).toContain(
+    script.cookieItemId,
+  );
+  expect(live.entries).toHaveLength(2);
+  // A second answer to the same card changes nothing.
+  const again = await decideOperation(organisation, person, second, "allow");
+  expect(again.status).toBe(409);
+  expect((await liveMenu())?.revision).toBe(live.revision);
 
-  // Turn 4: the agent proposes again. The owner's serving hours stay.
+  // Turn 4: the agent asks one more time. Before the owner answers the card,
+  // the owner publishes from the Menu Designer page with serving hours. The
+  // card still shows the menu that its publication makes, so the answer of
+  // the owner publishes the draft again. The serving hours of the owner stay.
   await sendListingMessage(
     "message",
     "EvPiMenuThird",
@@ -266,9 +244,30 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
   await expect
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_THIRD_WAITING");
-  const thirdNonce = listingNonce(requests);
-  expect(thirdNonce).not.toBe(secondNonce);
-  await approveAndExecute(session, thirdNonce, "third");
+  const [third] = await cards();
+  if (third === undefined) throw new Error("No card of the third request");
+  expect(third).toMatchObject({
+    facts: [{ label: { en: "Items on the menu" }, before: "2", after: "2" }],
+  });
+  const byPerson = await exports.default.fetch(
+    `${BASE}/operations/cafe_menu.publish`,
+    {
+      method: "POST",
+      headers: mutationHeaders(session),
+      body: JSON.stringify({
+        input: {
+          documentRevision: (await readMenuDraftAs(BASE, session)).revision,
+          hours: { kind: "schedule", ...SERVING_HOURS },
+        },
+      }),
+    },
+  );
+  expect(byPerson.status, await byPerson.clone().text()).toBe(200);
+  const afterPerson = await liveMenu();
+  expect(afterPerson?.revision).toBe(live.revision + 1);
+  expect(afterPerson?.validity).toEqual({ kind: "schedule", ...SERVING_HOURS });
+  const byAgent = await decideOperation(organisation, person, third, "allow");
+  expect(byAgent.status, JSON.stringify(byAgent.body)).toBe(200);
   const afterAgent = await liveMenu();
   expect(afterAgent?.revision).toBe(live.revision + 2);
   expect(afterAgent?.validity).toEqual({ kind: "schedule", ...SERVING_HOURS });
@@ -424,6 +423,15 @@ function itemIdNamed(toolText: string, displayName: string): string {
   throw new Error(`No item ${displayName} in ${toolText}`);
 }
 
+/** The agent asks for the publication of one revision of the draft. */
+function publishCall(documentRevision: number, callId: string): Response {
+  return openRouterToolCall(
+    "cafe_menu_publish",
+    { documentRevision, hours: { kind: "keep" } },
+    callId,
+  );
+}
+
 async function respond(
   requests: Record<string, unknown>[],
   script: Script,
@@ -439,8 +447,7 @@ async function respond(
       return openRouterToolCall(
         "tool_search",
         {
-          query:
-            "menu_draft_edit menu_draft_read commerce_propose_menu_publication",
+          query: "menu_draft_edit menu_draft_read cafe_menu_publish",
           limit: 3,
         },
         "pi_menu_discover",
@@ -482,22 +489,14 @@ async function respond(
       script.cookieItemId = itemIdNamed(last, "Sesame cookie");
       script.notSoldItemId = itemIdNamed(last, "Not sold here");
       // One revision behind what the read returned.
-      return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: revisionIn(last) - 1 },
-        "pi_menu_propose_stale",
-      );
+      return publishCall(revisionIn(last) - 1, "pi_menu_propose_stale");
     case 7: {
-      expect(last).toContain("The menu changed since that read");
-      const current = last.match(/at revision (\d+)/u)?.[1];
-      return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: Number(current) },
-        "pi_menu_propose_not_sold",
-      );
+      expect(last).toContain("The menu draft changed after it was read");
+      const current = last.match(/"documentRevision":(\d+)/u)?.[1];
+      return publishCall(Number(current), "pi_menu_propose_not_sold");
     }
     case 8:
-      expect(last).toContain("The café cannot sell these items now");
+      expect(last).toContain("The café cannot sell some items of the draft");
       expect(last).toContain("Not sold here");
       return openRouterToolCall(
         "menu_draft_edit",
@@ -505,19 +504,16 @@ async function respond(
         "pi_menu_remove",
       );
     case 9:
-      return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: revisionIn(last) },
-        "pi_menu_propose",
-      );
+      return publishCall(revisionIn(last), "pi_menu_propose");
     case 10:
-      expect(last).toContain("commerce_action_proposed");
+      expect(last).toContain("operation_staged");
+      expect(last).toContain("a person with the admin role or higher");
       return openRouterText("PI_MENU_AWAITING_APPROVAL", "pi_menu_waiting");
     case 11:
       // The later thread is a new Session, with its own discovery.
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_draft_edit commerce_propose_menu_publication", limit: 2 },
+        { query: "menu_draft_edit cafe_menu_publish", limit: 2 },
         "pi_menu_discover_later",
       );
     case 12:
@@ -536,22 +532,14 @@ async function respond(
       return openRouterText("PI_MENU_LATTE_IN_DRAFT", "pi_menu_later");
     case 14:
       script.draftRevision = revisionIn(last);
-      return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: script.draftRevision },
-        "pi_menu_propose_second",
-      );
+      return publishCall(script.draftRevision, "pi_menu_propose_second");
     case 15:
-      expect(last).toContain("commerce_action_proposed");
+      expect(last).toContain("operation_staged");
       return openRouterText("PI_MENU_SECOND_WAITING", "pi_menu_second");
     case 16:
-      return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: script.draftRevision },
-        "pi_menu_propose_third",
-      );
+      return publishCall(script.draftRevision, "pi_menu_propose_third");
     case 17:
-      expect(last).toContain("commerce_action_proposed");
+      expect(last).toContain("operation_staged");
       return openRouterText("PI_MENU_THIRD_WAITING", "pi_menu_third");
     default:
       throw new Error(`Unexpected menu model request ${step}`);

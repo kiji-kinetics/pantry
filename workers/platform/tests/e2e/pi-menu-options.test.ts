@@ -1,8 +1,8 @@
 // Plan 108 phase 2: options for menu items. The owner's café menu is in
 // Japanese with English. In the Menu items sheet the owner adds the option
 // group ミルクの種類 with オーツミルク +¥100 and 豆乳 +¥80 and links it to
-// the milk tea. Sous Chef translates the names in one call and proposes the
-// publication, which names the new option prices; the owner approves. An
+// the milk tea. Sous Chef translates the names in one call and asks for the
+// publication. Its card names the new option prices, and the owner allows it. An
 // English guest reads "Oat milk" and orders the milk tea with it, and the
 // kitchen screen shows オーツミルク. The owner raises oat milk to ¥120: the
 // publication answer names "¥100 → ¥120", and the next order costs ¥20 more
@@ -18,13 +18,12 @@ import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/men
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   priceChangeText,
-  type CafeOptionPriceChange,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { enableCapability, mutationHeaders } from "./access-route-support";
 import {
-  approveAndExecute,
   catalogSnapshotExpires,
   guestCafeMenu,
+  publicationPriceChanges,
   publishMenuDraftAs,
   readMenuDraftAs,
   submitMenuDraft,
@@ -34,12 +33,12 @@ import { placePickupOrder } from "./cafe-order-support";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import { toolOutput } from "./menu-board-journey-support";
 import { network } from "./network";
+import { decideOperation, waitingOperations } from "./operation-support";
 import { givePortalHandles } from "./permission-request-support";
 import {
   answeringApprovalFollowUps,
   MERCHANT,
   installEffectAuthority,
-  listingNonce,
   providerClient,
   sendListingMessage,
 } from "./pi-sdk-effect-support";
@@ -162,8 +161,8 @@ it(
       );
       await submitMenuDraft(socket, "link", draft.setItemOptionGroups(TEA, [GROUP]));
 
-      // 2. Sous Chef translates the names in one call and proposes the
-      //    publication; the proposal names the new option prices.
+      // 2. Sous Chef translates the names in one call and asks for the
+      //    publication; its card names the new option prices.
       await sendListingMessage(
         "app_mention",
         "EvPiMenuOptions",
@@ -185,16 +184,20 @@ it(
         ["豆乳", { text: "Soy milk", sourceDigest: expect.any(String), by: "agent" }],
       ]);
 
-      // 3. The owner approves the exact menu. Commerce has the group with
-      //    its English names, and the menu pins its first revision.
-      const nonce = listingNonce(requests);
-      const card = await (
-        await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
-          headers: mutationHeaders(session),
-        })
-      ).json();
-      expect(JSON.stringify(card)).toContain("ミルクの種類");
-      await approveAndExecute(session, nonce, "options");
+      // 3. The owner allows the card of that draft. Commerce has the group
+      //    with its English names, and the menu pins its first revision.
+      const shop = { organisationId: ORGANISATION_ID };
+      const [card] = await waitingOperations(shop, { session });
+      if (card === undefined) throw new Error("No card of the publication");
+      expect(card).toMatchObject({ operation: "cafe_menu.publish", level: 3 });
+      expect(card.facts).toContainEqual({
+        label: { en: "Option prices", ja: "オプションの価格" },
+        before: null,
+        after: "オーツミルク: ¥100 (new); 豆乳: ¥80 (new)",
+        written: true,
+      });
+      const allowed = await decideOperation(shop, { session }, card, "allow");
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
       await catalogSnapshotExpires();
       const english = drinkAsShown(localizeBuyerMenu(await guestCafeMenu(MERCHANT), "en"));
       expect(english).toEqual({
@@ -219,7 +222,7 @@ it(
       const raised = await readMenuDraftAs(BASE, session);
       const published = await publishMenuDraftAs(BASE, session, raised.revision);
       expect(published.status, JSON.stringify(published.body)).toBe(200);
-      const changes = priceChangesOf(published.body);
+      const changes = publicationPriceChanges(published.body, raised.draft);
       expect(changes.map(priceChangeText)).toEqual(["オーツミルク: ¥100 → ¥120"]);
       await catalogSnapshotExpires();
       const after = drinkAsShown(localizeBuyerMenu(await guestCafeMenu(MERCHANT), "en"));
@@ -273,8 +276,7 @@ async function respond(
       return openRouterToolCall(
         "tool_search",
         {
-          query:
-            "menu_draft_read menu_translation_write commerce_propose_menu_publication",
+          query: "menu_draft_read menu_translation_write cafe_menu_publish",
           limit: 3,
         },
         "pi_menu_options_discover",
@@ -320,15 +322,15 @@ async function respond(
       const revision = Number(last.match(/"revision":(\d+)/u)?.[1]);
       if (!Number.isSafeInteger(revision)) throw new Error(`No revision in ${last}`);
       return openRouterToolCall(
-        "commerce_propose_menu_publication",
-        { documentRevision: revision },
+        "cafe_menu_publish",
+        { documentRevision: revision, hours: { kind: "keep" } },
         "pi_menu_options_propose",
       );
     }
     case 5:
-      expect(last).toContain("commerce_action_proposed");
-      expect(last).toContain("オーツミルク: ¥100 (new)");
-      expect(last).toContain("豆乳: ¥80 (new)");
+      // The names of the options are text of a person: they stay on the card.
+      expect(last).toContain("operation_staged");
+      expect(last).not.toContain("オーツミルク");
       return openRouterText("PI_MENU_OPTIONS_WAITING", "pi_menu_options_done");
     default:
       throw new Error(`Unexpected menu model request ${requests.length}`);
@@ -383,12 +385,6 @@ function drinkAsShown(menu: ReturnType<typeof localizeBuyerMenu>) {
       price: option.priceDelta.amountMinor,
     })),
   };
-}
-
-function priceChangesOf(body: unknown): readonly CafeOptionPriceChange[] {
-  if (!isRecord(body) || !isRecord(body.menu) || !Array.isArray(body.menu.priceChanges))
-    throw new Error(`No price changes in ${JSON.stringify(body)}`);
-  return body.menu.priceChanges as CafeOptionPriceChange[];
 }
 
 function delivered(slack: ReturnType<typeof slackSimulator>): string {

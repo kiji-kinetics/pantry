@@ -434,8 +434,9 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   where the saved model goes outside Pantry, so only a person does them, in the
   **Sheets** popover (Plan 86, "Google Sheets sync"). A pull result gives counts only;
   the pulled cells reach the turn through `costs_read`.
-- No Costs tool changes a buyer-facing price. The agent proposes a price change with
-  `menu_board_propose_price` or `commerce_propose_action` (`adjust_offer_price`).
+- No Costs tool changes a buyer-facing price. The agent asks for a price change with
+  `menu_item_price_change` (an owner or an admin decides it), or proposes one with
+  `commerce_propose_action` (`adjust_offer_price`).
 - `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent when
   it calls `portal_screen_read` (FND-09): the tab, the filter, the expanded BOM rows, the
   reorder count, the coverage and the product reach, with each edit that is not saved. On the Recipes stage it gives the lines of the selected recipe, each

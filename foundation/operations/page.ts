@@ -377,6 +377,12 @@ export const VALUES_CHANGED: Words = {
   ja: "カードの作成後に値が変わったため、まだ実行していません。新しい値を確認してください。",
 };
 
+/** What the person who asked reads after the allow of a step with a decide role. */
+export const PASSED_ON: Words = {
+  en: "You allowed the content of this chat for the step. An owner or an admin decides the step now. Nothing changed yet.",
+  ja: "このチャットの内容の利用を許可しました。この操作はオーナーまたは管理者が決定します。まだ何も変更していません。",
+};
+
 export const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
   asker_role_lost: {
     en: "The person who asked for this has no right to it now. Nothing changed.",
@@ -461,6 +467,15 @@ function operationResponse<Bindings>(
       return controlError("operation_unavailable", 503);
     case "not_waiting":
       return controlError("operation_decision_not_waiting", 409);
+    case "passed_on":
+      return controlJson(
+        {
+          ok: true,
+          decision: pendingOperation(operation, answer.decision),
+          said: PASSED_ON,
+        },
+        202,
+      );
     case "values_changed":
       return controlJson(
         {

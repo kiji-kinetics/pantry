@@ -190,42 +190,6 @@ export const commerceActionProposal = defineCommerceTool({
           proposeCommerceAction(request, { toolCallId: call.callId }),
 });
 
-export const menuPublicationProposal = defineCommerceTool({
-  name: "commerce_propose_menu_publication",
-  description:
-    "Propose that the shared menu draft goes live on the shop's screens and order page. " +
-    "Give documentRevision from your latest menu_draft_read or menu_draft_edit result. The revision must still be current. " +
-    "Each item is checked against the shop's stock now, and the result names any item that the café cannot sell. " +
-    "This records a proposal for approval and publishes nothing. An owner or admin approves the exact menu on its card, and later draft edits stay in the draft. " +
-    "Never say that the menu is live before the approval.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      documentRevision: { type: "integer", minimum: 1 },
-    },
-    required: ["documentRevision"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: (input) => parseMenuPublicationProposalArgs([input]),
-  effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "The request names the draft revision, so a rerun before the approval gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
-  unavailable: "menu publication proposal is unavailable",
-  handler: ({ proposeCafeMenuPublication }) =>
-    proposeCafeMenuPublication === undefined
-      ? undefined
-      : (request, call) =>
-          proposeCafeMenuPublication(request, { toolCallId: call.callId }),
-});
-
 export const orderRefundProposal = defineCommerceTool({
   name: "commerce_propose_refund",
   description:
@@ -287,25 +251,6 @@ export const orderRefundProposal = defineCommerceTool({
       : (request, call) =>
           proposeOrderRefund(request, { toolCallId: call.callId }),
 });
-
-function parseMenuPublicationProposalArgs(
-  args: readonly unknown[],
-): Readonly<{ documentRevision: number }> {
-  const raw = args[0];
-  if (
-    args.length !== 1 ||
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["documentRevision"]) ||
-    typeof raw.documentRevision !== "number" ||
-    !Number.isSafeInteger(raw.documentRevision) ||
-    raw.documentRevision < 1
-  ) {
-    throw new TypeError(
-      "commerce_propose_menu_publication arguments are invalid",
-    );
-  }
-  return { documentRevision: raw.documentRevision };
-}
 
 function parseOrderRefundProposalArgs(args: readonly unknown[]) {
   const raw = args[0];

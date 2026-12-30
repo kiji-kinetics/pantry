@@ -142,128 +142,130 @@ stock, purchases to order, device faults and failed connections.
 
 ### The 120 changes
 
-| Id                                    | Capability                                | Lowest role | Level | Undo                                  | Repeat  | The caller before                   |
-| ------------------------------------- | ----------------------------------------- | ----------- | ----: | ------------------------------------- | ------- | ----------------------------------- |
-| `discount.create`                     | `commerce.discount.manage`                | Admin       |     2 | `discount.turn_off`                   | `key`   | Products › Discounts (COM-04)       |
-| `discount.turn_off`                   | `commerce.discount.manage`                | Admin       |     2 | Final                                 | `key`   | Products › Discounts (COM-04)       |
-| `product_price.change`                | `commerce.product_price.change`           | Admin       |     3 | Final                                 | `value` | Products › Edit product (COM-05)    |
-| `product.edit`                        | `commerce.product.change`                 | Admin       |     2 | Final                                 | `value` | Products › Edit product (COM-05)    |
-| `product.status_set`                  | `commerce.product.change`                 | Admin       |     3 | Itself, with the status before        | `value` | Products › Archive (COM-05)         |
-| `product.delete`                      | `commerce.product.change`                 | Admin       |     3 | Final                                 | `key`   | Products › Delete (COM-05)          |
-| `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin       |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)    |
-| `shop_location.set`                   | `commerce.shop_location.manage`           | Admin       |     2 | Final                                 | `value` | Hours & roster (COM-04)             |
-| `recipe.save`                         | `commerce.recipe.save`                    | Operator    |     2 | Final                                 | `key`   | Recipes, Costs & margins            |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin       |     2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)       |
-| `stock.receive`                       | `commerce.stock.change`                   | Operator    |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)    |
-| `stock.count`                         | `commerce.stock.change`                   | Operator    |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)         |
-| `stock.adjust`                        | `commerce.stock.change`                   | Operator    |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)        |
-| `production_request.create`           | `commerce.stock_request.change`           | Operator    |     2 | Final                                 | `key`   | Stock: Request production (COM-03)  |
-| `production_request.advance`          | `commerce.stock_request.change`           | Operator    |     2 | Final                                 | `value` | Production requests (COM-03)        |
-| `purchase_request.update`             | `commerce.stock_request.change`           | Operator    |     2 | Final                                 | `value` | Purchasing: the order form (COM-05) |
-| `supplier.create`                     | `commerce.supplier.create`                | Operator    |     2 | Final                                 | `key`   | Suppliers (COM-05)                  |
-| `supplier.invoice_registration_set`   | `commerce.supplier.create`                | Admin       |     2 | Itself, with the number before        | `value` | Suppliers (COM-05)                  |
-| `supply_cost.save`                    | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | The agent, a script (KIT-04)        |
-| `lot_cost.save`                       | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | The agent, a script (KIT-04)        |
-| `costs_plan.save`                     | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | The agent, a script (KIT-04)        |
-| `roster.shifts_set`                   | `cafe.roster.save`                        | Operator    |     1 | `roster.shifts_set`, the day before   | `value` | Hours & roster (CAFE-01)            |
-| `shop_hours.change`                   | `organisation.shop_hours.propose`         | Operator    |     2 | Final                                 | `value` | Hours & roster (CAFE-01)            |
-| `menu_board.publish`                  | `commerce.menu_draft.edit`                | Operator    |     2 | Final                                 | `value` | The board editor (CAFE-01)          |
-| `order_queue.advance`                 | `commerce.order_queue.advance`            | Operator    |     2 | Final                                 | `value` | Order queue (CAFE-01)               |
-| `menu_draft.edit`                     | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_draft.edit_undo`                | `value` | The agent, a script (CAFE-01)       |
-| `menu_draft.edit_undo`                | `commerce.menu_draft.edit`                | Operator    |     1 | Itself: the change again              | `value` | No caller                           |
-| `menu_board.edit`                     | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_board.edit_undo`                | `value` | The agent, a script (CAFE-01)       |
-| `menu_board.edit_undo`                | `commerce.menu_draft.edit`                | Operator    |     1 | Itself: the changes again             | `value` | No caller                           |
-| `production_plan.edit`                | `commerce.production_plan.edit`           | Operator    |     1 | `production_plan.edit_undo`           | `value` | The agent (FND-10)                  |
-| `production_plan.edit_undo`           | `commerce.production_plan.edit`           | Operator    |     1 | Itself: the change again              | `value` | No caller                           |
-| `costs_sheet.edit`                    | `commerce.supply_cost.save`               | Operator    |     1 | `costs_sheet.edit_undo`               | `value` | The agent (KIT-04)                  |
-| `costs_sheet.edit_undo`               | `commerce.supply_cost.save`               | Operator    |     1 | Itself: the change again              | `value` | No caller                           |
-| `production.set_up`                   | `commerce.stock_request.change`           | Admin       |     2 | Final                                 | `value` | Production requests (COM-03)        |
-| `production_recipe.link`              | `commerce.recipe.save`                    | Operator    |     2 | Final                                 | `key`   | Stock: Link a recipe (COM-03)       |
-| `production_plan.accept`              | `commerce.stock_request.change`           | Operator    |     2 | Final                                 | `key`   | Production requests: Accept plan    |
-| `purchasing.activate`                 | `commerce.stock_request.change`           | Admin       |     2 | Final                                 | `value` | Suppliers: Activate purchasing      |
-| `purchasing.reconcile`                | `commerce.stock_request.change`           | Operator    |     2 | Final                                 | `value` | Purchasing: Check stock (COM-05)    |
-| `costs_google_sheet.link`             | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)      |
-| `costs_google_sheet.unlink`           | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)      |
-| `costs_google_sheet.auto_push_set`    | `commerce.supply_cost.save`               | Operator    |     1 | Itself, with the setting before       | `value` | Costs: Sheets popover (KIT-04)      |
-| `costs_google_sheet.push`             | `commerce.supply_cost.save`               | Operator    |     2 | Final                                 | `value` | Costs: Push to Sheet (KIT-04)       |
-| `costs_google_sheet.pull`             | `commerce.supply_cost.save`               | Operator    |     1 | `costs_sheet.edit_undo`               | `value` | Costs: Pull to draft (KIT-04)       |
-| `market_indicator.link`               | `commerce.supply_cost.save`               | Operator    |     1 | Itself, with the link before          | `value` | Costs: the market price (KIT-04)    |
-| `email_draft.edit`                    | `marketing.email_draft.edit`              | Operator    |     1 | `email_draft.edit_undo`               | `value` | The agent (INB-01)                  |
-| `email_draft.edit_undo`               | `marketing.email_draft.edit`              | Operator    |     1 | Itself: the change again              | `value` | No caller                           |
-| `shop_day.close`                      | `cafe.shop_day.close`                     | Operator    |     2 | Final                                 | `key`   | Bakes: Close the day (KIT-05)       |
-| `counter_leftovers.discard`           | `commerce.stock.change`                   | Operator    |     2 | Final                                 | `key`   | Bakes: leftovers (KIT-05)           |
-| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin       |     2 | Final                                 | `key`   | Bakes: the plan (KIT-05)            |
-| `bake_plan.dismiss`                   | `kitchen.bake.propose`                    | Admin       |     2 | Final                                 | `value` | Bakes: the plan (KIT-05)            |
-| `hand_bake.record`                    | `kitchen.bake.propose`                    | Operator    |     2 | Final                                 | `key`   | The agent (KIT-05)                  |
-| `bake_run.pause`                      | `kitchen.bake_run.pause`                  | Operator    |     1 | `bake_run.resume`                     | `value` | Bakes, Slack card (KIT-05)          |
-| `bake_run.resume`                     | `kitchen.bake_run.control`                | Operator    |     2 | `bake_run.pause`                      | `value` | Bakes (KIT-05)                      |
-| `bake_run.stop`                       | `kitchen.bake_run.control`                | Operator    |     2 | Final                                 | `value` | Bakes (KIT-05)                      |
-| `sold_out.mark`                       | `commerce.sold_out.mark`                  | Operator    |     1 | Itself, with the other state          | `value` | Order queue (CAFE-01)               |
-| `sell_out_ask.record`                 | `commerce.sold_out.mark`                  | Operator    |     1 | `sell_out_ask.withdraw`               | `value` | Register: Customer asked (KIT-05)   |
-| `sell_out_ask.withdraw`               | `commerce.sold_out.mark`                  | Operator    |     1 | `sell_out_ask.record`                 | `value` | Register: Undo (KIT-05)             |
-| `order_ahead.set`                     | `commerce.order_ahead.manage`             | Admin       |     2 | Itself, with the settings before      | `value` | Menu items sheet (CAFE-01)          |
-| `order_ahead.pause`                   | `commerce.order_ahead.manage`             | Operator    |     1 | Itself, with the other state          | `value` | Menu items sheet (CAFE-01)          |
-| `roster.people_set`                   | `cafe.roster.save`                        | Operator    |     2 | Final                                 | `key`   | Hours & roster (CAFE-01)            |
-| `device.pause`                        | `device.pause`                            | Operator    |     1 | `device.resume`                       | `value` | Devices (DEV-01)                    |
-| `device.resume`                       | `device.change`                           | Operator    |     3 | `device.pause`                        | `value` | Devices (DEV-01)                    |
-| `device.restrict`                     | `device.change`                           | Operator    |     2 | `device.restriction_lift`             | `key`   | Devices (DEV-01)                    |
-| `device.restriction_lift`             | `device.change`                           | Admin       |     2 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.rename`                       | `device.change`                           | Operator    |     2 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.station_set`                  | `device.change`                           | Admin       |     2 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.confirm`                      | `device.change`                           | Admin       |     2 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.result_check`                 | `device.change`                           | Operator    |     3 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.revoke`                       | `device.change`                           | Admin       |     3 | Final                                 | `key`   | Devices (DEV-01)                    |
-| `device.limits_set`                   | `device.change`                           | Admin       |     2 | Final                                 | `key`   | Devices: Limits (DEV-01)            |
-| `device_alert_settings.set`           | `device.change`                           | Admin       |     2 | Final                                 | `value` | Devices: Alert times (DEV-01)       |
-| `device_camera_policy.set`            | `device.change`                           | Admin       |     3 | Final                                 | `value` | Devices: the camera (DEV-01)        |
-| `device_snapshot.take`                | `device.camera.capture`                   | Operator    |     2 | Final                                 | `key`   | Devices: the camera (DEV-01)        |
-| `counter_sale.open`                   | `commerce.counter_sale.take`              | Operator    |     2 | Final                                 | `value` | Register: Charge, Cash (CAFE-01)    |
-| `counter_sale.cash`                   | `commerce.counter_sale.take`              | Operator    |     2 | Final                                 | `value` | Register: Cash (CAFE-01)            |
-| `counter_sale.cancel`                 | `commerce.counter_sale.take`              | Operator    |     2 | Final                                 | `key`   | Register: Cancel (CAFE-01)          |
-| `counter_sale.reconcile`              | `commerce.counter_sale.take`              | Operator    |     2 | Final                                 | `key`   | Register: Check terminal (CAFE-01)  |
-| `counter_sale.manual_cash_refund`     | `commerce.counter_sale.refund`            | Admin       |     3 | Final                                 | `value` | A request of the control API        |
-| `counter_receipt.print`               | `commerce.counter_sale.take`              | Operator    |     2 | Final                                 | `key`   | Register: Print receipt (CAFE-01)   |
-| `menu_board.create`                   | `commerce.menu_draft.edit`                | Operator    |     2 | Final                                 | `key`   | Menu Designer: New menu (CAFE-01)   |
-| `menu_board.archive`                  | `commerce.menu_draft.edit`                | Admin       |     2 | Itself, with the other state          | `value` | Menu Designer: All menus (CAFE-01)  |
-| `menu_board_comment.add`              | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_board_comment.delete`           | `value` | The board editor (CAFE-01)          |
-| `menu_board_comment.resolve`          | `commerce.menu_draft.edit`                | Operator    |     1 | Itself, with the other state          | `value` | The board editor (CAFE-01)          |
-| `menu_board_comment.delete`           | `commerce.menu_draft.edit`                | Operator    |     2 | Final                                 | `value` | The board editor (CAFE-01)          |
-| `menu_board_version.save`             | `commerce.menu_draft.edit`                | Operator    |     2 | Final                                 | `key`   | The board history (CAFE-01)         |
-| `menu_board_version.restore`          | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_board.edit_undo`                | `value` | The board history (CAFE-01)         |
-| `menu_translation.write`              | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_draft.edit_undo`                | `value` | The agent (CAFE-01)                 |
-| `menu_board_translation.write`        | `commerce.menu_draft.edit`                | Operator    |     1 | `menu_board.edit_undo`                | `value` | The agent (CAFE-01)                 |
-| `menu_screen.assign`                  | `commerce.menu_draft.edit`                | Operator    |     2 | Itself, with the board before         | `value` | Screens (CAFE-01)                   |
-| `menu_screen.languages_set`           | `commerce.menu_draft.edit`                | Operator    |     2 | Itself, with the languages before     | `value` | Screens (CAFE-01)                   |
-| `menu_screen.remove`                  | `commerce.menu_draft.edit`                | Operator    |     2 | Final                                 | `value` | Screens (CAFE-01)                   |
-| `menu_screen.pair`                    | None: `humanOnly`                         | Operator    |     2 | `menu_screen.remove`                  | `key`   | Screens: Add a screen (CAFE-01)     |
-| `product_photos.arrange`              | `commerce.product.change`                 | Admin       |     2 | Itself, with the order before         | `value` | The product page: photos (COM-05)   |
-| `product_description_draft.edit`      | `commerce.product_description_draft.edit` | Operator    |     1 | `product_description_draft.edit_undo` | `value` | The agent (FND-10)                  |
-| `product_description_draft.edit_undo` | `commerce.product_description_draft.edit` | Operator    |     1 | Itself: the change again              | `value` | No caller                           |
-| `kitchen_floor_layout.save`           | `kitchen.scenario.edit`                   | Operator    |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)   |
-| `kitchen_floor_layout.delete`         | `kitchen.scenario.edit`                   | Operator    |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)   |
-| `kitchen_scenario.save`               | `kitchen.scenario.edit`                   | Admin       |     2 | Final                                 | `value` | Simulator: scenario form (KIT-01)   |
-| `kitchen_scenario.delete`             | `kitchen.scenario.edit`                   | Admin       |     2 | Final                                 | `value` | Simulator: scenarios (KIT-01)       |
-| `kitchen_scenario.restore`            | `kitchen.scenario.edit`                   | Admin       |     1 | Itself, with the version before       | `value` | Simulator: versions (KIT-01)        |
-| `kitchen_product_workflow.bind`       | `kitchen.product_workflow.edit`           | Admin       |     2 | Final                                 | `value` | Simulator: product links (KIT-01)   |
-| `kitchen_product_workflow.unbind`     | `kitchen.product_workflow.edit`           | Admin       |     2 | Final                                 | `value` | Simulator: product links (KIT-01)   |
-| `agent_mailbox.turn_off`              | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Inbox: the agent setting (INB-01)   |
-| `agent_mailbox.resume`                | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Inbox: Resume (INB-01)              |
-| `agent_mailbox.check`                 | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `key`   | Inbox: Refresh (INB-01)             |
-| `agent_mailbox.reconnect`             | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Integrations: Reconnect (INB-01)    |
-| `whatsapp_account.turn_off`           | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Integrations: WhatsApp (INB-01)     |
-| `ledger_entry.post`                   | `books.entry.post`                        | Admin       |     2 | Final                                 | `key`   | Books: the journal (BKS-01)         |
-| `ledger_entry.reverse`                | `books.entry.reverse`                     | Admin       |     2 | Final                                 | `key`   | Books: Reverse (BKS-01)             |
-| `ledger_entry.correct`                | `books.entry.reverse`                     | Admin       |     2 | Final                                 | `key`   | Books: Save changes (BKS-01)        |
-| `no_receipt_expense.post`             | `books.entry.post`                        | Admin       |     2 | Final                                 | `key`   | Books: No receipt (BKS-01)          |
-| `books_bill.post`                     | `books.entry.post`                        | Admin       |     2 | Final                                 | `key`   | The agent (BKS-01)                  |
-| `books_bill.pay`                      | `books.bills.pay`                         | Admin       |     2 | Final                                 | `key`   | Books: Pay (BKS-01)                 |
-| `provider_fee.post`                   | `books.entry.post`                        | Admin       |     2 | Final                                 | `value` | Books: the fee of a payout          |
-| `books_payouts.post`                  | `books.payouts.post`                      | Admin       |     2 | Final                                 | `value` | Books: Post the payouts             |
-| `month_stock.post`                    | `books.entry.post`                        | Admin       |     2 | Final                                 | `value` | Books: Post the stock               |
-| `ledger_receipt_limit.set`            | `books.settings.change`                   | Admin       |     2 | Itself, with the limit before         | `value` | Books: Settings (BKS-01)            |
-| `ledger_office_rule.adopt`            | `books.settings.change`                   | Admin       |     2 | Final                                 | `value` | Books: Settings (BKS-01)            |
-| `outside_apps.allow`                  | None: `humanOnly`                         | Admin       |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)  |
-| `outside_app.disconnect`              | None: `humanOnly`                         | Viewer      |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)  |
+| Id                                    | Capability                                | Lowest role                | Level | Undo                                  | Repeat  | The caller before                                  |
+| ------------------------------------- | ----------------------------------------- | -------------------------- | ----: | ------------------------------------- | ------- | -------------------------------------------------- |
+| `discount.create`                     | `commerce.discount.manage`                | Admin                      |     2 | `discount.turn_off`                   | `key`   | Products › Discounts (COM-04)                      |
+| `discount.turn_off`                   | `commerce.discount.manage`                | Admin                      |     2 | Final                                 | `key`   | Products › Discounts (COM-04)                      |
+| `product_price.change`                | `commerce.product_price.change`           | Admin                      |     3 | Final                                 | `value` | Products › Edit product (COM-05)                   |
+| `product.edit`                        | `commerce.product.change`                 | Admin                      |     2 | Final                                 | `value` | Products › Edit product (COM-05)                   |
+| `product.status_set`                  | `commerce.product.change`                 | Admin                      |     3 | Itself, with the status before        | `value` | Products › Archive (COM-05)                        |
+| `product.delete`                      | `commerce.product.change`                 | Admin                      |     3 | Final                                 | `key`   | Products › Delete (COM-05)                         |
+| `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
+| `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |     2 | Final                                 | `value` | Hours & roster (COM-04)                            |
+| `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Recipes, Costs & margins                           |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)                      |
+| `stock.receive`                       | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
+| `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
+| `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
+| `production_request.create`           | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `key`   | Stock: Request production (COM-03)                 |
+| `production_request.advance`          | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Production requests (COM-03)                       |
+| `purchase_request.update`             | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Purchasing: the order form (COM-05)                |
+| `supplier.create`                     | `commerce.supplier.create`                | Operator                   |     2 | Final                                 | `key`   | Suppliers (COM-05)                                 |
+| `supplier.invoice_registration_set`   | `commerce.supplier.create`                | Admin                      |     2 | Itself, with the number before        | `value` | Suppliers (COM-05)                                 |
+| `supply_cost.save`                    | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | The agent, a script (KIT-04)                       |
+| `lot_cost.save`                       | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | The agent, a script (KIT-04)                       |
+| `costs_plan.save`                     | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | The agent, a script (KIT-04)                       |
+| `roster.shifts_set`                   | `cafe.roster.save`                        | Operator                   |     1 | `roster.shifts_set`, the day before   | `value` | Hours & roster (CAFE-01)                           |
+| `shop_hours.change`                   | `organisation.shop_hours.propose`         | Operator                   |     2 | Final                                 | `value` | Hours & roster (CAFE-01)                           |
+| `menu_board.publish`                  | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `value` | The board editor (CAFE-01)                         |
+| `order_queue.advance`                 | `commerce.order_queue.advance`            | Operator                   |     2 | Final                                 | `value` | Order queue (CAFE-01)                              |
+| `menu_draft.edit`                     | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_draft.edit_undo`                | `value` | The agent, a script (CAFE-01)                      |
+| `menu_draft.edit_undo`                | `commerce.menu_draft.edit`                | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
+| `menu_board.edit`                     | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board.edit_undo`                | `value` | The agent, a script (CAFE-01)                      |
+| `menu_board.edit_undo`                | `commerce.menu_draft.edit`                | Operator                   |     1 | Itself: the changes again             | `value` | No caller                                          |
+| `production_plan.edit`                | `commerce.production_plan.edit`           | Operator                   |     1 | `production_plan.edit_undo`           | `value` | The agent (FND-10)                                 |
+| `production_plan.edit_undo`           | `commerce.production_plan.edit`           | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
+| `costs_sheet.edit`                    | `commerce.supply_cost.save`               | Operator                   |     1 | `costs_sheet.edit_undo`               | `value` | The agent (KIT-04)                                 |
+| `costs_sheet.edit_undo`               | `commerce.supply_cost.save`               | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
+| `production.set_up`                   | `commerce.stock_request.change`           | Admin                      |     2 | Final                                 | `value` | Production requests (COM-03)                       |
+| `production_recipe.link`              | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Stock: Link a recipe (COM-03)                      |
+| `production_plan.accept`              | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `key`   | Production requests: Accept plan                   |
+| `purchasing.activate`                 | `commerce.stock_request.change`           | Admin                      |     2 | Final                                 | `value` | Suppliers: Activate purchasing                     |
+| `purchasing.reconcile`                | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Purchasing: Check stock (COM-05)                   |
+| `costs_google_sheet.link`             | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.unlink`           | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.auto_push_set`    | `commerce.supply_cost.save`               | Operator                   |     1 | Itself, with the setting before       | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.push`             | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | Costs: Push to Sheet (KIT-04)                      |
+| `costs_google_sheet.pull`             | `commerce.supply_cost.save`               | Operator                   |     1 | `costs_sheet.edit_undo`               | `value` | Costs: Pull to draft (KIT-04)                      |
+| `market_indicator.link`               | `commerce.supply_cost.save`               | Operator                   |     1 | Itself, with the link before          | `value` | Costs: the market price (KIT-04)                   |
+| `email_draft.edit`                    | `marketing.email_draft.edit`              | Operator                   |     1 | `email_draft.edit_undo`               | `value` | The agent (INB-01)                                 |
+| `email_draft.edit_undo`               | `marketing.email_draft.edit`              | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
+| `shop_day.close`                      | `cafe.shop_day.close`                     | Operator                   |     2 | Final                                 | `key`   | Bakes: Close the day (KIT-05)                      |
+| `counter_leftovers.discard`           | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Bakes: leftovers (KIT-05)                          |
+| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes: the plan (KIT-05)                           |
+| `bake_plan.dismiss`                   | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `value` | Bakes: the plan (KIT-05)                           |
+| `hand_bake.record`                    | `kitchen.bake.propose`                    | Operator                   |     2 | Final                                 | `key`   | The agent (KIT-05)                                 |
+| `bake_run.pause`                      | `kitchen.bake_run.pause`                  | Operator                   |     1 | `bake_run.resume`                     | `value` | Bakes, Slack card (KIT-05)                         |
+| `bake_run.resume`                     | `kitchen.bake_run.control`                | Operator                   |     2 | `bake_run.pause`                      | `value` | Bakes (KIT-05)                                     |
+| `bake_run.stop`                       | `kitchen.bake_run.control`                | Operator                   |     2 | Final                                 | `value` | Bakes (KIT-05)                                     |
+| `sold_out.mark`                       | `commerce.sold_out.mark`                  | Operator                   |     1 | Itself, with the other state          | `value` | Order queue (CAFE-01)                              |
+| `sell_out_ask.record`                 | `commerce.sold_out.mark`                  | Operator                   |     1 | `sell_out_ask.withdraw`               | `value` | Register: Customer asked (KIT-05)                  |
+| `sell_out_ask.withdraw`               | `commerce.sold_out.mark`                  | Operator                   |     1 | `sell_out_ask.record`                 | `value` | Register: Undo (KIT-05)                            |
+| `order_ahead.set`                     | `commerce.order_ahead.manage`             | Admin                      |     2 | Itself, with the settings before      | `value` | Menu items sheet (CAFE-01)                         |
+| `order_ahead.pause`                   | `commerce.order_ahead.manage`             | Operator                   |     1 | Itself, with the other state          | `value` | Menu items sheet (CAFE-01)                         |
+| `roster.people_set`                   | `cafe.roster.save`                        | Operator                   |     2 | Final                                 | `key`   | Hours & roster (CAFE-01)                           |
+| `device.pause`                        | `device.pause`                            | Operator                   |     1 | `device.resume`                       | `value` | Devices (DEV-01)                                   |
+| `device.resume`                       | `device.change`                           | Operator                   |     3 | `device.pause`                        | `value` | Devices (DEV-01)                                   |
+| `device.restrict`                     | `device.change`                           | Operator                   |     2 | `device.restriction_lift`             | `key`   | Devices (DEV-01)                                   |
+| `device.restriction_lift`             | `device.change`                           | Admin                      |     2 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.rename`                       | `device.change`                           | Operator                   |     2 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.station_set`                  | `device.change`                           | Admin                      |     2 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.confirm`                      | `device.change`                           | Admin                      |     2 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.result_check`                 | `device.change`                           | Operator                   |     3 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.revoke`                       | `device.change`                           | Admin                      |     3 | Final                                 | `key`   | Devices (DEV-01)                                   |
+| `device.limits_set`                   | `device.change`                           | Operator; an admin decides |     3 | Final                                 | `key`   | Devices: Limits (DEV-01)                           |
+| `device_alert_settings.set`           | `device.change`                           | Admin                      |     2 | Final                                 | `value` | Devices: Alert times (DEV-01)                      |
+| `device_camera_policy.set`            | `device.change`                           | Admin                      |     3 | Final                                 | `value` | Devices: the camera (DEV-01)                       |
+| `device_snapshot.take`                | `device.camera.capture`                   | Operator                   |     2 | Final                                 | `key`   | Devices: the camera (DEV-01)                       |
+| `counter_sale.open`                   | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `value` | Register: Charge, Cash (CAFE-01)                   |
+| `counter_sale.cash`                   | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `value` | Register: Cash (CAFE-01)                           |
+| `counter_sale.cancel`                 | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `key`   | Register: Cancel (CAFE-01)                         |
+| `counter_sale.reconcile`              | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `key`   | Register: Check terminal (CAFE-01)                 |
+| `counter_sale.manual_cash_refund`     | `commerce.counter_sale.refund`            | Admin                      |     3 | Final                                 | `value` | A request of the control API                       |
+| `counter_receipt.print`               | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `key`   | Register: Print receipt (CAFE-01)                  |
+| `menu_board.create`                   | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `key`   | Menu Designer: New menu (CAFE-01)                  |
+| `menu_board.archive`                  | `commerce.menu_draft.edit`                | Admin                      |     2 | Itself, with the other state          | `value` | Menu Designer: All menus (CAFE-01)                 |
+| `menu_board_comment.add`              | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board_comment.delete`           | `value` | The board editor (CAFE-01)                         |
+| `menu_board_comment.resolve`          | `commerce.menu_draft.edit`                | Operator                   |     1 | Itself, with the other state          | `value` | The board editor (CAFE-01)                         |
+| `menu_board_comment.delete`           | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `value` | The board editor (CAFE-01)                         |
+| `menu_board_version.save`             | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `key`   | The board history (CAFE-01)                        |
+| `menu_board_version.restore`          | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board.edit_undo`                | `value` | The board history (CAFE-01)                        |
+| `menu_translation.write`              | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_draft.edit_undo`                | `value` | The agent (CAFE-01)                                |
+| `menu_board_translation.write`        | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board.edit_undo`                | `value` | The agent (CAFE-01)                                |
+| `menu_screen.assign`                  | `commerce.menu_draft.edit`                | Operator                   |     2 | Itself, with the board before         | `value` | Screens (CAFE-01)                                  |
+| `menu_screen.languages_set`           | `commerce.menu_draft.edit`                | Operator                   |     2 | Itself, with the languages before     | `value` | Screens (CAFE-01)                                  |
+| `menu_screen.remove`                  | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `value` | Screens (CAFE-01)                                  |
+| `menu_screen.pair`                    | None: `humanOnly`                         | Operator                   |     2 | `menu_screen.remove`                  | `key`   | Screens: Add a screen (CAFE-01)                    |
+| `product_photos.arrange`              | `commerce.product.change`                 | Admin                      |     2 | Itself, with the order before         | `value` | The product page: photos (COM-05)                  |
+| `product_description_draft.edit`      | `commerce.product_description_draft.edit` | Operator                   |     1 | `product_description_draft.edit_undo` | `value` | The agent (FND-10)                                 |
+| `product_description_draft.edit_undo` | `commerce.product_description_draft.edit` | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
+| `kitchen_floor_layout.save`           | `kitchen.scenario.edit`                   | Operator                   |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
+| `kitchen_floor_layout.delete`         | `kitchen.scenario.edit`                   | Operator                   |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
+| `kitchen_scenario.save`               | `kitchen.scenario.edit`                   | Admin                      |     2 | Final                                 | `value` | Simulator: scenario form (KIT-01)                  |
+| `kitchen_scenario.delete`             | `kitchen.scenario.edit`                   | Admin                      |     2 | Final                                 | `value` | Simulator: scenarios (KIT-01)                      |
+| `kitchen_scenario.restore`            | `kitchen.scenario.edit`                   | Admin                      |     1 | Itself, with the version before       | `value` | Simulator: versions (KIT-01)                       |
+| `kitchen_product_workflow.bind`       | `kitchen.product_workflow.edit`           | Admin                      |     2 | Final                                 | `value` | Simulator: product links (KIT-01)                  |
+| `kitchen_product_workflow.unbind`     | `kitchen.product_workflow.edit`           | Admin                      |     2 | Final                                 | `value` | Simulator: product links (KIT-01)                  |
+| `agent_mailbox.turn_off`              | `inbox.channel_agent.control`             | Admin                      |     2 | Final                                 | `value` | Inbox: the agent setting (INB-01)                  |
+| `agent_mailbox.resume`                | `inbox.channel_agent.control`             | Admin                      |     2 | Final                                 | `value` | Inbox: Resume (INB-01)                             |
+| `agent_mailbox.check`                 | `inbox.channel_agent.control`             | Admin                      |     2 | Final                                 | `key`   | Inbox: Refresh (INB-01)                            |
+| `agent_mailbox.reconnect`             | `inbox.channel_agent.control`             | Admin                      |     2 | Final                                 | `value` | Integrations: Reconnect (INB-01)                   |
+| `whatsapp_account.turn_off`           | `inbox.channel_agent.control`             | Admin                      |     2 | Final                                 | `value` | Integrations: WhatsApp (INB-01)                    |
+| `ledger_entry.post`                   | `books.entry.post`                        | Admin                      |     2 | Final                                 | `key`   | Books: the journal (BKS-01)                        |
+| `ledger_entry.reverse`                | `books.entry.reverse`                     | Admin                      |     2 | Final                                 | `key`   | Books: Reverse (BKS-01)                            |
+| `ledger_entry.correct`                | `books.entry.reverse`                     | Admin                      |     2 | Final                                 | `key`   | Books: Save changes (BKS-01)                       |
+| `no_receipt_expense.post`             | `books.entry.post`                        | Admin                      |     2 | Final                                 | `key`   | Books: No receipt (BKS-01)                         |
+| `books_bill.post`                     | `books.entry.post`                        | Admin                      |     2 | Final                                 | `key`   | The agent (BKS-01)                                 |
+| `books_bill.pay`                      | `books.bills.pay`                         | Admin                      |     2 | Final                                 | `key`   | Books: Pay (BKS-01)                                |
+| `provider_fee.post`                   | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: the fee of a payout                         |
+| `books_payouts.post`                  | `books.payouts.post`                      | Admin                      |     2 | Final                                 | `value` | Books: Post the payouts                            |
+| `month_stock.post`                    | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the stock                              |
+| `ledger_receipt_limit.set`            | `books.settings.change`                   | Admin                      |     2 | Itself, with the limit before         | `value` | Books: Settings (BKS-01)                           |
+| `ledger_office_rule.adopt`            | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Settings (BKS-01)                           |
+| `cafe_menu.publish`                   | `commerce.menu_draft.edit`                | Operator; an admin decides |     3 | Final                                 | `key`   | Menu Designer: Publish items (CAFE-01)             |
+| `menu_item_price.change`              | `commerce.product_price.change`           | Operator; an admin decides |     3 | Final                                 | `value` | The agent, Bakes: the price step (CAFE-01, KIT-05) |
+| `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
+| `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 
@@ -368,21 +370,21 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 
 `defineOperation` (`foundation/operations/operation.ts`) takes these parts:
 
-| Part                   | What it says                                                                                                                                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                     |
-| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                              |
-| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                         |
-| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                      |
-| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                    |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. The capability is `null` when `humanOnly` is set, and only then |
-| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                       |
-| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                |
-| `repeat`               | Why a second run of the same call makes no second change                                                                                                                    |
-| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                            |
-| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                   |
-| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                             |
-| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                  |
+| Part                   | What it says                                                                                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                                                                                            |
+| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                                                                                                     |
+| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                |
+| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                             |
+| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                           |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then |
+| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                              |
+| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                       |
+| `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                           |
+| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                   |
+| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                          |
+| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                    |
+| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                         |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
 
@@ -393,24 +395,46 @@ The Worker does not start with a wrong definition. `createOperationRegistry` ref
 - a capability for which an Organisation cannot ask for an approval (FND-06)
 - a `reaches` that differs from the exit check of the capability (FND-07)
 
+`defineOperation` itself refuses a decide role for an operation that an operator does not
+ask for, that is not level 3, or that is for people only.
+
 ### The level
 
 The consequence gives the level. The level says who decides when an agent asks.
 
-| Level | Who decides                                        | When                                                                                                                                                                                                 |
-| ----: | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|     1 | Nobody                                             | An undo restores the exact state, no money moves, nobody outside the shop gets a message, no machine starts, no fact of food safety changes, and the harm until the undo is small. All of these hold |
-|     2 | The person who asked, with a press or a phrase     | A step that fails one of the conditions above, and whose harm one person can answer for                                                                                                              |
-|     3 | Each person with the role of the operation, a card | The Organisation set the capability to `approval_required`                                                                                                                                           |
-|     4 | A strong sign-in                                   | No operation has it. The action ledger holds these steps (FND-06)                                                                                                                                    |
+| Level | Who decides                                                  | When                                                                                                                                                                                                 |
+| ----: | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|     1 | Nobody                                                       | An undo restores the exact state, no money moves, nobody outside the shop gets a message, no machine starts, no fact of food safety changes, and the harm until the undo is small. All of these hold |
+|     2 | The person who asked, with a press or a phrase               | A step that fails one of the conditions above, and whose harm one person can answer for                                                                                                              |
+|     3 | Each person with the role that decides the operation, a card | The Organisation set the capability to `approval_required`, or the operation is level 3 by its consequence                                                                                           |
+|     4 | A strong sign-in                                             | No operation has it. The action ledger holds these steps (FND-06)                                                                                                                                    |
 
-- The press of a person on a page is the decision for the levels 1 to 3.
+- The press of a person on a page is the decision for the levels 1 to 3, when the role
+  of that person decides the operation.
 - A run with no person, such as a schedule, runs no step. Each of its steps makes a
   decision for the people with the role.
 - The mode `approval_required` of the capability raises a level 1 or 2 operation to
   level 3. The card and the answer to the agent name the raised level.
 - A question of the information flow does not raise the level. Only the person who asked
   answers it, because it is about what that person's chat read.
+
+**A decide role.** An operation can name a higher role that decides
+(`authority.decideRole`): an operator asks, and each owner and admin gets the card. Three
+operations have one: `cafe_menu.publish`, `menu_item_price.change` and
+`device.limits_set`. Buyers pay by the first two, and the third says when a fridge is a
+fault. Without a decide role, the role that asks decides too.
+
+- **On a page**, the press of an owner or an admin is the decision. The press of an
+  operator asks: the answer is the card that waits (status 202), and nothing changed. A
+  second press makes no second card. `requestOperationOrAsk` gives the page both ends.
+- **Through the agent**, each step waits on the card, also when an owner or an admin
+  asked. The tool tells the agent who decides. An operator who asked sees the card and
+  has no button on it, and no card on Today.
+- **A question of the information flow** is still for the person who asked. The answer
+  of an operator allows the content of the chat and runs nothing: the card then waits
+  for each owner and admin, for 24 hours, and it keeps that allow.
+- **The check after an allow** holds for both people: the person who asked still has the
+  role that asks, and the person who answers has the role that decides.
 
 ### The gate of a change
 
@@ -458,13 +482,13 @@ the change, and the store writes nothing when it has that value.
 
 ### The callers of a change
 
-| Caller           | How it reaches the gate                                                                                     | The key of the call                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Portal page      | `requestOperation` of `@kiji-kinetics/control/portal/operation-client` sends `POST …/operations/:operation` | The `Idempotency-Key` of the request |
-| Chat agent       | The tool `<record>_<verb>`. `operationTools` makes it from the list                                         | The turn and the call                |
-| Code Mode script | The same tool, in the script                                                                                | The turn and the nested call         |
-| Schedule, cue    | The same tool, in a turn with no person. The step waits for a person                                        | The turn and the call                |
-| Spoken command   | `POST …/spoken-operations` with the sentence. The Platform matches it with no model request                 | The `Idempotency-Key` of the request |
+| Caller           | How it reaches the gate                                                                                                                                                     | The key of the call                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Portal page      | `requestOperation` of `@kiji-kinetics/control/portal/operation-client` sends `POST …/operations/:operation`. `requestOperationOrAsk` is for an operation with a decide role | The `Idempotency-Key` of the request |
+| Chat agent       | The tool `<record>_<verb>`. `operationTools` makes it from the list                                                                                                         | The turn and the call                |
+| Code Mode script | The same tool, in the script                                                                                                                                                | The turn and the nested call         |
+| Schedule, cue    | The same tool, in a turn with no person. The step waits for a person                                                                                                        | The turn and the call                |
+| Spoken command   | `POST …/spoken-operations` with the sentence. The Platform matches it with no model request                                                                                 | The `Idempotency-Key` of the request |
 
 The tool answers the agent with one of three values, or with a refusal in words:
 
@@ -492,7 +516,7 @@ decide call (FND-06).
 `allowOperation` checks each condition again before the change, because time passed:
 
 1. The decision still waits, and the digest is the one of the card. If not, nothing runs.
-2. The person who asked is still a member with the role (`asker_role_lost`).
+2. The person who asked is still a member with the role that asks (`asker_role_lost`).
 3. The information flow, with the kept label and the rules of now (`flow_refused`). A
    capability that is off now stops the step.
 4. The values of the card. If one changed, nothing runs. The card gets the new values and

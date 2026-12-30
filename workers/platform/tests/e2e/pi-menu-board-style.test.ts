@@ -132,7 +132,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       return openRouterToolCall(
         "tool_search",
         {
-          query: "menu_board_read menu_board_edit menu_board_propose_price",
+          query: "menu_board_read menu_board_edit menu_item_price_change",
           limit: 3,
         },
         "st_discover",

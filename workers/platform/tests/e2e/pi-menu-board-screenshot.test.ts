@@ -293,10 +293,15 @@ async function publishMenu({ owner, products }: BoardJourney): Promise<void> {
 
 async function publishDraft(owner: BoardJourney["owner"]): Promise<void> {
   const published = await send(
-    `${BASE}/commerce/menu-publication`,
+    `${BASE}/operations/cafe_menu.publish`,
     owner,
     "POST",
-    { documentRevision: await menuRevision(owner) },
+    {
+      input: {
+        documentRevision: await menuRevision(owner),
+        hours: { kind: "keep" },
+      },
+    },
   );
   expect(published.status, JSON.stringify(published.body)).toBe(200);
 }

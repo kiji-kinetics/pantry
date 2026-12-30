@@ -321,7 +321,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceMenuDraftEdit]: {
     label: capabilityText("Edit the shared menu draft"),
     description: capabilityText(
-      "Change the shared menu's title, sections and items, and the drafts of its screen boards. Publishing the menu or a board stays a separate action, and a price change needs an owner's approval.",
+      "Change the shared menu's title, sections and items, and the drafts of its screen boards. It can also ask to publish a board or the menu: the person who asked confirms a board, and an owner or an admin decides the menu. A price change is a separate right.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -398,7 +398,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceProductPriceChange]: {
     label: capabilityText("Change the price of a product"),
     description: capabilityText(
-      "Change the price that buyers pay for one product, as an owner or admin does on the Products page. An owner or admin confirms each price on a card. It changes no cost, no discount and no order that exists. Only for a person who may do this on the page.",
+      "Change the price that buyers pay for one product or one menu item, or set a deal on a menu item. An owner or an admin decides each price on a card, and staff can ask for the price of a menu item. It changes no cost, no discount and no order that exists.",
     ),
     category: "commerce",
     risk: "external_effect",

@@ -300,12 +300,11 @@ sell-out.
   target) on each counted day, and has a listed offer on the published café menu. A
   product with a deal gets no price step.
 - The step is 5% of the price, rounded to ¥10, and at least ¥10.
-- **Propose price** opens the Commerce action `change_menu_price` from the page
-  (`POST …/commerce/actions`); an owner or an admin approves it on its card. The route
-  checks the change against the live offer and refuses a changed price. The page then
-  records the step. A person proposes as for every Commerce action: the capability
-  `commerce.action.propose` on, and a grant on the Commerce account; the page shows the
-  permission prompt when the capability is off.
+- **Change price** runs the operation `menu_item_price.change` (CAFE-01, FND-12) with the
+  price that the page showed. Only an owner or an admin has the step, so the press is the
+  decision and the price is live after it. The operation checks the change against the
+  live offer and refuses a changed price (`price_changed`). The page then records the
+  step.
 
 ### The oven check (D10)
 

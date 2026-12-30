@@ -61,13 +61,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
-import {
-  approveCommerceAction,
-  postCommerceAction,
-  providerClient,
-} from "./pi-sdk-effect-support";
-import { actionNonce } from "./komoju-shop-support";
-import { enableCapability } from "./access-route-support";
+import { providerClient } from "./pi-sdk-effect-support";
 import { scriptedChat } from "./scripted-agent-support";
 import {
   countedProduct,
@@ -78,12 +72,12 @@ import {
 } from "./sell-out-support";
 import {
   cardButtons,
-  createRequiredGrant,
   installOperationsChannel,
   slackSimulator,
 } from "./slack-journey-support";
 import {
   allowWaitingOperation,
+  operate,
   saveShopHours,
   waitingOperations,
 } from "./operation-support";
@@ -764,101 +758,55 @@ async function bakePlanJourney(): Promise<void> {
     kind: "price",
     action: { fromMinor: 1_200, toMinor: 1_260 },
   });
-  //     The page then opens the Commerce price action with the change that
-  //     it showed (D12). A viewer cannot; the owner approves the exact change
-  //     and runs it, and the café offer holds the new price.
+  //     The page then changes the price of the menu item to the price that
+  //     it showed (D12), through the operation of the price. A viewer
+  //     cannot. The press of the admin is the decision, and the café offer
+  //     holds the new price. The same press again changes nothing, and a
+  //     page that still shows the older price is refused.
   const priceChange = {
-    kind: "change_menu_price",
-    offerId: priceAction.offerId,
-    expectedOfferRevision: priceAction.expectedOfferRevision,
-    menuEntryId: priceAction.menuEntryId,
-    itemName: priceAction.itemName,
-    before: priceSide(priceAction.fromMinor),
-    after: priceSide(priceAction.toMinor),
+    itemId: priceAction.menuEntryId,
+    priceMinor: priceAction.toMinor,
+    deal: false,
+    expectedPriceMinor: priceAction.fromMinor,
   };
-  const viewerPrice = await postCommerceAction(
-    organisationId,
-    viewer.session,
-    "",
+  const shopOfPlan = { organisationId };
+  const viewerPrice = await operate(
+    shopOfPlan,
+    viewer,
+    "menu_item_price.change",
     priceChange,
-    "price-action-viewer",
   );
-  expect(viewerPrice.status).toBe(404);
-  const viewerPriceBody: unknown = await viewerPrice.json();
-  expect(viewerPriceBody).toMatchObject({
+  expect(viewerPrice.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  //     The shop's Access lets admins propose Commerce actions on its
-  //     Commerce account (seed input, as the Orders journeys have it), but
-  //     the capability is still off: the admin's first tap names the
-  //     permission, the admin allows it in place (the Access change of the
-  //     prompt), and the same tap then goes through.
-  const account = await organisationDatabase(organisationId)
-    .prepare(
-      "SELECT integration_account_id FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ integration_account_id: string }>();
-  if (account === null) throw new Error("No Commerce binding");
-  await createRequiredGrant({
-    organisationId,
-    grantId: "grant_bake_plan_admin_propose",
-    subject: { kind: "organisation_role", role: "admin" },
-    target: {
-      kind: "provider_resource",
-      capabilityId: "commerce.action.propose",
-      capabilityVersion: 1,
-      integrationAccountId: account.integration_account_id,
-      resourceScope: "*",
-    },
-    now: Date.now(),
-  });
-  const offPrice = await postCommerceAction(
-    organisationId,
-    admin.session,
-    "",
-    priceChange,
-    "price-action-hotcake-off",
-  );
-  expect(offPrice.status).toBe(403);
-  const offPriceBody: unknown = await offPrice.json();
-  expect(offPriceBody).toMatchObject({
-    error: "commerce_action_permission_required",
-    permission: { capabilityId: "commerce.action.propose" },
-  });
-  await enableCapability(
-    organisationId,
-    admin.session,
-    "commerce.action.propose",
-  );
-  const proposedPrice = await postCommerceAction(
-    organisationId,
-    admin.session,
-    "",
+  const changedPrice = await operate(
+    shopOfPlan,
+    admin,
+    "menu_item_price.change",
     priceChange,
     "price-action-hotcake",
   );
-  expect(proposedPrice.status, await proposedPrice.clone().text()).toBe(200);
-  const priceNonce = actionNonce(await proposedPrice.json());
-  const approvedPrice = await approveCommerceAction({
-    organisationId,
-    userId: owner.userId,
-    session: owner.session,
-    nonce: priceNonce,
-    name: "price-action-hotcake",
+  expect(changedPrice.status, JSON.stringify(changedPrice.body)).toBe(200);
+  expect(changedPrice.body).toMatchObject({
+    outcome: { priceMinor: priceAction.toMinor, changed: true },
   });
-  expect(approvedPrice.status, await approvedPrice.clone().text()).toBe(200);
-  const executedPrice = await postCommerceAction(
-    organisationId,
-    owner.session,
-    `/${priceNonce}/execute`,
-    {},
-    "price-action-hotcake-execute",
+  expect(
+    await operate(
+      shopOfPlan,
+      admin,
+      "menu_item_price.change",
+      priceChange,
+      "price-action-hotcake",
+    ),
+  ).toEqual(changedPrice);
+  const stalePrice = await operate(
+    shopOfPlan,
+    admin,
+    "menu_item_price.change",
+    { ...priceChange, priceMinor: priceAction.toMinor + 10 },
   );
-  expect(executedPrice.status, await executedPrice.clone().text()).toBe(200);
-  expect(await executedPrice.json()).toMatchObject({
-    action: { state: "confirmed", verb: "commerce.menu.change_price" },
-  });
+  expect(stalePrice.status).toBe(409);
+  expect(stalePrice.body).toMatchObject({ error: "price_changed" });
   const pricedOffer = offerOf(
     await required(providerClient().readStockSnapshot(MERCHANT_ID)),
     products.price.variantId,
@@ -967,8 +915,8 @@ async function bakePlanJourney(): Promise<void> {
           pastFirstDate: pastDate.body,
           staleAccept: stale.body,
           viewerPriceStep: viewerPriceStep.body,
-          viewerPriceAction: viewerPriceBody,
-          priceActionPermission: offPriceBody,
+          viewerPrice: viewerPrice.body,
+          stalePrice: stalePrice.body,
           operatorProposal: refusedProposal.body,
           operatorKeep: operatorKeep.body,
         },

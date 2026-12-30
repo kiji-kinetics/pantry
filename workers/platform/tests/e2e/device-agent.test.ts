@@ -2,7 +2,8 @@
 // operations of Devices (FND-12, DEV-01), with the person's own checks,
 // prompts and cards (Plan 85 Phase 4, journey J5). A pause runs at once. A
 // resume, a restriction, a removal and new limits of a sensor wait on a card
-// (Plan 150 Phase 5), and an operator's request for a removal is refused. It
+// (Plan 150 Phase 5), and an operator's request for a removal is refused. An
+// operator asks for new limits, and an owner or an admin decides them. It
 // also reads the shop Mac's speech engine, which only a person changes (Plan
 // 82C Phase 2). The gateway and the Mac speak their real protocols, and only
 // the model answers from a script.
@@ -59,11 +60,17 @@ import {
   openRouterToolCall,
   requireLastToolOutput,
 } from "./slack-journey-support";
-import { finished, messageWord, startChat } from "./chat-journey-support";
+import {
+  chatAtRegister,
+  finished,
+  messageWord,
+  startChat,
+} from "./chat-journey-support";
 import {
   agentKnowsTheEnd,
   allowWaitingOperation,
   decideOperation,
+  grantToRoles,
   waitingOperations,
 } from "./operation-support";
 import { toolValue } from "./tool-answer-support";
@@ -523,9 +530,10 @@ it(
       limitsInForce: true,
     });
 
-    // 11. New limits are setup of the shop: an admin asks, and the card waits
-    //     for that admin. A member who is staff when the card waits cannot
-    //     allow it, and nothing changes.
+    // 11. New limits are setup of the shop: an owner or an admin decides
+    //     them. An admin asks, and the card waits for that admin. The member
+    //     is staff when the card waits: the allow of the member runs
+    //     nothing, and nothing changes.
     const sets = (): unknown[] =>
       gateway.received.filter((item) => item.type === "sensor_limits_set");
     const manager = await joinMember(
@@ -548,17 +556,43 @@ it(
       "allow",
     );
     expect(staffAllow.status).not.toBe(200);
+    expect(staffAllow.status).not.toBe(202);
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
     expect(sets()).toHaveLength(0);
 
-    // 12. The owner asks for the same limits and allows the card: the page
-    //     shows them, and the gateway gets them.
-    const limitsChat = await chatDirect(fixture, author, "SETLIMITS");
+    // 12. Staff can ask for new limits. The shop gives the agent of its
+    //     staff that right, and a baker asks in a private chat. The agent
+    //     learns who decides. The baker allows the words of that chat on
+    //     the card, and this changes nothing: the card then waits for the
+    //     owner, and the baker cannot answer it. The owner allows it: the
+    //     page shows the limits, and the gateway gets them.
+    await grantToRoles(author, ["device.change"], ["operator"]);
+    const baker = await joinMember(
+      organisationId,
+      "device-agent-baker",
+      "operator",
+    );
+    await chatAtRegister(fixture, baker, "SETLIMITS");
+    expect(lastOutput(journey, "SETLIMITS")).toContain(
+      "the person who asked, and then a person with the admin role or higher",
+    );
+    expect(await waitingOperations(fixture, author)).toEqual([]);
+    const bakerCard = await onlyCard(fixture, baker);
+    const bakerAllow = await decideOperation(
+      fixture,
+      baker,
+      bakerCard,
+      "allow",
+    );
+    expect(bakerAllow.status, JSON.stringify(bakerAllow.body)).toBe(202);
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
+    expect(sets()).toHaveLength(0);
+    expect(await waitingOperations(fixture, baker)).toEqual([]);
     const limitsCard = await onlyCard(fixture, author);
     expect(limitsCard).toMatchObject({
+      id: bakerCard.id,
       operation: "device.limits_set",
-      level: 2,
+      level: 3,
       facts: [
         { label: { en: "Device" }, after: "Cold units" },
         {
@@ -570,8 +604,16 @@ it(
       ],
     });
     expect(
-      (await allowWaitingOperation(fixture, author, limitsChat)).status,
-    ).toBe(200);
+      (await decideOperation(fixture, baker, limitsCard, "allow")).status,
+    ).toBe(404);
+    expect(sets()).toHaveLength(0);
+    const limitsAllow = await decideOperation(
+      fixture,
+      author,
+      limitsCard,
+      "allow",
+    );
+    expect(limitsAllow.status, JSON.stringify(limitsAllow.body)).toBe(200);
     await expect
       .poll(sets)
       .toEqual([

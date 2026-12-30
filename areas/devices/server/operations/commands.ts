@@ -138,6 +138,8 @@ type CommandSpec<Id extends string, Fields extends TProperties> = Readonly<{
   capability:
     typeof CAPABILITY_KEYS.devicePause | typeof CAPABILITY_KEYS.deviceChange;
   role: "operator" | "admin";
+  /** An operator asks, and each owner and admin gets the card (FND-12). */
+  decideRole?: "admin";
   level: DecisionLevel;
   /** The operation that takes the step back, with the same device. */
   undo: string | null;
@@ -231,6 +233,7 @@ function deviceCommandOperation<
     authority: {
       capability: spec.capability,
       role: spec.role,
+      ...(spec.decideRole === undefined ? {} : { decideRole: spec.decideRole }),
       // The Devices page shows the list to each member.
       readRole: "viewer",
     },
@@ -673,13 +676,16 @@ export const deviceLimitsSet = deviceCommandOperation({
   description:
     "Set the limits of one confirmed device that only reports, such as a fridge sensor. Use a deviceId from device_read. " +
     `limits is every limit that the sensor has after the change, at most ${String(SENSOR_LIMIT_COUNT)}, one for each side of a measure: each has a measure (the name of one of its readings in device_read), a side (above or below), a value and minutes (0 judges each reading, 1440 at most). doorOpenMinutes is the limit of an open door, or null for none. ` +
-    "They replace the limits of the sensor, so give the ones that stay too. A reading past a limit for its minutes is a fault. The limits are in force when the gateway reports them: device_read shows limitsInForce. Only when an admin or the owner asks.",
+    "They replace the limits of the sensor, so give the ones that stay too. A reading past a limit for its minutes is a fault. The limits are in force when the gateway reports them: device_read shows limitsInForce. An owner or an admin decides the change on its card; a person with a lower role can ask and cannot answer the card.",
   takes: "device",
   fields: sensorLimitsSchema.properties,
   capability: CAPABILITY_KEYS.deviceChange,
-  role: "admin",
-  // A limit decides when a fridge is a fault: the person who asked confirms it.
-  level: 2,
+  // A limit decides when a fridge is a fault. An operator knows the fridge and
+  // asks for the limit, and an owner or an admin decides it. On the Devices
+  // page an admin sets it, and that press is the decision.
+  role: "operator",
+  decideRole: "admin",
+  level: 3,
   undo: null,
   // A limit names a measure in words, and each operator reads the limits.
   readers: "every_member",

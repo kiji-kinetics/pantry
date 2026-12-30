@@ -38,7 +38,7 @@ import {
 import {
   acceptBakePlan,
   dismissBakePlan,
-  proposeBakePlanPrice,
+  changeBakePlanPrice,
   readBakePlan,
   refusalText,
   shopTimeZone,
@@ -46,7 +46,7 @@ import {
 
 type PlanText = BakesText["plan"];
 
-/** What a person does with one suggestion: Accept, Keep or Propose price. */
+/** What a person does with one suggestion: Accept, Keep or Change price. */
 type PlanWrite = "accept" | "keep" | "price";
 
 type PlanWriteInput = Readonly<{
@@ -59,7 +59,8 @@ type PlanWriteInput = Readonly<{
 type PlanRowWrites = Readonly<{
   busy: boolean;
   /** The price proposal of the row went out; its card waits for approval. */
-  sent: boolean;
+  /** The end of the price step of this row. Null: no step yet. */
+  sent: "changed" | "asked" | null;
   problem: string | null;
   /**
    * The permission that refused the last write, for example the right to
@@ -205,7 +206,9 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
   const priceKeys = React.useRef(new Map<string, string>());
   // The last write of each row, which a retry after a permission runs again.
   const lastWrites = React.useRef(new Map<string, PlanWrite>());
-  const [sent, setSent] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [sent, setSent] = React.useState<
+    ReadonlyMap<string, "changed" | "asked">
+  >(() => new Map());
   const mutation = useMutation(
     async (input: PlanWriteInput, idempotencyKey: string): Promise<void> => {
       const { row, write, plan } = input;
@@ -248,7 +251,7 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
       const step = priceStepKey(inventoryItemId, suggestion.action);
       const actionKey = priceKeys.current.get(step) ?? `${idempotencyKey}-a`;
       priceKeys.current.set(step, actionKey);
-      await proposeBakePlanPrice(
+      const end = await changeBakePlanPrice(
         organisationId,
         {
           inventoryItemId,
@@ -259,7 +262,7 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
         },
         { action: actionKey, step: `${idempotencyKey}-s` },
       );
-      setSent((current) => new Set(current).add(step));
+      setSent((current) => new Map(current).set(step, end));
     },
     settled,
   );
@@ -280,7 +283,7 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
         : null;
     return {
       busy: state.kind === "running",
-      sent: price !== null && sent.has(price),
+      sent: price === null ? null : (sent.get(price) ?? null),
       problem:
         state.kind === "failed" && permission === null
           ? refusalText(language, state.error)
@@ -521,7 +524,7 @@ function PlanRowItem(
   );
 }
 
-/** Accept (or Propose price) and Keep, in a row and in its drawer. */
+/** Accept (or Change price) and Keep, in a row and in its drawer. */
 function PlanRowActions(
   props: Readonly<{
     row: BakePlanRow;
@@ -532,10 +535,10 @@ function PlanRowActions(
   const { row, text, writes } = props;
   const suggestion = row.suggestion;
   if (suggestion === null) return null;
-  if (writes.sent)
+  if (writes.sent !== null)
     return (
       <p className="bakes-plan-sent" role="status">
-        {text.priceSent}
+        {writes.sent === "changed" ? text.priceChanged : text.priceSent}
       </p>
     );
   const price = suggestion.kind === "price";

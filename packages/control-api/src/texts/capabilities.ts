@@ -60,8 +60,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read the current shared menu, its item positions and document revision, and the drafts of its screen boards.":
     "現在の共有メニュー、その項目の位置と文書のバージョン、画面の下書きを読みます。",
   "Edit the shared menu draft": "共有のメニューの下書きを編集する",
-  "Change the shared menu's title, sections and items, and the drafts of its screen boards. Publishing the menu or a board stays a separate action, and a price change needs an owner's approval.":
-    "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。メニューや画面の公開は別の操作です。価格の変更にはオーナーの承認が必要です。",
+  "Change the shared menu's title, sections and items, and the drafts of its screen boards. It can also ask to publish a board or the menu: the person who asked confirms a board, and an owner or an admin decides the menu. A price change is a separate right.":
+    "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。画面やメニューの公開も依頼できます。画面の公開は依頼した人が確認し、メニューの公開はオーナーまたは管理者が決定します。価格の変更は別の権限です。",
   "Take sales at the counter": "カウンターで会計する",
   "Ring up a sale at the counter, record its cash, check or cancel its card payment and print its receipt, as staff do on the Register. A person confirms each step on a card: no sale opens, no drawer opens and no paper prints before that. Only for a person who may do this on the page.":
     "スタッフが「レジ」で行うように、店頭の会計を始め、現金を記録し、カード決済を確認または取り消し、レシートを印刷します。操作ごとに人がカードで確認します。それまで会計は始まらず、ドロワーは開かず、レシートも印刷されません。このページでこの操作ができる人だけが使えます。",
@@ -82,8 +82,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.":
     "管理者が「割引」のページで行うように、割引コードまたは自動の割引を作成し、または停止します。このページでこの操作ができる人だけが使えます。",
   "Change the price of a product": "商品の価格を変更する",
-  "Change the price that buyers pay for one product, as an owner or admin does on the Products page. An owner or admin confirms each price on a card. It changes no cost, no discount and no order that exists. Only for a person who may do this on the page.":
-    "オーナーまたは管理者が「商品」のページで行うように、1つの商品の販売価格を変更します。価格ごとに、オーナーまたは管理者がカードで確認します。原価、割引、既存の注文は変わりません。このページでこの操作ができる人だけが使えます。",
+  "Change the price that buyers pay for one product or one menu item, or set a deal on a menu item. An owner or an admin decides each price on a card, and staff can ask for the price of a menu item. It changes no cost, no discount and no order that exists.":
+    "1つの商品またはメニューの1品の販売価格を変更し、メニューの商品にセール価格を設定します。価格ごとに、オーナーまたは管理者がカードで決定します。スタッフはメニューの商品の価格を依頼できます。原価、割引、既存の注文は変わりません。",
   "Change the products of the shop": "ショップの商品を変更する",
   "Change the name or the description of a product, archive or restore it, delete it, or put its photos in another order, as an owner or admin does on the Products page. The person who asked confirms a new text on a card, and an owner or admin confirms an archive, a restore and a delete. Only for a person who may do this on the page.":
     "オーナーまたは管理者が「商品」のページで行うように、商品の名前や説明を変更し、アーカイブまたは復元し、削除し、写真の順番を変更します。新しい文章は依頼した人がカードで確認し、アーカイブ、復元、削除はオーナーまたは管理者が確認します。このページでこの操作ができる人だけが使えます。",

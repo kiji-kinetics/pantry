@@ -64,13 +64,12 @@ import { runCheckoutDesignChange } from "./checkout-design-action";
 import { runCheckoutRoutesChange } from "./checkout-routes-action";
 import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
+import { signalCafeMenuScreens } from "./menu-screen-signal";
 import {
   executeStockOperation,
   reconcileStockOperation,
   type StockExecution,
 } from "@kiji-kinetics/area-kitchen-contract/server/stock-action-execution";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
@@ -412,7 +411,7 @@ async function publishApprovedCafeMenu(
     published.kind === "option_stock_invalid"
   )
     return { ok: true, value: { kind: "absent" } };
-  await signalCafeMenuScreens(input.env, input.action);
+  await signalCafeMenuScreens(input.env, input.action.action.organisationId);
   return {
     ok: true,
     value: {
@@ -488,7 +487,7 @@ async function changeApprovedMenuPrice(
   if (!updated.ok) return { ok: true, value: { kind: "indeterminate" } };
   if (updated.value.outcome === "rejected")
     return { ok: true, value: { kind: "absent" } };
-  await signalCafeMenuScreens(input.env, input.action);
+  await signalCafeMenuScreens(input.env, input.action.action.organisationId);
   await costsPagesChanged.use()(input.env, input.scope);
   return {
     ok: true,
@@ -529,7 +528,7 @@ async function reconcileApprovedMenuPrice(
   });
   if (reconciliation.kind !== "committed")
     return { ok: true, value: reconciliation };
-  await signalCafeMenuScreens(input.env, input.action);
+  await signalCafeMenuScreens(input.env, input.action.action.organisationId);
   return {
     ok: true,
     value: {
@@ -978,7 +977,7 @@ async function reconcileApprovedCafeMenu(
   });
   if (reconciliation.kind !== "committed")
     return { ok: true, value: reconciliation };
-  await signalCafeMenuScreens(input.env, input.action);
+  await signalCafeMenuScreens(input.env, input.action.action.organisationId);
   return {
     ok: true,
     value: {
@@ -992,26 +991,6 @@ async function reconcileApprovedCafeMenu(
       }),
     },
   };
-}
-
-/** A lost signal costs the screens a later read, never the publication. */
-async function signalCafeMenuScreens(
-  env: Env,
-  action: ApprovedCommerceActionEntry,
-): Promise<void> {
-  try {
-    const organisation =
-      await requireActiveOrganisationActor<MenuBoardOrganisationActor>({
-        env,
-        organisationId: action.action.organisationId,
-        now: Date.now(),
-      });
-    await organisation.signalMenuScreens({
-      organisationId: action.action.organisationId,
-    });
-  } catch {
-    return;
-  }
 }
 
 async function authorizeCommerceEffectSink(

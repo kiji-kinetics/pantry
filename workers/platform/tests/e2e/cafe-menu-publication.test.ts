@@ -131,13 +131,13 @@ async function cafeMenuPublicationJourney({
     expect(stale.status).toBe(409);
     expect(stale.body).toMatchObject({
       error: "menu_draft_changed",
-      documentRevision: revision,
+      detail: { documentRevision: revision },
     });
     const unsellable = await publish(organisationId, owner.session, revision);
     expect(unsellable.status).toBe(422);
     expect(unsellable.body).toMatchObject({
       error: "menu_items_not_sellable",
-      items: ["New menu item"],
+      detail: { items: ["New menu item"] },
     });
     expect(await buyerMenus(merchantId)).toEqual([]);
 
@@ -155,7 +155,7 @@ async function cafeMenuPublicationJourney({
     expect(published.status, JSON.stringify(published.body)).toBe(200);
     expect(published.body).toMatchObject({
       ok: true,
-      menu: { revision: 1, entries: 2 },
+      outcome: { revision: 1, entries: 2 },
     });
     await catalogSnapshotExpires();
     expect(await buyerMenus(merchantId)).toEqual([
@@ -184,7 +184,9 @@ async function cafeMenuPublicationJourney({
       await draftRevision(organisationId, owner.session),
     );
     expect(replaced.status, JSON.stringify(replaced.body)).toBe(200);
-    expect(replaced.body).toMatchObject({ menu: { revision: 2, entries: 2 } });
+    expect(replaced.body).toMatchObject({
+      outcome: { revision: 2, entries: 2 },
+    });
     await catalogSnapshotExpires();
     expect(await buyerMenus(merchantId)).toEqual([
       { revision: 2, offers: [first.offerId, third.offerId].sort() },
@@ -291,7 +293,7 @@ async function publish(
   documentRevision: number,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const response = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/commerce/menu-publication`,
+    `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/operations/cafe_menu.publish`,
     {
       method: "POST",
       headers: {
@@ -302,7 +304,9 @@ async function publish(
         "x-pantry-configuration-version": "1",
         "x-pantry-csrf": session.csrfToken,
       },
-      body: JSON.stringify({ documentRevision }),
+      body: JSON.stringify({
+        input: { documentRevision, hours: { kind: "keep" } },
+      }),
     },
   );
   return { status: response.status, body: await response.json() };

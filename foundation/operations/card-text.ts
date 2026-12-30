@@ -8,3 +8,14 @@ export function moneyText(amountMinor: number, currency: string): string {
     return `${String(amountMinor)} ${currency}`;
   }
 }
+
+/** The most characters of one text of a person on a card. */
+const CARD_TEXT_MAX = 400;
+
+/** A long text of a person, cut for a card. The record holds the whole text. */
+export function cardText(text: string): string {
+  const characters = [...text];
+  return characters.length <= CARD_TEXT_MAX
+    ? text
+    : `${characters.slice(0, CARD_TEXT_MAX).join("")}…`;
+}

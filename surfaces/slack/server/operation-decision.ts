@@ -7,7 +7,11 @@ import {
 } from "@kiji-kinetics/operations/answer";
 import type { AllowAnswer } from "@kiji-kinetics/operations/gate";
 import type { Operation } from "@kiji-kinetics/operations/operation";
-import { STOPPED, VALUES_CHANGED } from "@kiji-kinetics/operations/page";
+import {
+  PASSED_ON,
+  STOPPED,
+  VALUES_CHANGED,
+} from "@kiji-kinetics/operations/page";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { resolveClickThread, type SlackClick } from "./click-thread";
@@ -99,6 +103,8 @@ function refusalText(
       return null;
     case "values_changed":
       return VALUES_CHANGED.en;
+    case "passed_on":
+      return PASSED_ON.en;
     case "stopped":
       return STOPPED[answer.because].en;
     case "refused":

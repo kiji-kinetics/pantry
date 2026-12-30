@@ -54,6 +54,7 @@ export type OperationDecider<Bindings> = Readonly<{
     told: Readonly<{
       operation: Operation<Bindings>;
       decision: OperationDecision;
+      /** `values_changed`: the card waits still, with what it shows now. */
       end: OperationEnd | "values_changed";
     }>,
   ) => Promise<void>;
@@ -173,7 +174,9 @@ export async function answerOperation(
       env,
       scope,
       operation,
-      answer.kind === "values_changed" ? answer.decision : decision,
+      answer.kind === "values_changed" || answer.kind === "passed_on"
+        ? answer.decision
+        : decision,
       end,
     );
   return { kind: "answered", operation, answer };
@@ -186,6 +189,9 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
     case "unknown":
     case "values_changed":
       return answer.kind;
+    // The card waits still, and it names the people who decide now.
+    case "passed_on":
+      return "values_changed";
     case "refused":
     case "stopped":
       return "refused";

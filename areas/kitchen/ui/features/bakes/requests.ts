@@ -28,7 +28,6 @@ import { isRecord } from "@kiji-kinetics/std";
 import { serverTextIn, type Language } from "@kiji-kinetics/std/language";
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
-import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 import {
   ControlApiError,
@@ -37,7 +36,10 @@ import {
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
-import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
+import {
+  requestOperation,
+  requestOperationOrAsk,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { BAKES_MESSAGES } from "./bakes-messages";
 
 /**
@@ -145,39 +147,31 @@ export async function dismissBakePlan(
 }
 
 /**
- * D12: a price step for a product at its limit. It opens the Commerce price
- * action, which an owner or an admin approves on its card, and then records
- * the step for the paid-off line. `keys.action` stays the same for each
- * attempt of one step, so that a retry after a lost answer opens no second
- * action.
+ * D12: a price step for a product at its limit. It changes the price of the
+ * menu item through its operation (FND-12), and then records the step for
+ * the paid-off line. The press of an owner or an admin is the decision, so
+ * the price is live after it. For a person below that role the answer is
+ * `asked`: an owner or an admin gets the card. `keys.action` stays the same
+ * for each attempt of one step, so that a retry after a lost answer makes no
+ * second change.
  */
-export async function proposeBakePlanPrice(
+export async function changeBakePlanPrice(
   organisationId: string,
   step: Omit<BakePlanPriceStepInput, "fromMinor" | "toMinor"> &
     Readonly<{ action: BakePlanPriceAction }>,
   keys: Readonly<{ action: string; step: string }>,
-): Promise<void> {
+): Promise<"changed" | "asked"> {
   const { action } = step;
-  const money = (amountMinor: number) => ({
-    price: { amountMinor, currency: action.currency },
-    compareAtPrice: null,
-  });
-  parseCommerceActionRecordResponse(
-    await controlMutation(
-      controlPath(organisationId, "commerce/actions"),
-      "POST",
-      {
-        kind: "change_menu_price",
-        offerId: action.offerId,
-        expectedOfferRevision: action.expectedOfferRevision,
-        menuEntryId: action.menuEntryId,
-        itemName: action.itemName,
-        before: money(action.fromMinor),
-        after: money(action.toMinor),
-      },
-      undefined,
-      { kind: "prepared", idempotencyKey: keys.action },
-    ),
+  const end = await requestOperationOrAsk(
+    organisationId,
+    "menu_item_price.change",
+    {
+      itemId: action.menuEntryId,
+      priceMinor: action.toMinor,
+      deal: false,
+      expectedPriceMinor: action.fromMinor,
+    },
+    keys.action,
   );
   const input: BakePlanPriceStepInput = {
     inventoryItemId: step.inventoryItemId,
@@ -194,6 +188,7 @@ export async function proposeBakePlanPrice(
     undefined,
     { kind: "prepared", idempotencyKey: keys.step },
   );
+  return end.kind === "done" ? "changed" : "asked";
 }
 
 /**

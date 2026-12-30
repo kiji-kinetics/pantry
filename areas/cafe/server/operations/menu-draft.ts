@@ -197,7 +197,7 @@ export const menuDraftEdit = defineOperation({
     MENU_OPTION_EDIT_DESCRIPTION +
     "Use ids from menu_draft_read. A productId comes from commerce_entity_context. For a record that an earlier change of the same list adds, give new:<n> as its id, where n is the place of that change in the list, from 0: for example sectionId new:0 for an item in the section that the first change adds. " +
     "The result holds records: the id of the section, item, option group or option that each change added, in order, or null. It holds no text of the draft. " +
-    "This changes the draft only, and it never changes a price or the live menu. To put the draft live, call commerce_propose_menu_publication. " +
+    "This changes the draft only, and it never changes a price or the live menu. To put the draft live, call cafe_menu_publish: an owner or an admin decides it on a card. " +
     "The result names the edit. To take the whole call back, call menu_draft_edit_undo with it: each later change of a person stays.",
   input: Type.Unsafe<EditInput>(MENU_DRAFT_EDIT_INPUT),
   outcome: changedSchema,

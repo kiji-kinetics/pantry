@@ -72,7 +72,7 @@ const DAY_OFF = /\bshifts["']?\s*:\s*\[\s*\]/u;
 const PRICE_TOOLS = [
   "product_price_change",
   "commerce_propose_action",
-  "menu_board_propose_price",
+  "menu_item_price_change",
   "configuration_propose",
 ] as const;
 

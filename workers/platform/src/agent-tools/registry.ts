@@ -35,7 +35,6 @@ import {
 import {
   commerceActionProposal,
   configurationProposal,
-  menuPublicationProposal,
   orderRefundProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/proposals";
 import { REGISTER_VIEW_TOOLS } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/register-view";
@@ -49,7 +48,6 @@ import {
   menuBoardRead,
   menuBoardScreenshot,
   menuDraftRead,
-  menuPriceProposal,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
 import {
   fileRead,
@@ -168,12 +166,10 @@ export const TOOLS = [
   productDescriptionDraftRead,
   menuDraftRead,
   menuBoardRead,
-  menuPriceProposal,
   menuBoardScreenshot,
   emailDraftRead,
   configurationProposal,
   commerceActionProposal,
-  menuPublicationProposal,
   orderRefundProposal,
   paymentRoutesProposal,
   captureResolutionProposal,

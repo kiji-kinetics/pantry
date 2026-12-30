@@ -13,13 +13,14 @@ import {
   parseMenuDraftServerMessage,
   type MenuDraftServerMessage,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
+import type { CafeOptionPriceChange } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { isRecord } from "@kiji-kinetics/std";
 import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { mutationHeaders } from "./access-route-support";
 import { guestBuyer } from "./cafe-order-support";
 import { applied } from "./menu-board-journey-support";
-import { approveAsOwner, postControl } from "./pi-sdk-effect-support";
 
 const CAFE_MENU_ID = "menu_cafe_main";
 
@@ -143,6 +144,35 @@ export async function readMenuDraftAs(
   return { revision: body.value.revision, draft };
 }
 
+/**
+ * The option price changes of a publication. Its answer names each option by
+ * id, and the draft that the person published has the names, as on the page.
+ */
+export function publicationPriceChanges(
+  body: unknown,
+  draft: MenuDraftSnapshot,
+): readonly CafeOptionPriceChange[] {
+  if (
+    !isRecord(body) ||
+    !isRecord(body.outcome) ||
+    !Array.isArray(body.outcome.priceChanges)
+  )
+    throw new Error(`No price changes in ${JSON.stringify(body)}`);
+  return (body.outcome.priceChanges as readonly CafeOptionPriceChange[]).map(
+    (change) => {
+      const group = draft.optionGroups?.find(
+        (candidate) => candidate.id === change.groupId,
+      );
+      const option = group?.options.find(
+        (candidate) => candidate.id === change.optionId,
+      );
+      if (group === undefined || option === undefined)
+        throw new Error(`No option ${change.optionId} in the draft`);
+      return { ...change, group: group.name, option: option.name };
+    },
+  );
+}
+
 /** A person's publication of a saved draft revision from the Menu Designer page. */
 export async function publishMenuDraftAs(
   base: string,
@@ -150,35 +180,15 @@ export async function publishMenuDraftAs(
   documentRevision: number,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const response = await exports.default.fetch(
-    `${base}/commerce/menu-publication`,
+    `${base}/operations/cafe_menu.publish`,
     {
       method: "POST",
       headers: mutationHeaders(session),
-      body: JSON.stringify({ documentRevision }),
+      body: JSON.stringify({
+        input: { documentRevision, hours: { kind: "keep" } },
+      }),
     },
   );
   return { status: response.status, body: await response.json() };
 }
 
-/**
- * The owner of the Slack journeys approves an agent's commerce proposal
- * with a step-up sign-in, and runs it.
- */
-export async function approveAndExecute(
-  session: IssuedControlSession,
-  nonce: string,
-  name: string,
-  options: Readonly<{ expectedStatus: number }> = { expectedStatus: 200 },
-): Promise<unknown> {
-  await approveAsOwner(session, nonce, `pi-menu-${name}`);
-  const executed = await postControl(
-    session,
-    `/${nonce}/execute`,
-    {},
-    `pi-menu-${name}-execute`,
-  );
-  expect(executed.status, await executed.clone().text()).toBe(
-    options.expectedStatus,
-  );
-  return executed.json();
-}

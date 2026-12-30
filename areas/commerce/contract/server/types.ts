@@ -3,14 +3,6 @@
 // pulls in no implementation.
 import type { RequestId } from "@kiji-kinetics/kernel/ids";
 
-/** The price change that the agent proposes for a menu item. */
-export type MenuPriceProposalRequest = Readonly<{
-  itemId: string;
-  priceMinor: number;
-  /** True keeps the current price on the boards as the earlier price. */
-  deal: boolean;
-}>;
-
 export type { PublishedResourceBoundaryError } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
 
 /** The armed fault of the Café commerce acceptance journey. */

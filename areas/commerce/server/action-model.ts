@@ -66,14 +66,12 @@ import {
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type { CommerceProviderReceiptError } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
-  ChangeMenuPriceAction,
   CommerceActionError,
   CommerceActionPath,
   CommerceActionRequest,
   CommerceCancellationAuthority,
   CommerceCancellationRequest,
   OrderRefundAction,
-  PublishCafeMenuAction,
   ResolveUnplacedCaptureAction,
   ChangeCheckoutDesignAction,
   ChangeCheckoutPaymentRoutesAction,
@@ -449,18 +447,6 @@ export function buildCheckoutChangeActionDraft(
 /** A resolution moves no money: the provider already took or returned it. */
 export function buildUnplacedCaptureActionDraft(
   request: ResolveUnplacedCaptureAction,
-): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
-  return buildActionRequestDraft(request);
-}
-
-export function buildCafeMenuActionDraft(
-  request: PublishCafeMenuAction,
-): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
-  return buildActionRequestDraft(request);
-}
-
-export function buildMenuPriceActionDraft(
-  request: ChangeMenuPriceAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   return buildActionRequestDraft(request);
 }

@@ -40,11 +40,6 @@ type PaymentsReadTool = (
   request: PaymentsReadRequest,
 ) => Promise<PaymentsToolRead>;
 
-type CafeMenuPublicationProposal = (
-  request: Readonly<{ documentRevision: number }>,
-  origin?: CommerceActionProposalOrigin,
-) => Promise<unknown>;
-
 type OrderRefundProposal = (
   request: OrderRefundRequest &
     Readonly<{ orderId: string; expectedRevision: number; reason: string }>,
@@ -123,7 +118,6 @@ export type CommerceToolServices = {
   readonly readOrdersNeedingReview: () => Promise<OrdersNeedingReview>;
   readonly proposeCaptureResolution: CaptureResolutionProposal;
   readonly proposeProviderRefund: ProviderRefundProposal;
-  readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
   readonly proposeCheckoutDesign: CheckoutDesignProposal;
   /**

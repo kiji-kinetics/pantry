@@ -174,10 +174,10 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     await closeSocket(menuSocket);
   }
   const menuPublished = await send(
-    `${base}/commerce/menu-publication`,
+    `${base}/operations/cafe_menu.publish`,
     owner.session,
     "POST",
-    { documentRevision: await menuRevision(base, owner.session) },
+    { input: { documentRevision: await menuRevision(base, owner.session), hours: { kind: "keep" } } },
   );
   expect(menuPublished.status, JSON.stringify(menuPublished.body)).toBe(200);
 

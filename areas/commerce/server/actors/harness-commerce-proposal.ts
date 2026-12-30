@@ -35,8 +35,6 @@ import {
 } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   buildCommerceActionDraft,
-  buildCafeMenuActionDraft,
-  buildMenuPriceActionDraft,
   buildOrderRefundActionDraft,
   buildCommerceCancellationActionDraft,
   actionResourceId,
@@ -49,13 +47,10 @@ import {
   type GovernedActionRequest,
   type GovernedActionTarget,
 } from "../governed-action-targets";
-import { readMenuPriceItem } from "../menu-price-action";
 import type {
-  ChangeMenuPriceAction,
   CommerceActionError,
   CommerceActionRequest,
   OrderRefundAction,
-  PublishCafeMenuAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
   resolveOrganisationCommerceSystemAuthority,
@@ -64,17 +59,6 @@ import {
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { deliverCommerceCaseOutput } from "../case-commerce-delivery";
-import {
-  CAFE_MENU_ID,
-  CAFE_STOREFRONT_ID,
-  planCafeMenu,
-} from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import {
-  invalidOptionStock,
-  priceChangeText,
-} from "@kiji-kinetics/area-cafe-contract/server/menu-options";
-import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
-import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
   OrderRefundRequestError,
   orderRefundPolicyId,
@@ -100,7 +84,6 @@ import {
 } from "../contract/approval-card-texts";
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
-import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
 
 type CommerceCancellationDraftError =
   | { readonly code: "commerce_cancellation_authority_unavailable" }
@@ -401,166 +384,6 @@ async function openMerchantProposal(input: AgentProposalInput) {
   );
   if (client === null) throw notReached(CHECKOUT);
   return { ...opened, merchantId: merchantBinding.value.merchantId, client };
-}
-
-/**
- * Proposes the publication of the draft revision that the agent read. It
- * checks each item against the shop's stock now, so that a person sees a card
- * only for a menu that Commerce can sell. Nothing goes live here.
- */
-export async function proposeCafeMenuPublicationForHarness(
-  input: AgentProposalInput,
-  request: Readonly<{ documentRevision: number }>,
-  origin?: CommerceActionProposalOrigin,
-): Promise<unknown> {
-  const {
-    organisationId,
-    organisation,
-    commerceAuthority,
-    merchantId,
-    client,
-  } = await openMerchantProposal(input);
-  await requireSessionExecution(input.execution, input.lease);
-  const stored = await organisation.readMenuDraft({ organisationId });
-  await requireSessionExecution(input.execution, input.lease);
-  if (!stored.ok)
-    throw notProposed(
-      `Pantry could not read the menu draft (${stored.error.code}). Read the draft with menu_draft_read first.`,
-    );
-  if (stored.value.revision !== request.documentRevision)
-    throw new MenuDraftRequestError(
-      `The menu changed since that read: it is now at revision ${stored.value.revision}. Read it again and check the changes before you propose a publication.`,
-    );
-  const [storefront, stock] = await Promise.all([
-    client.readStorefront(merchantId, CAFE_STOREFRONT_ID),
-    client.readStockSnapshot(merchantId),
-  ]);
-  await requireSessionExecution(input.execution, input.lease);
-  if (!stock.ok) throw notReached(CHECKOUT);
-  if (!storefront.ok || storefront.value.fulfillment.kind !== "pickup")
-    throw new MenuDraftRequestError(
-      "This shop has no café storefront, so the menu cannot be published.",
-    );
-  const plan = planCafeMenu(stored.value.draft, stock.value, {
-    salesChannelId: storefront.value.salesChannelId,
-    locationId: storefront.value.fulfillment.locationId,
-  });
-  if (plan.kind === "empty")
-    throw new MenuDraftRequestError(
-      "The menu has no items. Add an item before you propose a publication.",
-    );
-  if (plan.kind === "not_sellable")
-    throw new MenuDraftRequestError(
-      `The café cannot sell these items now, because each one needs a listed offer and a stock plan: ${plan.items.join(", ")}. Tell the person, or remove them from the draft.`,
-    );
-  // Plan 108 phase 3: the publication would write nothing, so say it now.
-  const invalidStock = invalidOptionStock(plan.groupWrites, stock.value);
-  if (invalidStock.length > 0)
-    throw new MenuDraftRequestError(
-      `The stock change of these options names a stock item that is gone or that uses another unit: ${invalidStock.join(", ")}. Read the stock items with menu_draft_read (stockItems true) and correct each one with set_option_stock.`,
-    );
-  const action: PublishCafeMenuAction = {
-    kind: "publish_cafe_menu",
-    documentRevision: request.documentRevision,
-    expectedMenuRevision: plan.expectedMenuRevision ?? null,
-    menu: plan.menu,
-    entryNames: stored.value.draft.items.map((item) => ({
-      menuEntryId: item.id,
-      displayName: item.displayName,
-    })),
-    addedEntryIds: plan.addedEntryIds,
-    removedNames: plan.removedNames,
-    groupWrites: plan.groupWrites,
-    priceChanges: plan.priceChanges,
-  };
-  const recorded = await recordCommerceProposal(input, origin, {
-    organisation,
-    request: action,
-    integrationAccountId: commerceAuthority.integrationAccountId,
-    commerceAuthority,
-    provenance: null,
-    resourceId: CAFE_MENU_ID,
-    changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
-    buildDraft: () => buildCafeMenuActionDraft(action),
-  });
-  // Plan 108 D3: the agent names each option price change to the person.
-  return plan.priceChanges.length === 0
-    ? recorded
-    : {
-        ...recorded,
-        optionPriceChanges: plan.priceChanges.map(priceChangeText),
-      };
-}
-
-/**
- * Proposes a new price, or a deal, for one item of the café menu (Plan 40B
- * phase 4). It reads the item's live offer now and freezes the price before
- * and after, so that the card shows both and the approval signs that change.
- * Nothing changes here; the boards show the new price after the approval.
- */
-export async function proposeMenuPriceForHarness(
-  input: AgentProposalInput,
-  request: MenuPriceProposalRequest,
-  origin?: CommerceActionProposalOrigin,
-): Promise<unknown> {
-  const {
-    organisationId,
-    organisation,
-    commerceAuthority,
-    merchantId,
-    client,
-  } = await openMerchantProposal(input);
-  await requireSessionExecution(input.execution, input.lease);
-  const [item, draft] = await Promise.all([
-    readMenuPriceItem(client, merchantId, request.itemId),
-    organisation.readMenuDraft({ organisationId }),
-  ]);
-  await requireSessionExecution(input.execution, input.lease);
-  const { before } = item;
-  const wasPrice = before.compareAtPrice ?? before.price;
-  if (request.deal && request.priceMinor >= wasPrice.amountMinor)
-    throw new MenuBoardRequestError(
-      `A deal price must be lower than ${wasPrice.amountMinor} ${wasPrice.currency} minor units, the price that the board shows as the earlier price.`,
-    );
-  const after = {
-    price: { amountMinor: request.priceMinor, currency: before.price.currency },
-    compareAtPrice: request.deal ? wasPrice : null,
-  };
-  if (
-    after.price.amountMinor === before.price.amountMinor &&
-    (after.compareAtPrice?.amountMinor ?? null) ===
-      (before.compareAtPrice?.amountMinor ?? null)
-  )
-    throw new MenuBoardRequestError(
-      "The item already has that price. Nothing needs approval.",
-    );
-  const itemName =
-    (draft.ok
-      ? draft.value.draft.items.find((entry) => entry.id === item.menuEntryId)
-          ?.displayName
-      : undefined) ??
-    item.productTitle ??
-    item.menuEntryId;
-  const action: ChangeMenuPriceAction = {
-    kind: "change_menu_price",
-    offerId: item.offerId,
-    expectedOfferRevision: item.offerRevision,
-    menuEntryId: item.menuEntryId,
-    itemName: itemName.slice(0, 280),
-    before,
-    after,
-  };
-  const recorded = await recordCommerceProposal(input, origin, {
-    organisation,
-    request: action,
-    integrationAccountId: commerceAuthority.integrationAccountId,
-    commerceAuthority,
-    provenance: null,
-    resourceId: item.offerId,
-    changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
-    buildDraft: () => buildMenuPriceActionDraft(action),
-  });
-  return { ...recorded, itemName: action.itemName, before, after };
 }
 
 /**

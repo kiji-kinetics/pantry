@@ -31,8 +31,8 @@ export type Words = OperationWords;
  *   outside the shop gets a message, no machine starts, no fact of food safety
  *   changes, and the harm until the undo is small.
  * - 2: the person who asked, with a card or a spoken phrase.
- * - 3: a person with the role of the operation, with a card. A phrase does not
- *   decide it (`HIGHEST_SPOKEN_LEVEL`).
+ * - 3: a person with the role that decides the operation, with a card. A
+ *   phrase does not decide it (`HIGHEST_SPOKEN_LEVEL`).
  * - 4: a strong sign-in. The action ledger holds these steps.
  *
  * A person's own press on a page is the decision for the levels 1 to 3, when
@@ -234,6 +234,13 @@ type OperationSpec<
      * of a viewer is `humanOnly`: an operator or a higher role decides a card.
      */
     role: "viewer" | "operator" | "admin";
+    /**
+     * The lowest role that decides, when it is higher than `role`: a person
+     * with `role` asks, and each person with this role gets the card. A press
+     * on a page decides only for a person with this role. Absent: the role
+     * that asks decides too.
+     */
+    decideRole?: "admin";
     /** The lowest role that may read the record, and so its history. */
     readRole: ControlRole;
   }>;
@@ -363,6 +370,14 @@ export function defineOperation<
     throw new Error(`${spec.id} has no capability, or one that no agent uses`);
   if (spec.authority.role === "viewer" && humanOnly === null)
     throw new Error(`${spec.id} gives a viewer a step that can wait`);
+  // Each person with the decide role answers the card, and that is level 3.
+  if (
+    spec.authority.decideRole !== undefined &&
+    (spec.authority.role !== "operator" ||
+      spec.level !== 3 ||
+      humanOnly !== null)
+  )
+    throw new Error(`${spec.id} has a decide role that its step cannot use`);
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
   const { undo } = spec;
@@ -435,6 +450,13 @@ export function defineOperation<
       return result;
     },
   };
+}
+
+/** The lowest role that decides a step of the operation. */
+export function decideRoleOf(
+  operation: Pick<Operation, "authority">,
+): "viewer" | "operator" | "admin" {
+  return operation.authority.decideRole ?? operation.authority.role;
 }
 
 /** The right that an agent needs for the step. A step for people only has none. */
