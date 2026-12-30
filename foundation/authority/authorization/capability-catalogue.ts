@@ -545,7 +545,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.kitchenScenarioRun]: {
     label: capabilityText("Run analytics-informed Kitchen scenarios"),
@@ -561,13 +561,13 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.kitchenScenarioEdit]: {
     label: capabilityText("Save Kitchen scenarios and floor layouts"),
     description: capabilityText(
-      "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.",
+      "Save, delete and restore the floor layouts and the scenarios of the kitchen simulator. Each member reads them, and the person who asked confirms a save or a delete on a card. The real shop does not change.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.recipeWorkflowPropose]: {
     label: capabilityText("Propose a recipe workflow change"),

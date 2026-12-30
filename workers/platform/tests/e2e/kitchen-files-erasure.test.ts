@@ -22,12 +22,12 @@ import { compileLatte } from "../../../../packages/production-simulation/src/rec
 import failed from "../fixtures/bakery-persistent-failure.json";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { controlRequest } from "./organisation-fixture";
-import { controlBase, send } from "./device-fleet-support";
 import {
   erasedTableResidue,
   purgeOrganisation,
   purgeOwner,
 } from "./purge-support";
+import { saveScenario, savedLayoutDigest } from "./simulator-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -247,119 +247,93 @@ function warmCup(): readonly WorkflowChange[] {
 }
 
 async function saveFloorLayoutAndScenario(owner: Owner): Promise<void> {
-  const base = controlBase(owner.organisationId);
-  const layoutRes = await send(
-    `${base}/kitchen/floor-layouts`,
-    owner.client.session,
-    "POST",
-    {
-      expectedRevision: null,
-      document: {
-        schema: "floor_layout.v1",
-        layoutId: "erasure-layout",
-        locationId: "location_cafe",
-        title: "Erasure kitchen",
-        templateRoomId: null,
-        widthMeters: 6,
-        depthMeters: 4,
-        ceilingHeightMeters: 2.8,
-        polygon: null,
-        zones: [],
-        walls: [],
-        doors: [],
-        windows: [],
-        equipment: [
-          {
-            instanceId: "oven-1",
-            modelId: "station-oven",
-            label: "Oven 1",
-            x: 1.5,
-            z: 0,
-            rotY: 0,
-            halfWidth: 0.55,
-            halfDepth: 0.425,
-            handoffOffset: [0, 0.84],
-            capacity: 2,
-            ratedKw: 4.2,
-          },
-        ],
+  const layoutDigest = await savedLayoutDigest(owner, owner.client, {
+    schema: "floor_layout.v1",
+    layoutId: "erasure-layout",
+    locationId: "location_cafe",
+    title: "Erasure kitchen",
+    templateRoomId: null,
+    widthMeters: 6,
+    depthMeters: 4,
+    ceilingHeightMeters: 2.8,
+    polygon: null,
+    zones: [],
+    walls: [],
+    doors: [],
+    windows: [],
+    equipment: [
+      {
+        instanceId: "oven-1",
+        modelId: "station-oven",
+        label: "Oven 1",
+        x: 1.5,
+        z: 0,
+        rotY: 0,
+        halfWidth: 0.55,
+        halfDepth: 0.425,
+        handoffOffset: [0, 0.84],
+        capacity: 2,
+        ratedKw: 4.2,
       },
-    },
-  );
-  const layoutBody = layoutRes.body;
-  expect(layoutRes.status, JSON.stringify(layoutBody)).toBe(200);
-  if (
-    !isRecord(layoutBody) ||
-    !isRecord(layoutBody.summary) ||
-    typeof layoutBody.summary.currentDigest !== "string"
-  ) {
-    throw new Error("Expected floor layout summary digest");
-  }
-  const scenarioRes = await send(
-    `${base}/kitchen/scenarios`,
-    owner.client.session,
-    "POST",
-    {
-      expectedRevision: null,
-      document: {
-        schema: "customer_scenario.v1",
-        scenarioId: "erasure-scenario",
-        locationId: "location_cafe",
-        title: "Erasure scenario",
-        note: "Test erasure",
-        floorLayoutId: "erasure-layout",
-        floorLayoutDigest: layoutBody.summary.currentDigest,
-        walkSpeedPreset: "standard",
+    ],
+  });
+  const scenarioRes = await saveScenario(owner, owner.client, {
+    schema: "customer_scenario.v1",
+    scenarioId: "erasure-scenario",
+    locationId: "location_cafe",
+    title: "Erasure scenario",
+    note: "Test erasure",
+    floorLayoutId: "erasure-layout",
+    floorLayoutDigest: layoutDigest,
+    walkSpeedPreset: "standard",
+    shiftStartMinute: 360,
+    shiftHorizonSeconds: 14_400,
+    staff: [
+      {
+        workerId: "baker-1",
+        label: "Baker 1",
+        initialStationId: "oven-1",
         shiftStartMinute: 360,
-        shiftHorizonSeconds: 14_400,
-        staff: [
-          {
-            workerId: "baker-1",
-            label: "Baker 1",
-            initialStationId: "oven-1",
-            shiftStartMinute: 360,
-            shiftEndMinute: 600,
-            hourlyRateMinor: 1400,
-          },
-        ],
-        workflows: [
-          {
-            workflowId: "bake-bun",
-            productId: "bun",
-            productName: "Sweet bun",
-            commerceInventoryItemId: null,
-            batchYieldPieces: 12,
-            outputDestinationId: "packed-buns",
-            outputDestinationRole: "packed",
-            steps: [
-              {
-                stepKey: "bake",
-                label: "Bake buns",
-                kind: "wait",
-                semanticRole: "bake",
-                durationSeconds: 600,
-                equipmentIds: ["oven-1"],
-                stationId: "oven-1",
-                workerIds: [],
-                prerequisites: [],
-              },
-            ],
-          },
-        ],
-        demand: {
-          kind: "manual",
-          arrivals: [{ workflowId: "bake-bun", offsetSeconds: 0, batches: 1 }],
-        },
-        calibration: {
-          rejectRatePct: 0,
-          shelfWastePct: 0,
-          orderSlaSeconds: 900,
-          electricityRateMinorPerKwh: 32,
-          seed: 1,
-        },
+        shiftEndMinute: 600,
+        hourlyRateMinor: 1400,
       },
+    ],
+    workflows: [
+      {
+        workflowId: "bake-bun",
+        productId: "bun",
+        productName: "Sweet bun",
+        commerceInventoryItemId: null,
+        batchYieldPieces: 12,
+        outputDestinationId: "packed-buns",
+        outputDestinationRole: "packed",
+        steps: [
+          {
+            stepKey: "bake",
+            label: "Bake buns",
+            kind: "wait",
+            semanticRole: "bake",
+            durationSeconds: 600,
+            equipmentIds: ["oven-1"],
+            stationId: "oven-1",
+            workerIds: [],
+            prerequisites: [],
+          },
+        ],
+      },
+    ],
+    demand: {
+      kind: "manual",
+      arrivals: [{ workflowId: "bake-bun", offsetSeconds: 0, batches: 1 }],
     },
-  );
+    calibration: {
+      rejectRatePct: 0,
+      shelfWastePct: 0,
+      orderSlaSeconds: 900,
+      electricityRateMinorPerKwh: 32,
+      seed: 1,
+    },
+  });
   expect(scenarioRes.status, JSON.stringify(scenarioRes.body)).toBe(200);
 }
 

@@ -6,9 +6,7 @@ import type {
   KitchenScenarioSweepVariantResult,
 } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import { customFloorLayout } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
-import { isRecord } from "@kiji-kinetics/std";
 import {
   ActionMenu,
   Button,
@@ -20,7 +18,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { Select } from "@kiji-kinetics/ui/select";
-import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import {
@@ -29,6 +27,7 @@ import {
   readFloorLayoutsAndScenarios,
   runScenarioSweepRequest,
   saveFloorLayoutRequest,
+  simulatorRefusal,
 } from "./scenario-requests";
 import { ServerPhysicsVerify } from "./server-physics-verify";
 import { CustomScenarioForm } from "./custom-scenario-form";
@@ -195,43 +194,6 @@ function formatSecondsCompact(seconds: number): string {
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
 }
 
-const LAYOUT_REFUSALS: ReadonlySet<unknown> = new Set([
-  "floor_layout_invalid",
-  "floor_layout_stale",
-  "floor_layout_not_found",
-  "floor_layout_in_use",
-]);
-
-/**
- * The reason that the server gives when it refuses a floor layout change, in
- * the person's language.
- */
-function refusedLayout(error: unknown, language: Language): string | null {
-  if (!(error instanceof ControlApiError)) return null;
-  const body = error.details;
-  return isRecord(body) &&
-    LAYOUT_REFUSALS.has(body.error) &&
-    typeof body.message === "string"
-    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
-    : null;
-}
-
-const SCENARIO_REFUSALS: ReadonlySet<unknown> = new Set([
-  "customer_scenario_invalid",
-  "customer_scenario_stale",
-  "customer_scenario_not_found",
-]);
-
-function refusedScenario(error: unknown, language: Language): string | null {
-  if (!(error instanceof ControlApiError)) return null;
-  const body = error.details;
-  return isRecord(body) &&
-    SCENARIO_REFUSALS.has(body.error) &&
-    typeof body.message === "string"
-    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
-    : null;
-}
-
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ControlApiError && error.message.length > 0
     ? error.message
@@ -385,7 +347,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       setLayoutNotice(text.layoutSaved);
       await loadAll();
     } catch (error) {
-      const refused = refusedLayout(error, language);
+      const refused = simulatorRefusal(error, language);
       setLayoutNotice(
         refused === null
           ? errorText(error, text.loadFailed)
@@ -422,7 +384,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         setLayoutNotice(text.layoutDeleted);
         await loadAll();
       } catch (error) {
-        const refused = refusedLayout(error, language);
+        const refused = simulatorRefusal(error, language);
         setLayoutNotice(
           refused === null
             ? errorText(error, text.loadFailed)
@@ -527,7 +489,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         setScenarioNotice(text.scenarioDeleted);
         await loadAll();
       } catch (error) {
-        const refused = refusedScenario(error, language);
+        const refused = simulatorRefusal(error, language);
         setScenarioNotice(
           refused === null
             ? errorText(error, text.loadFailed)

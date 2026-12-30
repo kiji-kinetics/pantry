@@ -187,6 +187,13 @@ stock, purchases to order, device faults and failed connections.
 | `bake_run.pause`                    | `kitchen.bake_run.pause`            | Operator    |     1 | `bake_run.resume`                   | `value` | Bakes, Slack card (KIT-05)          |
 | `bake_run.resume`                   | `kitchen.bake_run.control`          | Operator    |     2 | `bake_run.pause`                    | `value` | Bakes (KIT-05)                      |
 | `bake_run.stop`                     | `kitchen.bake_run.control`          | Operator    |     2 | Final                               | `value` | Bakes (KIT-05)                      |
+| `kitchen_floor_layout.save`         | `kitchen.scenario.edit`             | Operator    |     2 | Final                               | `value` | Simulator: floor layouts (KIT-01)   |
+| `kitchen_floor_layout.delete`       | `kitchen.scenario.edit`             | Operator    |     2 | Final                               | `value` | Simulator: floor layouts (KIT-01)   |
+| `kitchen_scenario.save`             | `kitchen.scenario.edit`             | Admin       |     2 | Final                               | `value` | Simulator: scenario form (KIT-01)   |
+| `kitchen_scenario.delete`           | `kitchen.scenario.edit`             | Admin       |     2 | Final                               | `value` | Simulator: scenarios (KIT-01)       |
+| `kitchen_scenario.restore`          | `kitchen.scenario.edit`             | Admin       |     1 | Itself, with the version before     | `value` | Simulator: versions (KIT-01)        |
+| `kitchen_product_workflow.bind`     | `kitchen.product_workflow.edit`     | Admin       |     2 | Final                               | `value` | Simulator: product links (KIT-01)   |
+| `kitchen_product_workflow.unbind`   | `kitchen.product_workflow.edit`     | Admin       |     2 | Final                               | `value` | Simulator: product links (KIT-01)   |
 | `sold_out.mark`                     | `commerce.sold_out.mark`            | Operator    |     1 | Itself, with the other state        | `value` | Order queue (CAFE-01)               |
 | `sell_out_ask.record`               | `commerce.sold_out.mark`            | Operator    |     1 | `sell_out_ask.withdraw`             | `value` | Register: Customer asked (KIT-05)   |
 | `sell_out_ask.withdraw`             | `commerce.sold_out.mark`            | Operator    |     1 | `sell_out_ask.record`               | `value` | Register: Undo (KIT-05)             |
@@ -283,6 +290,12 @@ replies of its thread with it, and an archive ends the room of the board and mak
 images private. Guests see a screen, so another board on it, other languages and the end
 of its pairing are level 2. A screen is paired by a person only (`humanOnly: secret`):
 the code is in the room in which the screen stands, and no chat gets it.
+
+A scenario of the kitchen simulator is a trial plan, and each of its versions stays. So
+the restore of an older version is level 1: the restore of the version of before takes
+it back. A save and a delete of a floor layout, of a scenario and of a product link are
+level 2: the answer holds no document and no title of before, so no step gives them
+back. A save of the document that the store has writes no revision.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first

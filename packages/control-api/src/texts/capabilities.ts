@@ -131,8 +131,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "Kiji Pantry の売上、在庫、廃棄と Plan 106 の売り切れの分析から、Tier-1 の Kitchen のシナリオと複数の条件の比較を作成して実行します。実際の在庫と注文は変更しません。",
   "Save Kitchen scenarios and floor layouts":
     "Kitchen のシナリオとフロアのレイアウトを保存する",
-  "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.":
-    "Kitchen で、組織のフロアのレイアウトと顧客シナリオのバージョンを保存します。共有の下書きの最終確認に通ると、すべてのメンバーと共有します。",
+  "Save, delete and restore the floor layouts and the scenarios of the kitchen simulator. Each member reads them, and the person who asked confirms a save or a delete on a card. The real shop does not change.":
+    "キッチンのシミュレーターの間取りとシナリオを保存、削除、復元します。すべてのメンバーが読めます。保存と削除は、依頼した人がカードで確認します。実際の店舗は変わりません。",
   "Propose a recipe workflow change": "レシピのワークフローの変更を提案する",
   "Store a proposed change to a recipe's workflow for an owner or administrator to approve. It changes nothing that a person or a run uses until they approve it.":
     "レシピのワークフローへの変更の提案を保存し、オーナーまたは管理者の承認を待ちます。承認されるまで、人や実行が使うものは何も変わりません。",

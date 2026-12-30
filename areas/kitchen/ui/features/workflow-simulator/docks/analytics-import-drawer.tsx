@@ -9,7 +9,7 @@ import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { Button, SideDrawer, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import { ServerPhysicsVerify } from "./server-physics-verify";
 import {
@@ -17,6 +17,7 @@ import {
   putProductWorkflowBinding,
   readProductWorkflows,
   runAnalyticsScenarioRequest,
+  simulatorRefusal,
 } from "./scenario-requests";
 import "./scenario-drawers.css";
 
@@ -235,6 +236,7 @@ type DrawerProps = Readonly<{
 
 function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   const [board, setBoard] =
     React.useState<KitchenProductWorkflowListResponse | null>(null);
   const [loadingBoard, setLoadingBoard] = React.useState(false);
@@ -341,13 +343,17 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
         }
         await loadBoard(locationId);
       } catch (error) {
-        setLinkStatus(formatControlError(error, text.loadFailed));
+        setLinkStatus(
+          simulatorRefusal(error, language) ??
+            formatControlError(error, text.loadFailed),
+        );
       } finally {
         setSavingItemId(null);
       }
     },
     [
       bindingsByItem,
+      language,
       loadBoard,
       locationId,
       props.canManage,

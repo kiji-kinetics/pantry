@@ -116,6 +116,10 @@ export async function readFloorLayout(
   return { summary: mapSummary(row), document: parsed.value };
 }
 
+/** A save. `changed` false: the store had this document, and no revision is new. */
+export type SavedFloorLayout = StoredFloorLayout &
+  Readonly<{ changed: boolean }>;
+
 export type FloorLayoutSaveError = Readonly<{
   code: "floor_layout_invalid" | "floor_layout_stale";
   message: string;
@@ -239,7 +243,7 @@ export async function saveFloorLayout(
   expectedRevision: number | null,
   actor: string,
   now: number,
-): Promise<Result<StoredFloorLayout, FloorLayoutSaveError>> {
+): Promise<Result<SavedFloorLayout, FloorLayoutSaveError>> {
   const parsed = parseFloorLayoutDocument(rawDocument);
   if (!parsed.ok) {
     return {
@@ -335,6 +339,7 @@ export async function saveFloorLayout(
           updatedAt: now,
         },
         document,
+        changed: true,
       },
     };
   }
@@ -355,6 +360,13 @@ export async function saveFloorLayout(
       },
     };
   }
+
+  // The same document again writes nothing: no revision is new.
+  if (existing.current_digest === digest)
+    return {
+      ok: true,
+      value: { summary: mapSummary(existing), document, changed: false },
+    };
 
   await env.ARCHIVE.put(
     bakeryLayoutPrefix(organisationId) + digest,
@@ -409,6 +421,7 @@ export async function saveFloorLayout(
         updatedAt: now,
       },
       document,
+      changed: true,
     },
   };
 }

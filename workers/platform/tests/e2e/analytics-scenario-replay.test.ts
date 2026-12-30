@@ -19,8 +19,9 @@
 //    (always stored `"browser_reported"`); server `"container_verified"`
 //    upgrades `"browser_reported"` in place.
 // 5. Sous Chef runs `kitchen_product_workflows_read`,
-//    `kitchen_scenario_from_analytics`, and `kitchen_product_workflows_set`
-//    headlessly with no open browser.
+//    `kitchen_scenario_from_analytics` headlessly with no open browser, and
+//    asks for the link of a product with `kitchen_product_workflow_bind`,
+//    which waits on a card of the owner.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -53,7 +54,6 @@ import {
   financierRecipeInput,
 } from "../../../../packages/production-simulation/src/recipes/bakery/financier-production";
 import {
-  chatDirect,
   chatThrough,
   lastOutput,
   putLevel,
@@ -70,10 +70,17 @@ import {
   publishCafeMenu,
   required,
 } from "./cafe-order-support";
-import { allowHeldStep } from "./chat-journey-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
-import { operate } from "./operation-support";
+import {
+  allowWaitingOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
+import {
+  bindProductWorkflow,
+  unbindProductWorkflow,
+} from "./simulator-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -143,7 +150,7 @@ function agentScripts(
       ask: ["kitchen.scenario.run"],
     },
     SETLINK: {
-      tool: "kitchen_product_workflows_set",
+      tool: "kitchen_product_workflow_bind",
       args: () => ({
         locationId: LOCATION_CAFE,
         inventoryItemId: journey.houjichaItemId,
@@ -295,35 +302,25 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(putLevelRes.status, JSON.stringify(putLevelRes.body)).toBe(200);
 
   // 3. Verify kitchen_product_workflow permissions & optimistic concurrency.
-  const operatorPut = await send(
-    `${base}/kitchen/product-workflows`,
-    operator.session,
-    "PUT",
-    {
-      locationId: LOCATION_CAFE,
-      inventoryItemId: hotcakeItem.inventoryItemId,
-      workflowId: WORKFLOW_ID,
-      outputDestinationId: null,
-      expectedRevision: 1,
-    },
-  );
+  const operatorPut = await bindProductWorkflow({ organisationId }, operator, {
+    locationId: LOCATION_CAFE,
+    inventoryItemId: hotcakeItem.inventoryItemId,
+    workflowId: WORKFLOW_ID,
+    outputDestinationId: null,
+    expectedRevision: 1,
+  });
   expect(operatorPut.status).toBe(404);
   expect(operatorPut.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
 
-  const stalePut = await send(
-    `${base}/kitchen/product-workflows`,
-    owner.session,
-    "PUT",
-    {
-      locationId: LOCATION_CAFE,
-      inventoryItemId: hotcakeItem.inventoryItemId,
-      workflowId: WORKFLOW_ID,
-      outputDestinationId: null,
-      expectedRevision: 99,
-    },
-  );
+  const stalePut = await bindProductWorkflow({ organisationId }, owner, {
+    locationId: LOCATION_CAFE,
+    inventoryItemId: hotcakeItem.inventoryItemId,
+    workflowId: WORKFLOW_ID,
+    outputDestinationId: null,
+    expectedRevision: 99,
+  });
   expect(stalePut.status).toBe(409);
   expect(stalePut.body).toMatchObject({ error: "product_workflow_stale" });
 
@@ -606,24 +603,70 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(JSON.stringify(agentRunOutput)).not.toContain(BUYER_EMAIL);
   expect(JSON.stringify(agentRunOutput)).not.toContain("order_");
 
-  // kitchen_product_workflows_set writes a shared binding read by every member:
-  // first chatThrough grants kitchen.product_workflow.edit, then passSharedDraftExit
-  // stops the unapproved shared write until the owner allows the held step.
-  await chatThrough(fixture, owner, "SETLINK");
-  expect(lastOutput(journey, "SETLINK")).toContain(
-    "Kiji Pantry stopped this step",
-  );
-  await allowHeldStep(fixture);
-  await chatDirect(fixture, owner, "SETLINK");
-  const agentSetOutput = toolValue(lastOutput(journey, "SETLINK"));
-  expect(agentSetOutput).toMatchObject({
-    ok: true,
-    binding: {
-      locationId: LOCATION_CAFE,
-      inventoryItemId: houjichaItem.inventoryItemId,
-      workflowId: WORKFLOW_ID,
-      revision: 1,
+  // The link of a product is the operation `kitchen_product_workflow.bind`
+  // (FND-12): the chat grants kitchen.product_workflow.edit, and the link
+  // then waits on one card of the owner, which names the product and the
+  // recipe in values. No link exists before the owner answers.
+  const linkChat = await chatThrough(fixture, owner, "SETLINK");
+  expect(lastOutput(journey, "SETLINK")).toContain("operation_staged");
+  expect(
+    (await readLinks(viewer)).bindings.map((b) => b.inventoryItemId),
+  ).not.toContain(houjichaItem.inventoryItemId);
+  expect(await waitingOperations({ organisationId }, owner)).toMatchObject([
+    {
+      operation: "kitchen_product_workflow.bind",
+      level: 2,
+      facts: [
+        { label: { en: "Product" }, after: HOUJICHA, written: true },
+        { label: { en: "Recipe workflow" }, before: null, written: true },
+      ],
     },
+  ]);
+  expect(
+    (await allowWaitingOperation({ organisationId }, owner, linkChat)).status,
+  ).toBe(200);
+  const agentLink = (await readLinks(viewer)).bindings.find(
+    (b) => b.inventoryItemId === houjichaItem.inventoryItemId,
+  );
+  expect(agentLink).toMatchObject({
+    locationId: LOCATION_CAFE,
+    workflowId: WORKFLOW_ID,
+    revision: 1,
+  });
+
+  // The owner removes the link on the page and sets it again: a second
+  // remove finds no link, and a link that stands writes nothing.
+  const link = {
+    locationId: LOCATION_CAFE,
+    inventoryItemId: houjichaItem.inventoryItemId,
+  };
+  const unlinked = await unbindProductWorkflow({ organisationId }, owner, {
+    ...link,
+    expectedRevision: 1,
+  });
+  expect(unlinked.body).toMatchObject({ outcome: { unbound: true } });
+  const unlinkedAgain = await unbindProductWorkflow({ organisationId }, owner, {
+    ...link,
+    expectedRevision: null,
+  });
+  expect(unlinkedAgain.body).toMatchObject({ outcome: { unbound: false } });
+  const relinked = await bindProductWorkflow({ organisationId }, owner, {
+    ...link,
+    workflowId: WORKFLOW_ID,
+    outputDestinationId: null,
+    expectedRevision: 0,
+  });
+  expect(relinked.body).toMatchObject({
+    outcome: { revision: 1, changed: true },
+  });
+  const linkedAgain = await bindProductWorkflow({ organisationId }, owner, {
+    ...link,
+    workflowId: WORKFLOW_ID,
+    outputDestinationId: null,
+    expectedRevision: null,
+  });
+  expect(linkedAgain.body).toMatchObject({
+    outcome: { revision: 1, changed: false },
   });
 
   // Readback confirms Houjicha is now linked and no longer unmodelled.
@@ -656,7 +699,7 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     afterBrowserSummary: afterBrowserSummary.parsed,
     afterContainerUpgrade: afterContainerUpgrade.parsed,
     agentRunOutput,
-    agentSetOutput,
+    agentLink,
   });
 }
 

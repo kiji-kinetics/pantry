@@ -17,6 +17,10 @@ import { compileLatte } from "../../../../../packages/production-simulation/src/
 import { requireOrganisationExecutionScope } from "../../organisation-execution-fixture";
 import { controlBase, send } from "../device-fleet-support";
 import { type Member } from "../memory-support";
+import {
+  saveScenario as saveKitchenScenario,
+  savedLayoutDigest,
+} from "../simulator-support";
 
 export const LAYOUT = "reads-floor";
 
@@ -69,31 +73,25 @@ export async function saveFloor(owner: Member): Promise<string> {
     capacity: 1,
     ratedKw,
   });
-  const { summary } = await saved(owner, "/kitchen/floor-layouts", {
-    expectedRevision: null,
-    document: {
-      schema: "floor_layout.v1",
-      layoutId: LAYOUT,
-      locationId: "location_cafe",
-      title: "Small kitchen",
-      templateRoomId: null,
-      widthMeters: 5,
-      depthMeters: 4,
-      ceilingHeightMeters: 2.7,
-      polygon: null,
-      zones: [],
-      walls: [],
-      doors: [],
-      windows: [],
-      equipment: [
-        machine("mixer-1", "station-mixer", "Mixer", -1.5, 0.75),
-        machine("oven-1", "station-oven", "Deck oven", 1.5, 4.2),
-      ],
-    },
+  return savedLayoutDigest(owner, owner, {
+    schema: "floor_layout.v1",
+    layoutId: LAYOUT,
+    locationId: "location_cafe",
+    title: "Small kitchen",
+    templateRoomId: null,
+    widthMeters: 5,
+    depthMeters: 4,
+    ceilingHeightMeters: 2.7,
+    polygon: null,
+    zones: [],
+    walls: [],
+    doors: [],
+    windows: [],
+    equipment: [
+      machine("mixer-1", "station-mixer", "Mixer", -1.5, 0.75),
+      machine("oven-1", "station-oven", "Deck oven", 1.5, 4.2),
+    ],
   });
-  if (!isRecord(summary) || typeof summary.currentDigest !== "string")
-    throw new Error("No digest of the floor");
-  return summary.currentDigest;
 }
 
 /** Two batches of one product: 10 minutes at the mixer, 30 in the oven. */
@@ -120,9 +118,10 @@ export async function saveScenario(
     workerIds: stepKey === "bake" ? [] : ["baker-1"],
     prerequisites,
   });
-  await saved(owner, "/kitchen/scenarios", {
-    expectedRevision,
-    document: {
+  const saving = await saveKitchenScenario(
+    owner,
+    owner,
+    {
       schema: "customer_scenario.v1",
       scenarioId: SCENARIO,
       locationId: "location_cafe",
@@ -168,7 +167,9 @@ export async function saveScenario(
         seed: 42,
       },
     },
-  });
+    expectedRevision ?? 0,
+  );
+  expect(saving.status, JSON.stringify(saving.body)).toBe(200);
 }
 
 /** The owner publishes the latte. The answer is the digest of its steps. */

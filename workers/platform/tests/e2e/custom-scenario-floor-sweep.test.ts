@@ -1,7 +1,9 @@
 // Plan 107 (Phase 2): Custom tenant floor layouts, customer-authored workflows,
 // bounded 6-variant Tier-1 sweeps, legacy bakery_scenario one-way import (D8),
 // cross-organisation isolation, editable world/demand draft unlocks, and Sous
-// Chef Phase 2 tools with passSharedDraftExit.
+// Chef Phase 2 tools. Each save, delete and restore of a floor or a scenario
+// is an operation (FND-12): the Simulator sends it, and the agent asks for it
+// on a card of the person who asked.
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { importScenario } from "@kiji-kinetics/bakery-workflow";
@@ -25,7 +27,6 @@ import {
   type Journey,
   type Script,
 } from "./bake-support";
-import { allowHeldStep } from "./chat-journey-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -33,6 +34,15 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { allowWaitingOperation, waitingOperations } from "./operation-support";
+import {
+  deleteLayout,
+  deleteScenario,
+  layoutSummary,
+  restoreScenario,
+  saveLayout,
+  saveScenario,
+} from "./simulator-support";
 
 const LOCATION_ID = "location_atelier";
 const LAYOUT_ID = "atelier-6x4";
@@ -268,17 +278,27 @@ function scripts(journey: Phase2Journey): Readonly<Record<string, Script>> {
       args: () => ({ locationId: LOCATION_ID, layoutId: LAYOUT_ID }),
       ask: ["kitchen.scenario.read"],
     },
+    // The agent gives no revision: the server takes the layout of now.
     SETLAYOUT: {
-      tool: "kitchen_floor_layout_set",
+      tool: "kitchen_floor_layout_save",
       args: () => ({
         document: journey.layoutDocV2,
-        expectedRevision: 1,
+        expectedRevision: null,
       }),
       ask: ["kitchen.scenario.edit"],
     },
     DELETELAYOUT: {
       tool: "kitchen_floor_layout_delete",
-      args: () => ({ layoutId: AGENT_LAYOUT_ID, expectedRevision: 1 }),
+      args: () => ({ layoutId: AGENT_LAYOUT_ID, expectedRevision: null }),
+      ask: ["kitchen.scenario.edit"],
+    },
+    RESTORE: {
+      tool: "kitchen_scenario_restore",
+      args: () => ({
+        scenarioId: SCENARIO_ID,
+        version: 1,
+        expectedRevision: null,
+      }),
       ask: ["kitchen.scenario.edit"],
     },
     SWEEPSCENARIO: {
@@ -346,19 +366,14 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   const overlapping = makeCustomLayout();
   const eqList = overlapping.equipment as Record<string, unknown>[];
   eqList[1] = { ...eqList[1], x: -2.1, z: -0.9 };
-  const badOverlap = await send(
-    `${base}/kitchen/floor-layouts`,
-    operator.session,
-    "POST",
-    { document: overlapping, expectedRevision: null },
-  );
+  const badOverlap = await saveLayout(fixture, operator, overlapping);
   expect(badOverlap.status).toBe(422);
+  expect(badOverlap.body).toMatchObject({ error: "floor_layout_invalid" });
 
-  const viewerLayoutSave = await send(
-    `${base}/kitchen/floor-layouts`,
-    viewer.session,
-    "POST",
-    { document: makeCustomLayout(), expectedRevision: null },
+  const viewerLayoutSave = await saveLayout(
+    fixture,
+    viewer,
+    makeCustomLayout(),
   );
   expect(viewerLayoutSave.status).toBe(404);
   expect(viewerLayoutSave.body).toMatchObject({
@@ -366,30 +381,36 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
 
   // 2. Operator saves the 6m x 4m custom layout with 2 ovens + 1 mixer.
-  const savedLayout = await send(
-    `${base}/kitchen/floor-layouts`,
-    operator.session,
-    "POST",
-    { document: makeCustomLayout(), expectedRevision: null },
-  );
+  const savedLayout = await saveLayout(fixture, operator, makeCustomLayout());
   expect(savedLayout.status, JSON.stringify(savedLayout.body)).toBe(200);
-  if (
-    !isRecord(savedLayout.body) ||
-    !isRecord(savedLayout.body.summary) ||
-    typeof savedLayout.body.summary.currentDigest !== "string"
-  ) {
-    throw new Error("Expected floor layout summary");
-  }
-  const layoutDigest = savedLayout.body.summary.currentDigest;
+  expect(savedLayout.body).toMatchObject({
+    outcome: { layoutId: LAYOUT_ID, revision: 1, changed: true },
+  });
+  const layoutDigest = (await layoutSummary(fixture, viewer, LAYOUT_ID))
+    .currentDigest;
 
-  // Stale expectedRevision is refused 409.
-  const staleLayout = await send(
-    `${base}/kitchen/floor-layouts`,
-    operator.session,
-    "PUT",
-    { document: makeCustomLayout("Stale"), expectedRevision: 99 },
+  // The same layout again writes nothing: no revision is new.
+  const sameLayout = await saveLayout(fixture, operator, makeCustomLayout(), 1);
+  expect(sameLayout.body).toMatchObject({
+    outcome: { layoutId: LAYOUT_ID, revision: 1, changed: false },
+  });
+
+  // A stale revision is refused 409, and so is a second "new" layout with
+  // the id of this one.
+  const staleLayout = await saveLayout(
+    fixture,
+    operator,
+    makeCustomLayout("Stale"),
+    99,
   );
   expect(staleLayout.status).toBe(409);
+  expect(staleLayout.body).toMatchObject({ error: "floor_layout_stale" });
+  const secondNew = await saveLayout(
+    fixture,
+    operator,
+    makeCustomLayout("A second new layout"),
+  );
+  expect(secondNew.status).toBe(409);
 
   // List & readback work for viewer.
   const listLayouts = await send(
@@ -404,24 +425,17 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
 
   // 3. Owner saves the custom Cardamom croissant scenario (operator refused 404).
   const scenarioDoc = makeCustomScenario(layoutDigest);
-  const opSaveScenario = await send(
-    `${base}/kitchen/scenarios`,
-    operator.session,
-    "POST",
-    { document: scenarioDoc, expectedRevision: null },
-  );
+  const opSaveScenario = await saveScenario(fixture, operator, scenarioDoc);
   expect(opSaveScenario.status).toBe(404);
   expect(opSaveScenario.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
 
-  const savedScenario = await send(
-    `${base}/kitchen/scenarios`,
-    owner.session,
-    "POST",
-    { document: scenarioDoc, expectedRevision: null },
-  );
+  const savedScenario = await saveScenario(fixture, owner, scenarioDoc);
   expect(savedScenario.status, JSON.stringify(savedScenario.body)).toBe(200);
+  expect(savedScenario.body).toMatchObject({
+    outcome: { scenarioId: SCENARIO_ID, revision: 1, changed: true },
+  });
 
   const listScenarios = await send(
     `${base}/kitchen/scenarios`,
@@ -655,22 +669,48 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     }
   }
 
-  // 8. Sous Chef Phase 2 tools (read layout, shared-draft layout update, headless sweep).
+  // 8. Sous Chef Phase 2 tools: a read of the layout, a save of the layout
+  // that waits on one card of the person who asked, and a headless sweep.
   await chatThrough(fixture, owner, "READLAYOUT");
   expect(toolValue(lastOutput(journey, "READLAYOUT"))).toMatchObject({
     ok: true,
     summary: { layoutId: LAYOUT_ID, currentRevision: 1 },
   });
 
-  await chatThrough(fixture, owner, "SETLAYOUT");
-  expect(lastOutput(journey, "SETLAYOUT")).toContain(
-    "Kiji Pantry stopped this step",
+  const setChat = await chatThrough(fixture, owner, "SETLAYOUT");
+  expect(lastOutput(journey, "SETLAYOUT")).toContain("operation_staged");
+  // Nothing changed yet. The card names the layout with its title before
+  // and after, in a value: a title is text of a person.
+  expect(await layoutSummary(fixture, viewer, LAYOUT_ID)).toMatchObject({
+    currentRevision: 1,
+  });
+  const [layoutCard, ...otherLayoutCards] = await waitingOperations(
+    fixture,
+    owner,
   );
-  await allowHeldStep(fixture);
-  await chatDirect(fixture, owner, "SETLAYOUT");
-  expect(toolValue(lastOutput(journey, "SETLAYOUT"))).toMatchObject({
-    ok: true,
-    summary: { layoutId: LAYOUT_ID, currentRevision: 2 },
+  expect(otherLayoutCards).toEqual([]);
+  expect(layoutCard).toMatchObject({
+    operation: "kitchen_floor_layout.save",
+    level: 2,
+    facts: [
+      {
+        label: { en: "Floor layout" },
+        before: "Atelier 6m x 4m Kitchen",
+        after: "Atelier 6m x 4m Kitchen (rev 2)",
+        written: true,
+      },
+      { label: { en: "Room" }, before: "6 m × 4 m", after: "6 m × 4 m" },
+      { label: { en: "Equipment" }, before: "5", after: "5" },
+    ],
+  });
+  // An operator did not ask, so an operator cannot answer the card.
+  expect(await waitingOperations(fixture, operator)).toEqual([]);
+  expect((await allowWaitingOperation(fixture, owner, setChat)).status).toBe(
+    200,
+  );
+  expect(await layoutSummary(fixture, viewer, LAYOUT_ID)).toMatchObject({
+    currentRevision: 2,
+    title: "Atelier 6m x 4m Kitchen (rev 2)",
   });
 
   await chatThrough(fixture, owner, "SWEEPSCENARIO");
@@ -689,52 +729,29 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   // check can name; Sous Chef deletes another one for the owner.
   const layoutPath = (layoutId: string) =>
     `${base}/kitchen/floor-layouts/${layoutId}`;
-  const inUse = await send(layoutPath(LAYOUT_ID), operator.session, "DELETE", {
-    expectedRevision: 2,
-  });
+  const inUse = await deleteLayout(fixture, operator, LAYOUT_ID, 2);
   expect(inUse.status, JSON.stringify(inUse.body)).toBe(409);
   expect(inUse.body).toMatchObject({ error: "floor_layout_in_use" });
   expect(JSON.stringify(inUse.body)).toContain(scenarioDoc.title as string);
   for (const layoutId of [SPARE_LAYOUT_ID, AGENT_LAYOUT_ID]) {
-    const saved = await send(
-      `${base}/kitchen/floor-layouts`,
-      operator.session,
-      "POST",
-      {
-        document: { ...makeCustomLayout(`Floor ${layoutId}`), layoutId },
-        expectedRevision: null,
-      },
-    );
+    const saved = await saveLayout(fixture, operator, {
+      ...makeCustomLayout(`Floor ${layoutId}`),
+      layoutId,
+    });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
   }
-  const viewerDelete = await send(
-    layoutPath(SPARE_LAYOUT_ID),
-    viewer.session,
-    "DELETE",
-    { expectedRevision: 1 },
-  );
+  const viewerDelete = await deleteLayout(fixture, viewer, SPARE_LAYOUT_ID, 1);
   expect(viewerDelete.status).toBe(404);
   expect(viewerDelete.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  const staleDelete = await send(
-    layoutPath(SPARE_LAYOUT_ID),
-    operator.session,
-    "DELETE",
-    { expectedRevision: 2 },
-  );
+  const staleDelete = await deleteLayout(fixture, operator, SPARE_LAYOUT_ID, 2);
   expect(staleDelete.status).toBe(409);
   expect(staleDelete.body).toMatchObject({ error: "floor_layout_stale" });
-  const deleted = await send(
-    layoutPath(SPARE_LAYOUT_ID),
-    operator.session,
-    "DELETE",
-    { expectedRevision: 1 },
-  );
+  const deleted = await deleteLayout(fixture, operator, SPARE_LAYOUT_ID, 1);
   expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
   expect(deleted.body).toMatchObject({
-    ok: true,
-    summary: { layoutId: SPARE_LAYOUT_ID, currentRevision: 1 },
+    outcome: { layoutId: SPARE_LAYOUT_ID, deleted: true },
   });
   const goneRead = await send(
     layoutPath(SPARE_LAYOUT_ID),
@@ -742,13 +759,12 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     "GET",
   );
   expect(goneRead.status).toBe(404);
-  const againDelete = await send(
-    layoutPath(SPARE_LAYOUT_ID),
-    operator.session,
-    "DELETE",
-    { expectedRevision: 1 },
-  );
-  expect(againDelete.status).toBe(404);
+  // A second delete finds no layout, and says that it deleted nothing.
+  const againDelete = await deleteLayout(fixture, operator, SPARE_LAYOUT_ID, 1);
+  expect(againDelete.status, JSON.stringify(againDelete.body)).toBe(200);
+  expect(againDelete.body).toMatchObject({
+    outcome: { layoutId: SPARE_LAYOUT_ID, deleted: false },
+  });
   const reachOfGone = await send(
     `${base}/kitchen/simulation-jobs`,
     operator.session,
@@ -761,17 +777,31 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   );
 
   // The owner granted kitchen.scenario.edit at step 8, so the chat asks for
-  // no permission; the exit check still holds the shared delete.
-  await chatDirect(fixture, owner, "DELETELAYOUT");
-  expect(lastOutput(journey, "DELETELAYOUT")).toContain(
-    "Kiji Pantry stopped this step",
+  // no permission. The delete waits on a card that names the layout, and the
+  // layout stays until the owner answers.
+  const deleteChat = await chatDirect(fixture, owner, "DELETELAYOUT");
+  expect(lastOutput(journey, "DELETELAYOUT")).toContain("operation_staged");
+  expect(await waitingOperations(fixture, owner)).toMatchObject([
+    {
+      operation: "kitchen_floor_layout.delete",
+      level: 2,
+      facts: [
+        {
+          label: { en: "Floor layout" },
+          before: `Floor ${AGENT_LAYOUT_ID}`,
+          after: null,
+          written: true,
+        },
+        { label: { en: "Room" }, before: "6 m × 4 m", after: null },
+      ],
+    },
+  ]);
+  expect(
+    (await send(layoutPath(AGENT_LAYOUT_ID), viewer.session, "GET")).status,
+  ).toBe(200);
+  expect((await allowWaitingOperation(fixture, owner, deleteChat)).status).toBe(
+    200,
   );
-  await allowHeldStep(fixture);
-  await chatDirect(fixture, owner, "DELETELAYOUT");
-  expect(toolValue(lastOutput(journey, "DELETELAYOUT"))).toMatchObject({
-    ok: true,
-    summary: { layoutId: AGENT_LAYOUT_ID },
-  });
   const remaining = parseKitchenFloorLayoutListResponse(
     (await send(`${base}/kitchen/floor-layouts`, viewer.session, "GET")).body,
   );
@@ -789,15 +819,8 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   // stale / missing-revision refusals, then restore v1 as v3 (automatically
   // refreshing floorLayoutDigest to the current layout rev 2).
   const scenarioPath = `${base}/kitchen/scenarios/${SCENARIO_ID}`;
-  const currentLayoutRes = await send(
-    layoutPath(LAYOUT_ID),
-    viewer.session,
-    "GET",
-  );
-  expect(currentLayoutRes.status).toBe(200);
-  const currentLayoutDigest = (
-    currentLayoutRes.body as { summary: { currentDigest: string } }
-  ).summary.currentDigest;
+  const currentLayoutDigest = (await layoutSummary(fixture, viewer, LAYOUT_ID))
+    .currentDigest;
   const scenarioV2Doc = {
     ...makeCustomScenario(currentLayoutDigest),
     title: "Cardamom croissant — parallel glaze",
@@ -899,16 +922,10 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       },
     ],
   };
-  const savedV2 = await send(
-    `${base}/kitchen/scenarios`,
-    owner.session,
-    "POST",
-    { document: scenarioV2Doc, expectedRevision: 1 },
-  );
+  const savedV2 = await saveScenario(fixture, owner, scenarioV2Doc, 1);
   expect(savedV2.status, JSON.stringify(savedV2.body)).toBe(200);
   expect(savedV2.body).toMatchObject({
-    ok: true,
-    summary: { scenarioId: SCENARIO_ID, currentRevision: 2 },
+    outcome: { scenarioId: SCENARIO_ID, revision: 2, changed: true },
   });
 
   const revisionsRes = await send(
@@ -954,11 +971,12 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
 
   // Operator cannot restore revisions (admin only).
-  const operatorRestore = await send(
-    `${scenarioPath}/revisions/1/restore`,
-    operator.session,
-    "POST",
-    { expectedRevision: 2 },
+  const operatorRestore = await restoreScenario(
+    fixture,
+    operator,
+    SCENARIO_ID,
+    1,
+    2,
   );
   expect(operatorRestore.status).toBe(404);
   expect(operatorRestore.body).toMatchObject({
@@ -966,21 +984,23 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
 
   // Stale expectedRevision returns 409.
-  const staleRestore = await send(
-    `${scenarioPath}/revisions/1/restore`,
-    owner.session,
-    "POST",
-    { expectedRevision: 99 },
+  const staleRestore = await restoreScenario(
+    fixture,
+    owner,
+    SCENARIO_ID,
+    1,
+    99,
   );
   expect(staleRestore.status).toBe(409);
   expect(staleRestore.body).toMatchObject({ error: "customer_scenario_stale" });
 
   // Unknown target revision returns 404.
-  const missingRestore = await send(
-    `${scenarioPath}/revisions/99/restore`,
-    owner.session,
-    "POST",
-    { expectedRevision: 2 },
+  const missingRestore = await restoreScenario(
+    fixture,
+    owner,
+    SCENARIO_ID,
+    99,
+    2,
   );
   expect(missingRestore.status).toBe(404);
   expect(missingRestore.body).toMatchObject({
@@ -988,15 +1008,19 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
 
   // Valid restore of v1 appends v3 and refreshes floorLayoutDigest to rev 2.
-  const restoredV3 = await send(
-    `${scenarioPath}/revisions/1/restore`,
-    owner.session,
-    "POST",
-    { expectedRevision: 2 },
-  );
+  const restoredV3 = await restoreScenario(fixture, owner, SCENARIO_ID, 1, 2);
   expect(restoredV3.status, JSON.stringify(restoredV3.body)).toBe(200);
   expect(restoredV3.body).toMatchObject({
-    ok: true,
+    outcome: {
+      scenarioId: SCENARIO_ID,
+      revision: 3,
+      replaced: 2,
+      changed: true,
+    },
+  });
+  const readScenario = async () =>
+    (await send(scenarioPath, viewer.session, "GET")).body;
+  expect(await readScenario()).toMatchObject({
     summary: {
       scenarioId: SCENARIO_ID,
       currentRevision: 3,
@@ -1006,54 +1030,105 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       floorLayoutDigest: currentLayoutDigest,
     },
   });
-  const afterRestoreRevs = parseKitchenScenarioRevisionListResponse(
-    (await send(`${scenarioPath}/revisions`, viewer.session, "GET")).body,
+  const revisionsNow = async () =>
+    parseKitchenScenarioRevisionListResponse(
+      (await send(`${scenarioPath}/revisions`, viewer.session, "GET")).body,
+    )?.revisions.map((r) => r.revision);
+  expect(await revisionsNow()).toEqual([3, 2, 1]);
+
+  // The same restore again finds the content there, and adds no version.
+  const restoredAgain = await restoreScenario(
+    fixture,
+    owner,
+    SCENARIO_ID,
+    1,
+    3,
   );
-  expect(afterRestoreRevs?.revisions.map((r) => r.revision)).toEqual([3, 2, 1]);
+  expect(restoredAgain.body).toMatchObject({
+    outcome: { revision: 3, changed: false },
+  });
+  expect(await revisionsNow()).toEqual([3, 2, 1]);
+
+  // The undo of the restore is the restore of the version of before: the
+  // scenario has the content of version 2 again, as version 4.
+  const undone = await restoreScenario(fixture, owner, SCENARIO_ID, 2, null);
+  expect(undone.body).toMatchObject({
+    outcome: { revision: 4, replaced: 3, changed: true },
+  });
+  expect(await readScenario()).toMatchObject({
+    summary: {
+      currentRevision: 4,
+      title: "Cardamom croissant — parallel glaze",
+    },
+  });
+  expect(await revisionsNow()).toEqual([4, 3, 2, 1]);
+
+  // Sous Chef restores version 1 for the owner. A restore waits for nobody:
+  // it runs at once, and the answer names the step that takes it back.
+  await chatDirect(fixture, owner, "RESTORE");
+  expect(toolValue(lastOutput(journey, "RESTORE"))).toMatchObject({
+    kind: "operation_done",
+    outcome: { scenarioId: SCENARIO_ID, revision: 5, replaced: 4 },
+    undo: {
+      tool: "kitchen_scenario_restore",
+      input: { scenarioId: SCENARIO_ID, version: 4, expectedRevision: null },
+    },
+  });
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
+  expect(await readScenario()).toMatchObject({
+    summary: {
+      currentRevision: 5,
+      title: "Cardamom croissant morning rush",
+    },
+  });
 
   // 10. Delete a customer scenario. Operators cannot delete scenarios (admin
   // only); stale revisions return 409; an admin deletes at the matching
   // revision, after which GET and repeat DELETE return 404 and the layout it
   // referenced can now be deleted too.
-  const operatorDeleteScenario = await send(
-    scenarioPath,
-    operator.session,
-    "DELETE",
-    { expectedRevision: 3 },
+  const operatorDeleteScenario = await deleteScenario(
+    fixture,
+    operator,
+    SCENARIO_ID,
+    5,
   );
   expect(operatorDeleteScenario.status).toBe(404);
   expect(operatorDeleteScenario.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  const staleDeleteScenario = await send(
-    scenarioPath,
-    owner.session,
-    "DELETE",
-    { expectedRevision: 99 },
+  const staleDeleteScenario = await deleteScenario(
+    fixture,
+    owner,
+    SCENARIO_ID,
+    99,
   );
   expect(staleDeleteScenario.status).toBe(409);
   expect(staleDeleteScenario.body).toMatchObject({
     error: "customer_scenario_stale",
   });
-  const deletedScenario = await send(scenarioPath, owner.session, "DELETE", {
-    expectedRevision: 3,
-  });
+  const deletedScenario = await deleteScenario(fixture, owner, SCENARIO_ID, 5);
   expect(deletedScenario.status, JSON.stringify(deletedScenario.body)).toBe(
     200,
   );
   expect(deletedScenario.body).toMatchObject({
-    ok: true,
-    summary: { scenarioId: SCENARIO_ID, currentRevision: 3 },
+    outcome: { scenarioId: SCENARIO_ID, deleted: true },
   });
   const goneScenario = await send(scenarioPath, viewer.session, "GET");
   expect(goneScenario.status).toBe(404);
-  const againDeleteScenario = await send(
-    scenarioPath,
-    owner.session,
-    "DELETE",
-    { expectedRevision: 1 },
+  const againDeleteScenario = await deleteScenario(
+    fixture,
+    owner,
+    SCENARIO_ID,
+    1,
   );
-  expect(againDeleteScenario.status).toBe(404);
+  expect(againDeleteScenario.body).toMatchObject({
+    outcome: { scenarioId: SCENARIO_ID, deleted: false },
+  });
+  // The layout that the scenario used can go now.
+  const freed = await deleteLayout(fixture, operator, LAYOUT_ID, 2);
+  expect(freed.body).toMatchObject({
+    outcome: { layoutId: LAYOUT_ID, deleted: true },
+  });
 
   await writeArtifact("plan-107/phase-2-custom-floor-sweep.json", {
     layoutId: LAYOUT_ID,

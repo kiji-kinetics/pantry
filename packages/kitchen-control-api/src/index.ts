@@ -141,13 +141,11 @@ export * from "./shop-day.ts";
 export {
   parseAnalyticsScenarioRunRequest,
   parseAnalyticsScenarioRunResponse,
-  parseDeleteKitchenProductWorkflowInput,
   parseKitchenFloorLayoutListResponse,
   parseKitchenProductWorkflowListResponse,
   parseKitchenScenarioListResponse,
   parseKitchenScenarioRevisionListResponse,
   parseKitchenScenarioSweepResponse,
-  parseSetKitchenProductWorkflowInput,
   type AnalyticsScenarioDemandMode,
   type AnalyticsScenarioRunRequest,
   type AnalyticsScenarioRunResponse,

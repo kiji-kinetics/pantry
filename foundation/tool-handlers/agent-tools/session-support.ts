@@ -353,9 +353,7 @@ type SharedDraftEdit = Readonly<{
     | typeof CAPABILITY_KEYS.commerceWorkflowCanvasMove
     | typeof CAPABILITY_KEYS.commerceRecipeSave
     | typeof CAPABILITY_KEYS.commerceSupplyCostSave
-    | typeof CAPABILITY_KEYS.commerceSupplierCreate
-    | typeof CAPABILITY_KEYS.kitchenProductWorkflowEdit
-    | typeof CAPABILITY_KEYS.kitchenScenarioEdit;
+    | typeof CAPABILITY_KEYS.commerceSupplierCreate;
   integrationAccountId: string;
   resourceScope: string;
   readSharedThread: () => Promise<DraftThreadLink | null>;
