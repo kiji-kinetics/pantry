@@ -211,10 +211,16 @@ rules after each step, and after the faults stop it checks that the work ends.
   order), a second delivery, and a stop of the object at three moments: before its writes
   are durable, after them and before its answers leave, and after its answers leave. In
   some seeds KOMOJU loses every answer for more than a day, which is longer than it
-  remembers a request, or does not find a payment that the shop wants to cancel. The log
-  shows each fault with its tick.
-- The code of a target takes the clock, new ids and the network as parameters. The commerce
-  engine takes them from `SystemSources`. `pnpm lint:simulated-core` counts each direct
+  remembers a request, or does not find a payment that the shop wants to cancel. In some
+  seeds the shop itself stops for more than a day while it asks KOMOJU for a refund. The
+  log shows each fault with its tick.
+- A run fails on each warning, each thrown error and each refusal at the server side of the
+  network, also when the answer is lost or the message is a second copy. Two tables name
+  the exceptions. `expected-errors.ts` names each error that a fault explains, and the
+  fault must be there in that run. `refusals.ts` names each refusal and the state that
+  makes it valid; it reads that state from the database and from KOMOJU.
+- The code of a target takes the clock, new ids, random data and the network as
+  parameters. The commerce engine takes them from `SystemSources`. `pnpm lint:simulated-core` counts each direct
   read of the clock, of random data, of a timer or of the network, and refuses a new one.
 - `pnpm commerce:test` runs the regression list and 30 seeds, so CI runs them with a
   change of the engine. This file takes about 40 seconds on an Apple M-series Mac. Run
@@ -256,9 +262,12 @@ A simulation and a journey prove different things:
   arms it again, so without this reader some seeds fail.
 - Its Durable Object is a stand-in: it gives the input and output gates, the alarm and the
   loss of memory as Cloudflare documents them.
-- Key material (`randomBytes`) stays random. It changes sealed bytes, and no order.
-- The static check does not see a SQL read with no `ORDER BY`. The test that runs one seed
-  twice finds a difference that reaches the log.
+- The key and the salt of one sealed record stay random. They change sealed bytes, and no
+  id and no order.
+- The static check does not see a SQL read with no `ORDER BY`. One test runs a seed in
+  three processes and compares the logs, so it finds a difference that reaches the log.
+- The rule on states checks that a machine has a path from the last state that the run saw
+  to the new state. It does not see each single move, because one step can hold several.
 
 ### Fault journeys
 

@@ -28,9 +28,8 @@ const INVARIANTS = {
     "§8 rule 2, §12, D.3, D.4: a lapsed quote and a due payment end",
   no_open_refund: "§15, D.11: a refund that Commerce started ends",
   each_event_is_posted: "§18: the subscriber gets each event",
-  no_failed_background_work: "§18, D.3: the alarm's passes do not fail",
-  no_internal_error:
-    "§2 rules 2 and 13: a command is applied or refused with an error code",
+  no_unexpected_error:
+    "§2 rules 2 and 13, §18: each command is applied or validly refused, and no background work fails",
   idle_costs_nothing: "§12, §18: an idle merchant has no alarm and no write",
 } as const;
 
@@ -112,6 +111,10 @@ export class CafeInvariants {
   }
 
   afterStep(): void {
+    const [unexpected] = this.#cafe.unexpected;
+    hold(unexpected === undefined, "no_unexpected_error", () =>
+      String(unexpected),
+    );
     this.#provider();
     const writes = this.writes();
     if (writes === this.#writes) return;

@@ -2,6 +2,7 @@ import type {
   CommerceClientResult,
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
+  CommerceOrderV1,
 } from "@kiji-kinetics/commerce-client";
 import type { SeededRandom } from "@kiji-kinetics/std/simulation";
 
@@ -19,9 +20,9 @@ import {
   MINUTE,
   SENCHA,
   WEBHOOK_SECRET,
+  later,
   refundOf,
 } from "../komoju-desk.ts";
-import { InvariantError } from "./invariants.ts";
 import { METHODS, type SimulatedCafe } from "./world.ts";
 
 const ATTEMPTS = 4;
@@ -35,9 +36,10 @@ type AppliedCommand = Readonly<{
 }>;
 
 export type Workload = Readonly<{
-  refusals: Map<string, number>;
   applied: AppliedCommand[];
 }>;
+
+type RefundCommand = ReturnType<typeof refundOf>;
 
 type Actor = Readonly<{
   cafe: SimulatedCafe;
@@ -54,16 +56,10 @@ async function ask<Value>(
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     const result = await send();
     if (result.ok) return result.value;
-    if (result.error.kind === "rejected") {
-      if (result.error.error.code === "idempotency_conflict")
-        throw new InvariantError(
-          "repeat_changes_nothing",
-          `${actor.name} sent one ${what} command and got idempotency_conflict`,
-        );
-      count(actor, `${what} ${result.error.error.code}`);
-      return undefined;
-    }
-    count(actor, `${what} ${result.error.kind}`);
+    const { error } = result;
+    note(actor, `${what} got ${JSON.stringify(error)}`);
+    if (error.kind === "rejected") return undefined;
+    if (error.kind === "http" && error.status < 500) return undefined;
     await actor.cafe.simulation.sleep(
       actor.random.between(1_000, 20_000),
       `${actor.name} tries ${what} again`,
@@ -72,10 +68,8 @@ async function ask<Value>(
   return undefined;
 }
 
-function count(actor: Actor, text: string): void {
-  actor.cafe.simulation.record(`${actor.name}: ${text}`);
-  const { refusals } = actor.workload;
-  refusals.set(text, (refusals.get(text) ?? 0) + 1);
+function note({ cafe, name }: Actor, text: string): void {
+  cafe.simulation.record(`${name}: ${text}`);
 }
 
 function pause(actor: Actor, longestMs: number): Promise<void> {
@@ -105,6 +99,9 @@ async function buy(actor: Actor): Promise<void> {
     }),
   );
   if (cart === undefined) return;
+  const pickup = random.chance(0.5)
+    ? { pickupAt: later(cafe.calls(name), 5 * DAY) }
+    : {};
   let checkout: Quoted | undefined = await ask(actor, "checkout", () =>
     buyer.createPickupCheckout(merchantId, STOREFRONT, token, {
       schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
@@ -115,6 +112,7 @@ async function buy(actor: Actor): Promise<void> {
         kind: "guest",
         contact: { kind: "email", email: `${name}@example.test` },
       },
+      ...pickup,
     }),
   );
   const rounds = random.between(1, 5);
@@ -249,7 +247,7 @@ function announce({ cafe, name }: Actor, paymentId: string): void {
   const event = komoju.webhook(type, paymentId, WEBHOOK_SECRET);
   simulation.spawn(`${name} webhook ${type} ${paymentId}`, async () => {
     for (let attempt = 1; attempt <= WEBHOOK_ATTEMPTS; attempt += 1) {
-      while (komoju.losesAnswers)
+      while (komoju.losesAnswers || cafe.object.stopped)
         await simulation.sleep(HOUR, `KOMOJU waits with ${type}`);
       const status = await cafe.notifyKomoju(event).catch(() => 0);
       if (status >= 200 && status < 300) return;
@@ -292,6 +290,8 @@ async function serve(actor: Actor): Promise<void> {
       send: () => Promise<CommerceClientResult<CommerceMutationResultV1>>,
     ) => {
       const result = await ask(actor, what, send);
+      if (result?.outcome === "rejected")
+        note(actor, `${what} refused ${JSON.stringify(result.error)}`);
       if (result !== undefined && result.outcome !== "rejected")
         workload.applied.push({
           key,
@@ -332,13 +332,14 @@ async function serve(actor: Actor): Promise<void> {
         break;
       case "refund":
       case "refund by hand": {
-        const command = refundOf(
+        const part = refundOf(
           { ...read.resources, merchantRevision: read.merchantRevision },
           cafe.simulation.nowIso(),
           key,
-          random.pick([100, 1_200, payment.amount.amountMinor]),
+          random.pick([100, 1_200]),
           order.id,
         );
+        const command = random.chance(0.33) ? inFull(part, order) : part;
         if (action === "refund") {
           await apply(action, () =>
             admin.refundOrder({ ...clientInput(command) }),
@@ -352,13 +353,34 @@ async function serve(actor: Actor): Promise<void> {
   }
 }
 
+function inFull(
+  part: RefundCommand,
+  { lineItems, totals }: CommerceOrderV1,
+): RefundCommand {
+  return {
+    ...part,
+    amount: totals.total,
+    allocation: {
+      ...part.allocation,
+      lineAllocations: lineItems.map(({ id, lineTotal }) => ({
+        orderLineId: id,
+        amount: lineTotal,
+      })),
+      taxAllocations: lineItems.map(({ id, tax }) => ({
+        orderLineId: id,
+        amount: tax,
+      })),
+    },
+  };
+}
+
 async function recordHandRefund(
   actor: Actor,
   apply: (
     what: string,
     send: () => Promise<CommerceClientResult<CommerceMutationResultV1>>,
   ) => Promise<void>,
-  command: ReturnType<typeof refundOf>,
+  command: RefundCommand,
 ): Promise<void> {
   const { cafe, name } = actor;
   const { komoju } = cafe;
@@ -405,12 +427,31 @@ function required1<Value>(value: Value | undefined): Value {
   return value;
 }
 
-async function readFeed({ cafe, name }: Actor): Promise<void> {
+async function readFeed(actor: Actor): Promise<void> {
+  const { cafe, name } = actor;
   const { admin } = cafe.calls(name).backend;
   for (let read = 1; read <= FEED_READS; read += 1) {
     await cafe.simulation.sleep(4 * HOUR, "Pantry reads the feed");
     await admin.readFeedConsumer(merchantId, "pantry");
   }
+  await restartFailedWebhooks(actor);
+}
+
+async function restartFailedWebhooks(actor: Actor): Promise<void> {
+  const { admin } = actor.cafe.calls(actor.name).backend;
+  const list = await ask(actor, "read the webhooks", () =>
+    admin.listWebhookSubscriptions(merchantId),
+  );
+  const failing = list?.find(({ state }) => state === "failing");
+  if (failing === undefined) return;
+  await ask(actor, "restart the webhooks", () =>
+    admin.restartWebhookSubscription({
+      merchantId,
+      idempotencyKey: `${actor.name}_restart`,
+      subscriptionId: failing.id,
+      expectedRevision: failing.revision,
+    }),
+  );
 }
 
 async function loseAnswers({ cafe, random }: Actor): Promise<void> {
@@ -429,7 +470,7 @@ export function startWorkload(cafe: SimulatedCafe): Readonly<{
 }> {
   const { simulation } = cafe;
   const shape = simulation.random("shape");
-  const workload: Workload = { refusals: new Map(), applied: [] };
+  const workload: Workload = { applied: [] };
   const actors: string[] = [];
   const start = (
     kind: string,

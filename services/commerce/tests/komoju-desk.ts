@@ -212,7 +212,7 @@ export async function publishProfile(
 }
 
 /** The journey's time `ms` from now. */
-export function later(cafe: KomojuCafe, ms: number): string {
+export function later(cafe: Pick<KomojuCafe, "now">, ms: number): string {
   return new Date(Date.parse(cafe.now()) + ms).toISOString();
 }
 

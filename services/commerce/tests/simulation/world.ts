@@ -8,6 +8,7 @@ import {
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
 import {
+  ObjectStoppedError,
   SimulatedDurableObject,
   SeededRandom,
   Simulation,
@@ -37,6 +38,8 @@ import {
   routeMethods,
   type CafeCalls,
 } from "../komoju-desk.ts";
+import { isExpectedError } from "./expected-errors.ts";
+import { RefusalJudge } from "./refusals.ts";
 
 const SITE = "https://shop.kiji.test";
 const HOOK = "https://hooks.pantry.example/commerce";
@@ -63,7 +66,8 @@ export type SimulatedCafe = Readonly<{
   database: DatabaseSync;
   komoju: FakeKomoju;
   posted: ReadonlySet<string>;
-  internalErrors: readonly string[];
+  unexpected: readonly string[];
+  report: (error: string, sinceMs: number) => void;
   calls: (actor: string) => CafeCalls;
   notifyKomoju: (
     event: Readonly<{ body: string; signature: string }>,
@@ -78,7 +82,12 @@ function openCafe(
   const komoju = new FakeKomoju(simulation.nowIso);
   komoju.cancelFindsNothing = simulation.random("komoju").chance(0.5);
   const posted = new Set<string>();
-  const internalErrors: string[] = [];
+  const unexpected: string[] = [];
+  const askKomoju: typeof fetch = async (input, init) => {
+    const response = await komoju.fetch(input, init);
+    if (komoju.losesAnswers) simulation.disturb("komoju");
+    return response;
+  };
   const sources: SystemSources = {
     nowMs: simulation.nowMs,
     newId: () => simulation.nextId("session"),
@@ -96,7 +105,7 @@ function openCafe(
             if (eventId !== null) posted.add(eventId);
             return new Response(null, { status: 200 });
           })
-        : object.outside("komoju", () => komoju.fetch(input, init));
+        : object.outside("komoju", () => askKomoju(input, init));
     },
   };
   const env = {
@@ -120,24 +129,46 @@ function openCafe(
       new SimulatedMerchantDO(state as DurableObjectState, env),
     ...(memory === undefined ? {} : { memory }),
   });
+  const judge =
+    memory === undefined
+      ? undefined
+      : new RefusalJudge({ database, komoju, nowMs: simulation.nowMs });
+  const report = (error: string, sinceMs: number) => {
+    if (!isExpectedError({ simulation, object }, error, sinceMs))
+      unexpected.push(error);
+  };
   const send = (channel: string, make: () => Request) =>
-    simulation.request(channel, () => worker.fetch(make(), env));
+    simulation.request(channel, async () => {
+      const request = make();
+      const sinceMs = simulation.nowMs();
+      try {
+        if (judge === undefined) return await worker.fetch(request, env);
+        const watched = await judge.watch(request, () =>
+          worker.fetch(request, env),
+        );
+        if (watched.unexpected !== undefined)
+          report(watched.unexpected, sinceMs);
+        return watched.response;
+      } catch (error) {
+        if (!(error instanceof ObjectStoppedError))
+          report(
+            `${request.method} ${request.url} threw ${String(error)}`,
+            sinceMs,
+          );
+        throw error;
+      }
+    });
   return {
     simulation,
     object,
     database,
     komoju,
     posted,
-    internalErrors,
+    unexpected,
+    report,
     calls: (actor) => {
-      const service: typeof fetch = async (input, init) => {
-        const response = await send(actor, () => new Request(input, init));
-        if (response.status === 500)
-          internalErrors.push(
-            `${actor} ${init?.method ?? "GET"} ${String(input)}: ${await response.clone().text()}`,
-          );
-        return response;
-      };
+      const service: typeof fetch = (input, init) =>
+        send(actor, () => new Request(input, init));
       const fetcher: typeof fetch = (input, init) => {
         const headers = new Headers(init?.headers);
         headers.set("origin", SITE);

@@ -24,8 +24,6 @@ const HEALED_DAYS = 45;
 const IDLE_DAYS = 3;
 const MAX_STEPS = 60_000;
 const MAX_SHRINK_RUNS = 120;
-const BACKGROUND_FAILURE =
-  /^commerce\.(alarm_delivery|due_work|due_work_pass)_failed/u;
 
 export type SeedRun = Readonly<{
   seed: string;
@@ -33,7 +31,6 @@ export type SeedRun = Readonly<{
   steps: number;
   actors: readonly string[];
   injected: readonly string[];
-  refusals: ReadonlyMap<string, number>;
   outcomes: ReadonlyMap<string, number>;
   log: readonly string[];
 }>;
@@ -58,31 +55,20 @@ export async function runSeed(
   keep?: ReadonlySet<string>,
 ): Promise<SeedRun> {
   let actors: readonly string[] = [];
-  let refusals: ReadonlyMap<string, number> = new Map();
   return withSimulatedCafe(template, { seed, keep }, chooseFaults, (cafe) =>
-    withRecordedConsole(cafe, async (failures) => {
+    withRecordedConsole(cafe, async () => {
       const { simulation } = cafe;
       const invariants = new CafeInvariants(cafe);
-      const check = () => {
-        const failed = failures[0];
-        if (failed !== undefined)
-          throw new InvariantError("no_failed_background_work", failed);
-        const broken = cafe.internalErrors[0];
-        if (broken !== undefined)
-          throw new InvariantError("no_internal_error", broken);
-        invariants.afterStep();
-      };
       const until = (days: number) =>
         simulation.run({
           untilMs: template.startAtMs + days * DAY,
           maxSteps: MAX_STEPS,
-          afterStep: check,
+          afterStep: () => invariants.afterStep(),
         });
       let failure: SeedRun["failure"] = null;
       try {
         const started = startWorkload(cafe);
         ({ actors } = started);
-        ({ refusals } = started.workload);
         await until(FAULTY_DAYS);
         simulation.heal();
         await until(HEALED_DAYS);
@@ -127,7 +113,6 @@ export async function runSeed(
         steps: simulation.tick,
         actors,
         injected: simulation.injected,
-        refusals,
         outcomes: countOutcomes(cafe),
         log: simulation.log,
       };
@@ -201,21 +186,26 @@ function countOutcomes(cafe: SimulatedCafe): ReadonlyMap<string, number> {
 
 async function withRecordedConsole<Value>(
   cafe: SimulatedCafe,
-  use: (failures: readonly string[]) => Promise<Value>,
+  use: () => Promise<Value>,
 ): Promise<Value> {
-  const failures: string[] = [];
-  const { log, warn } = console;
+  const { log, info, warn, error } = console;
+  const { simulation } = cafe;
   const record = (...parts: unknown[]) => {
     const text = parts.map(String).join(" ");
-    cafe.simulation.record(text);
-    if (BACKGROUND_FAILURE.test(text)) failures.push(text);
+    simulation.record(text);
+    return text;
   };
-  console.log = record;
-  console.warn = record;
+  const fail = (...parts: unknown[]) =>
+    cafe.report(record(...parts), simulation.nowMs());
+  Object.assign(console, {
+    log: record,
+    info: record,
+    warn: fail,
+    error: fail,
+  });
   try {
-    return await use(failures);
+    return await use();
   } finally {
-    console.log = log;
-    console.warn = warn;
+    Object.assign(console, { log, info, warn, error });
   }
 }
