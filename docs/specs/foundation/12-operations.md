@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 109 changes are operations. Each other change of Pantry still has its own
+definition. 120 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The 109 changes
+### The 120 changes
 
 | Id                                    | Capability                                | Lowest role | Level | Undo                                  | Repeat  | The caller before                   |
 | ------------------------------------- | ----------------------------------------- | ----------- | ----: | ------------------------------------- | ------- | ----------------------------------- |

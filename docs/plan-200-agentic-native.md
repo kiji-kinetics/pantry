@@ -815,6 +815,38 @@ built in groups, as the end of wave 3 was.
   agent replies with no approval.
 - One new capability: `inbox.channel_agent.control`.
 
+**The postings of Books: eleven operations.**
+
+| Operation                  | Level | Who asks | What the agent gives                       |
+| -------------------------- | ----: | -------- | ------------------------------------------ |
+| `ledger_entry.post`        |     2 | Admin    | The date, the lines and the memo           |
+| `ledger_entry.reverse`     |     2 | Admin    | The entry                                  |
+| `ledger_entry.correct`     |     2 | Admin    | The entry and its new lines                |
+| `no_receipt_expense.post`  |     2 | Admin    | The date, the amount, the kind, the reason |
+| `books_bill.post`          |     2 | Admin    | The supplier, the date and the amounts     |
+| `books_bill.pay`           |     2 | Admin    | The supplier and the account that pays     |
+| `provider_fee.post`        |     2 | Admin    | The line of the statement                  |
+| `books_payouts.post`       |     2 | Admin    | Nothing: the step posts what is open       |
+| `month_stock.post`         |     2 | Admin    | The month                                  |
+| `ledger_receipt_limit.set` |     2 | Admin    | The limit                                  |
+| `ledger_office_rule.adopt` |     2 | Admin    | The rule                                   |
+
+- An owner says "post the bill of the dairy" or "pay the dairy from the bank", and the
+  agent puts the step on one card with the supplier, each amount and the total that the
+  books calculate. Nothing posts before the owner answers, and no other person can
+  answer. If somebody pays a bill on the page while the card waits, the card shows the
+  new total and pays only what is open.
+- A posting has no undo: a reversal is a new entry, and both stay in the journal. So
+  each posting is level 2. The limit of the receipts and the office rule are level 2
+  too, not level 3 as the list of section 8 says: the older path let the person who
+  asked confirm.
+- The 37 refusal texts of the Books page are one table now, which the page and the
+  operations share.
+- One new capability: `books.entry.post`.
+- Kept on the older path: a receipt that the agent reads from a file of the person's
+  message (`ledger_draft_propose` binds the file to its row, and an operator may ask),
+  and each step that takes a file.
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
