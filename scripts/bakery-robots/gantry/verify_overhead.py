@@ -56,6 +56,18 @@ def verify():
     blocked = rejected(obstruction, "rack_shelf_1")
     assert "baked_" in blocked
 
+    # The gap closes in time, but a late command leaves too little time for
+    # the pads to build and sustain force before the requested lift.
+    late = deepcopy(path)
+    close = int(13.5 * path["hz"])
+    for row in late["unloader"][close : close + round(0.13 * path["hz"])]:
+        row[7] = 0
+    weak = rejected(late, "grip force not established")
+
+    missing = deepcopy(path)
+    del missing["stations"]["rack"]
+    no_rack = rejected(missing, "tray not supported at release")
+
     reports = []
     for hz in (STEP_HZ, 2 * STEP_HZ):
         result = simulate(path, hz)
@@ -79,7 +91,16 @@ def verify():
     output.write_text(
         json.dumps(
             {
-                "faults": [hit, wrist_hit, clearance, latch, tab, blocked],
+                "faults": [
+                    hit,
+                    wrist_hit,
+                    clearance,
+                    latch,
+                    tab,
+                    blocked,
+                    weak,
+                    no_rack,
+                ],
                 "runs": reports,
             },
             indent=2,

@@ -90,6 +90,7 @@ const OverheadRequest = Type.Object({
         Type.Literal("wrist-conflict"),
         Type.Literal("missed-pickup"),
         Type.Literal("missed-latch"),
+        Type.Literal("missing-rack"),
       ]),
     }),
     Type.Object({

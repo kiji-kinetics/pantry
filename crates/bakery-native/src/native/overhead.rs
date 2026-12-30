@@ -31,6 +31,7 @@ pub enum Scenario {
     MissedLatch,
     CarriageConflict,
     CloseCarriages,
+    MissingRack,
 }
 
 #[derive(Deserialize)]
@@ -92,7 +93,10 @@ pub struct Frame {
     unloader: ArmFrame,
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ArmFrame {
+    pad_force_n: [f64; 2],
+    support_force_n: f64,
     rail: f64,
     angles: [f64; 6],
     jaws: [f64; 2],
@@ -150,7 +154,20 @@ struct Grasp {
     hold: usize,
     release: usize,
 }
+// Normal forces from the most recent completed solver step. mj_step1 has
+// contact geometry for this pose, but no solved forces for the new step yet.
+#[derive(Default)]
+struct Forces {
+    pads: [f64; 2],
+    support: f64,
+    seats: u8,
+}
+
+const CONFIRM: usize = HZ * 40 / 1000;
 struct Arm {
+    forces: Forces,
+    pinched_steps: usize,
+    seated_steps: usize,
     axes: Vec<Axis>,
     jaws: [Joint; 2],
     jaw_motors: [usize; 2],
@@ -234,6 +251,9 @@ impl Arm {
         );
         let [x, y, z] = destination;
         Ok(Self {
+            forces: Forces::default(),
+            pinched_steps: 0,
+            seated_steps: 0,
             axes,
             jaws,
             jaw_motors,
@@ -268,7 +288,7 @@ impl Arm {
         let weight = self.mass
             * 9.81
             * ((lift + 0.1) / 0.25).clamp(0., 1.)
-            * ((0.1 - place) / 0.2).clamp(0., 1.);
+            * ((-0.14 - place) / 0.17).clamp(0., 1.);
         if weight > 0. {
             let p = point(data.xpos(), self.tool);
             model.jac_point(data, p.as_ref(), self.tool, jac);
@@ -285,17 +305,62 @@ impl Arm {
             data.ctrl_mut()[axis.actuator] =
                 axis.filtered + (torque + axis.kv * velocity) / axis.kp;
         }
-        let closed = self
+        let command = self.jaw_force(tick, self.gap(data));
+        for motor in self.jaw_motors {
+            data.ctrl_mut()[motor] = command;
+        }
+    }
+
+    fn gap(&self, data: &Data) -> f64 {
+        0.076 - data.qpos()[self.jaws[0].pos] - data.qpos()[self.jaws[1].pos]
+    }
+
+    fn jaw_force(&self, tick: usize, gap: f64) -> f64 {
+        let Some(grasp) = self
             .grasps
             .iter()
-            .any(|g| (g.close..g.release).contains(&tick));
-        for motor in self.jaw_motors {
-            data.ctrl_mut()[motor] = if closed { 100. } else { -100. };
+            .find(|g| (g.close..g.release).contains(&tick))
+        else {
+            // Taper opening force rather than driving against the end stop.
+            return (10000. * (gap - 0.076)).clamp(-90., 0.);
+        };
+        // Slow down near the 44 mm tab, then build squeeze through motor lag.
+        let approach = (16. + 6000. * (gap - 0.044)).clamp(16., 88.);
+        let elapsed = (tick - grasp.close) as f64 * DT;
+        let squeeze = 95. * ((elapsed - 0.33) / 0.08).clamp(0., 1.);
+        let carry = &self.grasps[self.carry];
+        if tick >= carry.release - 140 * HZ / 1000
+            && tick < carry.release
+            && self.forces.support >= self.mass * 9.81 * 0.6
+        {
+            let remaining = (carry.release - tick) as f64 * DT;
+            return 12. + 83. * ((remaining - 0.05) / 0.09).clamp(0., 1.);
         }
+        approach.max(squeeze)
+    }
+
+    fn observe(&mut self, forces: Forces, model: &Model, data: &Data) {
+        if forces.pads.iter().all(|f| *f >= 40.) {
+            self.pinched_steps += 1;
+        } else {
+            self.pinched_steps = 0;
+        }
+        if forces.seats == 3
+            && forces.support >= 0.75 * self.mass * 9.81
+            && self.tilt < 0.1
+            && model.body_velocity(data, self.bodies[0])[5].abs() < 0.005
+        {
+            self.seated_steps += 1;
+        } else {
+            self.seated_steps = 0;
+        }
+        self.forces = forces;
     }
 
     fn frame(&self, data: &Data) -> ArmFrame {
         ArmFrame {
+            pad_force_n: self.forces.pads,
+            support_force_n: self.forces.support,
             rail: data.qpos()[self.axes[0].joint.pos],
             angles: std::array::from_fn(|i| data.qpos()[self.axes[i + 1].joint.pos]),
             jaws: std::array::from_fn(|i| data.qpos()[self.jaws[i].pos]),
@@ -308,6 +373,7 @@ impl Arm {
         let tray = self.bodies[0];
         let rotation = &data.xmat()[9 * tray..9 * tray + 9];
         self.tilt = rotation[8].clamp(-1., 1.).acos().to_degrees();
+        let gap = self.gap(data);
         let r = &mut self.report;
         r.peak_tilt_deg = r.peak_tilt_deg.max(self.tilt);
         ensure!(self.tilt <= 2., "Tray tilt exceeded 2 degrees");
@@ -323,7 +389,12 @@ impl Arm {
             r.peak_speed_ratio <= 1. && r.peak_effort_ratio <= 1.000001,
             "Drive limit exceeded"
         );
-        let gap = 0.076 - data.qpos()[self.jaws[0].pos] - data.qpos()[self.jaws[1].pos];
+        if tick == self.grasps[self.carry].release {
+            ensure!(
+                contact.support == 3 && self.seated_steps >= CONFIRM,
+                "Tray not supported at release"
+            );
+        }
         for (i, g) in self.grasps.iter().enumerate() {
             if !(g.hold..g.release).contains(&tick) {
                 continue;
@@ -334,6 +405,9 @@ impl Arm {
                 "Missed {} tab",
                 if carrying { "tray" } else { "latch" }
             );
+            if tick == g.hold {
+                ensure!(self.pinched_steps >= CONFIRM, "Grip force not established");
+            }
             ensure!(
                 if carrying {
                     contact.support == 3 || contact.tray == 3
@@ -445,11 +519,22 @@ impl Exchange {
                 && setup.unloader.len() == setup.loader.len(),
             "Invalid overhead program"
         );
-        let model = Model::load(&xml, "overhead exchange")?;
+        let mut model = Model::load(&xml, "overhead exchange")?;
         ensure!(model.timestep() == DT, "Unexpected overhead timestep");
         let mut data = model.make_data()?;
         match scenario {
             Scenario::Exchange => {}
+            Scenario::MissingRack => {
+                for id in 0..model.ngeom() {
+                    if model
+                        .name(Object::Geom, id)
+                        .is_some_and(|name| name == "rack" || name.starts_with("rack_"))
+                    {
+                        model.geom_contype_mut()[id] = 0;
+                        model.geom_conaffinity_mut()[id] = 0;
+                    }
+                }
+            }
             Scenario::WristConflict => {
                 setup.loader[0] = setup.loader[235 * setup.hz / 10];
                 setup.loader[0][7] = 0.;
@@ -588,6 +673,39 @@ impl Exchange {
         Ok(oven)
     }
 
+    fn measure_contacts(&mut self) {
+        let mut forces = [Forces::default(), Forces::default()];
+        for (index, contact) in self.data.contacts().iter().enumerate() {
+            let rule =
+                self.rules[contact.geom1 as usize * self.names.len() + contact.geom2 as usize];
+            match rule {
+                Contact::Pad(arm, mask, _) => {
+                    let side = mask.trailing_zeros() as usize;
+                    forces[arm].pads[side] +=
+                        self.model.contact_force(&self.data, index)[0].max(0.);
+                }
+                Contact::Support(arm, mask) => {
+                    // Only upward support at a destination counts, never a side impact.
+                    let normal = self.model.contact_force(&self.data, index)[0].max(0.);
+                    let up = if self.model.geom_bodyid()[contact.geom1 as usize] == 0 {
+                        contact.frame[2]
+                    } else {
+                        -contact.frame[2]
+                    };
+                    let vertical = normal * up.max(0.);
+                    forces[arm].support += vertical;
+                    if vertical > 0. {
+                        forces[arm].seats |= mask;
+                    }
+                }
+                Contact::Rest | Contact::Forbidden => {}
+            }
+        }
+        for (arm, reading) in self.arms.iter_mut().zip(forces) {
+            arm.observe(reading, &self.model, &self.data);
+        }
+    }
+
     fn frame(&self, oven: [f64; 3]) -> Frame {
         Frame {
             oven,
@@ -639,6 +757,7 @@ impl Exchange {
                 arm.drive(&self.model, &mut self.data, self.tick, &mut self.jac);
             }
             self.model.step2(&mut self.data);
+            self.measure_contacts();
             self.tick += 1;
             if self.tick == until && until != END {
                 return Reply::Running {
