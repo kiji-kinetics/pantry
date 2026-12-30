@@ -1132,7 +1132,9 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   again. No webhook feeds this record.
   It names no bank account.
 - The merchant's alarm reads again a refund that a provider reports as
-  pending or whose answer was lost. The gateway looks for the earlier refund before
+  pending or whose answer was lost. It also reads a refund that is still
+  `requested` five minutes after its command, because the object stopped
+  before it recorded an answer. The gateway looks for the earlier refund before
   it asks for a new one.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
   merchant with no Square location or KOMOJU account, are refused as
@@ -2689,13 +2691,13 @@ stateDiagram-v2
 
 States of `RefundAttemptLifecycle`:
 
-| State           | Kind         | Meaning                                                       |
-| --------------- | ------------ | ------------------------------------------------------------- |
-| `requested`     | initial      | Reserved before Commerce asks the provider.                   |
-| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again. |
-| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.     |
-| `succeeded`     | terminal     | The money went back, to the card or to stored value.          |
-| `failed`        | terminal     | The provider refused the refund.                              |
+| State           | Kind         | Meaning                                                                                                         |
+| --------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
+| `requested`     | initial      | Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again. |
+| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again.                                                   |
+| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.                                                       |
+| `succeeded`     | terminal     | The money went back, to the card or to stored value.                                                            |
+| `failed`        | terminal     | The provider refused the refund.                                                                                |
 
 | Event                  | From                                       | To              | By               | Guards |
 | ---------------------- | ------------------------------------------ | --------------- | ---------------- | ------ |

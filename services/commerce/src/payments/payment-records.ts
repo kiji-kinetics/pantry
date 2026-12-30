@@ -173,6 +173,8 @@ export function readRefundCommand(
     : (JSON.parse(row.commandJson) as unknown);
 }
 
+const UNANSWERED_REFUND_DUE = "+5 minutes";
+
 type PendingRefund = Readonly<{
   merchantId: string;
   refundAttemptId: string;
@@ -189,14 +191,19 @@ export function listPendingRefunds(
     .prepare(
       `SELECT attempt.merchant_id AS merchantId,
               attempt.refund_attempt_id AS refundAttemptId,
-              json_extract(attempt.attempt_json, '$.lifecycle.reconcileAfter')
-                AS reconcileAfter,
+              CASE attempt.lifecycle_state
+                WHEN 'requested' THEN strftime('%Y-%m-%dT%H:%M:%fZ',
+                  json_extract(command.command_json, '$.requestedAt'),
+                  '${UNANSWERED_REFUND_DUE}')
+                ELSE json_extract(attempt.attempt_json,
+                  '$.lifecycle.reconcileAfter')
+              END AS reconcileAfter,
               command.command_json AS commandJson
        FROM refund_attempt AS attempt
        JOIN refund_command AS command
          ON command.merchant_id = attempt.merchant_id
         AND command.refund_attempt_id = attempt.refund_attempt_id
-       WHERE attempt.lifecycle_state IN ('processing', 'indeterminate')
+       WHERE attempt.lifecycle_state IN ('requested', 'processing', 'indeterminate')
        ORDER BY reconcileAfter, attempt.refund_attempt_id
        LIMIT ?`,
     )

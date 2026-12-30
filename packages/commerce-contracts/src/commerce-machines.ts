@@ -774,7 +774,8 @@ const REFUND_ATTEMPT_MACHINE = {
   states: {
     requested: {
       kind: "initial",
-      meaning: "Reserved before Commerce asks the provider.",
+      meaning:
+        "Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again.",
     },
     processing: {
       kind: "intermediate",

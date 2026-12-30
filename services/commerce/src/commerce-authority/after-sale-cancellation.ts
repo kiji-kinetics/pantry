@@ -313,7 +313,7 @@ export class AfterSaleCommandAuthority {
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
       executionResult = await this.#options.paymentGateway.refund(
-        withEarlierTry(request.value, attempt),
+        withEarlierTry(request.value, stored?.attempt),
       );
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
@@ -481,7 +481,7 @@ export class AfterSaleCommandAuthority {
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
       executionResult = await this.#options.paymentGateway.refund(
-        withEarlierTry(request.value, attempt),
+        withEarlierTry(request.value, stored?.attempt),
       );
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
@@ -2664,9 +2664,9 @@ function refundAttemptWithLifecycle(
 /** The refund request, with what an earlier try of the attempt left. */
 function withEarlierTry(
   request: MerchantPaymentRefundCommand,
-  attempt: RefundAttempt,
+  attempt: RefundAttempt | undefined,
 ): MerchantPaymentRefundCommand {
-  switch (attempt.lifecycle.state) {
+  switch (attempt?.lifecycle.state) {
     case "processing":
       return {
         ...request,
@@ -2675,6 +2675,7 @@ function withEarlierTry(
           providerRefundReference: attempt.lifecycle.reconciliationIdentity,
         },
       };
+    case "requested":
     case "indeterminate":
       return { ...request, earlierTry: { kind: "unknown" } };
     default:

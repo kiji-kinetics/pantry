@@ -2569,9 +2569,10 @@ it("resumes one cancelled pickup through the same original-tender refund", async
       },
     });
     expect(paymentGateway.refundRequests).toHaveLength(2);
-    expect(paymentGateway.refundRequests[1]).toEqual(
-      paymentGateway.refundRequests[0],
-    );
+    expect(paymentGateway.refundRequests[1]).toEqual({
+      ...paymentGateway.refundRequests[0],
+      earlierTry: { kind: "unknown" },
+    });
     expect(paymentGateway.refundRequests[1]).toMatchObject({
       paymentAttemptId: "payment_attempt_cookie",
       checkoutId: "checkout_cookie",
@@ -6370,9 +6371,10 @@ it("reconciles an interrupted counter-sale refund with the same provider identit
     );
     expect(reconciled.paymentAttempt?.lifecycle.state).toBe("captured");
     expect(paymentGateway.refundRequests).toHaveLength(2);
-    expect(paymentGateway.refundRequests[1]).toEqual(
-      paymentGateway.refundRequests[0],
-    );
+    expect(paymentGateway.refundRequests[1]).toEqual({
+      ...paymentGateway.refundRequests[0],
+      earlierTry: { kind: "unknown" },
+    });
     expect(
       readRefundAttempt(database, "merchant_cookie", refundAttemptId)?.attempt,
     ).toMatchObject({
