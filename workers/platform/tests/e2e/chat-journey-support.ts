@@ -36,6 +36,7 @@ import {
 } from "@kiji-kinetics/agent/data/organisation-inference-selection";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ask } from "./chat-permission-support";
+import { registerObservation } from "./counter-register-support";
 import { commerceHeaders } from "./commerce-support";
 import {
   PUBLIC_ORIGIN,
@@ -428,6 +429,30 @@ export async function startChat(
     `${word} now.`,
     word,
   );
+  return conversationId;
+}
+
+/**
+ * One message of an operator to the chat agent, with no prompt. An operator
+ * runs a private chat with the Register page on the screen.
+ */
+export async function chatAtRegister(
+  fixture: MemoryFixture,
+  person: Member,
+  word: string,
+): Promise<ConversationId> {
+  const conversationId = newConversationId();
+  await createConversation(person, conversationId, fixture.route);
+  await ask(
+    person,
+    fixture.paths.chat,
+    conversationId,
+    fixture.route.model,
+    `${word} now.`,
+    word,
+    registerObservation("Empty"),
+  );
+  await finished(person, conversationId);
   return conversationId;
 }
 

@@ -217,7 +217,8 @@ name the same devices as the **Needs attention** filter.
   after its welcome (`sensor_limits_read`) and takes them as the record when it holds
   none, so the page shows each limit that is in force. Limits that the page cannot hold
   stay the gateway's own. An operator reads the limits, and a viewer does not: a limit
-  names a measure in the gateway's words.
+  names a measure in the gateway's words. An operator can ask the agent for new limits:
+  the operation has a decide role (FND-12), so an owner or an admin decides the card.
 - **A removed sensor.** When a person revokes a device that takes no task, Pantry tells
   its gateway (`sensor_forget`), at once and again after each hello that still names the
   device. The gateway forgets a sensor that it found: it leaves the board unread, also
@@ -284,7 +285,7 @@ id with `_` for the dot, such as `device_pause`.
 | `device.confirm`            | `device.change`         | Admin       |     2 | The person who asked                 | Confirms a found device with a name and a station. The card shows its model and its serial number        |
 | `device.result_check`       | `device.change`         | Operator    |     3 | Each person with the role, on a card | Marks an unknown task result as checked, so that the device takes work again                             |
 | `device.revoke`             | `device.change`         | Admin       |     3 | Each person with the role, on a card | Removes a gateway or a device for good. The card of a gateway counts the devices behind it               |
-| `device.limits_set`         | `device.change`         | Admin       |     2 | The person who asked                 | Replaces the limits of a confirmed sensor                                                                |
+| `device.limits_set`         | `device.change`         | Operator    |     3 | Each owner and admin, on a card      | Replaces the limits of a confirmed sensor. An operator asks, and an owner or an admin decides            |
 | `device_alert_settings.set` | `device.change`         | Admin       |     2 | The person who asked                 | The offline delay of the alerts                                                                          |
 | `device_camera_policy.set`  | `device.change`         | Admin       |     3 | Each person with the role, on a card | Turns the camera snapshots on or off                                                                     |
 | `device_snapshot.take`      | `device.camera.capture` | Operator    |     2 | The person who asked                 | Asks one camera for one image. The person needs the snapshot access of the page. The answer has no image |
@@ -386,23 +387,23 @@ agent read enters the turn under the `device_fleet` information-flow source labe
 
 ## Rules and limits
 
-| Action                                            | Viewer | Operator                          | Admin and owner          | Agent                                                         |
-| ------------------------------------------------- | ------ | --------------------------------- | ------------------------ | ------------------------------------------------------------- |
-| See the list, readiness and last heard            | Yes    | Yes                               | Yes                      | `device_read`                                                 |
-| See activity, history and a device's fault text   | No     | Yes                               | Yes                      | Fault text and history if the person who asked is an operator |
-| See a Mac's private address                       | No     | No                                | Yes                      | No                                                            |
-| Rename a gateway or a device                      | No     | Yes                               | Yes                      | `device_rename`, with a card                                  |
-| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, at once                                       |
-| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | `device_resume`, with a card for the role                     |
-| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | `device_restrict`, with a card                                |
-| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | `device_result_check`, with a card for the role               |
-| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | With a card, for an admin or the owner who asked              |
-| Start a gateway enrollment                        | No     | No                                | Yes                      | No: the code shows only on the page                           |
-| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | `device_revoke`, with a card for the role                     |
-| Set a sensor's limits                             | No     | No (reads them)                   | Yes                      | `device_limits_set`, with a card, for an admin or the owner   |
-| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | With a card, for an admin or the owner who asked              |
-| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Asks with a card. It gets the time and the reason only        |
-| Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                            |
+| Action                                            | Viewer | Operator                          | Admin and owner          | Agent                                                                                             |
+| ------------------------------------------------- | ------ | --------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| See the list, readiness and last heard            | Yes    | Yes                               | Yes                      | `device_read`                                                                                     |
+| See activity, history and a device's fault text   | No     | Yes                               | Yes                      | Fault text and history if the person who asked is an operator                                     |
+| See a Mac's private address                       | No     | No                                | Yes                      | No                                                                                                |
+| Rename a gateway or a device                      | No     | Yes                               | Yes                      | `device_rename`, with a card                                                                      |
+| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, at once                                                                           |
+| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | `device_resume`, with a card for the role                                                         |
+| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | `device_restrict`, with a card                                                                    |
+| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | `device_result_check`, with a card for the role                                                   |
+| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | With a card, for an admin or the owner who asked                                                  |
+| Start a gateway enrollment                        | No     | No                                | Yes                      | No: the code shows only on the page                                                               |
+| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | `device_revoke`, with a card for the role                                                         |
+| Set a sensor's limits                             | No     | No (reads them)                   | Yes                      | `device_limits_set`: an operator or a higher role asks, and an owner or an admin decides the card |
+| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | With a card, for an admin or the owner who asked                                                  |
+| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Asks with a card. It gets the time and the reason only                                            |
+| Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                                                                |
 
 | Time limit                        | Value         | Constant                                                                    |
 | --------------------------------- | ------------- | --------------------------------------------------------------------------- |

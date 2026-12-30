@@ -2,24 +2,20 @@
 // agent puts an item on the menu draft; the owner publishes the menu and a
 // board, and pairs a TV. The agent then reads the boards with their live
 // prices, changes the board's featured label in the room that people edit (a
-// stale edit is refused), and proposes a deal on the item. Nothing changes on
-// the TV before an owner approves. The approval card shows the price before
-// and after; an operator's click on it is refused and changes nothing. The
-// owner's click sets the deal in Commerce, and the TV shows the new price
-// with the earlier price struck through, with no new board release. The
-// board's text change reaches the TV only when a person publishes the board.
+// stale edit is refused), and asks for a deal on the item with the operation
+// `menu_item_price.change` (FND-12). Nothing changes on the TV before an owner
+// or an admin allows the card, which shows the price before and after. An
+// operator cannot answer it, and nothing changes. The allow of the owner sets
+// the deal in Commerce, and the TV shows the new price with the earlier
+// price struck through, with no new board release. The board's text change
+// reaches the TV only when a person publishes the board.
 import { fixtureDatabase } from "./organisation-database";
-import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import type { MenuScreenFeed } from "@kiji-kinetics/cafe-control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
-import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
-  actionState,
   BASE,
   boardIdOf,
-  click,
   delivered,
   draftItemId,
   entryOf,
@@ -31,23 +27,16 @@ import {
   offer,
   pairScreen,
   publishBoard,
-  readHeaders,
   send,
   toolOutput,
   menuBoardEditArgs,
   createBoard,
 } from "./menu-board-journey-support";
-import {
-  OWNER,
-  listingNonce,
-  postControl,
-  sendListingMessage,
-} from "./pi-sdk-effect-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import { OWNER, sendListingMessage } from "./pi-sdk-effect-support";
 import {
   ORGANISATION_ID,
   ROOT_TS,
-  cardButtons,
-  isApprovalCard,
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
@@ -72,7 +61,7 @@ type Script = {
 };
 
 it(
-  "lets Urk change a board and propose a deal that reaches the TV only after an owner approves its before-and-after card",
+  "lets Urk change a board and ask for a deal that reaches the TV only after an owner allows its before-and-after card",
   { timeout: 240_000 },
   async ({ task }: TestContext): Promise<void> => {
     const requests: Record<string, unknown>[] = [];
@@ -83,7 +72,7 @@ it(
       featuredId: "",
       outputs: [],
     };
-    const { owner, slack, answers, products } = await installBoardJourney(
+    const { owner, slack, products } = await installBoardJourney(
       "price",
       (body) => respond(requests, script, body),
     );
@@ -105,10 +94,15 @@ it(
     // The owner publishes the menu and a two-column board from it, and pairs
     // a TV with the board.
     const menuPublished = await send(
-      `${BASE}/commerce/menu-publication`,
+      `${BASE}/operations/cafe_menu.publish`,
       owner,
       "POST",
-      { documentRevision: await menuRevision(owner) },
+      {
+        input: {
+          documentRevision: await menuRevision(owner),
+          hours: { kind: "keep" },
+        },
+      },
     );
     expect(menuPublished.status, JSON.stringify(menuPublished.body)).toBe(200);
     const created = await createBoard(BASE, owner, {
@@ -140,66 +134,55 @@ it(
     await expect
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
       .toContain("PB_DEAL_WAITING");
-    const card = slack.messages.find(isApprovalCard);
-    if (card === undefined) throw new Error("No approval card");
-    expect(card.text).toContain(`Deal on ${ITEM}`);
-    expect(card.text).toContain("700 JPY → 600 JPY (was 700 JPY)");
-    expect(cardButtons(card)).toEqual(
-      expect.arrayContaining([
-        "commerce_action_approve",
-        "commerce_action_decline",
-      ]),
-    );
-    const nonce = listingNonce(requests);
-
-    // The Portal's own parser reads the record that the approval signs.
-    const record = parseCommerceActionRecordResponse(
-      await (
-        await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
-          headers: readHeaders(owner),
-        })
-      ).json(),
-    );
-    expect(commerceActionTitle(record.verb, "en")).toBe("Change a menu price");
-    expect(record.details).toMatchObject({
-      kind: "change_menu_price",
-      menuEntryId: script.itemId,
-      itemName: ITEM,
-      before: {
-        price: { amountMinor: 700, currency: "JPY" },
-        compareAtPrice: null,
-      },
-      after: {
-        price: { amountMinor: 600, currency: "JPY" },
-        compareAtPrice: { amountMinor: 700, currency: "JPY" },
-      },
+    // The card of the owner shows the item and its price before and after.
+    // The name of the item is text of a person: the card in the thread
+    // shows the prices and no name.
+    const shop = { organisationId: ORGANISATION_ID };
+    const person = { session: owner };
+    const [card, ...others] = await waitingOperations(shop, person);
+    expect(others).toEqual([]);
+    expect(card).toMatchObject({
+      operation: "menu_item_price.change",
+      level: 3,
+      facts: [
+        { label: { en: "Menu item" }, after: ITEM, written: true },
+        { label: { en: "Price" }, before: "¥700", after: "¥600" },
+        {
+          label: { en: "Earlier price on the boards" },
+          before: { en: "none" },
+          after: "¥700",
+        },
+      ],
     });
+    if (card === undefined) throw new Error("No card of the deal");
+    const inThread = slack.messages.find((message) =>
+      message.blocks?.includes("Change the price of a menu item"),
+    );
+    if (inThread === undefined) throw new Error("No card in the thread");
+    expect(inThread.blocks).toContain("¥700 → ¥600");
+    expect(inThread.blocks).not.toContain(ITEM);
 
-    // Nothing changed yet: the TV keeps the price and the published label,
-    // and an execution before the approval is refused.
-    const early = await postControl(owner, `/${nonce}/execute`, {}, "pb-early");
-    expect(early.status).toBe(409);
+    // Nothing changed yet: the TV keeps the price and the published label.
     const waiting = await feed(token);
     expect(entryOf(waiting, script.itemId)?.price.amountMinor).toBe(700);
     expect(featuredLabel(waiting)).toBe(FEATURED_LABEL);
     expect(waiting.release?.releaseRevision).toBe(firstRelease);
 
-    // An operator's click is refused to that member only, and nothing moves.
+    // An operator has no card and cannot answer this one. Nothing moves.
     await setRole("operator");
-    await click(nonce, card.ts ?? "");
-    await expect.poll(() => answers.length, { timeout: 15_000 }).toBe(1);
-    expect(answers[0]).toMatchObject({ ephemeral: true });
-    expect(answers[0]?.text).toContain("Only an owner or admin");
-    expect(await actionState(nonce)).toBe("proposed");
+    expect(await waitingOperations(shop, person)).toEqual([]);
+    const byOperator = await decideOperation(shop, person, card, "allow");
+    expect(byOperator.status).toBe(404);
     expect((await offer(script.itemId)).price.amountMinor).toBe(700);
 
-    // The owner's click sets the deal. The TV shows it with no new release.
+    // The owner allows the card: the deal is set. The TV shows it with no
+    // new release.
     await setRole("owner");
-    await click(nonce, card.ts ?? "");
-    await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(2);
-    expect(answers[1]).toMatchObject({ replaceOriginal: true });
-    expect(answers[1]?.text).toContain("Kiji Pantry made the change.");
-    expect(await actionState(nonce)).toBe("confirmed");
+    const allowed = await decideOperation(shop, person, card, "allow");
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    expect(allowed.body).toMatchObject({
+      outcome: { priceMinor: 600, wasPriceMinor: 700, changed: true },
+    });
     expect(await offer(script.itemId)).toMatchObject({
       price: { amountMinor: 600, currency: "JPY" },
       compareAtPrice: { amountMinor: 700, currency: "JPY" },
@@ -218,10 +201,10 @@ it(
     expect(dealt.release?.releaseRevision).toBe(firstRelease);
     expect(featuredLabel(dealt)).toBe(FEATURED_LABEL);
 
-    // The same click again changes nothing a second time.
+    // The same answer again changes nothing a second time.
     const offerRevision = (await offer(script.itemId)).revision;
-    await click(nonce, card.ts ?? "");
-    await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
+    const again = await decideOperation(shop, person, card, "allow");
+    expect(again.status).toBe(409);
     expect((await offer(script.itemId)).revision).toBe(offerRevision);
 
     // The owner publishes the board: the TV shows the agent's label.
@@ -243,9 +226,9 @@ it(
       ],
       real: ["Pantry Worker", "Commerce fixture Worker", "screen feed"],
       toolOutputs: script.outputs,
-      card: { text: card.text, buttons: cardButtons(card) },
-      record: record.details,
-      clickAnswers: answers,
+      card,
+      refusedAnswer: byOperator.body,
+      allowed: allowed.body,
       screen: {
         before: entryOf(before, script.itemId),
         waiting: entryOf(waiting, script.itemId),
@@ -296,7 +279,7 @@ async function respond(
       return openRouterToolCall(
         "tool_search",
         {
-          query: "menu_board_read menu_board_edit menu_board_propose_price",
+          query: "menu_board_read menu_board_edit menu_item_price_change",
           limit: 3,
         },
         "pb_discover_boards",
@@ -352,20 +335,30 @@ async function respond(
       });
       // A deal must be lower than the price that it replaces.
       return openRouterToolCall(
-        "menu_board_propose_price",
-        { itemId: script.itemId, priceMinor: 800, deal: true },
+        "menu_item_price_change",
+        {
+          itemId: script.itemId,
+          priceMinor: 800,
+          deal: true,
+          expectedPriceMinor: null,
+        },
         "pb_deal_higher",
       );
     }
     case 11:
       expect(last).toContain("A deal price must be lower");
       return openRouterToolCall(
-        "menu_board_propose_price",
-        { itemId: script.itemId, priceMinor: 600, deal: true },
+        "menu_item_price_change",
+        {
+          itemId: script.itemId,
+          priceMinor: 600,
+          deal: true,
+          expectedPriceMinor: null,
+        },
         "pb_deal",
       );
     case 12:
-      expect(last).toContain("commerce_action_proposed");
+      expect(last).toContain("operation_staged");
       return openRouterText("PB_DEAL_WAITING", "pb_deal_waiting");
     default:
       throw new Error(`Unexpected board model request ${step}`);

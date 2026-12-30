@@ -61,6 +61,11 @@ export type OperationDecision = Readonly<{
   requestedByPersonId: string | null;
   /** The flow context of the turn that asked, for the check after an allow. */
   flow: string | null;
+  /**
+   * The person who asked allowed the content of the chat, and a person with
+   * the role decides now (`passDecisionOn`).
+   */
+  askerAllowed: boolean;
   role: ControlRole;
   caseId: string | null;
   activityId: string;
@@ -210,6 +215,39 @@ export async function refreshDecisionFacts(
     .run();
 }
 
+/**
+ * Gives a step to each person with the role, after the person who asked
+ * allowed what the content of the chat asked. The step has a decide role that
+ * this person does not have, so the allow does not run it. The row keeps that
+ * allow in its flow context, and it waits a day from now. False when the
+ * decision does not wait for that person with these values now.
+ */
+export async function passDecisionOn(
+  scope: OrganisationExecutionScope,
+  decision: Pick<OperationDecision, "decisionId" | "digest" | "askerPersonId">,
+  now: number,
+): Promise<boolean> {
+  const passed = await scope.database
+    .prepare(
+      `UPDATE operation_decision
+          SET asker_person_id = NULL, expires_at = ?1,
+              flow_json = json_set(flow_json, '$.askerAllowed', 1)
+        WHERE organisation_id = ?2 AND decision_id = ?3 AND digest = ?4
+          AND asker_person_id = ?5 AND flow_json IS NOT NULL
+          AND state = 'waiting' AND expires_at > ?6`,
+    )
+    .bind(
+      now + ROLE_LIFETIME_MS,
+      scope.organisationId,
+      decision.decisionId,
+      decision.digest,
+      decision.askerPersonId,
+      now,
+    )
+    .run();
+  return passed.meta.changes === 1;
+}
+
 /** How long the gate looks for the outcome of a step that nobody knows. */
 const RECOVERY_MS = ROLE_LIFETIME_MS;
 
@@ -271,6 +309,7 @@ const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
   digest, facts_json AS factsJson, level, reason,
   asker_person_id AS askerPersonId, role, case_id AS caseId,
   requested_by_person_id AS requestedByPersonId, flow_json AS flowJson,
+  json_extract(flow_json, '$.askerAllowed') AS askerAllowed,
   activity_id AS activityId, state, refusal_code AS refusalCode,
   created_at AS createdAt, expires_at AS expiresAt, decided_at AS decidedAt,
   decided_by_user_id AS decidedByUserId`;
@@ -447,6 +486,7 @@ function parseDecision(
         ? row.requestedByPersonId
         : null,
     flow: typeof row.flowJson === "string" ? row.flowJson : null,
+    askerAllowed: row.askerAllowed === 1,
     role: row.role as ControlRole,
     caseId: typeof row.caseId === "string" ? row.caseId : null,
     activityId: String(row.activityId),

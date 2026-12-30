@@ -360,10 +360,15 @@ it(
     // 3. The owner publishes it. The answer has the new menu and the products
     //    of the page that are not on it.
     const published = await send(
-      `${base}/commerce/menu-publication`,
+      `${base}/operations/cafe_menu.publish`,
       owner.session,
       "POST",
-      { documentRevision: await menuRevision(owner.session, base) },
+      {
+        input: {
+          documentRevision: await menuRevision(owner.session, base),
+          hours: { kind: "keep" },
+        },
+      },
     );
     expect(published.status, JSON.stringify(published.body)).toBe(200);
     const live = await agent.ask(fixture, admin, {

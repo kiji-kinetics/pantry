@@ -25,7 +25,8 @@ export const costsRead = defineRead({
     "A product that the live café menu sells with options has options: for each option, priceDeltaMinor (the price change), netPriceDeltaMinor (without the included tax and the channel fee), lines (the stock that the option uses more of, kind add, or less of, kind reduce, with qty in the item's unit and costMinor, null without a pack price), costDeltaMinor (add lines minus reduce lines) and contributionDeltaMinor (the change of the product's net contribution per unit). " +
     "Pass priceTest: true for the price test of the Prices stage: each product gets priceTest with its saved sensitivity (little, normal or a_lot: how much sales fall when the price rises; the units follow a line through the planned price and units), the best price for the daily profit, the units and the daily profit at that price, the change from the current price, and the prices within 2% of the best (goodLowMinor to goodHighMinor). It is an estimate. " +
     "draftCells are the changes in the shared sheet that nobody saved yet.",
-  sousChefNote: "Propose a price change with menu_board_propose_price.",
+  sousChefNote:
+    "Ask for a price change with menu_item_price_change: an owner or an admin decides it.",
   words: {
     en: "what does it cost to make, margin on a croissant, profit per piece, ingredient cost, food cost, break even, are we making money, which product earns most, should we raise the price, cash runway, supplier pack price, is it too cheap, is it too expensive, cover the rent, how many must we sell",
     ja: "原価、利益率、一個あたりの利益、材料費、原価率、損益分岐点、もうかっていますか、一番利益が出る商品、値上げするべきですか、資金繰り、仕入れ値、値段は安すぎますか、高すぎますか、家賃を払うには何個売ればいいですか",

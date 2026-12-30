@@ -27,13 +27,11 @@ import {
   menuDraftDocument,
 } from "@kiji-kinetics/menu-draft-crdt";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import {
-  priceChangeText,
-  type CafeOptionPriceChange,
-} from "@kiji-kinetics/area-cafe-contract/server/menu-options";
+import { priceChangeText } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { enableCapability, mutationHeaders } from "./access-route-support";
 import {
+  publicationPriceChanges,
   publishMenuDraftAs,
   readMenuDraftAs,
   submitMenuDraft,
@@ -240,9 +238,9 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
   //    filled milk choice equals its Commerce revision, so it is not.
   const published = await publishMenuDraftAs(BASE, session, edited.revision);
   expect(published.status, JSON.stringify(published.body)).toBe(200);
-  expect(priceChangesOf(published.body).map(priceChangeText)).toEqual([
-    "オーツミルク: ¥100 (new)",
-  ]);
+  expect(
+    publicationPriceChanges(published.body, edited.draft).map(priceChangeText),
+  ).toEqual(["オーツミルク: ¥100 (new)"]);
   const afterPublication = await requiredStock(admin);
   expect(groupRevisions(afterPublication, SEEDED_GROUP)).toEqual([1]);
   expect(groupRevisions(afterPublication, script.groupId)).toEqual([1]);
@@ -334,12 +332,12 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
     .toContain("PI_MENU_OPTION_GRAMS_SET");
   const grams = await readMenuDraftAs(BASE, session);
   const refused = await publishMenuDraftAs(BASE, session, grams.revision);
-  expect(refused).toEqual({
+  expect(refused).toMatchObject({
     status: 409,
     body: {
       ok: false,
       error: "menu_option_stock_invalid",
-      options: ["オーツミルク"],
+      detail: { options: ["オーツミルク"] },
     },
   });
   const afterRefusal = await requiredStock(admin);
@@ -747,16 +745,6 @@ async function readCosts(
   });
   expect(response.status, await response.clone().text()).toBe(200);
   return parseCostsOverview(await response.json());
-}
-
-function priceChangesOf(body: unknown): readonly CafeOptionPriceChange[] {
-  if (
-    !isRecord(body) ||
-    !isRecord(body.menu) ||
-    !Array.isArray(body.menu.priceChanges)
-  )
-    throw new Error(`No price changes in ${JSON.stringify(body)}`);
-  return body.menu.priceChanges as CafeOptionPriceChange[];
 }
 
 function delivered(slack: ReturnType<typeof slackSimulator>): string {

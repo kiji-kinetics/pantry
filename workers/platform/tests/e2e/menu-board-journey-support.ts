@@ -1,9 +1,7 @@
 // Shared steps of the Plan 40B board journeys: open board editors on the
-// board room, publish a board, pair a TV and read its feed, and approve a
-// price card from Slack.
+// board room, publish a board, pair a TV and read its feed.
 import { fixtureDatabase } from "./organisation-database";
 import { exports } from "cloudflare:workers";
-import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   MENU_SCREEN_SOCKET_PROTOCOL,
@@ -35,7 +33,6 @@ import { enableCapability } from "./access-route-support";
 import { commerceClient } from "./commerce-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import {
@@ -45,12 +42,8 @@ import {
   lastListingToolText,
   providerClient,
 } from "./pi-sdk-effect-support";
-import { signedButtonClick } from "./slack-side-case-support";
 import {
-  CHANNEL_ID,
   ORGANISATION_ID,
-  ROOT_TS,
-  USER_ID,
   createRequiredGrant,
   discoverSlackChannel,
   installSlackActorFixture,
@@ -608,35 +601,6 @@ export async function offer(itemId: string) {
   return found;
 }
 
-export async function click(nonce: string, noticeTs: string): Promise<void> {
-  const response = await exports.default.fetch(
-    await signedButtonClick({
-      actionId: "commerce_action_approve",
-      value: nonce,
-      user: USER_ID,
-      channel: CHANNEL_ID,
-      threadTs: ROOT_TS,
-      proposalTs: noticeTs,
-    }),
-  );
-  expect(response.status).toBe(200);
-}
-
-export async function actionState(nonce: string): Promise<unknown> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
-    now: Date.now(),
-  });
-  if (!action.ok) throw new Error(action.error.code);
-  return action.value.state;
-}
-
 /** Slack's answer to a click on a card, at its response URL. */
 type ClickAnswer = Readonly<{
   ephemeral: boolean;
@@ -702,9 +666,11 @@ export async function installBoardJourney(
   );
   await givePortalHandles(ORGANISATION_ID);
   await discoverSlackChannel("public_channel", Date.now() - 60_000);
+  // The boards show the prices of the menu, so the agent may ask for one.
   for (const capabilityId of [
     "commerce.menu_draft.read",
     "commerce.menu_draft.edit",
+    "commerce.product_price.change",
   ] as const) {
     await enableCapability(ORGANISATION_ID, owner, capabilityId);
     await createRequiredGrant({

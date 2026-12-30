@@ -201,7 +201,10 @@ it(
     //    no group write and no price change. A guest sees it on the tea.
     const second = await publishMenuDraftAs(BASE, session, imported.revision);
     expect(second.status, JSON.stringify(second.body)).toBe(200);
-    expect(second.body).toMatchObject({ ok: true, menu: { priceChanges: [] } });
+    expect(second.body).toMatchObject({
+      ok: true,
+      outcome: { priceChanges: [] },
+    });
     await catalogSnapshotExpires();
     const guest = await guestCafeMenu(MERCHANT);
     const groupsOf = (menuEntryId: string) =>

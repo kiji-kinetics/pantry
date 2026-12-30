@@ -33,6 +33,7 @@ import {
   MenuTranslationSheet,
 } from "./menu-languages";
 import { OrderAheadPanel } from "./order-ahead-panel";
+import { publishMenuDraft, type PublishedOptionPrice } from "./menu-publication-requests";
 import { MenuItemOptionsField, MenuOptionsPanel } from "./menu-options";
 import { parseMenuStockItems, type MenuStockItem } from "./menu-option-stock";
 import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
@@ -52,7 +53,7 @@ import {
   parseMenuReview,
   parseMenuSnapshot,
 } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
-import { defineMessages, isMenuLanguage, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -131,7 +132,8 @@ const MESSAGES = defineMessages({
     addHours: "Add hours",
     notPublishedConnection:
       "The items could not be published. Check your connection, then try again.",
-    publishOnlyAdmin: "Only an owner or an admin can publish the items.",
+    publishAsked:
+      "An owner or an admin now gets a card with this publication. Nothing changes until one of them allows it.",
     publicationFailure: {
       menu_draft_changed:
         "Someone changed the items while you published. Wait for Saved, then publish again.",
@@ -228,7 +230,8 @@ const MESSAGES = defineMessages({
     addHours: "時間帯を追加",
     notPublishedConnection:
       "商品を公開できませんでした。接続を確認して、もう一度お試しください。",
-    publishOnlyAdmin: "商品を公開できるのはオーナーと管理者だけです。",
+    publishAsked:
+      "この公開のカードがオーナーまたは管理者に届きます。許可されるまで何も変更されません。",
     publicationFailure: {
       menu_draft_changed:
         "公開中に誰かが商品を変更しました。「保存済み」になるまで待ってから、もう一度公開してください。",
@@ -312,6 +315,8 @@ export type CafeMenuProduct = Readonly<{
 type MenuPublishState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "publishing" }>
+  /** An operator asked: an owner or an admin decides the publication. */
+  | Readonly<{ kind: "asked" }>
   | Readonly<{
       kind: "published";
       revision: number;
@@ -617,6 +622,7 @@ function MenuPublishPanel(props: Readonly<{
       </ul>
     </div> : null}
     {props.state.kind === "published" ? <MenuSourceTextNote counts={props.state.sourceTextCounts} /> : null}
+    {props.state.kind === "asked" ? <p className="content-studio-published" role="status">{messages.publishAsked}</p> : null}
     {props.state.kind === "failed" ? <p className="description-draft-error" role="alert">{props.state.message}</p> : null}
   </div>;
 }
@@ -835,22 +841,13 @@ async function publishCafeMenu(
       setPublication({ kind: "failed", message: publicationFailure(409, { error: "menu_draft_changed" }) });
       return;
     }
-    const documentRevision = saved.revision;
-    const raw = await controlWrite(cafeMenuPublicationPath(organisationId), "POST", { documentRevision, hours });
-    if (isRecord(raw) && isRecord(raw.menu) && isPositiveInteger(raw.menu.revision) &&
-      isNonNegativeInteger(raw.menu.entries)) {
-      setPublication({
-        kind: "published",
-        revision: raw.menu.revision,
-        entries: raw.menu.entries,
-        sourceTextCounts: parseSourceTextCounts(raw.menu.sourceTextCounts),
-        priceChanges: parsePriceChanges(raw.menu.priceChanges),
-      });
-      setOptions(await readCafeMenuOptions(organisationId));
+    const end = await publishMenuDraft(organisationId, saved.revision, hours, `menu-publication-${crypto.randomUUID()}`);
+    if (end.kind === "asked") {
+      setPublication(end);
       return;
     }
-    // A response that Pantry accepted is not a 403.
-    setPublication({ kind: "failed", message: publicationFailure(200, raw) });
+    setPublication({ ...end, priceChanges: namedPriceChanges(end.priceChanges, shown) });
+    setOptions(await readCafeMenuOptions(organisationId));
   } catch (error) {
     const refused = controlRefusal(error);
     setPublication(refused === null
@@ -874,20 +871,16 @@ async function readSavedMenu(
 function publicationFailure(status: number, raw: unknown): string {
   const messages = studioMessages();
   const error = isRecord(raw) ? raw.error : undefined;
-  if (status === 403) return messages.publishOnlyAdmin;
+  // The refusal of the operation names the items or the options in its detail.
+  const detail = isRecord(raw) && isRecord(raw.detail) ? raw.detail : {};
+  if (status === 403) return messages.notPublished;
   if (error === "menu_items_not_sellable") {
-    const items =
-      isRecord(raw) && Array.isArray(raw.items)
-        ? raw.items.filter(isMenuText)
-        : [];
+    const items = Array.isArray(detail.items) ? detail.items.filter(isMenuText) : [];
     return messages.notSellable(items);
   }
   // Plan 108 phase 3: the options whose stock change Commerce would refuse.
   if (error === "menu_option_stock_invalid") {
-    const options =
-      isRecord(raw) && Array.isArray(raw.options)
-        ? raw.options.filter(isMenuText)
-        : [];
+    const options = Array.isArray(detail.options) ? detail.options.filter(isMenuText) : [];
     return messages.optionStockInvalid(options);
   }
   return (
@@ -897,6 +890,21 @@ function publicationFailure(status: number, raw: unknown): string {
 
 function isMenuText(value: unknown): value is string {
   return typeof value === "string";
+}
+
+/** The option prices of a publication, with the names that the draft of the page has. */
+function namedPriceChanges(
+  changes: readonly PublishedOptionPrice[],
+  draft: MenuDraftSnapshot,
+): readonly OptionPriceChange[] {
+  return changes.map(({ groupId, optionId, before, after }) => ({
+    option:
+      draft.optionGroups
+        ?.find((group) => group.id === groupId)
+        ?.options.find((option) => option.id === optionId)?.name ?? optionId,
+    before,
+    after,
+  }));
 }
 
 function cafeMenuPublicationPath(organisationId: string): string {
@@ -1227,35 +1235,6 @@ function translationShown(
   showing: MenuLanguage | null,
 ): MenuLanguage | null {
   return showing !== null && (draft.languages ?? []).includes(showing) ? showing : null;
-}
-
-/** The publication's count of texts in the source language, by language. */
-function parseSourceTextCounts(value: unknown): Readonly<Partial<Record<MenuLanguage, number>>> {
-  const counts: Partial<Record<MenuLanguage, number>> = {};
-  if (!isRecord(value)) return counts;
-  for (const [language, count] of Object.entries(value)) {
-    if (isMenuLanguage(language) && isNonNegativeInteger(count)) counts[language] = count;
-  }
-  return counts;
-}
-
-/** The publication's option price changes (Plan 108); a bad entry is left out. */
-function parsePriceChanges(value: unknown): readonly OptionPriceChange[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((change: unknown) => {
-    if (!isRecord(change) || typeof change.option !== "string") return [];
-    const after = parseMoney(change.after);
-    const before = change.before === null ? null : parseMoney(change.before);
-    return after === null || (change.before !== null && before === null)
-      ? []
-      : [{ option: change.option, before, after }];
-  });
-}
-
-function parseMoney(value: unknown): Money | null {
-  return isRecord(value) && isNonNegativeInteger(value.amountMinor) && typeof value.currency === "string"
-    ? { amountMinor: value.amountMinor, currency: value.currency }
-    : null;
 }
 
 function moneyText(money: Money): string {

@@ -3,12 +3,12 @@
 // and a member of staff hold the board open. From the same state they change
 // different elements, and both move the order QR code at the same moment.
 // While their sockets stay open, Sous Chef reads the boards, retitles the heading,
-// moves the featured card on the canvas and proposes a new price for an item
+// moves the featured card on the canvas and asks for a new price of an item
 // that only the published menu holds (the menu draft dropped it). A viewer's
 // edit is refused. Every replica and the stored board end the same, with one
 // QR placement. Nothing reaches the TV and no price moves until people act:
 // the owner publishes the merged board, the TV plays it on a canvas layout,
-// and only the owner's approval changes the price.
+// and only the allow of the owner changes the price.
 import { expect, it, type TestContext } from "vitest";
 import {
   type MenuBoardElement,
@@ -17,11 +17,9 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
-  actionState,
   BASE,
   boardIdOf,
   BoardPeer,
-  click,
   delivered,
   draftItemId,
   dropFromDraft,
@@ -40,15 +38,11 @@ import {
   menuBoardEditArgs,
   createBoard,
 } from "./menu-board-journey-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import { OWNER, sendListingMessage } from "./pi-sdk-effect-support";
 import {
-  OWNER,
-  listingNonce,
-  postControl,
-  sendListingMessage,
-} from "./pi-sdk-effect-support";
-import {
+  ORGANISATION_ID,
   ROOT_TS,
-  isApprovalCard,
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
@@ -98,10 +92,10 @@ it(
       featuredId: "",
       outputs: [],
     };
-    const { owner, staff, viewer, slack, answers, products } =
-      await installBoardJourney("together", (body) =>
-        respond(requests, script, body),
-      );
+    const { owner, staff, viewer, slack, products } = await installBoardJourney(
+      "together",
+      (body) => respond(requests, script, body),
+    );
     for (const title of [TARO, MATCHA]) {
       const productId = products.get(title);
       if (productId === undefined) throw new Error(`No product ${title}`);
@@ -121,10 +115,15 @@ it(
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
       .toContain("TG_ITEMS_IN_DRAFT");
     const menuPublished = await send(
-      `${BASE}/commerce/menu-publication`,
+      `${BASE}/operations/cafe_menu.publish`,
       owner,
       "POST",
-      { documentRevision: await menuRevision(owner) },
+      {
+        input: {
+          documentRevision: await menuRevision(owner),
+          hours: { kind: "keep" },
+        },
+      },
     );
     expect(menuPublished.status, JSON.stringify(menuPublished.body)).toBe(200);
     const matchaId = script.itemIds[MATCHA] ?? "";
@@ -233,22 +232,29 @@ it(
       const qrRect = rectOf(merged, qr.id);
       expect([OWNER_QR_RECT, STAFF_QR_RECT]).toContainEqual(qrRect);
 
-      // Sous Chef's price waits for the owner: the card is up, the offer keeps its
-      // price, and an execution before the approval is refused.
-      const card = slack.messages.find(isApprovalCard);
-      if (card === undefined) throw new Error("No approval card");
-      expect(card.text).toContain(`Change the price of ${MATCHA}`);
-      const nonce = listingNonce(requests);
-      expect(await actionState(nonce)).toBe("proposed");
+      // Sous Chef's price waits for the owner: the card is there, and the
+      // offer keeps its price.
+      const shop = { organisationId: ORGANISATION_ID };
+      const [card, ...others] = await waitingOperations(shop, {
+        session: owner,
+      });
+      expect(others).toEqual([]);
+      if (card === undefined) throw new Error("No card of the price");
+      expect(card).toMatchObject({
+        operation: "menu_item_price.change",
+        level: 3,
+        facts: [
+          { label: { en: "Menu item" }, written: true },
+          { label: { en: "Price" }, after: "¥550" },
+        ],
+      });
+      expect(
+        slack.messages.some((message) =>
+          message.blocks?.includes("Change the price of a menu item"),
+        ),
+      ).toBe(true);
       const priceBefore = (await offer(matchaId)).price.amountMinor;
       expect(priceBefore).not.toBe(550);
-      const early = await postControl(
-        owner,
-        `/${nonce}/execute`,
-        {},
-        "tg-early",
-      );
-      expect(early.status).toBe(409);
 
       // The owner publishes the merged board; a TV plays it as one release.
       const token = await pairScreen(owner, script.boardId);
@@ -260,11 +266,14 @@ it(
       expect(published.release?.layout).toBe("canvas_landscape");
       expect(published.release?.elements).toEqual(merged.elements);
 
-      // Only the owner's approval moves the price; the TV reads it live.
-      await click(nonce, card.ts ?? "");
-      await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(1);
-      expect(answers[0]?.text).toContain("Kiji Pantry made the change.");
-      expect(await actionState(nonce)).toBe("confirmed");
+      // Only the allow of the owner moves the price; the TV reads it live.
+      const allowed = await decideOperation(
+        shop,
+        { session: owner },
+        card,
+        "allow",
+      );
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
       expect((await offer(matchaId)).price.amountMinor).toBe(550);
       await expect
         .poll(
@@ -359,7 +368,7 @@ async function respond(
       return openRouterToolCall(
         "tool_search",
         {
-          query: "menu_board_read menu_board_edit menu_board_propose_price",
+          query: "menu_board_read menu_board_edit menu_item_price_change",
           limit: 3,
         },
         "tg_discover_boards",
@@ -422,12 +431,17 @@ async function respond(
         },
       });
       return openRouterToolCall(
-        "menu_board_propose_price",
-        { itemId: script.itemIds[MATCHA], priceMinor: 550, deal: false },
+        "menu_item_price_change",
+        {
+          itemId: script.itemIds[MATCHA],
+          priceMinor: 550,
+          deal: false,
+          expectedPriceMinor: null,
+        },
         "tg_price",
       );
     case 10:
-      expect(last).toContain("commerce_action_proposed");
+      expect(last).toContain("operation_staged");
       return openRouterText("TG_PRICE_WAITING", "tg_waiting");
     default:
       throw new Error(`Unexpected board model request ${step}`);

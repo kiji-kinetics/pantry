@@ -19,20 +19,20 @@ request expects revision 0 (`kitchen/contract/stock-action.ts`). The action ledg
 the change (FND-06). The kinds are in `CommerceActionRequest`
 (`areas/commerce/server/action-model.ts`):
 
-| Kind                                                       | Who proposes                                         | Runs at             | Slack approval |
-| ---------------------------------------------------------- | ---------------------------------------------------- | ------------------- | -------------- |
-| `publish_catalog_listing`                                  | The control route, `commerce_propose_action`         | Engine              | Yes            |
-| `update_product_description`                               | Portal (FND-10), `commerce_propose_action`           | Engine              | Yes            |
-| `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine              | No             |
-| `attach_tracking`                                          | Portal (a tracking batch), `commerce_propose_action` | Engine              | Yes            |
-| `adjust_offer_price`                                       | The control route, `commerce_propose_action`         | Engine              | Yes            |
-| `publish_cafe_menu`                                        | `commerce_propose_menu_publication`                  | Engine (CAFE-01)    | No             |
-| `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
-| `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
-| `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
-| `change_checkout_design`                                   | `commerce_propose_checkout_design`                   | Engine (COM-04)     | No             |
-| `stock_operation`                                          | Nobody (see the text below)                          | Engine              | No             |
-| `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
+| Kind                                                       | Who proposes                                                  | Runs at             | Slack approval |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------- | -------------- |
+| `publish_catalog_listing`                                  | The control route, `commerce_propose_action`                  | Engine              | Yes            |
+| `update_product_description`                               | Portal (FND-10), `commerce_propose_action`                    | Engine              | Yes            |
+| `cancel_order`                                             | Portal, `commerce_propose_action`                             | Engine              | No             |
+| `attach_tracking`                                          | Portal (a tracking batch), `commerce_propose_action`          | Engine              | Yes            |
+| `adjust_offer_price`                                       | The control route, `commerce_propose_action`                  | Engine              | Yes            |
+| `publish_cafe_menu`                                        | Nobody since the operation `cafe_menu.publish` (CAFE-01)      | Engine (CAFE-01)    | No             |
+| `change_menu_price`                                        | Nobody since the operation `menu_item_price.change` (CAFE-01) | Engine (CAFE-01)    | Yes            |
+| `refund_order`                                             | `commerce_propose_refund`                                     | Engine (COM-04)     | No             |
+| `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                             | Engine (COM-04)     | No             |
+| `change_checkout_design`                                   | `commerce_propose_checkout_design`                            | Engine (COM-04)     | No             |
+| `stock_operation`                                          | Nobody (see the text below)                                   | Engine              | No             |
+| `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                             | The payout provider | No             |
 
 The first five kinds are the governed actions. They are engine actions, as all the
 other kinds except the payout kinds are (`engine-action.ts`): Pantry reads their records
@@ -570,8 +570,8 @@ same key with another body gives 409 `idempotency_key_conflict`. The 17 agent op
 commands are in
 `packages/control-api/src/agent-operation-commands.ts`.
 
-The proposal tools are in `areas/commerce/server/agent-tools/commerce/proposals.ts`,
-except `menu_board_propose_price` (`agent-tools/drafts/`). `commerce_merchant_report` is
+The proposal tools are in `areas/commerce/server/agent-tools/commerce/proposals.ts`.
+`commerce_merchant_report` is
 in `agent-tools/commerce/reports.ts`. `supplier_read` is in
 `agent-tools/kitchen/suppliers.ts`. Each proposal tool needs `commerce.action.propose`
 and has the effect `proposal`.

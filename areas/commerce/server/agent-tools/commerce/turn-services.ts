@@ -1,7 +1,5 @@
 import {
-  proposeCafeMenuPublicationForHarness,
   proposeCommerceActionForHarness,
-  proposeMenuPriceForHarness,
   proposeOrderRefundForHarness,
 } from "../../actors/harness-commerce-proposal";
 import {
@@ -88,7 +86,6 @@ export function commerceToolServices(
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
     proposeCaptureResolution: tool(proposeCaptureResolutionForHarness),
     proposeProviderRefund: tool(proposeProviderRefundForHarness),
-    proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
     proposeCheckoutDesign: tool(proposeCheckoutDesignForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
@@ -104,7 +101,6 @@ export function commerceToolServices(
       readSoldOut: tool(readSoldOutForEmbeddedHarness),
       readOrderAhead: tool(readOrderAheadForEmbeddedHarness),
     },
-    proposeMenuPrice: tool(proposeMenuPriceForHarness),
     costs: costsCommerce(turn),
   };
 }

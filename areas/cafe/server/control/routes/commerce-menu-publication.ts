@@ -1,9 +1,6 @@
-import { parseMenuHours } from "@kiji-kinetics/control-api";
-
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { sha256Hex } from "@kiji-kinetics/std";
 import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -12,12 +9,9 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import {
-  CAFE_MENU_ID,
   CAFE_STOREFRONT_ID,
   cafeProductPhotos,
-  planCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
 import { readCafeMenuPublication } from "../../menu-publication-options";
 import { menuStockItems } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import {
@@ -31,14 +25,11 @@ export {
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 /**
- * Publishes the shop's café menu from the Portal's shared menu draft. An
- * owner or an admin publishes the draft revision that they saw. Each draft
- * item names a product, which the café sells through its offer in the café
- * storefront's sales channel, with the variant's active consumption plan at
- * the café. A published menu is replaced by its next revision, so the café
- * shows one menu. A read lists the products that the café can sell, for the
- * Menu Designer page's item picker, the revision of the published menu, and the
- * address of the shop's café on Commerce's hosted page.
+ * What the Menu Designer page reads of the café menu: the products that the
+ * café can sell, for the item picker, the revision of the published menu, and
+ * the address of the shop's café on Commerce's hosted page. The publication
+ * itself is the operation `cafe_menu.publish` (FND-12). The second route sets
+ * the shop name of that address.
  */
 export type CommerceMenuPublicationControlRoute = Readonly<{
   /** `commerceShopName` sets the address of the shop's QR order page. */
@@ -73,152 +64,9 @@ export async function handleCommerceMenuPublicationControlRoute(
     return request.method === "PUT"
       ? setShopName(request, env, route)
       : controlError("method_not_allowed", 405);
-  if (request.method === "GET") return readCafeMenuOptions(request, env, route);
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  const documentRevision = body.ok ? body.value.documentRevision : undefined;
-  if (
-    typeof documentRevision !== "number" ||
-    !Number.isSafeInteger(documentRevision) ||
-    documentRevision < 1
-  )
-    return controlError("menu_publication_invalid", 422);
-  // No `hours` field keeps the menu's hours; null makes it all day.
-  const rawHours = body.ok ? body.value.hours : undefined;
-  const hours =
-    rawHours === undefined || rawHours === null
-      ? rawHours
-      : parseMenuHours(rawHours);
-  if (hours === null && rawHours !== null)
-    return controlError("menu_publication_invalid", 422);
-  const merchant = await resolveMerchantControlContext(env, authorized);
-  if (merchant instanceof Response) return merchant;
-
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now: Date.now(),
-  });
-  const stored = await organisation.readMenuDraft({
-    organisationId: authorized.organisationId,
-  });
-  if (!stored.ok) return controlError("menu_draft_unavailable", 503);
-  // Another editor may have changed the menu since the owner looked at it.
-  if (stored.value.revision !== documentRevision)
-    return controlJson(
-      {
-        ok: false,
-        error: "menu_draft_changed",
-        documentRevision: stored.value.revision,
-      },
-      409,
-    );
-  const draft = stored.value.draft;
-
-  const [storefront, stock] = await Promise.all([
-    merchant.client.readStorefront(merchant.merchantId, CAFE_STOREFRONT_ID),
-    merchant.client.readStockSnapshot(merchant.merchantId),
-  ]);
-  if (!stock.ok) return controlError("commerce_unavailable", 503);
-  if (!storefront.ok || storefront.value.fulfillment.kind !== "pickup")
-    return controlError("cafe_storefront_missing", 409);
-  const cafe = {
-    salesChannelId: storefront.value.salesChannelId,
-    locationId: storefront.value.fulfillment.locationId,
-  };
-  const plan = planCafeMenu(draft, stock.value, cafe);
-  if (plan.kind === "empty") return controlError("menu_draft_empty", 422);
-  if (plan.kind === "not_sellable")
-    return controlJson(
-      { ok: false, error: "menu_items_not_sellable", items: plan.items },
-      422,
-    );
-
-  const expectedMenuRevision = plan.expectedMenuRevision;
-  // A repeated click on the same draft and menu revision replays.
-  const idempotencyKey = `menu_publication_${(
-    await sha256Hex(
-      `${authorized.organisationId}:${documentRevision}:${expectedMenuRevision ?? 0}:${JSON.stringify(hours ?? null)}`,
-    )
-  ).slice(0, 32)}`;
-  // Plan 108: the changed option groups first, then the menu that pins them.
-  const result = await executeCafeMenuPublication(merchant.client, {
-    merchantId: merchant.merchantId,
-    stock: stock.value,
-    idempotencyKey,
-    groupWrites: plan.groupWrites,
-    menu: {
-      ...plan.menu,
-      validity:
-        hours === undefined
-          ? plan.menu.validity
-          : hours === null
-            ? { kind: "always" }
-            : {
-                kind: "schedule",
-                timeZone: hours.timeZone,
-                slots: hours.slots.map((slot) => ({
-                  days: [...slot.days],
-                  startsAt: slot.startsAt,
-                  endsAt: slot.endsAt,
-                })),
-              },
-    },
-    expectedMenuRevision,
-  });
-  if (result.kind === "unavailable")
-    return controlError("commerce_unavailable", 503);
-  // Plan 108 phase 3: a stock effect that names a gone item or another unit.
-  if (result.kind === "option_stock_invalid")
-    return controlJson(
-      {
-        ok: false,
-        error: "menu_option_stock_invalid",
-        options: result.options,
-      },
-      409,
-    );
-  if (result.kind === "rejected")
-    return controlJson(
-      {
-        ok: false,
-        error:
-          "field" in result.error && result.error.field === "menu.validity"
-            ? "menu_hours_invalid"
-            : result.error.code === "stale_merchant_revision" ||
-                result.error.code === "stale_resource_revision"
-              ? "menu_publication_conflict"
-              : result.step === "group"
-                ? "menu_options_refused"
-                : "menu_publication_refused",
-        detail: result.error.code,
-      },
-      409,
-    );
-  // The shop's screens show the new menu now; Commerce's event follows.
-  await organisation
-    .signalMenuScreens({ organisationId: authorized.organisationId })
-    .catch(ignoreSignalFailure);
-  return controlJson({
-    ok: true,
-    menu: {
-      menuId: CAFE_MENU_ID,
-      revision: (expectedMenuRevision ?? 0) + 1,
-      entries: plan.menu.entries.length,
-      documentRevision,
-      sourceTextCounts: plan.sourceTextCounts,
-      // Plan 108 D3: each changed or new option price, for the person.
-      priceChanges: plan.priceChanges,
-    },
-  });
+  return request.method === "GET"
+    ? readCafeMenuOptions(request, env, route)
+    : controlError("method_not_allowed", 405);
 }
 
 async function readCafeMenuOptions(

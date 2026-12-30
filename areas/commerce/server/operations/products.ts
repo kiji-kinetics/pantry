@@ -31,7 +31,7 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { errorMessage, isNormalizedText } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { Type, type Static } from "typebox";
-import { moneyText } from "@kiji-kinetics/operations/card-text";
+import { cardText, moneyText } from "@kiji-kinetics/operations/card-text";
 import {
   deleteProduct,
   editProduct,
@@ -201,7 +201,7 @@ export const productPriceChange = defineOperation({
  * The open Products and Costs pages show the products. A notice that fails
  * loses nothing: the pages read again when a person opens them.
  */
-async function productPagesChanged(
+export async function productPagesChanged(
   { env, scope }: OperationContext<Env>,
   { merchant }: OperationShop,
 ): Promise<void> {
@@ -275,8 +275,6 @@ async function priceCard(
 
 const PRODUCT_NAME_MAX = 255;
 const PRODUCT_DESCRIPTION_MAX = 10_000;
-/** A card shows the start of a long description. */
-const CARD_TEXT_MAX = 400;
 
 type ProductRefusal =
   | "product_not_found"
@@ -662,11 +660,4 @@ async function changeProduct(
 /** The product of a card, by its name: text that a person wrote. */
 function productFact(title: string): OperationFact {
   return { label: PRODUCT_LABEL, before: title, after: title, written: true };
-}
-
-function cardText(text: string): string {
-  const characters = [...text];
-  return characters.length <= CARD_TEXT_MAX
-    ? text
-    : `${characters.slice(0, CARD_TEXT_MAX).join("")}…`;
 }

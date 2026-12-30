@@ -6,13 +6,14 @@
 //    buyer orders cookies as a year-end gift. The administrator asks what is
 //    low, what is on order, what came, and what goes into the box, and gets
 //    the figures of the pages.
-// 2. Money and approvals. A price change waits for the owner, and the owner
-//    approves it. A second one runs out of time, and the read of it changes
+// 2. Money and approvals. A new description of a product waits for the
+//    owner, and the owner approves it. A second one runs out of time, and the read of it changes
 //    nothing. The bank reports a transfer that Pantry cannot match. The payouts
 //    stay closed until the owner gives the grant, as on the Payouts page.
 //
 // Only the model answers from a script. The artifact is
 // `output/plan-200/reads-commerce.json` and `reads-commerce-money.json`.
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import {
@@ -265,7 +266,7 @@ it(
 );
 
 it(
-  "answers what became of a price change and of the money for the mill, and opens the payouts only with the grant",
+  "answers what became of a change of a product and of the money for the mill, and opens the payouts only with the grant",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -277,30 +278,32 @@ it(
     const actionOf = (person: Member, actionId: string) =>
       readOnPage(person, "commerce_action.read", { actionId });
 
-    // 1. The administrator proposes a new price of the cookie. It waits.
+    // 1. The administrator proposes a new description of the cookie. It
+    //    waits.
     await allowProposals(organisationId, owner);
-    const first = await proposeCookiePrice(shop, admin, "first");
+    const first = await proposeCookieDescription(shop, admin, "first");
     const waiting = await agent.ask(fixture, admin, {
-      question: "Did my price change for the cookie go through?",
+      question:
+        "Did my change of the cookie go through, or is it still waiting?",
       tool: "commerce_action_read",
       input: { actionId: first.nonce },
     });
     expect(waiting.found.slice(0, 3)).toContain("commerce_action_read");
     expect(waiting.answer).toMatchObject({
       actionId: first.nonce,
-      operation: "commerce.menu.change_price",
+      operation: "commerce.catalog.update_description",
       expiresAt: expect.any(String),
       settled: false,
     });
     expect(["proposed", "approval_requested"]).toContain(
       isRecord(waiting.answer) ? waiting.answer.state : null,
     );
-    expect(waiting.text).toContain("Taro Cookie");
+    expect(waiting.text).toContain("Update a product description");
 
     // 2. The owner approves it, and it is done.
     await approveAndRun(fixture, first.nonce);
     const done = await agent.ask(fixture, admin, {
-      question: "クッキーの値段の変更は承認されましたか？",
+      question: "クッキーの変更は承認されましたか？",
       tool: "commerce_action_read",
       input: { actionId: first.nonce },
     });
@@ -312,7 +315,7 @@ it(
 
     // 3. Nobody decides the second change in time. The read says that it
     //    expired, and it leaves the record of the ledger as it was.
-    const second = await proposeCookiePrice(shop, admin, "second");
+    const second = await proposeCookieDescription(shop, admin, "second");
     const kept = await ledgerRow(fixture, second.nonce, "run_out");
     const expired = await actionOf(viewer, second.nonce);
     expect(expired.body).toMatchObject({
@@ -550,40 +553,27 @@ async function allowProposals(
   );
 }
 
-/** A new price of the cookie, ten yen more, as the menu page proposes it. */
-async function proposeCookiePrice(
+/** A new description of the cookie, as its description page proposes it. */
+async function proposeCookieDescription(
   shop: PlanJourney,
   admin: Member,
   key: string,
 ): Promise<Readonly<{ nonce: string }>> {
-  const { offers, products, variants } = (await shop.stock()).commerce
-    .resources;
-  const product = products.find(({ title }) => title === "Taro Cookie");
-  const variant = variants.find(({ productId }) => productId === product?.id);
-  const offer = offers.find(
-    (each) =>
-      each.variantId === variant?.id &&
-      each.salesChannelId === "sales_channel_cafe",
+  const product = (await shop.stock()).commerce.resources.products.find(
+    ({ title }) => title === "Taro Cookie",
   );
-  if (offer === undefined) throw new Error("No cookie on the menu");
-  const priced = (amountMinor: number) => ({
-    price: { amountMinor, currency: offer.price.currency },
-    compareAtPrice: null,
-  });
+  if (product === undefined) throw new Error("No cookie in the shop");
   const proposed = await postCommerceAction(
     admin.organisationId,
     admin.session,
     "",
     {
-      kind: "change_menu_price",
-      offerId: offer.id,
-      expectedOfferRevision: offer.revision,
-      menuEntryId: "item_cookie",
-      itemName: "Taro Cookie",
-      before: priced(offer.price.amountMinor),
-      after: priced(offer.price.amountMinor + 10),
+      kind: "update_product_description",
+      productId: commerceCanonicalResourceId(shop.merchantId, product.id),
+      productRevision: product.revision,
+      description: `Baked each morning with taro from Kagoshima (${key}).`,
     },
-    `reads-price-${key}`,
+    `reads-description-${key}`,
   );
   expect(proposed.status, await proposed.clone().text()).toBe(200);
   return { nonce: actionNonce(await proposed.json()) };
@@ -599,7 +589,7 @@ async function approveAndRun(
     userId: owner.userId,
     session: owner.session,
     nonce,
-    name: "reads-price",
+    name: "reads-description",
   });
   expect(approved.status, await approved.clone().text()).toBe(200);
   const run = await postCommerceAction(
@@ -607,7 +597,7 @@ async function approveAndRun(
     owner.session,
     `/${nonce}/execute`,
     {},
-    "reads-price-run",
+    "reads-description-run",
   );
   expect(run.status, await run.clone().text()).toBe(200);
 }

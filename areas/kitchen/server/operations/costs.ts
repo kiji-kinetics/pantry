@@ -654,7 +654,7 @@ export const costsPlanSave = defineOperation({
     "Save the shop's fixed daily labor cost, fixed daily rent cost, and per-product Mon-Sun unit plans or spoilage overrides on the Kitchen Costs & margins spreadsheet. " +
     "Pass expectedPlanRevision from costs_read.costPlan.revision (null when no plan has been saved yet). Set dailyLaborMinor, dailyRentMinor, products or forecast to null to keep the saved values for those fields. " +
     "Each entry in products sets weekUnits as [Mon, Tue, Wed, Thu, Fri, Sat, Sun], spoilBps (basis points, e.g. 800 for 8%, or null to use the shop default) and priceSensitivity (little, normal or a_lot; null keeps the saved one). forecast gives the whole 12-week forecast plan. " +
-    "The card shows the person the plan of today and the new plan. A save moves no stock and changes no price. To change a buyer-facing menu or offer price, propose it with menu_board_propose_price or commerce_propose_action instead.",
+    "The card shows the person the plan of today and the new plan. A save moves no stock and changes no price. To change a buyer-facing menu or offer price, ask for it with menu_item_price_change, or propose it with commerce_propose_action instead.",
   input: Type.Unsafe<CostsPlanInput>({
     type: "object",
     properties: {

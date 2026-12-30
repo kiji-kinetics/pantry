@@ -146,7 +146,7 @@ export const menuBoardEdit = defineOperation({
     `Give boardId and edits, a list of 1 to ${String(MENU_BOARD_CHANGES_LIMIT)} changes. Give all changes of one request in one call, in the order in which they must happen: either each change is made, or none. ` +
     MENU_BOARD_CHANGE_DESCRIPTION +
     "Use ids from menu_board_read. Text is at most 280 characters. The result holds elements: the id of the element of each change, in order, also of a new element. It holds no text of the board. " +
-    "After the call, look at the board with menu_board_screenshot and correct what is wrong. This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_board_propose_price. " +
+    "After the call, look at the board with menu_board_screenshot and correct what is wrong. This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_item_price_change. " +
     "The result names the edit. To take the whole call back, call menu_board_edit_undo with it: each later change of a person stays.",
   input: Type.Unsafe<EditInput>(MENU_BOARD_EDIT_INPUT),
   outcome: changedSchema,

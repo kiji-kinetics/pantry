@@ -60,6 +60,8 @@ export type MenuStockItem = Readonly<{
 
 /** A changed or new option price of a written group. */
 export type CafeOptionPriceChange = Readonly<{
+  groupId: string;
+  optionId: string;
   group: string;
   option: string;
   /** Null for a new option. */
@@ -136,6 +138,8 @@ export function planCafeMenuOptions(
         before.currency !== option.priceDelta.currency
       )
         priceChanges.push({
+          groupId: input.modifierGroupId,
+          optionId: option.modifierOptionId,
           group: input.name,
           option: option.name,
           before: before === undefined ? null : { amountMinor: before.amountMinor, currency: before.currency },

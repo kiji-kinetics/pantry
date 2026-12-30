@@ -279,35 +279,43 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   };
   const documentRevision = await draftRevision(base, owner.session);
   const publication = `${base}/commerce/menu-publication`;
-  const staffHours = await send(publication, staff.session, "POST", {
-    documentRevision,
-    hours: closedHours,
+  const publish = (
+    session: IssuedControlSession,
+    hours: Readonly<Record<string, unknown>>,
+  ) =>
+    send(`${base}/operations/cafe_menu.publish`, session, "POST", {
+      input: { documentRevision, hours },
+    });
+  // Staff ask for the publication: an owner or an admin gets its card, and
+  // the menu of the shop stays as it is.
+  const staffHours = await publish(staff.session, {
+    kind: "schedule",
+    ...closedHours,
   });
-  expect(staffHours.body).toMatchObject({
-    error: "organisation_role_insufficient",
+  expect(staffHours.status, JSON.stringify(staffHours.body)).toBe(202);
+  expect(staffHours.body).toMatchObject({ decision: { level: 3 } });
+  expect(await screenAvailability()).toEqual({
+    [TARO]: "available",
+    [COOKIE]: "available",
   });
-  const refusedHours = await send(publication, owner.session, "POST", {
-    documentRevision,
-    hours: {
-      timeZone: "UTC",
-      slots: [{ days: ["mon"], startsAt: "22:00", endsAt: "02:00" }],
-    },
+  const refusedHours = await publish(owner.session, {
+    kind: "schedule",
+    timeZone: "UTC",
+    slots: [{ days: ["mon"], startsAt: "22:00", endsAt: "02:00" }],
   });
   expect(refusedHours.status).toBe(409);
   expect(refusedHours.body).toMatchObject({ error: "menu_hours_invalid" });
-  const closed = await send(publication, owner.session, "POST", {
-    documentRevision,
-    hours: closedHours,
+  const closed = await publish(owner.session, {
+    kind: "schedule",
+    ...closedHours,
   });
   expect(closed.status, JSON.stringify(closed.body)).toBe(200);
   await screenShows({});
   const refusedClosed = await tryBuy("closed");
   expect(refusedClosed).not.toBe("paid");
 
-  // A publish that does not name hours keeps them.
-  const kept = await send(publication, owner.session, "POST", {
-    documentRevision,
-  });
+  // A publish that keeps the hours changes none.
+  const kept = await publish(owner.session, { kind: "keep" });
   expect(kept.status, JSON.stringify(kept.body)).toBe(200);
   await waitPastSnapshot();
   expect(await screenAvailability()).toEqual({});
@@ -315,26 +323,21 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   expect(options.body).toMatchObject({ hours: closedHours });
 
   // The owner widens the hours, and the menu returns.
-  const open = await send(publication, owner.session, "POST", {
-    documentRevision,
-    hours: {
-      timeZone: "UTC",
-      slots: [
-        {
-          days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
-          startsAt: "00:00",
-          endsAt: "24:00",
-        },
-      ],
-    },
+  const open = await publish(owner.session, {
+    kind: "schedule",
+    timeZone: "UTC",
+    slots: [
+      {
+        days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        startsAt: "00:00",
+        endsAt: "24:00",
+      },
+    ],
   });
   expect(open.status, JSON.stringify(open.body)).toBe(200);
   await screenShows({ [TARO]: "available", [COOKIE]: "available" });
   expect(await tryBuy("open-again")).toBe("paid");
-  const allDay = await send(publication, owner.session, "POST", {
-    documentRevision,
-    hours: null,
-  });
+  const allDay = await publish(owner.session, { kind: "always" });
   expect(allDay.status, JSON.stringify(allDay.body)).toBe(200);
   const allDayOptions = await send(publication, owner.session, "GET");
   expect(allDayOptions.body).toMatchObject({ hours: null });
@@ -1188,10 +1191,15 @@ async function publishMenu(
   )
     throw new Error(`No draft revision: ${JSON.stringify(draft.body)}`);
   const published = await send(
-    `${base}/commerce/menu-publication`,
+    `${base}/operations/cafe_menu.publish`,
     session,
     "POST",
-    { documentRevision: draft.body.value.revision },
+    {
+      input: {
+        documentRevision: draft.body.value.revision,
+        hours: { kind: "keep" },
+      },
+    },
   );
   expect(published.status, JSON.stringify(published.body)).toBe(200);
 }

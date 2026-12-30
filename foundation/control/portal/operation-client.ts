@@ -32,6 +32,41 @@ export async function requestOperation(
   /** Ends the wait. The outcome is then not known, so the key stays. */
   signal?: AbortSignal,
 ): Promise<Readonly<Record<string, unknown>>> {
+  const end = await requestOperationOrAsk(
+    organisationId,
+    operation,
+    input,
+    idempotencyKey,
+    signal,
+  );
+  if (end.kind !== "done")
+    throw new Error("The answer of the operation is not valid.");
+  return end.outcome;
+}
+
+/** How a request of a page ended. */
+export type OperationRequestEnd =
+  | Readonly<{ kind: "done"; outcome: Readonly<Record<string, unknown>> }>
+  /**
+   * The role of the person may ask for the step and may not decide it: a
+   * card waits now for a person with the role that decides. Nothing changed.
+   */
+  | Readonly<{ kind: "asked" }>;
+
+/**
+ * Runs one operation that has a decide role (FND-12). The press of a person
+ * with that role is the decision, and the answer is the outcome. The press of
+ * a person below it asks: the answer is `asked`, and each person with the
+ * role gets the card.
+ */
+export async function requestOperationOrAsk(
+  organisationId: string,
+  operation: string,
+  input: unknown,
+  idempotencyKey: string,
+  /** Ends the wait. The outcome is then not known, so the key stays. */
+  signal?: AbortSignal,
+): Promise<OperationRequestEnd> {
   const change = JSON.stringify([organisationId, operation, input]);
   const key = openKeys.get(change) ?? idempotencyKey;
   openKeys.set(change, key);
@@ -52,9 +87,10 @@ export async function requestOperation(
     throw error;
   }
   openKeys.delete(change);
-  if (!isRecord(answer) || !isRecord(answer.outcome))
-    throw new Error("The answer of the operation is not valid.");
-  return answer.outcome;
+  if (isRecord(answer) && isRecord(answer.outcome))
+    return { kind: "done", outcome: answer.outcome };
+  if (isRecord(answer) && isRecord(answer.decision)) return { kind: "asked" };
+  throw new Error("The answer of the operation is not valid.");
 }
 
 /**

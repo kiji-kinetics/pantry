@@ -87,12 +87,10 @@ it(
       .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
       .toContain("RW_MENU_READY");
     const published = await send(
-      `${BASE}/commerce/menu-publication`,
+      `${BASE}/operations/cafe_menu.publish`,
       journey.owner,
       "POST",
-      {
-        documentRevision: await menuRevision(journey.owner),
-      },
+      { input: { documentRevision: await menuRevision(journey.owner), hours: { kind: "keep" } } },
     );
     expect(published.status, JSON.stringify(published.body)).toBe(200);
     const created = await createBoard(BASE, journey.owner, {
@@ -260,7 +258,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       return openRouterToolCall(
         "tool_search",
         {
-          query: "menu_board_read menu_board_edit menu_board_propose_price",
+          query: "menu_board_read menu_board_edit menu_item_price_change",
           limit: 3,
         },
         "rw_discover_boards",

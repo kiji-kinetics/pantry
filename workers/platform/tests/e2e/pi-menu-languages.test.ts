@@ -165,7 +165,7 @@ it(
       expect(first.status, JSON.stringify(first.body)).toBe(200);
       expect(first.body).toMatchObject({
         ok: true,
-        menu: { entries: 2, sourceTextCounts: { en: 0 } },
+        outcome: { entries: 2, sourceTexts: [{ language: "en", count: 0 }] },
       });
       await catalogSnapshotExpires();
       const menu = await guestCafeMenu(MERCHANT);
@@ -189,7 +189,7 @@ it(
       const second = await publishMenuDraftAs(BASE, session, changed.revision);
       expect(second.status, JSON.stringify(second.body)).toBe(200);
       expect(second.body).toMatchObject({
-        menu: { sourceTextCounts: { en: 1 } },
+        outcome: { sourceTexts: [{ language: "en", count: 1 }] },
       });
       await catalogSnapshotExpires();
       const after = localizeBuyerMenu(await guestCafeMenu(MERCHANT), "en");

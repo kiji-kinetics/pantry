@@ -15,6 +15,7 @@ import {
   menuBoardCreate,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-board-records";
 import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
+import { cafeMenuPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-publication";
 import {
   menuDraftEdit,
   menuDraftEditUndo,
@@ -59,6 +60,7 @@ import {
   productPriceChange,
   productStatusSet,
 } from "@kiji-kinetics/area-commerce/server/operations/products";
+import { menuItemPriceChange } from "@kiji-kinetics/area-commerce/server/operations/menu-price";
 import { productPhotosArrange } from "@kiji-kinetics/area-commerce/server/operations/product-photos";
 import {
   productDescriptionDraftEdit,
@@ -174,6 +176,7 @@ export const AGENT_OPERATIONS = [
   discountCreate,
   discountTurnOff,
   productPriceChange,
+  menuItemPriceChange,
   productEdit,
   productStatusSet,
   productDelete,
@@ -228,6 +231,7 @@ export const AGENT_OPERATIONS = [
   rosterShiftsSet,
   shopHoursChange,
   menuBoardPublish,
+  cafeMenuPublish,
   orderQueueAdvance,
   menuDraftEdit,
   menuDraftEditUndo,
