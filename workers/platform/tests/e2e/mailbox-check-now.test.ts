@@ -4,9 +4,14 @@ import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { installMemoryFixture, type Member } from "./memory-support";
+import {
+  installMemoryFixture,
+  joinMember,
+  type Member,
+} from "./memory-support";
 import { network } from "./network";
 import {
+  checkMailbox,
   connectGmailMailbox,
   sendAs,
   setUpMailbox,
@@ -16,16 +21,37 @@ import {
   mailRuntime,
   readReplyTurns,
 } from "./gmail-mailbox-support";
+import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
 import { readAlarm } from "./case-execution-support";
+import { send } from "./device-fleet-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  decideOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+} from "./scripted-agent-support";
+import { toolValue } from "./tool-answer-support";
 
 const ADDRESS = "orders@example.test";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const COALESCE_MS = 30_000;
+const CONTROL = "inbox.channel_agent.control";
 
+// The steps that stop or repair the agent of a mailbox are operations
+// (FND-12): the Inbox and Sous Chef ask for the same step. A check finds new
+// mail when no push comes. The agent of the chat lets a paused mailbox work
+// again and turns it off, each only after one press of the owner who asked.
+// A viewer and an operator change nothing.
 it(
-  "finds new mail on request when no push comes, and admits it as a push would",
-  { timeout: 120_000 },
+  "finds new mail on request when no push comes, admits it as a push would, and lets the agent resume and turn off the mailbox only after a press of the person who asked",
+  { timeout: 240_000 },
   mailboxCheckJourney,
 );
 
@@ -41,12 +67,8 @@ type GmailMailbox = {
 };
 
 async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
-  const {
-    organisationId,
-    author: owner,
-    reviewer: admin,
-    viewer,
-  } = await installMemoryFixture();
+  const fixture = await installMemoryFixture();
+  const { organisationId, author: owner, reviewer: admin, viewer } = fixture;
   const gmail: GmailMailbox = {
     historyId: 1000,
     arrivals: [],
@@ -59,12 +81,24 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
   });
   const base = `/v1/control/organisations/${organisationId}`;
   const mailboxPath = `${base}/agent-mailboxes/${account}`;
-  const check = (person: Member, path = `${mailboxPath}/check`) =>
-    sendAs(person, path, {});
+  const check = (person: Member, path = mailboxPath) =>
+    checkMailbox(person, path);
+  const journey = installScriptedModel({
+    RESUMEMAIL: {
+      tool: "agent_mailbox_resume",
+      args: { accountId: account, skipMessageId: null },
+      ask: [CONTROL],
+    },
+    STOPMAIL: {
+      tool: "agent_mailbox_turn_off",
+      args: { accountId: account },
+      ask: [CONTROL],
+    },
+  });
 
   // 1. A connected mailbox that is not on has no mail processing to start.
   const beforeOn = await check(owner);
-  expect(beforeOn).toEqual({
+  expect(beforeOn).toMatchObject({
     status: 409,
     body: { ok: false, error: "agent_mailbox_not_processing" },
   });
@@ -106,15 +140,15 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
   // 4. A member below the admin role, and a mailbox that does not exist, are
   //    refused. Neither asks Gmail anything or changes the mailbox.
   const refusedViewer = await check(viewer);
-  expect(refusedViewer).toEqual({
+  expect(refusedViewer).toMatchObject({
     status: 404,
     body: { ok: false, error: "organisation_role_insufficient" },
   });
   const unknown = await check(
     owner,
-    `${base}/agent-mailboxes/integration_account_unknown/check`,
+    `${base}/agent-mailboxes/integration_account_unknown`,
   );
-  expect(unknown).toEqual({
+  expect(unknown).toMatchObject({
     status: 404,
     body: { ok: false, error: "agent_mailbox_missing" },
   });
@@ -149,8 +183,8 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
   const second = await check(admin);
   expect(second).toEqual({ status: 200, body: { kind: "scheduled", at } });
   const key = crypto.randomUUID();
-  const sent = await sendAs(owner, `${mailboxPath}/check`, {}, key);
-  const retried = await sendAs(owner, `${mailboxPath}/check`, {}, key);
+  const sent = await checkMailbox(owner, mailboxPath, key);
+  const retried = await checkMailbox(owner, mailboxPath, key);
   expect(sent).toEqual({ status: 200, body: { kind: "scheduled", at } });
   expect(retried).toEqual(sent);
   expect(gmail.profileReads).toBe(profileReadsWhenOn + 3);
@@ -231,25 +265,179 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
     processing: { kind: "paused", reason: { kind: "active_case_limit" } },
   });
 
-  // 9. The owner turns the mailbox off. A check is refused and asks Gmail
-  //    nothing.
-  const off = await sendAs(owner, `${mailboxPath}/disable`, {});
-  expect(off).toMatchObject({ status: 200, body: { ok: true } });
+  // 9. The owner asks the chat to let the agent work again. The step waits
+  //    on one card of the owner, which names the mailbox in a value. The
+  //    admin, who did not ask, has no card. Until her press the mailbox
+  //    stays paused.
+  const resumeChat = await scriptedChat(fixture, owner, "RESUMEMAIL");
+  expect(toolValue(lastScriptedOutput(journey, "RESUMEMAIL"))).toMatchObject({
+    kind: "operation_staged",
+    operation: "agent_mailbox.resume",
+    waitsFor: "the person who asked",
+  });
+  const [resumeCard, ...otherCards] = await waitingOperations(fixture, owner);
+  expect(otherCards).toEqual([]);
+  expect(resumeCard).toMatchObject({
+    operation: "agent_mailbox.resume",
+    level: 2,
+    facts: [
+      {
+        label: { en: "Mailbox" },
+        before: null,
+        after: ADDRESS,
+        written: true,
+      },
+      {
+        label: { en: "Work of the agent" },
+        before: { en: "paused" },
+        after: { en: "reads new mail" },
+      },
+    ],
+  });
+  expect(await waitingOperations(fixture, admin)).toEqual([]);
+  const pausedBefore = await mailProcessing(connector);
+  if (pausedBefore.kind !== "paused") throw new Error("Not paused");
+  const resumed = await allowWaitingOperation(fixture, owner, resumeChat);
+  expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+  // The answer holds ids and states only.
+  expect(resumed.body).toMatchObject({
+    outcome: { accountId: account, changed: true, skipped: false },
+  });
+  // The agent of the mailbox works again: it looks at the mail that waited
+  // and stops at the same limit in a new pause. (The first pause has the
+  // time of the evaluation that the journey ran ahead of the clock.)
+  await runAlarmHandler(connector);
+  await expect
+    .poll(
+      async () => {
+        const now = await mailProcessing(connector);
+        return now.kind === "paused" && now.pausedAt !== pausedBefore.pausedAt
+          ? now.reason.kind
+          : now.kind;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe("active_case_limit");
+
+  // 10. One resume: a second answer to the same card finds nothing that
+  //     waits.
+  if (resumeCard === undefined) throw new Error("No card waited");
+  const allowedAgain = await decideOperation(
+    fixture,
+    owner,
+    resumeCard,
+    "allow",
+  );
+  expect(allowedAgain.status).not.toBe(200);
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
+
+  // 11. A person without the right. An operator turns nothing off, and a
+  //     viewer resumes nothing: the mailbox stays on.
+  const staff = await joinMember(organisationId, "inbox-staff", "operator");
+  const input = { accountId: account };
+  const refusedStaff = await operate(
+    fixture,
+    staff,
+    "agent_mailbox.turn_off",
+    input,
+  );
+  expect(refusedStaff).toMatchObject({
+    status: 404,
+    body: { ok: false, error: "organisation_role_insufficient" },
+  });
+  expect(
+    await operate(fixture, viewer, "agent_mailbox.resume", {
+      ...input,
+      skipMessageId: null,
+    }),
+  ).toMatchObject({
+    status: 404,
+    body: { ok: false, error: "organisation_role_insufficient" },
+  });
+  expect(await mailRuntime(connector)).toMatchObject({ disabledAt: null });
+
+  // 12. The connection to Gmail broke, so that Gmail can no longer give the
+  //     mail of the outage. The admin presses Reconnect: the mailbox is
+  //     active again, and its agent starts with the mail of now.
+  await setIntegrationAccountLifecycle({
+    db: scope.database,
+    organisationId,
+    integrationAccountId: account,
+    lifecycle: { kind: "degraded", reasonCode: "gmail_history_expired" },
+    now: Date.now(),
+  });
+  const reconnected = await operate(
+    fixture,
+    admin,
+    "agent_mailbox.reconnect",
+    input,
+  );
+  expect(reconnected).toMatchObject({
+    status: 200,
+    body: { outcome: { accountId: account, cursorReset: true } },
+  });
+  expect(await mailRuntime(connector)).toMatchObject({
+    acceptedHistoryId: "1012",
+    disabledAt: null,
+  });
+  expect(
+    (await send(`https://localhost${mailboxPath}`, viewer.session, "GET")).body,
+  ).toMatchObject({ mailbox: { connection_lifecycle: "active" } });
+
+  // 13. The owner asks the chat to turn the agent of the mailbox off. The
+  //     card says what changes. After her press the agent reads no mail: a
+  //     check is refused and asks Gmail nothing.
+  const stopChat = await scriptedChat(fixture, owner, "STOPMAIL");
+  const [stopCard, ...otherStopCards] = await waitingOperations(fixture, owner);
+  expect(otherStopCards).toEqual([]);
+  expect(stopCard).toMatchObject({
+    operation: "agent_mailbox.turn_off",
+    level: 2,
+    facts: [
+      {
+        label: { en: "Mailbox" },
+        before: null,
+        after: ADDRESS,
+        written: true,
+      },
+      {
+        label: { en: "The agent reads new mail" },
+        before: { en: "yes" },
+        after: { en: "no" },
+      },
+    ],
+  });
+  expect(await mailRuntime(connector)).toMatchObject({ disabledAt: null });
+  const off = await allowWaitingOperation(fixture, owner, stopChat);
+  expect(off.status, JSON.stringify(off.body)).toBe(200);
+  expect(off.body).toMatchObject({
+    outcome: { accountId: account, changed: true },
+  });
   const readsWhenOff = gmail.profileReads;
   const afterOff = await check(owner);
-  expect(afterOff).toEqual({
+  expect(afterOff).toMatchObject({
     status: 409,
     body: { ok: false, error: "agent_mailbox_not_processing" },
   });
   expect(gmail.profileReads).toBe(readsWhenOff);
+  // A press of the Inbox for the same step changes nothing more.
+  expect(
+    await operate(fixture, admin, "agent_mailbox.turn_off", input),
+  ).toMatchObject({
+    status: 200,
+    body: { outcome: { accountId: account, changed: false } },
+  });
+  const activity = {
+    page: await activityCounts(fixture, "page"),
+    agent: await activityCounts(fixture, "agent"),
+  };
 
   // The record names the account by a placeholder, so two runs compare.
   const record = (value: unknown): unknown =>
     JSON.parse(JSON.stringify(value).replaceAll(account, "<account>"));
   Object.assign(task.meta, {
     mailboxCheck: {
-      route:
-        "POST /v1/control/organisations/:organisationId/agent-mailboxes/:integrationAccountId/check",
+      operation: "agent_mailbox.check",
       beforeOn: beforeOn.body,
       waitingWithoutPush: true,
       viewer: refusedViewer,
@@ -266,7 +454,14 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
       receipts: record(receipts.results),
       pausedEvaluation: paused,
       checkWhilePaused: whilePaused.body,
+      resumeCard: resumeCard?.facts,
+      resumed: record(resumed.body),
+      operator: refusedStaff,
+      reconnected: record(reconnected.body),
+      stopCard: stopCard?.facts,
+      stopped: record(off.body),
       afterOff: afterOff.body,
+      activity,
     },
   });
 }

@@ -17,7 +17,7 @@ import { type IntegrationAccountId, type OrganisationId } from "@kiji-kinetics/k
 import { type UserId } from "@kiji-kinetics/control-api/ids";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
-import { requireIntegrationAccountId, requireVaultHandle } from "./test-ids";
+import { requireVaultHandle } from "./test-ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
@@ -29,15 +29,6 @@ describe("agent mailbox control routes", agentMailboxControlSuite);
 function agentMailboxControlSuite(): void {
   it("refuses an enabled policy before any assignment", unassignedPolicyTest);
   it("rejects invalid policy publishes and unknown mailboxes", rejectionTest);
-  it("resumes paused processing through explicit policy actions", resumeTest);
-  it(
-    "reconnects by standing the runtime down before re-establishing it",
-    reconnectTest,
-  );
-  it(
-    "disables processing as an explicit operator policy revision",
-    disableTest,
-  );
   it(
     "refuses revocation that is not authorized before touching the mailbox",
     revokeGuardTest,
@@ -108,13 +99,13 @@ async function multiMailboxTest(): Promise<void> {
       .size,
   ).toBe(2);
 
-  // Disabling one leaves the other running.
+  // A policy that turns one off leaves the other running.
   const disabled = await postAccountMailbox(
     fixture,
     second,
-    "disable",
+    "policy",
     "disable-multi-01",
-    {},
+    { policy: { kind: "disabled_by_operator" } },
   );
   expect(disabled.status).toBe(200);
   expect((await readMailbox(fixture, second)).policy.kind).toBe(
@@ -202,118 +193,6 @@ async function readMailbox(
   return body.mailbox;
 }
 
-async function reconnectTest(): Promise<void> {
-  const fixture = await createFixture("reconnect");
-  await seedInstallation(fixture, "install_reconnect");
-  await postMailbox(fixture, "bind", "bind-reconnect-01", {
-    installationId: "install_reconnect",
-  });
-  await postMailbox(fixture, "policy", "policy-reconnect-01", {
-    policy: enabledPolicy(),
-  });
-  fixture.connector.calls.length = 0;
-
-  // A credential reconnection keeps the cursor: mail that arrived while
-  // authorization was broken sits behind it and must still be caught up.
-  const reconnected = await postMailbox(
-    fixture,
-    "reconnect",
-    "reconnect-route-01",
-    {},
-  );
-  expect(reconnected.status).toBe(200);
-  await expect(reconnected.json()).resolves.toMatchObject({
-    processing: "scheduled",
-    cursor_reset: false,
-  });
-  const kept = fixture.connector.calls.find(
-    (call) => call.method === "reconnectEmailProcessing",
-  );
-  expect(kept?.input).toMatchObject({ resetCursor: false, policyVersion: 1 });
-  const lifecycle = await fixture.db
-    .prepare(
-      `SELECT lifecycle, lifecycle_reason_code AS reasonCode
-       FROM integration_account WHERE integration_account_id = ?`,
-    )
-    .bind(fixture.integrationAccountId)
-    .first<{
-      readonly lifecycle: string;
-      readonly reasonCode: string | null;
-    }>();
-  expect(lifecycle).toEqual({ lifecycle: "active", reasonCode: null });
-
-  // A cursor Gmail can no longer serve cannot be caught up, so that case — and
-  // only that case — takes a fresh floor.
-  await setIntegrationAccountLifecycle({
-    db: fixture.db,
-    organisationId: fixture.organisationId,
-    integrationAccountId: requireIntegrationAccountId(
-      fixture.integrationAccountId,
-    ),
-    lifecycle: { kind: "degraded", reasonCode: "gmail_history_expired" },
-    now: NOW + 10,
-  });
-  fixture.connector.calls.length = 0;
-  const afterExpiry = await postMailbox(
-    fixture,
-    "reconnect",
-    "reconnect-route-02",
-    {},
-  );
-  expect(afterExpiry.status).toBe(200);
-  await expect(afterExpiry.json()).resolves.toMatchObject({
-    cursor_reset: true,
-  });
-  const reset = fixture.connector.calls.find(
-    (call) => call.method === "reconnectEmailProcessing",
-  );
-  expect(reset?.input).toMatchObject({ resetCursor: true });
-
-  const rejectsBody = await postMailbox(
-    fixture,
-    "reconnect",
-    "reconnect-route-03",
-    { force: true },
-  );
-  expect(rejectsBody.status).toBe(422);
-}
-
-async function disableTest(): Promise<void> {
-  const fixture = await createFixture("disable");
-  await seedInstallation(fixture, "install_disable");
-  await postMailbox(fixture, "bind", "bind-disable-01", {
-    installationId: "install_disable",
-  });
-  await postMailbox(fixture, "policy", "policy-disable-01", {
-    policy: enabledPolicy(),
-  });
-
-  const disabled = await postMailbox(
-    fixture,
-    "disable",
-    "disable-route-01",
-    {},
-  );
-  expect(disabled.status).toBe(200);
-  await expect(disabled.json()).resolves.toMatchObject({
-    policy: { kind: "disabled_by_operator", policyVersion: 2 },
-    processing: "waiting",
-  });
-  expect(
-    fixture.connector.calls.some(
-      (call) => call.method === "disableEmailProcessing",
-    ),
-  ).toBe(true);
-
-  // The disabled state is a published revision, so reading the mailbox back
-  // reports it rather than inferring it from a silent runtime.
-  const read = await handleControlRequest(readRequest(fixture), fixture.env);
-  const projection = (await read.json()) as {
-    readonly mailbox: { readonly policy: { readonly kind: string } };
-  };
-  expect(projection.mailbox.policy.kind).toBe("disabled_by_operator");
-}
-
 async function revokeGuardTest(): Promise<void> {
   const fixture = await createFixture("revoke");
   await seedInstallation(fixture, "install_revoke");
@@ -372,58 +251,6 @@ function versionedMailboxRequest(
   );
 }
 
-async function resumeTest(): Promise<void> {
-  const fixture = await createFixture("resume");
-  const installation = await seedInstallation(fixture, "install_resume");
-  const bound = await postMailbox(fixture, "bind", "bind-resume-01", {
-    installationId: installation,
-  });
-  expect(bound.status).toBe(200);
-  const published = await postMailbox(fixture, "policy", "policy-resume-01", {
-    policy: enabledPolicy(),
-  });
-  expect(published.status).toBe(200);
-
-  const resumed = await postMailbox(fixture, "resume", "resume-route-01", {});
-  expect(resumed.status).toBe(200);
-  await expect(resumed.json()).resolves.toMatchObject({
-    processing: "scheduled",
-  });
-  const resumeCall = fixture.connector.calls.find(
-    (call) => call.method === "resumeEmailProcessing",
-  );
-  expect(resumeCall?.input).toMatchObject({
-    policyVersion: 1,
-    skipProviderMessageId: null,
-  });
-
-  const skipped = await postMailbox(
-    fixture,
-    "skip-and-resume",
-    "skip-route-01",
-    {
-      providerMessageId: "message-oversized",
-    },
-  );
-  expect(skipped.status).toBe(200);
-  const skipCall = fixture.connector.calls
-    .filter((call) => call.method === "resumeEmailProcessing")
-    .at(-1);
-  expect(skipCall?.input).toMatchObject({
-    skipProviderMessageId: "message-oversized",
-  });
-
-  fixture.connector.resumeOutcome = {
-    ok: false,
-    code: "connector_email_not_paused",
-  };
-  const notPaused = await postMailbox(fixture, "resume", "resume-route-02", {});
-  expect(notPaused.status).toBe(409);
-  await expect(notPaused.json()).resolves.toMatchObject({
-    error: "agent_mailbox_not_paused",
-  });
-}
-
 async function unassignedPolicyTest(): Promise<void> {
   const fixture = await createFixture("unassigned");
   const refused = await postMailbox(fixture, "policy", "policy-unassigned", {
@@ -475,8 +302,6 @@ type ConnectorCall = {
 
 type FakeConnector = {
   readonly calls: ConnectorCall[];
-  resumeOutcome:
-    { readonly ok: true } | { readonly ok: false; readonly code: string };
 };
 
 type Fixture = {
@@ -521,22 +346,9 @@ function fakeConnectorNamespace(connector: FakeConnector): unknown {
       connector.calls.push({ method: "disableEmailProcessing", input });
       return { ok: true, value: null };
     },
-    async reconnectEmailProcessing(input: Record<string, unknown>) {
-      connector.calls.push({ method: "reconnectEmailProcessing", input });
-      return {
-        ok: true,
-        value: runtimeSnapshot({ kind: "scheduled", at: NOW }),
-      };
-    },
     async revokeEmailMailbox(input: Record<string, unknown>) {
       connector.calls.push({ method: "revokeEmailMailbox", input });
       return { ok: true, value: { watchStopped: true, disposals: [] } };
-    },
-    async resumeEmailProcessing(input: Record<string, unknown>) {
-      connector.calls.push({ method: "resumeEmailProcessing", input });
-      return connector.resumeOutcome.ok
-        ? { ok: true, value: runtimeSnapshot({ kind: "scheduled", at: NOW }) }
-        : { ok: false, error: { code: connector.resumeOutcome.code } };
     },
     async inspectEmailRuntime() {
       connector.calls.push({ method: "inspectEmailRuntime", input: {} });
@@ -619,7 +431,7 @@ async function createFixture(slug: string): Promise<Fixture> {
     now: Date.now(),
     ttlMs: 3_600_000,
   });
-  const connector: FakeConnector = { calls: [], resumeOutcome: { ok: true } };
+  const connector: FakeConnector = { calls: [] };
   const testEnv = platformEnv({
     DB: db,
     PANTRY_ORGANISATION_PLACEMENT_PROFILE: TEST_ORGANISATION_PLACEMENT_PROFILE,
@@ -640,14 +452,7 @@ async function createFixture(slug: string): Promise<Fixture> {
 
 async function postMailbox(
   fixture: Fixture,
-  action:
-    | "bind"
-    | "policy"
-    | "resume"
-    | "skip-and-resume"
-    | "reconnect"
-    | "disable"
-    | "revoke",
+  action: "bind" | "policy" | "revoke",
   idempotencyKey: string,
   body: unknown,
 ): Promise<Response> {
@@ -681,13 +486,6 @@ function mailboxRequest(
       },
       body: JSON.stringify(body),
     },
-  );
-}
-
-function readRequest(fixture: Fixture): Request {
-  return new Request(
-    `${ORIGIN}/v1/control/organisations/${fixture.organisationId}/agent-mailboxes/${fixture.integrationAccountId}`,
-    { headers: sessionHeaders(fixture) },
   );
 }
 

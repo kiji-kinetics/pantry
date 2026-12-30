@@ -19,6 +19,7 @@ import {
   readReplyTurns,
   scheduledAt,
   mailProcessing,
+  checkMailbox,
 } from "./gmail-mailbox-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
@@ -132,7 +133,7 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
   const evaluate = async (): Promise<
     Readonly<{ at: number; outcome: unknown }>
   > => {
-    const checked = await sendAs(owner, `${mailboxPath}/check`, {});
+    const checked = await checkMailbox(owner, mailboxPath);
     const at = scheduledAt(checked);
     const outcome = await runInDurableObject(
       connector,

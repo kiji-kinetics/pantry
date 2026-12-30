@@ -85,6 +85,23 @@ export async function readAgentMailboxState(
   };
 }
 
+/**
+ * The message at which the agent paused, when it paused because that message
+ * or an attachment of it is too large. A resume can skip only this message.
+ */
+export function pausedMailboxMessageId({
+  processing,
+}: Pick<EmailRuntimeStatus, "processing">): string | null {
+  if (processing.kind !== "paused") return null;
+  const { reason } = processing;
+  // The Connector skips a message only for these reasons.
+  return reason.kind === "message_too_large" ||
+    reason.kind === "attachment_too_large" ||
+    reason.kind === "attachment_total_too_large"
+    ? reason.providerMessageId
+    : null;
+}
+
 /** The mailbox as the control API gives it. */
 export function agentMailboxWire({
   mailbox,

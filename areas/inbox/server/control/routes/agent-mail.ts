@@ -17,7 +17,6 @@ import {
 import { handleEmailReply, handleEmailReviewQueue } from "./agents/email-reply";
 import {
   handleAgentMailbox,
-  handleAgentMailboxCheck,
   isAgentMailboxRouteAction,
   type AgentMailboxRouteAction,
 } from "./agents/mailbox";
@@ -32,11 +31,6 @@ export type InboxAgentControlRoute =
     }>
   | Readonly<{
       kind: "agentMailboxSetup";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "agentMailboxCheck";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
     }>
@@ -90,17 +84,6 @@ export function matchInboxAgentControlRoute(
       kind: "agentMailboxSetup",
       organisationIdRaw: decodeCapture(mailboxSetup[0]),
       integrationAccountIdRaw: decodeCapture(mailboxSetup[1]),
-    };
-  }
-  const mailboxCheck = pathCaptures(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)\/check$/u,
-  );
-  if (mailboxCheck !== null) {
-    return {
-      kind: "agentMailboxCheck",
-      organisationIdRaw: decodeCapture(mailboxCheck[0]),
-      integrationAccountIdRaw: decodeCapture(mailboxCheck[1]),
     };
   }
   const senderLinks = pathCaptures(
@@ -270,13 +253,6 @@ export function handleInboxAgentControlRoute(
       );
     case "agentMailboxSetup":
       return handleAgentMailboxSetup(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "agentMailboxCheck":
-      return handleAgentMailboxCheck(
         request,
         env,
         route.organisationIdRaw,

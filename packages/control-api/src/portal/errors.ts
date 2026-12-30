@@ -45,7 +45,6 @@ export type ControlErrorKind =
   | "codex_sign_in_unavailable"
   | "agent_mailbox_missing"
   | "agent_mailbox_not_processing"
-  | "agent_mailbox_check_failed"
   | "agent_mailbox_unassigned"
   | "agent_mailbox_not_paused"
   | "mailbox_sender_link_invalid"
@@ -206,8 +205,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
       return "agent_mailbox_missing";
     case "agent_mailbox_not_processing":
       return "agent_mailbox_not_processing";
-    case "agent_mailbox_check_failed":
-      return "agent_mailbox_check_failed";
     case "agent_mailbox_unassigned":
       return "agent_mailbox_unassigned";
     case "agent_mailbox_not_paused":
@@ -347,8 +344,6 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "OpenAI did not answer. Paste the same address again in a moment.",
       agent_mailbox_not_processing:
         "This mailbox is off. Turn it on to let its agent read new mail.",
-      agent_mailbox_check_failed:
-        "Pantry could not check Gmail for new mail. Try again.",
       agent_mailbox_missing: "This mailbox is not connected to the workspace.",
       agent_mailbox_unassigned:
         "Assign an agent to this mailbox before enabling processing.",
@@ -469,8 +464,6 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "OpenAI から応答がありませんでした。少し待ってから、同じアドレスをもう一度貼り付けてください。",
       agent_mailbox_not_processing:
         "このメールボックスはオフです。エージェントが新しいメールを読めるように、オンにしてください。",
-      agent_mailbox_check_failed:
-        "Pantry は Gmail の新しいメールを確認できませんでした。もう一度お試しください。",
       agent_mailbox_missing:
         "このメールボックスはワークスペースに接続されていません。",
       agent_mailbox_unassigned:

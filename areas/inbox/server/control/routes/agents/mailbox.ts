@@ -8,20 +8,13 @@ import {
   assignAgentMailbox,
   parseMailboxIngressPolicyPublishRequest,
   publishMailboxIngressPolicy,
-  type MailboxIngressPolicyPublishRequest,
   readAgentMailboxBinding,
   readEmailMailboxAccount,
-  readMailboxIngressPolicy,
 } from "../../../data/email-mailbox";
-import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
 import { revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import { resolveCredentialRevocationSecret } from "@kiji-kinetics/authority/credential-vault/credential-revocation-resolution";
 import { revokeGoogleOAuthToken } from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
-import {
-  newRequestId,
-  parseIntegrationAccountId,
-} from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { activateRevocationPolicy } from "@kiji-kinetics/control/worker/credential-revocation-policy";
 import {
   admitUserMutation,
@@ -36,8 +29,7 @@ import {
 } from "@kiji-kinetics/control/worker/http";
 import { readInstallationPins } from "@kiji-kinetics/control/worker/installation-pins";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
-import { assertNever, hasExactKeys, isRecord } from "@kiji-kinetics/std";
-import { readIntegrationAccountReasonCode } from "@kiji-kinetics/connections/data/integration-account-reads";
+import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   agentMailboxConnector,
   emailLimitsFromPolicy,
@@ -50,14 +42,14 @@ import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox
 import { consentToGmailModel } from "../../../mail-inbox/gmail-model-consent";
 import { parseMailboxModelConsentRequest } from "@kiji-kinetics/control-api";
 
-/** The actions of a mailbox route. The route matcher of the Worker reads them. */
+/**
+ * The actions of a mailbox route. The route matcher of the Worker reads them.
+ * Turn off, resume, check now and reconnect are operations (FND-12,
+ * `operations/channel-agents.ts`).
+ */
 const AGENT_MAILBOX_ROUTE_ACTIONS = [
   "bind",
   "policy",
-  "resume",
-  "skip-and-resume",
-  "reconnect",
-  "disable",
   "revoke",
   // An owner or admin accepts the data terms of the workspace's model for
   // new mail. Turn on sends it first when the setup asks for it.
@@ -196,24 +188,13 @@ export async function handleAgentMailbox(
           );
     }
     responseBody = { ok: true, binding: bound.value };
-  } else if (action === "policy" || action === "disable") {
-    // Turn off is the policy that an operator turned off, with no body.
-    let policy: MailboxIngressPolicyPublishRequest;
-    if (action === "disable") {
-      if (Object.keys(body.value).length > 0)
-        return controlError("agent_mailbox_request_invalid", 422);
-      policy = { kind: "disabled_by_operator" };
-    } else {
-      if (
-        !hasExactKeys(body.value, ["policy"]) ||
-        !isRecord(body.value.policy)
-      ) {
-        return controlError("agent_mailbox_request_invalid", 422);
-      }
-      const parsed = parseMailboxIngressPolicyPublishRequest(body.value.policy);
-      if (!parsed.ok) return controlError("agent_mailbox_policy_invalid", 422);
-      policy = parsed.value;
+  } else if (action === "policy") {
+    if (!hasExactKeys(body.value, ["policy"]) || !isRecord(body.value.policy)) {
+      return controlError("agent_mailbox_request_invalid", 422);
     }
+    const parsed = parseMailboxIngressPolicyPublishRequest(body.value.policy);
+    if (!parsed.ok) return controlError("agent_mailbox_policy_invalid", 422);
+    const policy = parsed.value;
     if (policy.kind === "enabled") {
       const binding = await readAgentMailboxBinding({
         db: authorized.executionScope.database,
@@ -276,61 +257,7 @@ export async function handleAgentMailbox(
         processing: "waiting",
       };
     }
-  } else if (action === "reconnect") {
-    if (Object.keys(body.value).length > 0) {
-      return controlError("agent_mailbox_request_invalid", 422);
-    }
-    const current = await readMailboxIngressPolicy({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId.value,
-      connectedAt: 0,
-    });
-    if (current.kind !== "enabled") {
-      return controlError("agent_mailbox_policy_not_enabled", 409);
-    }
-    const connector = await agentMailboxConnector(
-      env,
-      authorized.organisationId,
-      accountId.value,
-    );
-    if (!connector.ok)
-      return controlError("agent_mailbox_connector_unavailable", 502);
-    // How the mailbox broke decides how it is repaired. A credential that
-    // expired leaves the cursor valid, so keeping it lets the next evaluation
-    // catch up on the outage. A cursor Gmail can no longer serve cannot be
-    // caught up at all, and only that case takes a fresh floor.
-    const reasonCode = await readIntegrationAccountReasonCode(
-      authorized.executionScope.database,
-      authorized.organisationId,
-      accountId.value,
-    );
-    const resetCursor = reasonCode === "gmail_history_expired";
-    const activated = await connector.value.stub.reconnectEmailProcessing({
-      identity: connector.value.identity,
-      integrationAccountId: accountId.value,
-      policyVersion: current.policyVersion,
-      limits: emailLimitsFromPolicy(current),
-      resetCursor,
-      now,
-    });
-    if (!activated.ok)
-      return controlError("agent_mailbox_activation_failed", 502);
-    await setIntegrationAccountLifecycle({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId.value,
-      lifecycle: { kind: "active" },
-      now,
-    });
-    responseBody = {
-      ok: true,
-      processing: activated.value.processing.kind,
-      cursor_reset: resetCursor,
-      accepted_history_id: activated.value.acceptedHistoryId,
-      watch_expires_at: activated.value.watchExpiresAt,
-    };
-  } else if (action === "revoke") {
+  } else {
     if (Object.keys(body.value).length > 0) {
       return controlError("agent_mailbox_request_invalid", 422);
     }
@@ -458,53 +385,6 @@ export async function handleAgentMailbox(
       now,
     });
     return controlJson(revocationBody);
-  } else {
-    const current = await readMailboxIngressPolicy({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId.value,
-      connectedAt: 0,
-    });
-    if (current.kind !== "enabled") {
-      return controlError("agent_mailbox_policy_not_enabled", 409);
-    }
-    let skipProviderMessageId: string | null = null;
-    if (action === "skip-and-resume") {
-      if (
-        !hasExactKeys(body.value, ["providerMessageId"]) ||
-        typeof body.value.providerMessageId !== "string" ||
-        body.value.providerMessageId.length === 0
-      ) {
-        return controlError("agent_mailbox_request_invalid", 422);
-      }
-      skipProviderMessageId = body.value.providerMessageId;
-    } else if (Object.keys(body.value).length > 0) {
-      return controlError("agent_mailbox_request_invalid", 422);
-    }
-    const connector = await agentMailboxConnector(
-      env,
-      authorized.organisationId,
-      accountId.value,
-    );
-    if (!connector.ok)
-      return controlError("agent_mailbox_connector_unavailable", 502);
-    const resumed = await connector.value.stub.resumeEmailProcessing({
-      identity: connector.value.identity,
-      policyVersion: current.policyVersion,
-      limits: emailLimitsFromPolicy(current),
-      skipProviderMessageId,
-      now,
-    });
-    if (!resumed.ok) {
-      if (resumed.error.code === "connector_email_not_paused") {
-        return controlError("agent_mailbox_not_paused", 409);
-      }
-      if (resumed.error.code === "connector_email_skip_target_invalid") {
-        return controlError("agent_mailbox_skip_target_invalid", 422);
-      }
-      return controlError("agent_mailbox_resume_failed", 502);
-    }
-    responseBody = { ok: true, processing: resumed.value.processing.kind };
   }
   // Revocation returned above with its own receipt, so every remaining action
   // carries the unversioned boundary this recorder accepts.
@@ -522,110 +402,5 @@ export async function handleAgentMailbox(
   });
   if (!recordedMutationReceipt.ok)
     return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
-}
-
-/**
- * Checks one agent mailbox for new mail now. Gmail tells Pantry about new mail
- * by a Pub/Sub push alone. A push can be late, and a local backend gets none,
- * so an operator can ask for the check. The Connector reads the mailbox's
- * history id with the mailbox's credential and admits it as a push, so the
- * answer is the evaluation that a push would get.
- */
-export async function handleAgentMailboxCheck(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  integrationAccountIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const accountId = parseIntegrationAccountId(integrationAccountIdRaw);
-  if (!accountId.ok) return controlError("agent_mailbox_missing", 404);
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length > 0)
-    return controlError("agent_mailbox_request_invalid", 422);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "after_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/agent-mailboxes/${accountId.value}/check`,
-    operation: "agent_mailbox.check",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const mailbox = await readEmailMailboxAccount({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId.value,
-  });
-  if (!mailbox.ok) return controlError("agent_mailbox_missing", 404);
-  const policy = await readMailboxIngressPolicy({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId.value,
-    connectedAt: 0,
-  });
-  if (policy.kind !== "enabled")
-    return controlError("agent_mailbox_not_processing", 409);
-  const connector = await agentMailboxConnector(
-    env,
-    authorized.organisationId,
-    accountId.value,
-  );
-  if (!connector.ok)
-    return controlError("agent_mailbox_connector_unavailable", 502);
-  const now = Date.now();
-  const requestId = newRequestId();
-  const checked = await connector.value.stub.checkEmailChange({
-    identity: connector.value.identity,
-    integrationAccountId: accountId.value,
-    checkId: requestId,
-    now,
-  });
-  if (!checked.ok) {
-    traceWarn("control.agent_mailbox_check_failed", {
-      requestId,
-      reason: checked.error.code,
-    });
-    return controlError("agent_mailbox_check_failed", 502);
-  }
-  let responseBody: Record<string, unknown>;
-  switch (checked.value.kind) {
-    case "scheduled":
-      responseBody = { kind: "scheduled", at: checked.value.at };
-      break;
-    case "observed":
-      responseBody = { kind: "observed" };
-      break;
-    case "inactive":
-      return controlError("agent_mailbox_not_processing", 409);
-    case "duplicate":
-      // Each check has a new identifier, so only a broken Connector answers
-      // that it saw this one before.
-      return controlError("agent_mailbox_check_failed", 502);
-    default:
-      return assertNever(checked.value);
-  }
-  const recorded = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!recorded.ok) return controlError(recorded.error.code, 409);
   return controlJson(responseBody);
 }

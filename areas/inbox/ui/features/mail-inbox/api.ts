@@ -27,6 +27,7 @@ import {
   controlSignal,
   controlWrite,
 } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import type { EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
@@ -131,10 +132,11 @@ export async function resumeMailAgent(
   organisationId: string,
   accountId: string,
 ): Promise<void> {
-  await controlMutation(
-    `${mailAgentPath(organisationId, accountId)}/resume`,
-    "POST",
-    {},
+  await requestOperation(
+    organisationId,
+    "agent_mailbox.resume",
+    { accountId, skipMessageId: null },
+    crypto.randomUUID(),
   );
 }
 
@@ -149,19 +151,17 @@ export async function checkMailAgent(
   organisationId: string,
   accountId: string,
 ): Promise<MailboxCheck> {
-  const raw = await controlMutation(
-    `${mailAgentPath(organisationId, accountId)}/check`,
-    "POST",
-    {},
+  const outcome = await requestOperation(
+    organisationId,
+    "agent_mailbox.check",
+    { accountId },
+    crypto.randomUUID(),
   );
-  if (
-    isRecord(raw) &&
-    raw.kind === "scheduled" &&
-    typeof raw.at === "number" &&
-    Number.isFinite(raw.at)
-  )
-    return { kind: "scheduled", at: raw.at };
-  if (isRecord(raw) && raw.kind === "observed") return { kind: "observed" };
+  const at =
+    typeof outcome.at === "string" ? Date.parse(outcome.at) : Number.NaN;
+  if (outcome.result === "scheduled" && Number.isFinite(at))
+    return { kind: "scheduled", at };
+  if (outcome.result === "observed") return { kind: "observed" };
   throw new Error(apiText().checkUnexpected);
 }
 
@@ -338,10 +338,11 @@ export async function disableMailAgent(
   organisationId: string,
   accountId: string,
 ): Promise<void> {
-  await controlMutation(
-    `${mailAgentPath(organisationId, accountId)}/disable`,
-    "POST",
-    {},
+  await requestOperation(
+    organisationId,
+    "agent_mailbox.turn_off",
+    { accountId },
+    crypto.randomUUID(),
   );
 }
 

@@ -72,6 +72,13 @@ import {
   emailDraftEdit,
   emailDraftEditUndo,
 } from "@kiji-kinetics/area-inbox/server/operations/email-draft";
+import {
+  agentMailboxCheck,
+  agentMailboxReconnect,
+  agentMailboxResume,
+  agentMailboxTurnOff,
+  whatsappAccountTurnOff,
+} from "@kiji-kinetics/area-inbox/server/operations/channel-agents";
 import { deviceAlertSettingsSet } from "@kiji-kinetics/area-devices/server/operations/alert-settings";
 import {
   deviceCameraPolicySet,
@@ -259,6 +266,11 @@ export const AGENT_OPERATIONS = [
   rosterPeopleSet,
   emailDraftEdit,
   emailDraftEditUndo,
+  agentMailboxTurnOff,
+  agentMailboxResume,
+  agentMailboxCheck,
+  agentMailboxReconnect,
+  whatsappAccountTurnOff,
   devicePause,
   deviceResume,
   deviceRestrict,

@@ -266,6 +266,7 @@ import {
 import type { CaseAssignment } from "@kiji-kinetics/contracts";
 import type { CaseGmailReplyProposal } from "@kiji-kinetics/area-inbox/server/actors/case-inbox/email-proposals";
 import { decodeRaw } from "./gmail-mailbox-support";
+import { operate } from "./operation-support";
 import { controlFetch, modelToolResults } from "./chat-journey-support";
 import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
@@ -12884,11 +12885,8 @@ async function verifyDraftsAcrossMailboxSettings(
     state.followUpInputs.filter((request) =>
       request.includes(`Gmail thread ${thread}.`),
     ).length;
-  /** The operator's mailbox settings route: limits, a stop or an assignment. */
-  const settings = async (
-    action: "policy" | "disable" | "bind",
-    body: unknown,
-  ) => {
+  /** The operator's mailbox settings route: limits or an assignment. */
+  const settings = async (action: "policy" | "bind", body: unknown) => {
     const response = await exports.default.fetch(
       `https://localhost/v1/control/organisations/${organisationId}/agent-mailboxes/${input.account}/${action}`,
       {
@@ -13079,14 +13077,11 @@ async function verifyDraftsAcrossMailboxSettings(
   // 3. The second draft waits and opens. The operator stops processing.
   const secondReviewed = await reviewSnapshot(await review(second));
   expect(secondReviewed.version).toBe(1);
-  expect(await settings("disable", {})).toMatchObject({
-    ok: true,
-    policy: {
-      kind: "disabled_by_operator",
-      policyVersion: admittedUnder + 2,
-    },
-    processing: "waiting",
-  });
+  expect(
+    await operate({ organisationId }, owner, "agent_mailbox.turn_off", {
+      accountId: input.account,
+    }),
+  ).toMatchObject({ status: 200, body: { outcome: { changed: true } } });
   const sendsBeforeStop = state.sends;
   const whileStopped = {
     review: await answer(await review(second)),

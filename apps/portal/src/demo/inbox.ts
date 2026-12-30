@@ -7,7 +7,14 @@ import { whatsappConversationTab } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-import { isRead, NOT_SAVED, ok, refused, type DemoArea } from "./answers";
+import {
+  isRead,
+  NOT_SAVED,
+  ok,
+  operationInput,
+  refused,
+  type DemoArea,
+} from "./answers";
 import { supplierName } from "./catalogue";
 import { DAY, HOUR, MINUTE } from "./clock";
 import { demoText } from "./language";
@@ -533,8 +540,12 @@ export const inboxArea: DemoArea = (request) => {
   }
   if (/^\/agent-mailboxes\/[^/]+\/sender-links\/read$/u.test(path))
     return ok({ link: { supplier: null, revision: 0 } });
-  if (/^\/agent-mailboxes\/[^/]+\/check$/u.test(path))
-    return { status: 200, body: { kind: "observed" } };
+  // Check now is an operation (FND-12): the example mailbox has no new mail.
+  const checked = operationInput(request, "agent_mailbox.check");
+  if (checked !== null)
+    return ok({
+      outcome: { accountId: checked.accountId, result: "observed", at: null },
+    });
   if (!isRead(request)) return null;
   if (path === "/inbox-conversations")
     return ok({

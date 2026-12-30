@@ -66,7 +66,6 @@ export const PAGE_CHANGES: PageChanges = {
   "integrations/*": "admin",
   "mail-inbox/:mailbox/organization": "admin",
   "mail-inbox/*": "none",
-  "agent-mailboxes/:agent_mailbox/check": "none",
   "agent-mailboxes/:agent_mailbox/sender-links/read": "none",
   "agent-mailboxes/:agent_mailbox/*": "admin",
   "email-replies/:email_reply/draft-save": "none",

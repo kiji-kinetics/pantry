@@ -77,6 +77,7 @@ import {
   type MailboxConnector,
   sendAs,
   setUpMailbox,
+  checkMailbox,
 } from "./gmail-mailbox-support";
 import { installMemoryFixture, type MemoryFixture } from "./memory-support";
 import { network } from "./network";
@@ -406,7 +407,7 @@ it(
       accountCode: "purchases",
     });
     const deliver = async () => {
-      const checked = await sendAs(owner, `${mailboxPath}/check`, {});
+      const checked = await checkMailbox(owner, mailboxPath);
       return runInDurableObject(
         connector,
         evaluateAt.bind(null, fixture.organisationId, scheduledAt(checked)),

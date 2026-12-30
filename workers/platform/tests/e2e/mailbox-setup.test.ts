@@ -47,6 +47,8 @@ import {
   scheduledAt,
   sendAs,
   type MailboxConnector,
+  checkMailbox,
+  turnOffMailbox,
 } from "./gmail-mailbox-support";
 
 const ADDRESS = "orders@example.test";
@@ -246,7 +248,7 @@ async function mailboxTurnOnJourney({
   const connector = await mailboxConnector(organisationId, account);
   const admit = async (messageId: string, threadId: string) => {
     gmail.arrive(messageId, threadId);
-    const checked = await sendAs(owner, `${mailboxPath}/check`, {});
+    const checked = await checkMailbox(owner, mailboxPath);
     const evaluated = await runInDurableObject(
       connector,
       evaluateAt.bind(null, organisationId, scheduledAt(checked)),
@@ -296,7 +298,7 @@ async function mailboxTurnOnJourney({
 
   // 8. Turn off withdraws each acceptance, because no mailbox of the
   //    Organisation is on: the next Turn on asks again.
-  expect(await sendAs(owner, `${mailboxPath}/disable`, {})).toMatchObject({
+  expect(await turnOffMailbox(owner, mailboxPath)).toMatchObject({
     status: 200,
   });
   expect((await plan()).plan?.model.kind).toBe("consent_needed");

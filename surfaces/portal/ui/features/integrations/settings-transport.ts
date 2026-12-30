@@ -4,6 +4,7 @@ import {
   controlMutation,
   controlSecretMutation,
 } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { accountInvitationHref } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation-link";
 import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -469,25 +470,30 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
+    // The steps that stop or repair the agent of a mailbox are operations
+    // (FND-12).
     case "resume_mailbox":
-      await controlMutation(
-        `${agentMailboxPath(organisationId, command.integrationAccountId)}/resume`,
-        "POST",
-        {},
+      await requestOperation(
+        organisationId,
+        "agent_mailbox.resume",
+        { accountId: command.integrationAccountId, skipMessageId: null },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "reconnect_mailbox":
-      await controlMutation(
-        `${agentMailboxPath(organisationId, command.integrationAccountId)}/reconnect`,
-        "POST",
-        {},
+      await requestOperation(
+        organisationId,
+        "agent_mailbox.reconnect",
+        { accountId: command.integrationAccountId },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "disable_mailbox":
-      await controlMutation(
-        `${agentMailboxPath(organisationId, command.integrationAccountId)}/disable`,
-        "POST",
-        {},
+      await requestOperation(
+        organisationId,
+        "agent_mailbox.turn_off",
+        { accountId: command.integrationAccountId },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "revoke_mailbox":
@@ -499,10 +505,14 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     case "skip_and_resume_mailbox":
-      await controlMutation(
-        `${agentMailboxPath(organisationId, command.integrationAccountId)}/skip-and-resume`,
-        "POST",
-        { providerMessageId: command.providerMessageId },
+      await requestOperation(
+        organisationId,
+        "agent_mailbox.resume",
+        {
+          accountId: command.integrationAccountId,
+          skipMessageId: command.providerMessageId,
+        },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "approve_email_reply":
@@ -586,6 +596,16 @@ export async function runWhatsAppAccountAction(
   action: string,
   body: Record<string, unknown>,
 ): Promise<void> {
+  // Turn off is an operation (FND-12). Each other step keeps its route.
+  if (action === "disable") {
+    await requestOperation(
+      organisationId,
+      "whatsapp_account.turn_off",
+      { accountId: integrationAccountId },
+      crypto.randomUUID(),
+    );
+    return;
+  }
   await controlMutation(
     whatsappAccountActionPath(organisationId, integrationAccountId, action),
     "POST",

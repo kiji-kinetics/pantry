@@ -18,6 +18,7 @@ import {
 import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { Type } from "typebox";
 import {
+  pausedMailboxMessageId,
   readAgentMailboxState,
   type AgentMailboxState,
 } from "../mail-inbox/agent-mailbox-projection";
@@ -46,7 +47,7 @@ export const mailboxesRead = defineRead({
     ja: "メールボックスと担当エージェント",
   },
   description:
-    "Read the connected mailboxes of the shop and the agent of each one: whether it reads new mail (on), what it does now, why it paused, its limits and its use. agentWork none means that no agent ever worked there. model says whether the shop accepted the terms of the model for mail: new mail waits until model is approved. connection reauth_required means that a person must sign in to Google again. It gives no mail; for that call inbox_conversations_read. Its accountId goes into mail_rules_read and mail_sender_supplier_read.",
+    "Read the connected mailboxes of the shop and the agent of each one: whether it reads new mail (on), what it does now, why it paused, its limits and its use. pausedMessageId is the message that is too large, which agent_mailbox_resume can skip. agentWork none means that no agent ever worked there. model says whether the shop accepted the terms of the model for mail: new mail waits until model is approved. connection reauth_required means that a person must sign in to Google again. It gives no mail; for that call inbox_conversations_read. Its accountId goes into mail_rules_read and mail_sender_supplier_read.",
   words: {
     en: "mailbox agent, is the email agent on, does the agent read our mail, why did the mail agent stop, paused mailbox, email address of the shop, Gmail connected, mail limits",
     ja: "メール担当エージェント、メールの自動返信は動いていますか、メールボックス、メールの接続、なぜ止まっていますか、店のメールアドレス、Gmail、メールの上限",
@@ -83,6 +84,8 @@ export const mailboxesRead = defineRead({
           "off",
         ]),
         pausedBecause: orNull(CODE_WORD),
+        /** The message that is too large, which a resume can skip. */
+        pausedMessageId: orNull(RECORD_ID),
         pausedAt: orNull(ISO_TIME),
         lastLookedAt: orNull(ISO_TIME),
         use: orNull(
@@ -170,6 +173,7 @@ function mailboxView(
           ? ("off" as const)
           : status.processing.kind,
     pausedBecause: paused?.reason.kind ?? null,
+    pausedMessageId: status === null ? null : pausedMailboxMessageId(status),
     pausedAt: isoTimeOrNull(paused?.pausedAt),
     lastLookedAt: isoTimeOrNull(status?.lastEvaluationStartedAt),
     use:

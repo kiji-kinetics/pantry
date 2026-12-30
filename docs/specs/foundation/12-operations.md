@@ -246,10 +246,21 @@ stock, purchases to order, device faults and failed connections.
 | `kitchen_scenario.restore`            | `kitchen.scenario.edit`                   | Admin       |     1 | Itself, with the version before       | `value` | Simulator: versions (KIT-01)        |
 | `kitchen_product_workflow.bind`       | `kitchen.product_workflow.edit`           | Admin       |     2 | Final                                 | `value` | Simulator: product links (KIT-01)   |
 | `kitchen_product_workflow.unbind`     | `kitchen.product_workflow.edit`           | Admin       |     2 | Final                                 | `value` | Simulator: product links (KIT-01)   |
+| `agent_mailbox.turn_off`              | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Inbox: the agent setting (INB-01)   |
+| `agent_mailbox.resume`                | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Inbox: Resume (INB-01)              |
+| `agent_mailbox.check`                 | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `key`   | Inbox: Refresh (INB-01)             |
+| `agent_mailbox.reconnect`             | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Integrations: Reconnect (INB-01)    |
+| `whatsapp_account.turn_off`           | `inbox.channel_agent.control`             | Admin       |     2 | Final                                 | `value` | Integrations: WhatsApp (INB-01)     |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin       |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer      |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)  |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
+
+The steps that stop or repair the agent of a mailbox or of a WhatsApp number are level 2:
+no step turns an agent on again, a resume and a check let the agent answer a customer
+earlier, and one admin can answer for each. No operation gives an agent more to read or
+to send: a mailbox is turned on, bound to an agent and removed by a person on its page
+(INB-01).
 
 The step of an order has no undo: the buyer sees it on the pickup board, and the engine
 takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on

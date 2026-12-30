@@ -178,14 +178,53 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
 - Only a supplier contact of the same mailbox counts as verified (`verified-sender.ts`).
   So each reply to a customer waits for a person. An owner or admin links a sender to a
   supplier with **Link sender to a supplier** (`sender-links`).
-- Gmail reports new mail by a Pub/Sub push. **Refresh** also sends `check`, which reads
-  the mailbox's history id and admits it as a push. Only an `enabled` mailbox accepts a
-  check.
+- Gmail reports new mail by a Pub/Sub push. **Refresh** also asks for the operation
+  `agent_mailbox.check`, which reads the mailbox's history id and admits it as a push.
+  Only an `enabled` mailbox accepts a check.
 - A `draft_only` turn saves the draft with no acknowledgement. A `correction_learning`
   turn proposes a Memory from a person's correction (`propose_memory`, `no_memory`).
 - Mailbox rules are Jev classifications (`mail-inbox/jev.ts`, model `jev-1.13.0`). The
   menu calls them "Review Inbox rules". The mail assistant proposes a rule or explains a
   saved classification. It has no tools.
+
+### The steps that stop or repair an agent
+
+Five steps are operations (FND-12, `server/operations/channel-agents.ts`). The Inbox and
+the Integrations page send them with `requestOperation`, and the chat agent has each one
+as a tool. An admin or the owner asks, and a person without that role is refused by the
+gate (`organisation_role_insufficient`, 404). The capability is
+`inbox.channel_agent.control`. When the agent asks, the person who asked answers one
+card, which names the mailbox or the number in a value.
+
+| Operation                   | Level | What it does                                                              |
+| --------------------------- | ----: | ------------------------------------------------------------------------- |
+| `agent_mailbox.turn_off`    |     2 | The agent of the mailbox reads no new mail and writes no reply            |
+| `agent_mailbox.resume`      |     2 | A paused agent works again. It can skip the one message that is too large |
+| `agent_mailbox.check`       |     2 | Asks Gmail for new mail now, and admits it as a push                      |
+| `agent_mailbox.reconnect`   |     2 | Starts the mailbox again after its connection to Gmail broke              |
+| `whatsapp_account.turn_off` |     2 | The agent of the number answers no customer and drafts no reply           |
+
+- **No step gives an agent more to read or to send.** A person turns a mailbox on, binds
+  it to an agent, accepts the terms of the model and removes it, on the page. Those
+  steps keep their routes, and so do the policy of a WhatsApp number and its other
+  steps.
+- **Turn off** stops the Connector first and then saves the policy
+  `disabled_by_operator`, so the agent never works under a policy that says off. A
+  second run finds the agent off and writes nothing. For a mailbox it also ends each
+  acceptance of the model terms when no mailbox is on ("The model gate for Gmail").
+- **Resume** needs a paused agent. `skipMessageId` is the message at which the agent
+  paused because it or an attachment is too large (`pausedMessageId` of
+  `mailboxes_read`); the Connector accepts no other message. The skipped message stays
+  in Gmail. A second run finds the agent at work and answers that nothing changed.
+- **Check** takes the id of its notification from the key of the call, so a second run
+  of one call is the same check. The answer is `scheduled` with the time of the
+  evaluation, or `observed`.
+- **Reconnect** changes no setting and no limit. It keeps the cursor, so the next
+  evaluation reads the mail of the outage. When Gmail can no longer give that mail
+  (`gmail_history_expired`), the agent takes a new floor: the account is made active
+  first, because the Connector gets the credential only for an active account, and it is
+  as before when the Connector refuses. The sign-in at Google is a step of a person.
+- A step whose Connector did not answer changed nothing and answers `unavailable`.
 
 ### The model gate for Gmail
 
@@ -195,14 +234,14 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
   terms belong to the shop.
 - The list covers all connected shop routes plus Kiji AI:
 
-  | Route                                                        | Recipients                      |
-  | ------------------------------------------------------------ | ------------------------------- |
+  | Route                                                        | Recipients                                   |
+  | ------------------------------------------------------------ | -------------------------------------------- |
   | Kiji AI, `google/gemini-4-hydrogen` and `moonshotai/kimi-k3` | OpenRouter and Google Vertex AI / OpenRouter |
-  | OpenAI API key, `gpt-5.6-luna`                               | OpenAI                          |
-  | ChatGPT sign-in, `gpt-5.6-luna`                              | OpenAI                          |
-  | Anthropic API key, `claude-sonnet-5-5`                       | Anthropic                       |
-  | Claude sign-in, `claude-sonnet-5-5`                          | Anthropic                       |
-  | Gemini API key, `gemini-4-hydrogen`                          | Google                          |
+  | OpenAI API key, `gpt-5.6-luna`                               | OpenAI                                       |
+  | ChatGPT sign-in, `gpt-5.6-luna`                              | OpenAI                                       |
+  | Anthropic API key, `claude-sonnet-5-5`                       | Anthropic                                    |
+  | Claude sign-in, `claude-sonnet-5-5`                          | Anthropic                                    |
+  | Gemini API key, `gemini-4-hydrogen`                          | Google                                       |
 
   A shop's own account runs mail on the default model of its chosen source.
 
@@ -246,7 +285,8 @@ or opens an approval.
   reply and the wait. For each channel it says if a part is closed or did not answer. The
   page and the read use `mail-inbox/conversations.ts` and `whatsapp/conversations.ts`.
 - `mailboxes_read` gives each mailbox with its agent, its limits, its use and why it
-  paused. A mailbox where no agent ever worked answers `none`. It gives no mail.
+  paused, with the id of the message that is too large when that is the reason. A
+  mailbox where no agent ever worked answers `none`. It gives no mail.
 - `mail_rules_read` gives the rules of one mailbox and how much mail waits for them.
 - `mail_sender_supplier_read` gives the id of the supplier that an address is linked to.
 - `whatsapp_accounts_read` gives each number with its agent, its mode, its topics and its
@@ -288,29 +328,28 @@ or opens an approval.
 
 Control routes under `/v1/control/organisations/:id/`:
 
-| Route                                                                                                       | Role                                         | Purpose                                                                                 |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `GET inbox-conversations`                                                                                   | Viewer, then each source's grant             | The list (`mail-inbox/conversations.ts`)                                                |
-| `GET mail-inbox`                                                                                            | Viewer; the grant sets each mailbox's access | The mailboxes                                                                           |
-| `POST mail-inbox`                                                                                           | Viewer and the mailbox grant                 | A command: `work`, `reply`, `page` (a Gmail page), `decision` or `classifiedPage` (Jev) |
-| `GET mail-inbox/:account/organization`, `GET`, `POST …/assistant`                                           | Viewer and the mailbox grant                 | Rules; the mail assistant                                                               |
-| `POST mail-inbox/:account/organization`                                                                     | Admin and the mailbox grant                  | Publish rules                                                                           |
-| `GET email-reviews`                                                                                         | Viewer                                       | The draft queue; headlines only for readable mailboxes                                  |
-| `GET email-replies/:id`                                                                                     | Viewer and the mailbox grant                 | One draft, its sources and an approval challenge                                        |
-| `POST email-replies/:id/{approve,reject,resolve,edit,relationship,correct,draft-save,draft-reload}`         | Admin and the mailbox grant                  | Decide or change a draft                                                                |
-| `GET email-replies/:id/draft/socket`                                                                        | Viewer; the room checks the grant            | The shared reply draft                                                                  |
-| `POST agent-mailboxes/:account/person-reply`                                                                | Admin and the mailbox grant                  | A person's own email reply                                                              |
-| `GET agent-mailboxes/:account`                                                                              | Viewer                                       | The mailbox agent state                                                                 |
-| `GET agent-mailboxes/:account/setup`                                                                        | Admin                                        | The setup plan                                                                          |
-| `POST agent-mailboxes/:account/{bind,policy,resume,skip-and-resume,reconnect,disable,revoke,model-consent}` | Admin                                        | The mailbox agent                                                                       |
-| `POST agent-mailboxes/:account/check`                                                                       | Admin                                        | Look for new mail now                                                                   |
-| `POST agent-mailboxes/:account/sender-links`, `…/sender-links/read`                                         | Admin; viewer and the mailbox grant          | Link a sender to a supplier; read the link                                              |
-| `GET email-operational/:id`                                                                                 | Admin, or viewer and the mailbox grant       | One outbound mail that the agent proposes, and an approval challenge                    |
-| `POST email-operational/:id/{approve,reject,edit,attest-present,attest-absent}`                             | Admin                                        | Decide or change the proposed mail                                                      |
-| `GET whatsapp-cases/:id`, `GET whatsapp-replies/:id`                                                        | Viewer and `whatsapp.support.read`           | The Case panel; one proposal                                                            |
-| `POST whatsapp-cases/:id/{take-over,return-to-agent,human-reply,close}`                                     | Admin                                        | Ownership and a person's reply                                                          |
-| `POST whatsapp-replies/:id/{approve,reject,edit,resolve}`                                                   | Admin                                        | Decide a proposal                                                                       |
-| `POST whatsapp-accounts/:account/{select,bind,policy,…}`                                                    | Admin                                        | The number, and `{agent: {agentMode, alwaysWaitTopics}}`                                |
+| Route                                                                                               | Role                                         | Purpose                                                                                 |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `GET inbox-conversations`                                                                           | Viewer, then each source's grant             | The list (`mail-inbox/conversations.ts`)                                                |
+| `GET mail-inbox`                                                                                    | Viewer; the grant sets each mailbox's access | The mailboxes                                                                           |
+| `POST mail-inbox`                                                                                   | Viewer and the mailbox grant                 | A command: `work`, `reply`, `page` (a Gmail page), `decision` or `classifiedPage` (Jev) |
+| `GET mail-inbox/:account/organization`, `GET`, `POST …/assistant`                                   | Viewer and the mailbox grant                 | Rules; the mail assistant                                                               |
+| `POST mail-inbox/:account/organization`                                                             | Admin and the mailbox grant                  | Publish rules                                                                           |
+| `GET email-reviews`                                                                                 | Viewer                                       | The draft queue; headlines only for readable mailboxes                                  |
+| `GET email-replies/:id`                                                                             | Viewer and the mailbox grant                 | One draft, its sources and an approval challenge                                        |
+| `POST email-replies/:id/{approve,reject,resolve,edit,relationship,correct,draft-save,draft-reload}` | Admin and the mailbox grant                  | Decide or change a draft                                                                |
+| `GET email-replies/:id/draft/socket`                                                                | Viewer; the room checks the grant            | The shared reply draft                                                                  |
+| `POST agent-mailboxes/:account/person-reply`                                                        | Admin and the mailbox grant                  | A person's own email reply                                                              |
+| `GET agent-mailboxes/:account`                                                                      | Viewer                                       | The mailbox agent state                                                                 |
+| `GET agent-mailboxes/:account/setup`                                                                | Admin                                        | The setup plan                                                                          |
+| `POST agent-mailboxes/:account/{bind,policy,revoke,model-consent}`                                  | Admin                                        | The mailbox agent. Turn off, resume, check and reconnect are operations                 |
+| `POST agent-mailboxes/:account/sender-links`, `…/sender-links/read`                                 | Admin; viewer and the mailbox grant          | Link a sender to a supplier; read the link                                              |
+| `GET email-operational/:id`                                                                         | Admin, or viewer and the mailbox grant       | One outbound mail that the agent proposes, and an approval challenge                    |
+| `POST email-operational/:id/{approve,reject,edit,attest-present,attest-absent}`                     | Admin                                        | Decide or change the proposed mail                                                      |
+| `GET whatsapp-cases/:id`, `GET whatsapp-replies/:id`                                                | Viewer and `whatsapp.support.read`           | The Case panel; one proposal                                                            |
+| `POST whatsapp-cases/:id/{take-over,return-to-agent,human-reply,close}`                             | Admin                                        | Ownership and a person's reply                                                          |
+| `POST whatsapp-replies/:id/{approve,reject,edit,resolve}`                                           | Admin                                        | Decide a proposal                                                                       |
+| `POST whatsapp-accounts/:account/{select,bind,policy,…}`                                            | Admin                                        | The number, and `{agent: {agentMode, alwaysWaitTopics}}`. Turn off is an operation      |
 
 The preview of an operational draft shows the recipient, the subject and the body
 (`mayReadOperationalEmailDraft`). An owner or an admin reads it, because they decide

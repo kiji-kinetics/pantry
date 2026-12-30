@@ -224,6 +224,10 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Edit the shared email draft": "共有のメールの下書きを編集する",
   "Read the organisation's shared email draft and replace exact passages in it. This sends no email.":
     "組織の共有のメールの下書きを読み、指定した文章を置き換えます。メールは送信しません。",
+  "Stop and repair a mailbox or WhatsApp agent":
+    "メールボックスやWhatsAppのエージェントを止める・復旧する",
+  "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.":
+    "人が「受信トレイ」や「連携」のページで行うように、接続済みのメールボックスまたはWhatsAppの番号のエージェントをオフにし、一時停止したメールボックスのエージェントを再開し、新着メールを今すぐ確認し、接続が切れたメールボックスを再開します。各操作は人がカードで確認します。エージェントをオンにすること、上限の変更、接続の削除は行いません。ページで同じ操作ができる人だけが対象です。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

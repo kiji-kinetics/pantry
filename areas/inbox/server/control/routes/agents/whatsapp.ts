@@ -74,7 +74,6 @@ export type WhatsAppAccountAction =
   | "policy"
   | "resume"
   | "skip-and-resume"
-  | "disable"
   | "reconnect"
   | "revoke";
 
@@ -92,7 +91,6 @@ export function isWhatsAppAccountAction(
     raw === "policy" ||
     raw === "resume" ||
     raw === "skip-and-resume" ||
-    raw === "disable" ||
     raw === "reconnect" ||
     raw === "revoke"
   );
@@ -505,47 +503,6 @@ async function runAccountAction(
             },
           }
         : { ok: false, error: controlError("whatsapp_activation_failed", 502) };
-    }
-    const disabled = await connector.value.stub.disableWhatsAppProcessing({
-      identity: connector.value.identity,
-      now,
-    });
-    return disabled.ok
-      ? {
-          ok: true,
-          value: { ok: true, policy: published.value, processing: "waiting" },
-        }
-      : { ok: false, error: controlError("whatsapp_deactivation_failed", 502) };
-  }
-  if (action === "disable") {
-    if (Object.keys(body).length > 0) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    const published = await publishWhatsAppIngressPolicy({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId,
-      environment: input.account.environment,
-      request: { kind: "disabled_by_operator" },
-      publishedBy: authorized.authenticated.session.userId,
-      now,
-    });
-    if (!published.ok) {
-      return { ok: false, error: controlError(published.error.code, 409) };
-    }
-    const connector = await whatsappConnector(
-      env,
-      authorized.organisationId,
-      accountId,
-    );
-    if (!connector.ok) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_connector_unavailable", 502),
-      };
     }
     const disabled = await connector.value.stub.disableWhatsAppProcessing({
       identity: connector.value.identity,

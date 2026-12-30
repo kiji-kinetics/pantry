@@ -184,7 +184,7 @@ stays in Gmail while paused and was never sent to the agent.
 **Watch expired or lost.** The scheduled reconciler re-establishes
 `users.watch` daily and reactivates processing under the current enabled
 policy, keeping the accepted history cursor. An owner or admin can do the same
-at once with `POST …/agent-mailboxes/:integrationAccountId/reconnect`. The
+at once with the operation `agent_mailbox.reconnect` (FND-12). The
 Portal offers it as Restart mail sync or Resume only when the mailbox shows
 one of the two cases below.
 

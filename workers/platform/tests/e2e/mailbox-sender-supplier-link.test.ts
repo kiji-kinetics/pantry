@@ -24,6 +24,7 @@ import {
   mailboxConnector,
   scheduledAt,
   type MailboxConnector,
+  checkMailbox,
 } from "./gmail-mailbox-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { modelToolResults } from "./chat-journey-support";
@@ -115,7 +116,7 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   };
   const admit = async (messageId: string, threadId: string) => {
     gmail.arrive(messageId, threadId);
-    const checked = await sendAs(owner, `${mailboxPath}/check`, {});
+    const checked = await checkMailbox(owner, mailboxPath);
     const evaluated = await runInDurableObject(
       connector,
       evaluateAt.bind(null, organisationId, scheduledAt(checked)),

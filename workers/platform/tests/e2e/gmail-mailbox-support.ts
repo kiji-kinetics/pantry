@@ -38,6 +38,7 @@ import {
 } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
 import { acceptMailboxModelTerms } from "../mailbox-model-consent-fixture";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { operate } from "./operation-support";
 import { commerceHeaders } from "./commerce-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import type { Member } from "./memory-support";
@@ -211,6 +212,71 @@ export async function sendAs(
     body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
+}
+
+/** The Organisation and the account of a mailbox path of the control API. */
+function mailboxOfPath(
+  mailboxPath: string,
+): Readonly<{ organisationId: string; accountId: string }> {
+  const [, organisationId, accountId] =
+    /\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)$/u.exec(mailboxPath) ??
+    [];
+  if (organisationId === undefined || accountId === undefined)
+    throw new Error(`Not a mailbox path: ${mailboxPath}`);
+  return { organisationId, accountId };
+}
+
+/**
+ * A person asks Gmail for the new mail of a mailbox now, as Check now does in
+ * the Inbox (the operation `agent_mailbox.check`). The answer has the form
+ * that the Inbox reads: scheduled with its time, or observed. A refusal is
+ * the answer of the operation.
+ */
+export async function checkMailbox(
+  person: Member,
+  mailboxPath: string,
+  idempotencyKey?: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const { organisationId, accountId } = mailboxOfPath(mailboxPath);
+  const answer = await operate(
+    { organisationId },
+    person,
+    "agent_mailbox.check",
+    { accountId },
+    idempotencyKey,
+  );
+  const outcome = isRecord(answer.body) ? answer.body.outcome : null;
+  if (answer.status !== 200 || !isRecord(outcome)) return answer;
+  return {
+    status: 200,
+    body:
+      outcome.result === "scheduled" && typeof outcome.at === "string"
+        ? { kind: "scheduled", at: Date.parse(outcome.at) }
+        : { kind: "observed" },
+  };
+}
+
+/** A person presses Resume on a paused mailbox (`agent_mailbox.resume`). */
+export function resumeMailbox(
+  person: Member,
+  mailboxPath: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const { organisationId, accountId } = mailboxOfPath(mailboxPath);
+  return operate({ organisationId }, person, "agent_mailbox.resume", {
+    accountId,
+    skipMessageId: null,
+  });
+}
+
+/** A person turns the agent of a mailbox off (`agent_mailbox.turn_off`). */
+export function turnOffMailbox(
+  person: Member,
+  mailboxPath: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const { organisationId, accountId } = mailboxOfPath(mailboxPath);
+  return operate({ organisationId }, person, "agent_mailbox.turn_off", {
+    accountId,
+  });
 }
 
 /** The active Connector Actor of one mailbox account. */
@@ -683,7 +749,7 @@ export async function arriveAndEvaluate(
   threads: readonly string[],
 ) {
   for (const thread of threads) gmail.arrive(`${thread}_message`, thread);
-  const checked = await sendAs(owner, `${mailboxPath}/check`, {});
+  const checked = await checkMailbox(owner, mailboxPath);
   return runInDurableObject(
     connector,
     evaluateAt.bind(null, organisationId, scheduledAt(checked)),

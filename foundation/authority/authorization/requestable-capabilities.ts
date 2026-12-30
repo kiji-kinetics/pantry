@@ -41,6 +41,10 @@ const REQUESTABLE = {
     note: "; an owner still approves each price",
   },
   [CAPABILITY_KEYS.marketingEmailDraftEdit]: null,
+  [CAPABILITY_KEYS.channelAgentControl]: {
+    when: "When the work turns off the agent of a mailbox or a WhatsApp number, resumes a paused mailbox agent, looks for new mail now, or starts a mailbox again after a broken connection",
+    note: "; a person still confirms each step",
+  },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",

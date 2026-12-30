@@ -19,7 +19,7 @@ import {
   portalSetupTransport,
   readReplyTurns,
   runDueMailWork,
-  sendAs,
+  resumeMailbox,
 } from "./gmail-mailbox-support";
 
 const ADDRESS = "hello@example.test";
@@ -124,11 +124,14 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
   // 3. A member without the right cannot resume the mailbox. The owner
   //    presses Resume: the three waiting replies finish first, which frees
   //    their places, and then the fourth thread is admitted and answered.
-  const refused = await sendAs(viewer, `${mailboxPath}/resume`, {});
+  const refused = await resumeMailbox(viewer, mailboxPath);
   expect(refused.status).toBe(404);
   expect((await mailProcessing(connector)).kind).toBe("paused");
-  const resumed = await sendAs(owner, `${mailboxPath}/resume`, {});
-  expect(resumed).toMatchObject({ status: 200, body: { ok: true } });
+  const resumed = await resumeMailbox(owner, mailboxPath);
+  expect(resumed).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, skipped: false } },
+  });
   await expect
     .poll(
       async () => {

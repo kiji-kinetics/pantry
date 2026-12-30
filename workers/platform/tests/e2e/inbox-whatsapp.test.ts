@@ -213,6 +213,28 @@ async function inboxWhatsAppJourney(): Promise<void> {
     state: "closed",
   });
   expect(JSON.stringify(closed)).not.toContain(CUSTOMER_TEXT);
+
+  // The owner turns the agent of the number off (the operation
+  // `whatsapp_account.turn_off`, FND-12). People then answer alone, and a
+  // second press changes nothing.
+  const turnOff = () =>
+    control(fixture.owner, "POST", "operations/whatsapp_account.turn_off", {
+      input: { accountId: fixture.integrationAccountId },
+    });
+  expect(await json(await turnOff())).toMatchObject({
+    outcome: { accountId: fixture.integrationAccountId, changed: true },
+  });
+  expect(
+    await readWhatsAppIngressPolicy({
+      db: fixtureDatabase(),
+      organisationId: ORGANISATION_ID,
+      integrationAccountId: fixture.integrationAccountId,
+      connectedAt: fixture.now,
+    }),
+  ).toMatchObject({ kind: "disabled_by_operator" });
+  expect(await json(await turnOff())).toMatchObject({
+    outcome: { changed: false },
+  });
 }
 
 // A person rejects the agent's draft, and the customer writes again in the

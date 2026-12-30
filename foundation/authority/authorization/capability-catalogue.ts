@@ -26,6 +26,7 @@ export const CAPABILITY_KEYS = {
   commerceProductDescriptionDraftEdit:
     "commerce.product_description_draft.edit",
   marketingEmailDraftEdit: "marketing.email_draft.edit",
+  channelAgentControl: "inbox.channel_agent.control",
   commerceMenuDraftRead: "commerce.menu_draft.read",
   commerceMenuDraftEdit: "commerce.menu_draft.edit",
   commerceProductionPlanEdit: "commerce.production_plan.edit",
@@ -892,6 +893,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Edit the shared email draft"),
     description: capabilityText(
       "Read the organisation's shared email draft and replace exact passages in it. This sends no email.",
+    ),
+    category: "customer_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.channelAgentControl]: {
+    label: capabilityText("Stop and repair a mailbox or WhatsApp agent"),
+    description: capabilityText(
+      "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.",
     ),
     category: "customer_data",
     risk: "external_effect",
