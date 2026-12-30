@@ -3,6 +3,11 @@
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
+import { previewCode } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
+import {
+  confirmOperatorConfigurationDraft,
+  createOperatorConfigurationDraft,
+} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import {
   parseBooksDraftView,
   parseBooksMonthView,
@@ -45,6 +50,7 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { commerceHeaders } from "./commerce-support";
 import { operate } from "./operation-support";
 import { controlBase, send } from "./device-fleet-support";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 /** The time zone of the books of the Japanese pack (services/ledger/src/packs). */
 const BOOKS_TIME_ZONE = "Asia/Tokyo";
@@ -553,7 +559,7 @@ export function ledgerFailing(path: string, method?: string): typeof env {
   );
 }
 
-export function ledgerLosingAnswers(path: string, method?: string): typeof env {
+function ledgerLosingAnswers(path: string, method?: string): typeof env {
   return withLedger(async (request) => {
     const lost = ledgerCall(request, path, method);
     const answer = await env.LEDGER.fetch(request);
@@ -585,4 +591,48 @@ export function ledgerHolding(path: string, method?: string) {
       return env.LEDGER.fetch(request);
     }),
   };
+}
+
+export async function confirmOlderCard(
+  shop: BooksOrganisation,
+  owner: Readonly<{ userId: string; personId: string }>,
+  rawCommand: unknown,
+  path: string,
+): Promise<() => Promise<unknown>> {
+  const scope = await requireOrganisationExecutionScope(
+    env,
+    shop.organisationId,
+  );
+  const now = Date.now();
+  const id = crypto.randomUUID();
+  const staged = await createOperatorConfigurationDraft({
+    scope,
+    authorizeCommit: () => Promise.resolve(),
+    draftId: `draft_${id}`,
+    caseId: `case_${id}`,
+    actorUserId: owner.userId,
+    actorPersonId: owner.personId,
+    rawCommand,
+    mutationId: `mutation_${id}`,
+    now,
+    expiresAt: now + 600_000,
+  });
+  if (!staged.ok) throw new Error(JSON.stringify(staged.error));
+  const { draftId, commandDigest } = staged.value;
+  const confirmIn = (bindings: typeof env) =>
+    confirmOperatorConfigurationDraft({
+      db: scope.database,
+      env: bindings,
+      organisationId: scope.organisationId,
+      draftId,
+      actorUserId: owner.userId,
+      actorRole: "owner",
+      previewCode: previewCode(commandDigest),
+      now: Date.now(),
+    });
+  expect(await confirmIn(ledgerLosingAnswers(path, "POST"))).toEqual({
+    ok: false,
+    error: { code: "books_unavailable" },
+  });
+  return () => confirmIn(env);
 }

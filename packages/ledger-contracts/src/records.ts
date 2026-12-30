@@ -584,6 +584,10 @@ export const parseLedgerDocument = recordParser(
   "ledger.document",
 );
 
+export function ledgerDocumentId(sha256: string): string {
+  return `doc_${sha256.slice(0, 32)}`;
+}
+
 /**
  * A document with the facts of the live entry that it proves, for the
  * search by date, amount and counterparty. The facts are null while no live

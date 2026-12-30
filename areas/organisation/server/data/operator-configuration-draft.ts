@@ -1139,7 +1139,11 @@ async function applyBooksCard(
       const { revision: _revision, ...request } = command.change;
       return {
         field: "change",
-        applied: await books.adoptOfficeRule({ ...person, request }),
+        applied: await books.adoptOfficeRule({
+          ...person,
+          request,
+          confirmedAt: stored.decidedAt,
+        }),
       };
     }
     case "books_payouts_post":

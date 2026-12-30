@@ -52,6 +52,7 @@ export {
   ledgerDocumentSchema,
   type LedgerDocument,
   parseLedgerDocument,
+  ledgerDocumentId,
   type LedgerCopyReason,
   type LedgerDocumentFound,
   type LedgerDocumentList,
