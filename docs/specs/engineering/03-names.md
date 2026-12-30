@@ -60,7 +60,7 @@ it, and its title is "Kiji docs".
 
 Plans 99 and 100 replaced the Purin names in one cutover, which the owner decided on
 1 December 2026 ([AD-049](01-decision-log.md)). "Records" in these tables means
-`docs/history/`, `docs/handoffs/`, `docs/evidence/`, `docs/brand/`, the files of the open
+`docs/brand/`, the files of the open
 plans, the scripts in `scripts/rename/` and the applied D1 patch scripts.
 
 | Purin name                                                    | New name                                                             | Where the old name stays                                                                                                                        |
@@ -400,8 +400,8 @@ The owner also holds `kijikinetics.com`, which forwards to `kiji.sh` (Plan 99, D
 
 ## Sources
 
-- [Plan 91](../../history/plan-91-seams-atelier-rename.md) and
-  [Plan 93](../../history/plan-93-clean-cutover.md). Where they differ from the code, this spec
+- Plan 91 and
+  Plan 93. Where they differ from the code, this spec
   follows the code. They give no evidence link in the archive.
 - [Plan 99](../../plan-99-kiji-migration.md) (hosts, account, organisation) and
   [Plan 100](../../plan-100-kiji-rename.md) (the name, N1 to N6). The decision is

@@ -31,11 +31,11 @@ execution).
 Follows and coordinates with:
 [Refactor 16](refactor-16.md) (Steps 8A, 10 and 15C are on `origin/dev`),
 [Refactor 18](refactor-18.md) (every step is in production since 6 December 2026),
-[Plan 84](history/plan-84-general-workflow-canvas.md) (editable workflow DAGs),
-[Plan 86](history/plan-86-bakery-costs-and-margins.md) (Costs & margins),
+Plan 84 (editable workflow DAGs),
+Plan 86 (Costs & margins),
 [Plan 102](plan-102-hours-and-roster.md) (Hours & roster, phases 1 and 2 live
 since 6 December 2026) and
-[Plan 106](history/plan-106-sellout-demand.md) (Sell-outs and censored demand, phases 1
+Plan 106 (Sell-outs and censored demand, phases 1
 to 3 live since 6 December 2026).
 
 ## Goal

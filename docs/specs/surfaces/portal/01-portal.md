@@ -893,8 +893,8 @@ drawer. It shares the theme tokens.
 
 ## Sources
 
-- [Plan 21](../../../history/plan-21-cafeos-ux-foundation.md),
-  [the Portal UI inventory](../../../history/portal-ui-inventory.md) and
+- Plan 21,
+  the Portal UI inventory and
   [the style guide](../../../style-guide.md). Where they differ from the code, this spec
   follows the code.
 - Evidence in the archive:

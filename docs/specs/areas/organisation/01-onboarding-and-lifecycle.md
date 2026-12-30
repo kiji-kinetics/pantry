@@ -497,7 +497,7 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
 ## Sources
 
 - [Onboarding architecture](../../../architecture/onboarding.md) and
-  [Organisation setup flow](../../../history/organisation-setup-flow.md). Where they differ
+  Organisation setup flow. Where they differ
   from the code, this spec follows the code. These two documents and Plan 95 name no
   evidence link in the archive, so this spec has none.
 - Background: [Plan 95](../../../plan-95-pantry-own-accounts.md). The procedures are in

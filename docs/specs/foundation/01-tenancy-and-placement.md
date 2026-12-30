@@ -369,7 +369,7 @@ The boundaries:
   rules.
 - ENG-03 owns the names of the deployed stack: `pantry-global-apac`,
   `pantry-organisation-apac` and `pantry-archive-apac`.
-  [Plan 93](../../history/plan-93-clean-cutover.md) is the record of the cutover.
+  Plan 93 is the record of the cutover.
 
 ## Open work
 
@@ -399,7 +399,7 @@ The boundaries:
 
 - [Runtime architecture](../../architecture/runtime.md), the sections "Platform layout
   and conventions" and "Data model and Actor persistence".
-- [Refactor 12](../../history/refactor-12.md). Its evidence in the archive:
+- Refactor 12. Its evidence in the archive:
   [the full E2E run](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-12/full-e2e-run.md),
   [the part 2 journeys](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-12/part-2-journeys.md),
   [the hand edits](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-12/hand-edits.md),
@@ -409,7 +409,7 @@ The boundaries:
 - [Economics and costs](../../economics-costs.md). It names
   [Plan 55](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-55.md)
   in the archive for regional placement and latency.
-- Background: [Plan 93](../../history/plan-93-clean-cutover.md). The rule for the cost of each
+- Background: Plan 93. The rule for the cost of each
   tenant is in `AGENTS.md`, section "Cost of each tenant".
 - Where a source differs from the code, this spec follows the code.
 - E2E journeys in `workers/platform/tests/e2e/`: `idle-tenant-cost.test.ts`,

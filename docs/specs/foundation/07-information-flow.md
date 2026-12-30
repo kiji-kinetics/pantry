@@ -464,13 +464,13 @@ planner and interpreter; a second policy engine.
 
 ## Sources
 
-- [Plan 27](../../history/plan-27-ifc.md), the history of the label model. In the archive:
+- Plan 27, the history of the label model. In the archive:
   [Plan 25](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-25-conversation-authority-and-organizational-context.md),
   [Plan 57](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-57-live-delivery.md).
-- [Plan 27C](../../history/plan-27C-simple-information-flow.md), the levels and the exit rule.
+- Plan 27C, the levels and the exit rule.
   In the archive:
   [Plan 27B](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-27B-permission-requests-and-flow-release.md).
-- [Plan 89](../../history/plan-89-outside-written-content.md), the writer rule. In the archive:
+- Plan 89, the writer rule. In the archive:
   [Plan 29](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29-organisation-agent-email-mailboxes.md).
 - The sources name no evidence file in the archive. Where a source differs from the
   code, this spec follows the code.

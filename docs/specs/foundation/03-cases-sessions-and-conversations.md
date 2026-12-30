@@ -582,15 +582,15 @@ channel; side Cases for email, WhatsApp, canvas chats and scheduled turns.
 
 ## Sources
 
-- [Plan 15](../../history/plan-15.md), with its
+- Plan 15, with its
   [closure record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-15-closure-2026-08-03.md).
-- [Plan 42H](../../history/plan-42H-thread-forking.md), with its
+- Plan 42H, with its
   [acceptance record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42H-thread-forking/README.md),
   [live Worker report](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42H-thread-forking/live-worker-acceptance-2026-10-03.md),
   [browser upload report](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42H-thread-forking/browser-upload-fork-codex-2026-10-28.md).
-- [Plan 74](../../history/plan-74-side-cases.md), with its
+- Plan 74, with its
   [browser evidence](https://github.com/seams-tech/pantry-history/tree/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-74/browser/).
-- [Refactor 9](../../history/refactor-9.md), with its
+- Refactor 9, with its
   [evidence report](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-9/README.md).
 - [Runtime architecture](../../architecture/runtime.md), sections "Case coordination
   and connector delivery" and "Cues and proactive work". Where a source differs from the

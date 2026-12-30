@@ -437,14 +437,14 @@ Boundaries:
 
 ## Sources
 
-- [Plan 14](../../history/plan-14-actor-runtime-architecture.md) and the
+- Plan 14 and the
   [runtime architecture](../../architecture/runtime.md) (platform layout, Actors). Where
   they differ from the code, this spec follows the code. Their evidence in the archive:
   [Plan 14 closure](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-14-closure-2026-08-02.md),
   [the Actor-owned harness history design](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-14-nf9-actor-owned-history.md),
   [NF9 production closure](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-14-nf9-production-closure-2026-08-08.md).
-- Related: [security](../../architecture/security.md), [Plan 15](../../history/plan-15.md),
-  [Refactor 10](../../history/refactor-10.md), [Refactor 12](../../history/refactor-12.md), the
+- Related: [security](../../architecture/security.md), Plan 15,
+  Refactor 10, Refactor 12, the
   [deploy runbook](../../runbooks/platform-production-deploy.md) and the
   [E2E coverage guide](../../../test-coverage-e2e.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `actor-recovery.test.ts`,

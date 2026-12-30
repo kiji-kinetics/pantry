@@ -408,7 +408,7 @@ The rule meets real data only in a pilot. On 7 December 2026 the one production 
 
 ## Sources
 
-- [Plan 106](../../../history/plan-106-sellout-demand.md). Where it differs from the code,
+- Plan 106. Where it differs from the code,
   this spec follows the code. Background: Plan 24 (removed) for the Bakes page and its
   levels.
 - Engine journey: `services/commerce/tests/sell-out-journey.test.ts` (34 days of orders,

@@ -482,7 +482,7 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 
 ## Sources
 
-- [Plan 85](../../../history/plan-85-device-fleet-page.md). Where it differs from the code, this
+- Plan 85. Where it differs from the code, this
   spec follows the code. Its evidence in the archive:
   [Phase 1](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phase-1.md),
   [Phases 2 to 4](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phases-2-4.md),

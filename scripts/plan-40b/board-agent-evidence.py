@@ -3,7 +3,7 @@
 
 Reads the results of scripts/plan-40b/browser-board-agent.js from its
 artifacts folder, converts the chosen screenshots to JPEG with sips, and
-writes docs/evidence/plan-40b-phase-7/board-agent-browser.json: the checks,
+writes output/evidence/plan-40b-phase-7/board-agent-browser.json: the checks,
 the agent tags, the timeline of each streamed edit, the presence frames that
 the viewer received (time from the first frame, agent, kind, state, element
 IDs, rect and text length) and the SHA-256 digest of each picture.
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = ROOT / "docs/evidence/plan-40b-phase-7"
+EVIDENCE = ROOT / "output/evidence/plan-40b-phase-7"
 PICTURES = [
     "22-agent-moves-heading",
     "23-agent-resizes-heading",

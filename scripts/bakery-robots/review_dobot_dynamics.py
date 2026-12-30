@@ -90,7 +90,7 @@ def main() -> None:
             "Do not scale source masses uniformly to 40 kg or select a new torque cap without link-level evidence",
         ],
     }
-    output = ROOT / "docs/evidence/robot-selection/dobot-dynamics-review.json"
+    output = ROOT / "output/evidence/robot-selection/dobot-dynamics-review.json"
     output.write_text(json.dumps(report, indent=2) + "\n")
     print(
         json.dumps(

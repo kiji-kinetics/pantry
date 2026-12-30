@@ -12,7 +12,7 @@ from a provider. The owner does them, or approves each live charge first.
 | D. Receipt printer (Phase 5)             | Star `MCP31LB`, optional `mJ-Drawer`                                | Printing and the drawer kick on real hardware            |
 
 Use small test sales (one ¥100 item) and refund each one. Record each sale in
-`docs/evidence/plan-90-<step>-<date>.md`: the Pantry order id, the provider
+`output/evidence/plan-90-<step>-<date>.md` (git-ignored): the Pantry order id, the provider
 payment id, the tender, the refund and what the Register showed.
 
 ## A. Square app on an iPad (Phase 3B live)
@@ -51,7 +51,7 @@ Limits that stay after this step:
 ## B. Square Terminal (Phase 3C)
 
 This restarts the physical acceptance of
-[Plan 33D](../history/plan-33D-square-release-acceptance.md) ("Deferred until resumed
+Plan 33D ("Deferred until resumed
 by the user", item 2) on the commerce engine.
 
 1. Activate the Japan Square location for live payments, with e-money and

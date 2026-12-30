@@ -493,10 +493,10 @@ Boundaries:
 
 ## Sources
 
-- [Plan 28](../../history/plan-28-organisation-codex-oauth.md). The code has its connection
+- Plan 28. The code has its connection
   records and control routes. It does not have the Codex App Server or its container.
-- [Plan 73](../../history/plan-73-model-exit-worker.md) and
-  [Plan 75](../../history/plan-75-chatgpt-exit-container.md). In the archive:
+- Plan 73 and
+  Plan 75. In the archive:
   [Plan 74B](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-74B-sign-in-with-chatgpt.md)
   and
   [the Plan 75 probe result](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-75-chatgpt-exit-container/probe-result.json).

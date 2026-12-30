@@ -932,8 +932,7 @@ The preview at `/permission-request-preview.html` shows grant, pending, error,
 and explain modes, and opens the dialog in both layouts. A decision in the
 dialog shows the result card, and each dialog minimizes into a toast. The
 browser journey `scripts/permission-toasts/browser-permission-toasts.js`
-proves the toast path in a Portal chat; see
-`docs/evidence/permission-toasts/README.md`.
+proves the toast path in a Portal chat.
 
 ### Decision buttons
 

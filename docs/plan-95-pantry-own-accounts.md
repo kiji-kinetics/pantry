@@ -16,10 +16,10 @@ owner makes the Purin Stripe account; journey J7 waits for it.
   Console) waits for this plan.
 
 Owner: the Platform accounts, the Portal setup and Pantry billing.
-Touches: [Plan 88 — Jev](history/plan-88-satyr-funded-jev.md) (paid use),
-[Plan 93 — clean cutover](history/plan-93-clean-cutover.md) (the new stack),
+Touches: Plan 88 — Jev (paid use),
+Plan 93 — clean cutover (the new stack),
 [onboarding architecture](architecture/onboarding.md),
-[organisation setup flow](history/organisation-setup-flow.md), and the AGENTS.md
+organisation setup flow, and the AGENTS.md
 sections "Current request flow" and "Testing".
 
 ## Goal
@@ -307,7 +307,7 @@ This table replaces the first rows of "Authority and ownership" in
   own transaction, so no outside change can arrive.
 - The types `ServiceAdmissionActionV1` and `PlatformUserAuthorityV1` move from
   the vendored Console package into `@purin-labs/contracts`, as TypeBox
-  schemas ([Plan 78](history/plan-78-contracts-in-typescript.md)).
+  schemas (Plan 78).
 - The module is in the layer `foundation/tenancy` (`scripts/layers.json`).
 
 ### Plans

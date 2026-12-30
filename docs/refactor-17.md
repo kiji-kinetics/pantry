@@ -230,7 +230,7 @@ make an import cycle at the start of the Worker.
 
 ## Rules for every step
 
-These rules continue the rules of [Refactor 10](history/refactor-10.md):
+These rules continue the rules of Refactor 10:
 
 - **Classify first, fix the direction in place, move last.**
 - **An inversion is a code change.** Each one lands as a small commit with the E2E
@@ -602,7 +602,7 @@ The layer debts, one line for each step that lowers a count:
   general read of the regional copy.
 
 The handoff
-[`docs/handoffs/2026-11-21-refactor-17.md`](handoffs/2026-11-21-refactor-17.md) gives
+`docs/handoffs/2026-11-21-refactor-17.md` gives
 the state of Stage A. Its branches are gone; the work is on `dev`.
 
 ### The end of Stage A: the state of the exit list
@@ -756,10 +756,10 @@ crossing. How the last column counts:
 
 ### Stage B: open since the Plan 93 cutover (2026-11-22)
 
-[Plan 93](history/plan-93-clean-cutover.md) is done: `pantry.purin.io` serves production and
+Plan 93 is done: `pantry.purin.io` serves production and
 the old stack is deleted. Stage B starts with step 1. In this order:
 
-1. Done: the trial of D1 ([report](evidence/refactor-17-d1-trial.md)) and its
+1. Done: the trial of D1 (report) and its
    decision, a mix ([D1](#decisions)). Done with it: the four Actor stub types left
    `env.ts` for `actors/actor-stubs.ts`, so the kernel reads no key that an Actor
    file merges into `Env`. Done on 2026-11-23: the kernel is the package
@@ -3080,7 +3080,7 @@ General risks:
     of the Worker, and a large root entry can make an import cycle.
   - Default: no decision now.
   - Decided by the owner on 2026-11-22, after the trial
-    ([report](evidence/refactor-17-d1-trial.md)): a mix. A foundation module becomes
+    (report): a mix. A foundation module becomes
     a workspace package, from the bottom of the foundation order, the kernel first.
     The server code of an area stays a folder with relative imports until each module
     that it imports is a package. The times did not decide: each variant was inside

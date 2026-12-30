@@ -427,7 +427,7 @@ These questions from the original log stay undecided:
 
 ## Sources
 
-- [Plan 3](../../history/plan-3-decisions.md). Where it differs from the code, this spec follows
+- Plan 3. Where it differs from the code, this spec follows
   the code. AD-049 comes from [Plan 99](../../plan-99-kiji-migration.md) and
   [Plan 100](../../plan-100-kiji-rename.md).
 - Evidence in the archive:

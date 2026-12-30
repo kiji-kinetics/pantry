@@ -146,7 +146,9 @@ A spec describes what is built; a plan describes work that is not built. [The
 spec index](docs/specs/README.md) lists the 39 specs and maps each old plan
 number to its spec. Read the spec of a subsystem before you change it, and
 correct it in the same commit when a statement changes. Open plans are in
-`docs/`, closed plans in `docs/history/`. `workers/platform` is the Worker
+`docs/`. A closed plan, an evidence record and a handoff are not kept in the
+tree: delete the plan when its spec is written, and write an evidence record
+to the git-ignored `output/`. Git history keeps the old ones. `workers/platform` is the Worker
 `pantry` (`services/platform` in old plans); `scripts/layers.json` maps each file.
 Each area has a short guide, `areas/<area>/AGENTS.md`: read it before a change
 in that area.

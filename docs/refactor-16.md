@@ -306,7 +306,7 @@ The phases are:
 | 5     | 13   | One scene host; playback outside React state                           | Step 6             | 4 days     | Plans 42 and 84   | Step 5              | Done 2026-11-17; on `dev`                                               |
 | 5     | 14   | A journey index and a wider ratchet                                    | Step 8             | 1.5 days   | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
 | 5     | 15   | Recipe appliance physics: show its report, then appliance work as data | A8, Step 7         | 3 + 3 days | Plan 84           | —                   | Done; 15A 2026-11-17, 15B and 15C 2026-11-28 (PR 8)                     |
-| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Done 2026-12-06 ([evidence](evidence/refactor-16/step-16.md))            |
+| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Done 2026-12-06 (evidence)            |
 
 ### Step 1 — Repair the CI job (F4, F5)
 
@@ -458,7 +458,7 @@ Done when: a journey saves a run under one engine release and continues it under
 next.
 
 Result of part 8A on `refactor-16`, 2026-11-28
-([evidence](evidence/refactor-16/step-8.md)):
+(evidence):
 
 - **A save is its inputs.** The host has a third origin, `replay`
   (`packages/production-simulation/src/replay.ts`, `execution-host.ts`, host protocol
@@ -562,7 +562,7 @@ State on `dev`, 2026-11-28:
 - CI has a read-only R2 key since Plan 92. The reason for option (b) of D1 is gone.
 
 Result on `refactor-16-step-9b-r2-bundles`, 2026-11-29
-([evidence](evidence/refactor-16/step-9b.md)): the owner accepted D1 option (d). All
+(evidence): the owner accepted D1 option (d). All
 remaining 8 runtime bundles and 14 execution bundles were uploaded to the private R2
 bucket `pantry-repo-binaries-apac` through `repo-binaries.json` (67 unique files,
 134.9 MiB) and untracked from git. Git now tracks 0 files in `bundles/` and
@@ -584,7 +584,7 @@ result.
 Done when: a chat journey from Slack with no open page gets the answer, and a person
 without the right stays refused.
 
-Result, 2026-11-29 ([evidence](evidence/refactor-16/step-10.md)), on `dev` with PR
+Result, 2026-11-29 (evidence), on `dev` with PR
 10: the agent tool `kitchen_schedule_run` (capability `kitchen.schedule.run`) runs a
 schedule in the Worker with a recorded executor and no physics engine. A browser run
 stores the summary of each native operation in R2 one time. A task with a stored
@@ -674,7 +674,7 @@ a tier and a measured time.
 ### Step 15 — Recipe appliance physics (F12, F28, F29)
 
 Parts 15B and 15C followed the recommendation of D5. They are on `dev` since
-2026-11-28 (PR 8, [evidence](evidence/refactor-16/step-15.md)). D3 stays.
+2026-11-28 (PR 8, evidence). D3 stays.
 
 - **15A.** Remove the hidden state of F29, so that a compiled engine scenario does
   not depend on `setScheduleSpatialLayout`. This part needs no decision.
@@ -712,7 +712,7 @@ appliance.
 Done when: the appliance journeys pass, and the evidence gives the lines for a new
 appliance before and after.
 
-Result, 2026-12-06 ([evidence](evidence/refactor-16/step-16.md)):
+Result, 2026-12-06 (evidence):
 
 - `blender_paths.py` owns the Blender path (`$BLENDER` with the macOS app path as its single default), and all hardcoded `/Applications/Blender.app` hints now use `${BLENDER:-...}`.
 - `blender_mesh_export.py` and `blender_builder_kit.py` consolidate visual mesh export and shared Blender modeling primitives; all 68/68 `build_*.py` scripts import the shared kits with 0 cross-imports from `build_oven_visuals` or `build_mixer_visuals` and 1 `write_xml` in `scripts/bakery-mujoco/`.

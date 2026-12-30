@@ -424,8 +424,8 @@ A refused role on an Organisation route gets 404. A root rotation needs the
 
 ## Sources
 
-- [Plan 12](../../history/plan-12-policy-governed-harness-secrets-vault.md) and
-  [Plan 79](../../history/plan-79-agent-vault.md). Where a plan differs from the code, this
+- Plan 12 and
+  Plan 79. Where a plan differs from the code, this
   spec follows the code.
 - In the archive:
   [Plan 13](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-13-cloudflare-cutover.md),

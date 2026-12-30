@@ -344,8 +344,8 @@ Neighbours:
 
 ## Sources
 
-- [Plan 9](../../../history/plan-9-commerce-lifecycle-lab.md),
-  [Plan 47](../../../history/plan-47-connected-inventory-views.md) and
+- Plan 9,
+  Plan 47 and
   [Refactor 19](../../../refactor-19.md). Where they differ from the code, this spec
   follows the code.
 - The evidence of Plan 9 in the archive:

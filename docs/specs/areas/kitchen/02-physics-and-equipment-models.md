@@ -758,7 +758,7 @@ needs new native requests and recordings; an old recording is never reinterprete
 
 ## Sources
 
-- [Plan 42B](../../../history/plan-42B-mujoco-workcell-simulation.md) (Plan 60A and the
+- Plan 42B (Plan 60A and the
   calibration worksheet were removed while shop hardware is deferred). Where they differ
   from the code, this spec follows the code. Background:
   [Refactor 16](../../../refactor-16.md) and `crates/bakery-native/README.md`.

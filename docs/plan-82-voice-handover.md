@@ -1,7 +1,7 @@
 # Voice handover — Plans 82, 82B and 82C
 
 Date: 18 November 2026. Written for the move to the new repository `seams-tech/pantry`
-([Plan 91](history/plan-91-seams-atelier-rename.md); since 2026-11-19 it is `purin-labs/pantry`), and for the next move: the GitHub organisation
+(Plan 91; since 2026-11-19 it is `purin-labs/pantry`), and for the next move: the GitHub organisation
 `purin-labs`, the folder `~/Dev/purin-labs` and the Purin rename (see "The move to purin-labs").
 This file is the entry point for voice work. Each plan keeps its decisions, its phases and its
 evidence.
@@ -24,9 +24,9 @@ wait, except the steps in "Steps that do not need a shop".
 
 | Plan                                                                 | State on 2026-11-18                                                                                                |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [82 — Portal voice control](history/plan-82-portal-voice-control.md) | Phases 0–3 and D9–D12 in production, with the wake model fault. Phase 4 (the owner's shift) and Phase 5 remain.    |
+| 82 — Portal voice control | Phases 0–3 and D9–D12 in production, with the wake model fault. Phase 4 (the owner's shift) and Phase 5 remain.    |
 | 82B — Ambient voice                                                  | Removed on 2026-12-10. The owner no longer needs it. Nothing was built.                                            |
-| [82C — Speech engines](history/plan-82C-speech-engines.md)           | Phases 0–3 in production (service 0.5.1). D5, the week of use and Phase 4 are deferred until the owner has a shop. |
+| 82C — Speech engines           | Phases 0–3 in production (service 0.5.1). D5, the week of use and Phase 4 are deferred until the owner has a shop. |
 
 ## What runs in production
 
@@ -221,7 +221,7 @@ The owner's plan on 2026-11-18, changed on 2026-11-19:
 
 1. Pantry moves to the new GitHub organisation `purin-labs`. The wallet repositories
    (`seams-wallet`, `seams-monorepo`, `speak-to-sign`) stay in `seams-tech`
-   ([Plan 94](history/plan-94-purin-labs-organisation.md)).
+   (Plan 94).
 2. The pantry clone moved from `~/Dev/lowerarchy/pantry` to `~/Dev/purin-io/pantry` on
    2026-11-18. On 2026-11-19 the folder became `~/Dev/purin-labs`. The wallet repositories stay
    in `~/Dev/rust`.
