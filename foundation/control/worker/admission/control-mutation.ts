@@ -6,7 +6,7 @@
  * which error a request gets.
  */
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isRecord } from "@kiji-kinetics/std";
+import { isRecord, settledValue } from "@kiji-kinetics/std";
 import {
   resolveUser,
   type User,
@@ -20,6 +20,7 @@ import {
   type ControlMutationBoundary,
   type ControlMutationIdentity,
   type ControlMutationReceiptScope,
+  type ControlMutationReplay,
   type StoredControlMutationReceipt,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { OnboardingProjectionV1 } from "@kiji-kinetics/contracts";
@@ -95,11 +96,13 @@ export async function replayControlMutation<K extends BoundaryKind>(
   input: AdmittedMutation<K> &
     Readonly<{ db: QuerySource; replay?: ReplayResponse<K> }>,
 ): Promise<Response | null> {
-  const replay = await readControlMutationReplay({
-    db: input.db,
-    scope: input.scope,
-    boundary: input.boundary,
-  });
+  return answerReplay(input, await readControlMutationReplay(input));
+}
+
+function answerReplay<K extends BoundaryKind>(
+  input: AdmittedMutation<K> & Readonly<{ replay?: ReplayResponse<K> }>,
+  replay: ControlMutationReplay,
+): Response | null | Promise<Response | null> {
   if (replay.kind === "conflict") {
     return controlError("idempotency_key_conflict", 409);
   }
@@ -165,14 +168,25 @@ export async function admitUserMutation<K extends BoundaryKind>(
     input.boundary,
   );
   if (boundary instanceof Response) return boundary;
-  const user = await resolveMutationUser(input.env, userId);
-  if (user instanceof Response) return user;
-  noteChange(input.request, { name: input.operation });
   const admitted = {
     boundary,
     scope: controlMutationScope(input.authorized, input.route, input.operation),
   };
-  return (await replayMutation(input, admitted)) ?? { ...admitted, user };
+  const [userRead, replayRead] = await Promise.allSettled([
+    resolveMutationUser(input.env, userId),
+    readControlMutationReplay({
+      ...admitted,
+      db: input.db ?? input.authorized.executionScope.database,
+    }),
+  ]);
+  const user = settledValue(userRead);
+  if (user instanceof Response) return user;
+  noteChange(input.request, { name: input.operation });
+  const answer = await answerReplay(
+    { ...admitted, replay: input.replay },
+    settledValue(replayRead),
+  );
+  return answer ?? { ...admitted, user };
 }
 
 /** The receipt scope of a mutation by the session's user. */
