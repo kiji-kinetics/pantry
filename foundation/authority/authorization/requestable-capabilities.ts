@@ -49,6 +49,14 @@ const REQUESTABLE = {
     when: "When the work pauses or resumes the rules of a mailbox, corrects the result of a rule for a message, or takes over, returns or closes a WhatsApp conversation",
     note: "; a person still confirms each step",
   },
+  [CAPABILITY_KEYS.agentTestRun]: {
+    when: "When the work starts or cancels a run of a test of the mailbox agent",
+    note: "; a person still confirms each run",
+  },
+  [CAPABILITY_KEYS.relatedCaseReview]: {
+    when: "When the work rejects or detaches a Case that Pantry found for the same matter",
+    note: "; a person still confirms each decision",
+  },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",

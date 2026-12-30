@@ -7,15 +7,22 @@ import {
   postJson,
   type Member,
 } from "./memory-support";
+import { operate, waitingOperations } from "./operation-support";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+} from "./scripted-agent-support";
 
 it(
-  "lets an administrator publish the case context policy, and refuses a viewer's read, change and review",
-  { timeout: 60_000 },
+  "lets an administrator publish the case context policy, refuses a viewer's read, change and review, and refuses a confirm that the agent asks for",
+  { timeout: 120_000 },
   caseContextDiscoveryAccessJourney,
 );
 
 async function caseContextDiscoveryAccessJourney(): Promise<void> {
-  const { author, reviewer, viewer, paths } = await installMemoryFixture();
+  const fixture = await installMemoryFixture();
+  const { organisationId, author, reviewer, viewer, paths } = fixture;
   const configuration = `${paths.organisation}/case-context-discovery`;
   const disabled = (commandId: string, expectedRevision: number) => ({
     commandId,
@@ -29,19 +36,48 @@ async function caseContextDiscoveryAccessJourney(): Promise<void> {
   expect(
     (await put(viewer, configuration, disabled("viewer-disable", 0))).status,
   ).toBe(404);
+  // The decision on a related Case is an operation (FND-12), for an admin.
   expect(
-    (
-      await post(
-        viewer,
-        `${configuration}/caseContextCollections/case_context_collection_one/review`,
-        {
-          commandId: "viewer-review",
-          expectedRevision: 1,
-          decision: { kind: "reject", relationshipId: "relationship_one" },
-        },
-      )
-    ).status,
-  ).toBe(404);
+    await operate({ organisationId }, viewer, "related_case.review", {
+      groupId: "case_context_collection_one",
+      groupRevision: 1,
+      relationId: "relationship_one",
+      decision: "reject",
+    }),
+  ).toMatchObject({
+    status: 404,
+    body: { error: "organisation_role_insufficient" },
+  });
+  // An admin who names a group that does not exist changes nothing.
+  expect(
+    await operate({ organisationId }, reviewer, "related_case.review", {
+      groupId: "case_context_collection_one",
+      groupRevision: null,
+      relationId: "relationship_one",
+      decision: "reject",
+    }),
+  ).toMatchObject({ status: 404, body: { error: "related_case_missing" } });
+
+  // The agent may ask for a decision that gives the mail agent less. It
+  // cannot confirm a Case: the owner asks the chat for a confirm, the tool
+  // answers that a person confirms on the page, and no card waits.
+  const journey = installScriptedModel({
+    CONFIRMCASE: {
+      tool: "related_case_review",
+      args: {
+        groupId: "case_context_collection_one",
+        groupRevision: null,
+        relationId: "relationship_one",
+        decision: "confirm",
+      },
+      ask: ["context.related_case.review"],
+    },
+  });
+  await scriptedChat(fixture, author, "CONFIRMCASE");
+  expect(lastScriptedOutput(journey, "CONFIRMCASE")).toContain(
+    "A person confirms a related Case on the page",
+  );
+  expect(await waitingOperations(fixture, author)).toEqual([]);
   expect(await postJson(author, configuration, null)).toMatchObject({
     status: 200,
     body: { ok: true, value: { revision: 0 } },

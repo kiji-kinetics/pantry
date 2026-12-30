@@ -25,10 +25,7 @@ import type {
 } from "@kiji-kinetics/control-api/portal/access-models";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
-import {
-  parseCaseContextCollectionMetadataResponse,
-  type CaseContextCollectionReviewCommand,
-} from "@kiji-kinetics/control-api";
+import { parseCaseContextCollectionMetadataResponse } from "@kiji-kinetics/control-api";
 
 /**
  * The fixed messages of the Access transport. The transport has no language,
@@ -132,6 +129,10 @@ async function readCaseScreenObservations(
   );
 }
 
+/**
+ * The decision on one related Case: the operation `related_case.review`
+ * (FND-12). The transport keeps one key for one press, as for each change.
+ */
 async function reviewCaseContextCollection(
   mutate: ControlMutation,
   organisationId: string,
@@ -139,15 +140,17 @@ async function reviewCaseContextCollection(
   revision: number,
   decision: Parameters<AccessRouteTransport["reviewCaseContextCollection"]>[3],
 ): Promise<void> {
-  const command: CaseContextCollectionReviewCommand = {
-    commandId: `review_${crypto.randomUUID()}`,
-    expectedRevision: revision,
-    decision,
-  };
   await mutate(
-    `${caseContextCollectionPath(organisationId)}/caseContextCollections/${encodeURIComponent(caseContextCollectionId)}/review`,
+    `/v1/control/organisations/${encodeURIComponent(organisationId)}/operations/related_case.review`,
     "POST",
-    command,
+    {
+      input: {
+        groupId: caseContextCollectionId,
+        groupRevision: revision,
+        relationId: decision.relationshipId,
+        decision: decision.kind,
+      },
+    },
   );
 }
 

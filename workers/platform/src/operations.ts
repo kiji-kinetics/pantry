@@ -113,6 +113,11 @@ import {
   emailDraftEdit,
   emailDraftEditUndo,
 } from "@kiji-kinetics/area-inbox/server/operations/email-draft";
+import { relatedCaseReview } from "@kiji-kinetics/area-brain/server/operations/related-cases";
+import {
+  agentTestRunCancel,
+  agentTestRunStart,
+} from "@kiji-kinetics/area-brain/server/operations/test-runs";
 import {
   agentMailboxCheck,
   agentMailboxReconnect,
@@ -330,6 +335,9 @@ export const AGENT_OPERATIONS = [
   whatsappCaseTakeOver,
   whatsappCaseReturnToAgent,
   whatsappCaseClose,
+  agentTestRunStart,
+  agentTestRunCancel,
+  relatedCaseReview,
   ledgerEntryPost,
   ledgerEntryReverse,
   ledgerEntryCorrect,

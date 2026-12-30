@@ -4,7 +4,6 @@ import {
   parseScheduleRunsDay,
   parseEvalCommandReceipt,
   parseEvalListResponse,
-  parseEvalRunCommandReceipt,
   parseEvalRunListResponse,
   parseEvalSenderChoicesResponse,
   parseMemoryCommandReceipt,
@@ -14,8 +13,7 @@ import {
   type ScheduleRunsDay,
   type EvalCommand,
   type EvalCommandReceipt,
-  type EvalRunCommand,
-  type EvalRunCommandReceipt,
+  type EvalRoute,
   type EvalRunView,
   type EvalSenderChoice,
   type EvalView,
@@ -46,6 +44,17 @@ import { REQUEST_MESSAGES } from "../../request-messages";
 export type BrainTransport = Readonly<{
   read: (path: string) => Promise<unknown>;
   mutate: (path: string, method: "POST", body: unknown) => Promise<unknown>;
+  /**
+   * Runs one operation of the gate (FND-12) and gives its outcome: the
+   * `requestOperation` of the Portal. A refusal is an error with the words of
+   * the operation.
+   */
+  operate: (
+    organisationId: string,
+    operation: string,
+    input: unknown,
+    idempotencyKey: string,
+  ) => Promise<Readonly<Record<string, unknown>>>;
 }>;
 
 function entityRefOrNull(raw: unknown) {
@@ -177,22 +186,50 @@ export async function readEvalSenderChoices(
   );
 }
 
-export async function sendEvalRunCommand(
+/** A run of one accepted test, as the Tests page asks for it. */
+export type EvalRunRequest = Readonly<{
+  evalId: string;
+  /** The accepted version that the page shows. */
+  revision: number;
+  routes: readonly EvalRoute[];
+  /** A proposed memory that the run tries beside the memory in use. */
+  candidate: Readonly<{ memoryId: string; revision: number }> | null;
+}>;
+
+/** Starts one run of a test (`agent_test_run.start`). */
+export async function startEvalRun(
   transport: BrainTransport,
   organisationId: string,
-  command: EvalRunCommand,
-): Promise<EvalRunCommandReceipt> {
-  const raw = await transport.mutate(
-    `${evalsPath(organisationId)}/runs`,
-    "POST",
-    command,
+  request: EvalRunRequest,
+): Promise<void> {
+  await transport.operate(
+    organisationId,
+    "agent_test_run.start",
+    {
+      testId: request.evalId,
+      testRevision: request.revision,
+      models: request.routes,
+      memoryInUse: true,
+      proposedMemoryId: request.candidate?.memoryId ?? null,
+      proposedMemoryRevision: request.candidate?.revision ?? null,
+    },
+    crypto.randomUUID(),
   );
-  const receipt = isRecord(raw)
-    ? parseEvalRunCommandReceipt(raw.receipt)
-    : null;
-  if (receipt === null)
-    throw new Error("The server returned a receipt this page cannot read.");
-  return receipt;
+}
+
+/** Cancels one run of a test that is in progress (`agent_test_run.cancel`). */
+export async function cancelEvalRun(
+  transport: BrainTransport,
+  organisationId: string,
+  evalId: string,
+  runId: string,
+): Promise<void> {
+  await transport.operate(
+    organisationId,
+    "agent_test_run.cancel",
+    { testId: evalId, runId },
+    crypto.randomUUID(),
+  );
 }
 
 /** What to tell the person when an Eval request fails. */
