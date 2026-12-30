@@ -9,6 +9,11 @@ import {
 } from "lucide-react";
 import { withClass } from "./class-name";
 import { COMMON_MESSAGES } from "./common-messages";
+import {
+  DialogContainer,
+  useDialogContainer,
+  useDialogTrigger,
+} from "./dialog-container";
 import { useMessages } from "./language";
 import "./select.css";
 
@@ -57,28 +62,17 @@ import "./select.css";
 // submits the chosen value. An item with `disabled` stays in the list with
 // the "Unavailable" note, and nobody can choose it.
 
-// A popup inside a modal <dialog> must render inside it: the dialog sits in
-// the top layer, above anything portalled to the body.
-type SelectContext = {
-  readonly name: string | undefined;
-  readonly container: HTMLElement | null;
-  readonly setContainer: (container: HTMLElement | null) => void;
-};
-const SelectContext = React.createContext<SelectContext | null>(null);
+const SelectName = React.createContext<string | undefined>(undefined);
 
 function Root<Value, Multiple extends boolean | undefined = false>(
   props: BaseSelect.Root.Props<Value, Multiple>,
 ): React.ReactNode {
-  const [container, setContainer] = React.useState<HTMLElement | null>(null);
-  const name = props.name;
-  const context = React.useMemo(
-    () => ({ name, container, setContainer }),
-    [name, container],
-  );
   return (
-    <SelectContext.Provider value={context}>
-      <BaseSelect.Root {...props} />
-    </SelectContext.Provider>
+    <SelectName.Provider value={props.name}>
+      <DialogContainer>
+        <BaseSelect.Root {...props} />
+      </DialogContainer>
+    </SelectName.Provider>
   );
 }
 
@@ -100,24 +94,14 @@ function Trigger({
   readonly size?: "sm" | "default";
   readonly variant?: "default" | "ghost" | "swatch";
 }): React.ReactNode {
-  const select = React.useContext(SelectContext);
-  const setContainer = select?.setContainer;
-  const findContainer = React.useCallback(
-    (node: HTMLButtonElement | null) => {
-      setContainer?.(node?.closest("dialog") ?? null);
-      if (typeof ref === "function") return ref(node);
-      if (ref) ref.current = node;
-      return undefined;
-    },
-    [ref, setContainer],
-  );
+  const name = React.useContext(SelectName);
   return (
     <BaseSelect.Trigger
       data-size={size}
       data-variant={variant}
-      data-name={select?.name}
+      data-name={name}
       className={withClass("pantry-select-trigger", className)}
-      ref={findContainer}
+      ref={useDialogTrigger(ref)}
       render={render}
       {...props}
     >
@@ -168,9 +152,8 @@ function Popup({
     BaseSelect.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >): React.ReactNode {
-  const select = React.useContext(SelectContext);
   return (
-    <BaseSelect.Portal container={select?.container ?? undefined}>
+    <BaseSelect.Portal container={useDialogContainer()}>
       <BaseSelect.Positioner
         side={side}
         sideOffset={sideOffset}

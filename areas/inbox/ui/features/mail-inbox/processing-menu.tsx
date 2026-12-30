@@ -1,12 +1,9 @@
 import React from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
-  Check,
   Info,
   Mails,
   MoreHorizontal,
   OctagonAlert,
-  Settings,
   Settings2,
 } from "lucide-react";
 import type { MailOrganizationView } from "@kiji-kinetics/control-api";
@@ -21,8 +18,9 @@ import {
 } from "@kiji-kinetics/ui/dialog";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
+import { Menu } from "@kiji-kinetics/ui/action-menu";
 import { INBOX_TEXT } from "./inbox-messages";
+import { MailboxSettingsItem } from "./status-menu";
 
 const PROCESSING_TEXT = defineMessages({
   en: {
@@ -121,7 +119,7 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
   /** The choice that moves focus, run when the menu has closed. */
   const selected = React.useRef<Choice | null>(null);
   React.useLayoutEffect(
-    syncProcessingDialog.bind(null, dialog, trigger, infoOpen),
+    syncDialog.bind(null, dialog, infoOpen, focusTrigger.bind(null, trigger)),
     [infoOpen],
   );
   const close = setInfoOpen.bind(null, false);
@@ -132,52 +130,41 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
     (view.readiness === "ready" || view.readiness === "history_expired");
   return (
     <>
-      <Menu.Root>
-        <Menu.Trigger asChild>
-          <button
-            ref={trigger}
-            type="button"
-            className="mail-icon-button"
-            aria-label={text.inboxOptions}
-          >
-            <MoreHorizontal size={18} aria-hidden="true" />
-          </button>
-        </Menu.Trigger>
-        <Menu.Portal>
-          <ActionMenuContent
-            className="mail-processing-menu"
-            aria-label={text.inboxOptions}
-            align="end"
-            onCloseAutoFocus={finishMenuFocus.bind(
-              null,
-              dialog,
-              trigger,
-              selected,
-              props,
-            )}
-          >
-            <Menu.Group className="action-menu-section">
-              <Menu.Label className="action-menu-heading">
-                {text.show}
-              </Menu.Label>
-              <Menu.Item
-                className="action-menu-item"
-                onSelect={choose.bind(null, selected, "all")}
-              >
-                <Mails size={16} aria-hidden="true" /> {words.allMail}
-              </Menu.Item>
-              <Menu.Item
-                className="action-menu-item"
-                onSelect={choose.bind(null, selected, "spam")}
-              >
-                <OctagonAlert size={16} aria-hidden="true" /> {words.spam}
-              </Menu.Item>
-            </Menu.Group>
-            <Menu.Label className="action-menu-heading">
-              {words.inbox}
-            </Menu.Label>
+      <Menu.Root
+        onOpenChange={forgetChoice.bind(null, selected)}
+        onOpenChangeComplete={finishChoice.bind(null, trigger, selected, props)}
+      >
+        <Menu.Trigger
+          render={
+            <button
+              ref={trigger}
+              type="button"
+              className="mail-icon-button"
+              aria-label={text.inboxOptions}
+            >
+              <MoreHorizontal size={18} aria-hidden="true" />
+            </button>
+          }
+        />
+        <Menu.Popup
+          className="mail-processing-menu"
+          aria-label={text.inboxOptions}
+          align="end"
+          finalFocus={returnsFocus.bind(null, dialog, selected)}
+        >
+          <Menu.Group className="action-menu-section">
+            <Menu.GroupLabel>{text.show}</Menu.GroupLabel>
+            <Menu.Item onClick={choose.bind(null, selected, "all")}>
+              <Mails size={16} aria-hidden="true" /> {words.allMail}
+            </Menu.Item>
+            <Menu.Item onClick={choose.bind(null, selected, "spam")}>
+              <OctagonAlert size={16} aria-hidden="true" /> {words.spam}
+            </Menu.Item>
+          </Menu.Group>
+          <Menu.Group>
+            <Menu.GroupLabel>{words.inbox}</Menu.GroupLabel>
             {view === null ? (
-              <Menu.Item className="action-menu-item" disabled>
+              <Menu.Item disabled>
                 <span className="action-menu-copy">
                   <span>{text.automaticProcessing}</span>
                   <small>{text.jevApplies}</small>
@@ -190,24 +177,15 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
               </Menu.Item>
             ) : (
               <Menu.CheckboxItem
-                className="action-menu-item"
                 checked={enabled}
                 disabled={
                   props.processing.kind !== "ready" ||
                   !props.canManage ||
                   (!enabled && !canResume)
                 }
-                onCheckedChange={changeProcessing.bind(null, props.onToggle)}
+                onCheckedChange={(checked) => props.onToggle(checked)}
                 aria-describedby="mail-processing-menu-note"
               >
-                <span
-                  className="action-menu-icon mail-processing-check"
-                  aria-hidden="true"
-                >
-                  <Menu.ItemIndicator>
-                    <Check size={16} />
-                  </Menu.ItemIndicator>
-                </span>
                 <span className="action-menu-copy">
                   <span>{text.automaticProcessing}</span>
                   <small>{text.jevApplies}</small>
@@ -224,28 +202,15 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
             <p id="mail-processing-menu-note" className="action-menu-heading">
               {processingNote(props, text)}
             </p>
-            <Menu.Item
-              className="action-menu-item"
-              onSelect={setInfoOpen.bind(null, true)}
-            >
+            <Menu.Item onClick={setInfoOpen.bind(null, true)}>
               <Info size={16} aria-hidden="true" /> {text.privacy}
             </Menu.Item>
-            <Menu.Item
-              className="action-menu-item"
-              onSelect={choose.bind(null, selected, "rules")}
-            >
+            <Menu.Item onClick={choose.bind(null, selected, "rules")}>
               <Settings2 size={16} aria-hidden="true" /> {text.reviewRules}
             </Menu.Item>
-            {props.settingsHref === null ? null : (
-              <Menu.Item className="action-menu-item" asChild>
-                <a href={props.settingsHref}>
-                  <Settings size={16} aria-hidden="true" />{" "}
-                  {words.mailboxSettings}
-                </a>
-              </Menu.Item>
-            )}
-          </ActionMenuContent>
-        </Menu.Portal>
+            <MailboxSettingsItem href={props.settingsHref} />
+          </Menu.Group>
+        </Menu.Popup>
       </Menu.Root>
       <dialog
         ref={dialog}
@@ -290,13 +255,6 @@ function processingNote(props: Props, text: ProcessingText): string {
   return note.paused;
 }
 
-function changeProcessing(
-  onToggle: Props["onToggle"],
-  checked: boolean | "indeterminate",
-): void {
-  if (typeof checked === "boolean") onToggle(checked);
-}
-
 type Choice = "rules" | "all" | "spam";
 
 function choose(
@@ -306,29 +264,35 @@ function choose(
   selected.current = choice;
 }
 
+function forgetChoice(
+  selected: React.RefObject<Choice | null>,
+  open: boolean,
+): void {
+  if (open) selected.current = null;
+}
+
 /** The chosen view or panel takes focus, so the trigger does not take it. */
-function finishMenuFocus(
+function returnsFocus(
   dialog: React.RefObject<HTMLDialogElement | null>,
+  selected: React.RefObject<Choice | null>,
+): boolean {
+  return selected.current === null && dialog.current?.open !== true;
+}
+
+function finishChoice(
   trigger: React.RefObject<HTMLButtonElement | null>,
   selected: React.RefObject<Choice | null>,
   props: Props,
-  event: Event,
-): void {
-  const choice = selected.current;
-  selected.current = null;
-  if (choice !== null) {
-    event.preventDefault();
-    if (choice === "rules") props.onRules(trigger.current);
-    else props.onView(choice);
-  } else if (dialog.current?.open) event.preventDefault();
-}
-
-function syncProcessingDialog(
-  dialog: React.RefObject<HTMLDialogElement | null>,
-  trigger: React.RefObject<HTMLButtonElement | null>,
   open: boolean,
 ): void {
-  const wasOpen = dialog.current?.open === true;
-  syncDialog(dialog, open);
-  if (wasOpen && !open) trigger.current?.focus();
+  const choice = selected.current;
+  if (open || choice === null) return;
+  if (choice === "rules") props.onRules(trigger.current);
+  else props.onView(choice);
+}
+
+function focusTrigger(
+  trigger: React.RefObject<HTMLButtonElement | null>,
+): void {
+  trigger.current?.focus();
 }

@@ -370,7 +370,7 @@
   color: var(--ink-2);
   transition: transform var(--motion-quick);
 }
-.voice-microphone-trigger[data-state="open"] svg {
+.voice-microphone-trigger[data-popup-open] svg {
   transform: rotate(180deg);
 }
 .voice-microphone-trigger:focus-visible {
@@ -378,7 +378,7 @@
   outline-offset: 2px;
 }
 .action-menu.voice-microphone-menu {
-  width: var(--radix-dropdown-menu-trigger-width);
+  width: var(--anchor-width);
   font-size: 14px;
 }
 .voice-microphone-mark {

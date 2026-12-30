@@ -1,6 +1,5 @@
 import "./appearance-controls.css";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import {
   DEFAULT_APPEARANCE,
@@ -12,6 +11,7 @@ import { useUserPreferences } from "./context";
 import type { UserPreferenceOwner } from "./owner";
 import { usePortalTheme } from "../use-portal-theme";
 import { useMessages } from "../language";
+import { ActionMenu } from "../action-menu";
 import { Popover } from "../popover";
 import { SegmentedChoice } from "../segmented-choice";
 
@@ -42,7 +42,6 @@ const MESSAGES = defineMessages({
     },
   },
 });
-type ModeChoice = Readonly<{ value: Mode; label: string }>;
 const MODES: readonly Mode[] = ["system", "light", "dark"];
 /** The segments of a theme row, in the order of the toggle. */
 const MODE_ICONS: readonly Readonly<{ value: Mode; icon: React.ReactNode }>[] =
@@ -163,30 +162,6 @@ function chooseMode(
   setAppearance({ mode, palette });
 }
 
-function modeChoices(
-  labels: Readonly<Record<Mode, string>>,
-): readonly ModeChoice[] {
-  return MODES.map((value) => ({ value, label: labels[value] }));
-}
-function renderMode(
-  select: (mode: AppearancePreferences["mode"]) => void,
-  choice: ModeChoice,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={choice.value}
-      value={choice.value}
-      onSelect={select.bind(null, choice.value)}
-    >
-      <span className="preference-appearance-check">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      {choice.label}
-    </DropdownMenu.RadioItem>
-  );
-}
 export function BakeryAppearanceControl(): React.ReactNode {
   const owner = useUserPreferences("kitchen");
   const messages = useMessages(MESSAGES);
@@ -196,8 +171,9 @@ export function BakeryAppearanceControl(): React.ReactNode {
   const override = document.values.appearance;
   const mode = override.kind === "inherit" ? "inherit" : override.value.mode;
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
+    <ActionMenu
+      label={messages.kitchenAppearance}
+      trigger={
         <button
           type="button"
           aria-label={messages.kitchenAppearance}
@@ -205,36 +181,32 @@ export function BakeryAppearanceControl(): React.ReactNode {
         >
           <Palette aria-hidden="true" />
         </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="preference-appearance-menu"
-          side="top"
-          sideOffset={8}
-          align="end"
-          collisionPadding={12}
-          aria-label={messages.kitchenAppearance}
-        >
-          <DropdownMenu.RadioGroup value={mode}>
-            <DropdownMenu.RadioItem
-              value="inherit"
-              onSelect={inheritAppearance.bind(null, owner)}
-            >
-              <span className="preference-appearance-check">
-                <DropdownMenu.ItemIndicator>
-                  <Check size={16} aria-hidden="true" />
-                </DropdownMenu.ItemIndicator>
-              </span>
-              {messages.useAccountAppearance}
-            </DropdownMenu.RadioItem>
-            <DropdownMenu.Separator />
-            {modeChoices(messages.modes).map(
-              renderMode.bind(null, customizeAppearance.bind(null, owner)),
-            )}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      }
+      side="top"
+      align="end"
+      sections={[
+        {
+          id: "inherit",
+          choice: mode,
+          items: [
+            {
+              id: "inherit",
+              label: messages.useAccountAppearance,
+              onSelect: inheritAppearance.bind(null, owner),
+            },
+          ],
+        },
+        {
+          id: "modes",
+          choice: mode,
+          items: MODES.map((value) => ({
+            id: value,
+            label: messages.modes[value],
+            onSelect: customizeAppearance.bind(null, owner, value),
+          })),
+        },
+      ]}
+    />
   );
 }
 function inheritAppearance(owner: UserPreferenceOwner): void {

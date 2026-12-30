@@ -154,6 +154,10 @@ The contracts and the engine keep these rules:
   of the merchant, with the topic `*`. It deletes a subscription with an old address,
   takes a new secret when Pantry cannot open the kept one, and restarts a `failing`
   subscription.
+- One such run reads at most 50 shops of each regional database. When more shops wait,
+  the queue message `commerce.outbox_sweep.v1` continues after the last shop. It goes
+  out before the reads, so a run that stops does not stop the shops after it. At 50
+  shops or more, each group of 50 shops costs one queue message every five minutes.
 - One feed read starts after the cursor of the consumer `pantry`. It takes at most 10
   pages of 100 events. The Platform settles each delivery: it moves the cursor past
   the delivery. It first marks a delivery that can never apply as rejected at the
@@ -351,6 +355,7 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
 | ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | The shop is `delayed`                | An event waits 15 minutes for the feed read | `COMMERCE_SYNC_DELAYED_AFTER_MS` (`system-readiness.ts`)                                                                                               |
 | Scheduled feed read                  | Every 5 minutes                             | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
+| Shops of one scheduled run           | 50 for each database, then a queue message  | `SHOPS_PER_SWEEP` (`commerce/outbox-worker.ts`)                                                                                                        |
 | Age of a webhook signature           | 5 minutes                                   | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
 | Size of a webhook body               | 64 KiB                                      | `MAXIMUM_BODY_BYTES`                                                                                                                                   |
 | One queued read includes later posts | 60 s                                        | `QUEUED_READ_MS`                                                                                                                                       |

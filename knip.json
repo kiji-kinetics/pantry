@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "include": ["files", "exports", "types"],
+  "include": ["files", "exports", "types", "dependencies"],
+  "ignoreDependencies": ["jscpd", "tsrs", "wrangler"],
   "ignore": [
     "**/public/**",
     "**/dist/**",

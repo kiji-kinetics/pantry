@@ -189,7 +189,7 @@
 }
 .chat-message:hover > .chat-message-actions,
 .chat-message:focus-within > .chat-message-actions,
-.chat-message-actions:has([data-state="open"]),
+.chat-message-actions:has([data-popup-open]),
 .chat-message-actions:has([role="alert"]) {
   opacity: 1;
   pointer-events: auto;

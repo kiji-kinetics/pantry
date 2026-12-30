@@ -1560,7 +1560,11 @@ Shopify: webhooks and their topics. Status: **Partial**.
   gets no posts and its cursor stops.
 - The merchant's object runs one webhook pass at a time, so an event is
   posted once for each try, also when many requests end at once. A request
-  that ends during a pass asks for one more pass after it.
+  that ends during a pass asks for one more pass after it. After 10 passes
+  in a row (`WEBHOOK_PASSES_PER_RUN`), the alarm continues one second later.
+- One pass queues at most 2,000 events for each subscription
+  (`FAN_OUT_PAGES_PER_PASS`, 20 pages of 100) and posts at most 50
+  deliveries (`POST_BATCH`). The rest goes with the next alarm.
 - Staff restart a `failing` subscription (`…/:subscriptionId/restart`).
   Every event that it did not deliver, dead or pending, gets a new 48-hour
   window, and the events that came while it failed follow from its cursor.

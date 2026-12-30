@@ -262,7 +262,7 @@ jobs:
         run: |
           pnpm --filter @kiji-kinetics/async-control build
           pnpm --filter @kiji-kinetics/platform contracts:media
-          cargo build -p shop-gateway
+          cargo build --locked -p shop-gateway
 
       - name: Edge end-to-end journeys
         env:
@@ -312,7 +312,7 @@ jobs:
           pnpm --filter @kiji-kinetics/platform contracts:media
           # The cache of the cargo builds can hold the SDK.
           [ -d "$MUJOCO_DIR" ] || node scripts/bakery-robots/install-native-sdk.mjs "$MUJOCO_DIR"
-          cargo build -p shop-gateway
+          cargo build --locked -p shop-gateway
           # cargo builds the controller simulator again in each checkout (44 s),
           # because the files are new. The cache holds the program with the
           # hash of its sources, and the journeys take a built program.
@@ -401,7 +401,7 @@ jobs:
           # xvfb: the Python journeys that draw MuJoCo frames open a GLFW window.
           sudo apt-get install -y libclang-dev xvfb
           mkdir -p output/bakery-ci
-          npm install --prefix output/bakery-ci/tools @playwright/cli@0.1.22 tsx@4.23.15
+          npm install --ignore-scripts --prefix output/bakery-ci/tools @playwright/cli@0.1.22 tsx@4.23.15
           "$PLAYWRIGHT_CLI" install-browser chromium --with-deps
           python -m pip install -r scripts/bakery-robots/requirements-physics.txt
           node --input-type=module <<'JS'

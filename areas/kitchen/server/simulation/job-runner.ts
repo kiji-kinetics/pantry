@@ -3,6 +3,8 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
+import { MAX_ENCODED_ARTIFACT_BYTES } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
+import { MAX_REFERENCED_BYTES } from "@kiji-kinetics/production-simulation";
 import {
   SIMULATION_JOB_PROTOCOL_VERSION,
   parseSimulationChunkLine,
@@ -43,6 +45,8 @@ const RETRY_MS = 5_000;
 /** The physics step of the run time: 2 ms. */
 const STEP_MICROSECONDS = 2_000;
 const MAX_SUMMARIES_PER_WRITE = 64;
+const MAX_REPLY_LINE_CHARACTERS = MAX_ENCODED_ARTIFACT_BYTES;
+const MAX_REPLY_BYTES = MAX_REFERENCED_BYTES;
 
 export type SimulationJobEnv = Pick<Env, "ARCHIVE"> &
   BakerySimulationEnv &
@@ -219,9 +223,21 @@ type ChunkOutcome =
   | Readonly<{ kind: "unreachable" }>
   | Readonly<{ kind: "line"; line: ReceivedSimulationChunkLine }>;
 
+const REPLY_TOO_LARGE: ChunkOutcome = {
+  kind: "line",
+  line: {
+    kind: "refused",
+    refusal: {
+      reason: "reply_too_large",
+      detail: "The reply of the job server is too large.",
+    },
+  },
+};
+
 /**
  * One chunk request. It stores each artifact as its line arrives, and it
- * gives the last line. A reply that ends with no result is `unreachable`.
+ * gives the last line. A reply that ends with no result is `unreachable`. A
+ * reply over a size limit is a refusal that ends the job.
  */
 async function requestChunk(
   context: JobContext,
@@ -241,11 +257,14 @@ async function requestChunk(
   const reader = response.body?.getReader();
   if (reader === undefined) return { kind: "unreachable" };
   const decoder = new TextDecoder();
+  let received = 0;
   let pending = "";
   let last: ReceivedSimulationChunkLine | null = null;
   try {
     for (;;) {
       const part = await reader.read();
+      received += part.value?.byteLength ?? 0;
+      if (received > MAX_REPLY_BYTES) return REPLY_TOO_LARGE;
       pending += part.done
         ? decoder.decode()
         : decoder.decode(part.value, { stream: true });
@@ -272,9 +291,12 @@ async function requestChunk(
         );
       }
       if (part.done) break;
+      if (pending.length > MAX_REPLY_LINE_CHARACTERS) return REPLY_TOO_LARGE;
     }
   } catch {
     return { kind: "unreachable" };
+  } finally {
+    await reader.cancel().catch(() => undefined);
   }
   return last === null ? { kind: "unreachable" } : { kind: "line", line: last };
 }
@@ -307,6 +329,7 @@ const FINAL_REFUSALS = new Set([
   "invalid_origin",
   "invalid_cells",
   "invalid_bundle",
+  "reply_too_large",
 ]);
 
 /**

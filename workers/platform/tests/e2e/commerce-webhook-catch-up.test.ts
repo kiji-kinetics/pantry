@@ -133,12 +133,7 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(forged.status).toBe(401);
 
   // 4. Pantry loses its secret: the next post starts no read.
-  await fixtureDatabase()
-    .prepare(
-      "UPDATE commerce_webhook_subscription SET sealed_secret = ? WHERE organisation_id = ?",
-    )
-    .bind("AAAAAAAAAAAAAAAA.AAAA", organisationId)
-    .run();
+  await losePostSecret(organisationId);
   const beforeLoss = await consumer(merchantId);
   await shop.describeProduct("ginger_cookie");
   await expect
@@ -208,6 +203,26 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
     inspection: { kind: "absent" },
   });
 
+  // 8. Fifty shops come before this shop, and Pantry loses its secret again.
+  //    The scheduled run stops after the fifty shops. The event queue goes on
+  //    with this shop, which gets the change that no post brought.
+  await seedShopsBefore(50);
+  await losePostSecret(organisationId);
+  const beforeCrowd = await consumer(merchantId);
+  await shop.describeProduct("taro_cookie");
+  const crowded = await eventsAfter(merchantId, beforeCrowd);
+  expect(crowded).toHaveLength(1);
+  const firstRun = await runScheduledCommerceOutboxReconciliation(
+    env,
+    Date.now(),
+  );
+  expect(firstRun).toHaveLength(50);
+  await expect
+    .poll(async () => eventsAfter(merchantId, await consumer(merchantId)), {
+      timeout: 60_000,
+    })
+    .toEqual([]);
+
   task.meta.commerceWebhookCatchUp = {
     subscription: {
       url: "https://localhost/hook/commerce/:organisationId",
@@ -228,7 +243,57 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
       activationWithBearer: activationRead.status,
     },
     faultedPostCaughtUpByRead: faulted.length,
+    fiftyShopsBefore: {
+      readInTheScheduledRun: firstRun.length,
+      changeCaughtUpByTheQueue: crowded.length,
+    },
   };
+}
+
+async function losePostSecret(organisationId: string): Promise<void> {
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE commerce_webhook_subscription SET sealed_secret = ? WHERE organisation_id = ?",
+    )
+    .bind("AAAAAAAAAAAAAAAA.AAAA", organisationId)
+    .run();
+}
+
+async function seedShopsBefore(count: number): Promise<void> {
+  const db = fixtureDatabase();
+  for (let shop = 0; shop < count; shop += 1) {
+    const id = `!${String(shop).padStart(3, "0")}`;
+    const organisationId = `org_before_${crypto.randomUUID()}`;
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO organisation (organisation_id, name, created_at) VALUES (?, ?, 1)",
+        )
+        .bind(organisationId, `Shop ${id}`),
+      db
+        .prepare(
+          `INSERT INTO commerce_merchant_binding (
+             binding_id, organisation_id, integration_account_id, merchant_id,
+             environment, delivery_signing_key_id,
+             delivery_signing_public_key_b64, revision, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, 'development', 'key_before', 'AA==', 1, 1, 1)`,
+        )
+        .bind(
+          `commerce_binding_${id}`,
+          organisationId,
+          `integration_${crypto.randomUUID()}`,
+          `merchant_before_${id}`,
+        ),
+      db
+        .prepare(
+          `INSERT INTO organisation_commerce_system (
+             organisation_id, system_kind, commerce_binding_id, revision,
+             selected_at, selected_by_user_id
+           ) VALUES (?, 'builtin_commerce', ?, 1, 1, 'user_before')`,
+        )
+        .bind(organisationId, `commerce_binding_${id}`),
+    ]);
+  }
 }
 
 /** The Café acceptance fault route, called from a public host. */

@@ -1,4 +1,3 @@
-import qrcode from "qrcode-generator";
 import React from "react";
 import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import {
@@ -11,6 +10,7 @@ import {
   type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { qrCode } from "@kiji-kinetics/std/qr-code";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** Plan 103: the TV shows a release in its screen's languages. */
@@ -738,7 +738,7 @@ function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.Reac
  * language of its texts; a Portal page names it in the person's language.
  */
 export function OrderQr(props: Readonly<{ url: string; language: Language }>): React.ReactNode {
-  const cells = React.useMemo(qrCells.bind(null, props.url), [props.url]);
+  const cells = React.useMemo(qrCode.bind(null, props.url, "M"), [props.url]);
   return <svg
     className="menu-board-qr"
     viewBox={`0 0 ${cells.size} ${cells.size}`}
@@ -749,19 +749,6 @@ export function OrderQr(props: Readonly<{ url: string; language: Language }>): R
     <rect width={cells.size} height={cells.size} fill="#F2EBDD" />
     {cells.dark.map(renderQrCell)}
   </svg>;
-}
-
-/** The dark cells of the QR code of an address, and the number of cells on a side. */
-export function qrCells(url: string): Readonly<{ size: number; dark: readonly (readonly [number, number])[] }> {
-  const qr = qrcode(0, "M");
-  qr.addData(url);
-  qr.make();
-  const count = qr.getModuleCount();
-  const dark: (readonly [number, number])[] = [];
-  for (let row = 0; row < count; row++)
-    for (let column = 0; column < count; column++)
-      if (qr.isDark(row, column)) dark.push([column, row]);
-  return { size: count, dark };
 }
 
 function renderQrCell(cell: readonly [number, number]): React.ReactNode {

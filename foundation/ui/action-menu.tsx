@@ -1,6 +1,12 @@
 import React from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { Check } from "lucide-react";
+import { withClass } from "./class-name";
+import {
+  DialogContainer,
+  useDialogContainer,
+  useDialogTrigger,
+} from "./dialog-container";
 import { GlideHighlight } from "./glide-highlight";
 import "./action-menu.css";
 
@@ -40,69 +46,183 @@ type ActionMenuProps = {
   readonly onOpenChange?: (open: boolean) => void;
 };
 
+function Root<Payload = unknown>(
+  props: BaseMenu.Root.Props<Payload>,
+): React.ReactNode {
+  return (
+    <DialogContainer>
+      <BaseMenu.Root {...props} />
+    </DialogContainer>
+  );
+}
+
+function Trigger<Payload = unknown>({
+  ref,
+  ...props
+}: BaseMenu.Trigger.Props<Payload>): React.ReactNode {
+  return <BaseMenu.Trigger ref={useDialogTrigger(ref)} {...props} />;
+}
+
+function Popup({
+  className,
+  children,
+  side = "bottom",
+  sideOffset = side === "top" ? 8 : 6,
+  align = "start",
+  ...props
+}: BaseMenu.Popup.Props &
+  Pick<
+    BaseMenu.Positioner.Props,
+    "align" | "side" | "sideOffset"
+  >): React.ReactNode {
+  return (
+    <BaseMenu.Portal container={useDialogContainer()}>
+      <BaseMenu.Positioner
+        side={side}
+        sideOffset={sideOffset}
+        align={align}
+        collisionPadding={12}
+        className="action-menu-positioner"
+      >
+        <BaseMenu.Popup
+          className={withClass("action-menu", className)}
+          {...props}
+        >
+          <GlideHighlight target="[data-highlighted]" />
+          {children}
+        </BaseMenu.Popup>
+      </BaseMenu.Positioner>
+    </BaseMenu.Portal>
+  );
+}
+
+function GroupLabel({
+  className,
+  ...props
+}: BaseMenu.GroupLabel.Props): React.ReactNode {
+  return (
+    <BaseMenu.GroupLabel
+      className={withClass("action-menu-heading", className)}
+      {...props}
+    />
+  );
+}
+
+function Item({ className, ...props }: BaseMenu.Item.Props): React.ReactNode {
+  return (
+    <BaseMenu.Item
+      className={withClass("action-menu-item", className)}
+      {...props}
+    />
+  );
+}
+
+function LinkItem({
+  className,
+  ...props
+}: BaseMenu.LinkItem.Props): React.ReactNode {
+  return (
+    <BaseMenu.LinkItem
+      className={withClass("action-menu-item", className)}
+      closeOnClick
+      {...props}
+    />
+  );
+}
+
+function CheckboxItem({
+  className,
+  children,
+  ...props
+}: BaseMenu.CheckboxItem.Props): React.ReactNode {
+  return (
+    <BaseMenu.CheckboxItem
+      className={withClass("action-menu-item", className)}
+      closeOnClick
+      {...props}
+    >
+      <span className="action-menu-check" aria-hidden="true">
+        <BaseMenu.CheckboxItemIndicator>
+          <Check size={16} />
+        </BaseMenu.CheckboxItemIndicator>
+      </span>
+      {children}
+    </BaseMenu.CheckboxItem>
+  );
+}
+
+function RadioItem({
+  className,
+  children,
+  ...props
+}: BaseMenu.RadioItem.Props): React.ReactNode {
+  return (
+    <BaseMenu.RadioItem
+      className={withClass("action-menu-item", className)}
+      closeOnClick
+      {...props}
+    >
+      <span className="action-menu-check" aria-hidden="true">
+        <BaseMenu.RadioItemIndicator>
+          <Check size={16} />
+        </BaseMenu.RadioItemIndicator>
+      </span>
+      {children}
+    </BaseMenu.RadioItem>
+  );
+}
+
+function Separator({
+  className,
+  ...props
+}: BaseMenu.Separator.Props): React.ReactNode {
+  return (
+    <BaseMenu.Separator
+      className={withClass("action-menu-separator", className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * The parts of the Portal menu: the Base UI Menu parts
+ * (https://base-ui.com/react/components/menu) with the style and the gliding
+ * highlight of `ActionMenu`. Popup adds the Portal and the Positioner. Each
+ * item closes the menu when a person chooses it, unless `closeOnClick` is false.
+ */
+export const Menu = {
+  Root,
+  Trigger,
+  Popup,
+  Group: BaseMenu.Group,
+  GroupLabel,
+  Item,
+  LinkItem,
+  CheckboxItem,
+  RadioGroup: BaseMenu.RadioGroup,
+  RadioItem,
+  Separator,
+} as const;
+
 /**
  * A dropdown of actions, grouped in optional labelled sections. One highlight
  * glides between items; choosing an item runs it at once, blinks its highlight
  * and fades the menu out.
  */
 export function ActionMenu(props: ActionMenuProps): React.ReactNode {
-  const trigger = React.useRef<HTMLButtonElement>(null);
-  const [container, setContainer] = React.useState<HTMLElement | null>(null);
-  React.useLayoutEffect(
-    findMenuContainer.bind(null, trigger, setContainer),
-    [],
-  );
   return (
     <Menu.Root onOpenChange={props.onOpenChange}>
-      <Menu.Trigger asChild ref={trigger}>
-        {props.trigger}
-      </Menu.Trigger>
-      <Menu.Portal container={container}>
-        <ActionMenuContent
-          className={props.className}
-          aria-label={props.label}
-          side={props.side ?? "bottom"}
-          align={props.align ?? "start"}
-          sideOffset={props.side === "top" ? 8 : 6}
-        >
-          {props.sections.map(renderSection)}
-        </ActionMenuContent>
-      </Menu.Portal>
+      <Menu.Trigger render={props.trigger} />
+      <Menu.Popup
+        className={props.className}
+        aria-label={props.label}
+        side={props.side}
+        align={props.align}
+      >
+        {props.sections.map(renderSection)}
+      </Menu.Popup>
     </Menu.Root>
   );
-}
-
-/**
- * The popup of an action menu: the menu style and the gliding highlight. A
- * menu that renders its own Radix items puts it in its `Menu.Portal`.
- */
-export function ActionMenuContent({
-  className,
-  children,
-  sideOffset = 6,
-  collisionPadding = 12,
-  ...props
-}: Menu.DropdownMenuContentProps): React.ReactNode {
-  return (
-    <Menu.Content
-      {...props}
-      className={
-        className === undefined ? "action-menu" : `action-menu ${className}`
-      }
-      sideOffset={sideOffset}
-      collisionPadding={collisionPadding}
-    >
-      <GlideHighlight target="[data-highlighted]" />
-      {children}
-    </Menu.Content>
-  );
-}
-
-function findMenuContainer(
-  trigger: React.RefObject<HTMLButtonElement | null>,
-  setContainer: React.Dispatch<React.SetStateAction<HTMLElement | null>>,
-): void {
-  setContainer(trigger.current?.closest("dialog") ?? null);
 }
 
 function renderSection(section: ActionMenuSection): React.ReactNode {
@@ -114,7 +234,7 @@ function renderSection(section: ActionMenuSection): React.ReactNode {
       data-choices={choices ? "" : undefined}
     >
       {section.label === undefined ? null : (
-        <Menu.Label className="action-menu-heading">{section.label}</Menu.Label>
+        <Menu.GroupLabel>{section.label}</Menu.GroupLabel>
       )}
       {choices ? (
         <Menu.RadioGroup className="action-menu-items" value={section.choice}>
@@ -135,16 +255,10 @@ function renderChoice(item: ActionMenuItem): React.ReactNode {
     <Menu.RadioItem
       key={item.id}
       value={item.id}
-      className="action-menu-item"
       data-tone={item.tone ?? "neutral"}
       disabled={item.disabled ?? false}
-      onSelect={item.onSelect}
+      onClick={item.onSelect}
     >
-      <span className="action-menu-check" aria-hidden="true">
-        <Menu.ItemIndicator>
-          <Check size={16} />
-        </Menu.ItemIndicator>
-      </span>
       {itemBody(item)}
     </Menu.RadioItem>
   );
@@ -154,10 +268,9 @@ function renderItem(item: ActionMenuItem): React.ReactNode {
   return (
     <Menu.Item
       key={item.id}
-      className="action-menu-item"
       data-tone={item.tone ?? "neutral"}
       disabled={item.disabled ?? false}
-      onSelect={item.onSelect}
+      onClick={item.onSelect}
     >
       {itemBody(item)}
     </Menu.Item>

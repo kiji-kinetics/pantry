@@ -106,6 +106,7 @@ export class CommerceShopNameDO extends DurableObject {
 const ARCHIVE_LAST_RUN_KEY = "archive:last_run_ms";
 const CUSTOMER_DATA_ROOT_KEY = "customers:data_root_v1";
 const ARCHIVE_INTERVAL_MS = 24 * 60 * 60 * 1_000;
+const WEBHOOK_PASSES_PER_RUN = 10;
 
 export type Env = Readonly<{
   COMMERCE_MERCHANT: DurableObjectNamespace<CommerceMerchantDO>;
@@ -309,9 +310,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       // its delivery holds, or one whose bound came early.
       if (due !== null) due = Math.max(due, last + ARCHIVE_INTERVAL_MS);
     }
-    if (due === null) return;
-    const current = await this.ctx.storage.getAlarm();
-    if (current === null || current > due) await this.ctx.storage.setAlarm(due);
+    if (due !== null) await this.#wakeBy(due);
   }
 
   // Reads due pending refunds again and releases the stock of lapsed
@@ -327,25 +326,26 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       return;
     }
     if (next === null) return;
-    const at = Math.max(Date.parse(next), Date.now() + 60_000);
-    const current = await this.ctx.storage.getAlarm();
-    if (current === null || current > at) await this.ctx.storage.setAlarm(at);
+    await this.#wakeBy(Math.max(Date.parse(next), Date.now() + 60_000));
   }
 
   // One webhook pass at a time: every request starts a pass, and two passes
   // at once would both post a delivery that neither has marked yet. A
   // request during a pass asks for one more pass after it, for the events
-  // that the request committed.
+  // that the request committed. After the last pass of a run, the alarm
+  // starts the next run.
   #deliverWebhooks(api: CommerceHttpApi): Promise<void> {
     if (this.#webhookPass !== undefined) {
       this.#webhookPassAgain = true;
       return this.#webhookPass;
     }
     this.#webhookPass = (async () => {
-      do {
+      for (let pass = 0; pass < WEBHOOK_PASSES_PER_RUN; pass += 1) {
         this.#webhookPassAgain = false;
         await this.#deliverWebhooksOnce(api);
-      } while (this.#webhookPassAgain);
+        if (!this.#webhookPassAgain) return;
+      }
+      await this.#wakeBy(Date.now() + 1_000);
     })().finally(() => {
       this.#webhookPass = undefined;
     });
@@ -364,7 +364,10 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       return;
     }
     if (next === null) return;
-    const at = Math.max(Date.parse(next), Date.now() + 1_000);
+    await this.#wakeBy(Math.max(Date.parse(next), Date.now() + 1_000));
+  }
+
+  async #wakeBy(at: number): Promise<void> {
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }

@@ -200,6 +200,10 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   `pnpm lint:unused`, `pnpm lint:file-size`). Use the shared helpers first:
   `@kiji-kinetics/std`, `@kiji-kinetics/type-utils`, `@kiji-kinetics/contract-schema`,
   `@kiji-kinetics/control-api`. No source file grows past 3,000 lines.
+- **Limits and dependencies.** Give each loop, queue, retry, batch and fan-out a
+  named limit. Pass time and randomness in. Add no dependency if short own code
+  does the job ([ENG-02](docs/specs/engineering/02-code-and-repository.md), "Dependencies
+  and explicit limits").
 - **Contracts.** A contract is a TypeBox schema with `Value` checks in its
   package. Convert a raw D1 row or request body into a domain type at the boundary.
 - **Information flow** (`pnpm lint:ifc-boundaries`). Content from a source

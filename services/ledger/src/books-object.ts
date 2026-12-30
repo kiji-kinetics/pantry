@@ -87,6 +87,7 @@ const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const LINE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
 /** The line after which a page of open items starts: `<entry id>:<line no>`. */
 const OPEN_ITEM_CURSOR = /^[A-Za-z0-9_-]{1,64}:[1-9][0-9]{0,5}$/u;
+const ERASE_ROUNDS = 3;
 
 export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   async fetch(request: Request): Promise<Response> {
@@ -173,7 +174,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const bucket = this.bucket();
     let step = begun.value;
     // A file that a stopped add_document left goes too, also after the end.
-    for (let round = 0; round < 3; round += 1) {
+    for (let round = 0; round < ERASE_ROUNDS; round += 1) {
       const erased = await eraseDocumentFiles(bucket, route.booksId);
       if (step.state === "erasing") store.countErasedFiles(erased);
       const left = await bucket.list({

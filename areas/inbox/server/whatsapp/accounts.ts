@@ -7,6 +7,9 @@ import {
   type WhatsAppIngressPolicy,
   type WhatsAppSupportBinding,
 } from "../data/whatsapp";
+import { mapInGroups } from "@kiji-kinetics/std";
+
+const ACCOUNTS_AT_ONCE = 3;
 
 /** One WhatsApp number, how its agent answers, and which agent it is. */
 type WhatsAppAccountSettings = Readonly<{
@@ -24,18 +27,16 @@ export async function listWhatsAppAccountSettings({
     db,
     organisationId,
   });
-  return Promise.all(
-    accounts.map(async (account) => {
-      const target = {
-        db,
-        organisationId,
-        integrationAccountId: account.integrationAccountId,
-      };
-      const [policy, binding] = await Promise.all([
-        readWhatsAppIngressPolicy({ ...target, connectedAt: 0 }),
-        readWhatsAppSupportBinding(target),
-      ]);
-      return { account, policy, binding: binding.ok ? binding.value : null };
-    }),
-  );
+  return mapInGroups(accounts, ACCOUNTS_AT_ONCE, async (account) => {
+    const target = {
+      db,
+      organisationId,
+      integrationAccountId: account.integrationAccountId,
+    };
+    const [policy, binding] = await Promise.all([
+      readWhatsAppIngressPolicy({ ...target, connectedAt: 0 }),
+      readWhatsAppSupportBinding(target),
+    ]);
+    return { account, policy, binding: binding.ok ? binding.value : null };
+  });
 }

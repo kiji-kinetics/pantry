@@ -21,18 +21,14 @@
     "./ui/provider-onboarding": "./ui/provider-onboarding.tsx"
   },
   "dependencies": {
-    "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/agent-tools": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
-    "@kiji-kinetics/commerce-contracts": "workspace:*",
-    "@kiji-kinetics/commerce-control-api": "workspace:*",
     "@kiji-kinetics/connections": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
-    "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",

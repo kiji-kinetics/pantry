@@ -1,6 +1,9 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { definePort } from "@kiji-kinetics/kernel/port";
-import type { CommerceOutboxReconcileQueueMessage } from "./queue-messages";
+import type {
+  CommerceOutboxReconcileQueueMessage,
+  CommerceOutboxSweepQueueMessage,
+} from "./queue-messages";
 
 /** What one pass over the Commerce outbox of a merchant did. */
 export type CommerceOutboxReconcileResult =
@@ -36,6 +39,9 @@ export type CommerceDeliveryIntake = Readonly<{
       message: CommerceOutboxReconcileQueueMessage;
     }>,
   ): Promise<CommerceOutboxReconcileResult>;
+  sweepCommerceOutboxes(
+    input: Readonly<{ env: Env; message: CommerceOutboxSweepQueueMessage }>,
+  ): Promise<readonly CommerceOutboxReconcileResult[]>;
 }>;
 
 export const commerceDeliveryIntake = definePort<CommerceDeliveryIntake>(

@@ -350,7 +350,7 @@ function closeOnOutsideClick(
   if (root.current?.contains(target)) return;
   if (
     target instanceof Element &&
-    target.closest("[data-radix-popper-content-wrapper]") !== null
+    target.closest(".action-menu-positioner") !== null
   ) {
     return;
   }

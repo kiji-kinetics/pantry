@@ -22,19 +22,16 @@
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/connections": "workspace:*",
-    "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
-    "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/ui": "workspace:*",
     "lucide-react": "^0.542.0",
-    "react": "^19.1.1",
-    "react-router": "^7.18.2"
+    "react": "^19.1.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

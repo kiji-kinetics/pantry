@@ -1,5 +1,4 @@
 import React from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import type { MailInboxThreadMessage } from "@kiji-kinetics/control-api";
 import {
   ChevronDown,
@@ -18,7 +17,7 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
+import { Menu } from "@kiji-kinetics/ui/action-menu";
 import { MailConversation, type MailDraftDecision } from "./conversation";
 import { conversationSender } from "./thread";
 import { INBOX_TEXT } from "./inbox-messages";
@@ -223,59 +222,58 @@ function CaseMenu(
   const text = CASE_TEXT[language];
   const words = INBOX_TEXT[language];
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <button
-          ref={trigger}
-          type="button"
-          className="mail-icon-button"
-          aria-label={words.conversationOptions}
-        >
-          <MoreHorizontal size={18} aria-hidden="true" />
-        </button>
-      </Menu.Trigger>
-      <Menu.Portal>
-        <ActionMenuContent
-          className="mail-case-menu"
-          aria-label={words.conversationOptions}
-          align="end"
-          onCloseAutoFocus={openChosenJev.bind(
-            null,
-            jevChosen,
-            trigger,
-            props.onJev,
-          )}
-        >
-          {renderOverflowEntries(props.overflow)}
-          <Menu.Item
-            className="action-menu-item"
-            onSelect={chooseJev.bind(null, jevChosen)}
+    <Menu.Root
+      onOpenChange={(open) => {
+        if (open) jevChosen.current = false;
+      }}
+      onOpenChangeComplete={openChosenJev.bind(
+        null,
+        jevChosen,
+        trigger,
+        props.onJev,
+      )}
+    >
+      <Menu.Trigger
+        render={
+          <button
+            ref={trigger}
+            type="button"
+            className="mail-icon-button"
+            aria-label={words.conversationOptions}
           >
-            <span className="action-menu-icon" aria-hidden="true">
-              <Sparkles size={16} />
-            </span>
-            <span className="action-menu-copy">
-              <span>{text.openJev}</span>
-              <small>{text.askJev}</small>
-            </span>
-          </Menu.Item>
-          <Menu.Item
-            className="action-menu-item"
-            onSelect={openInGmail.bind(null, props.threadId)}
-          >
-            <span className="action-menu-icon" aria-hidden="true">
-              <ExternalLink size={16} />
-            </span>
-            {words.openInGmail}
-          </Menu.Item>
-          <Menu.Item className="action-menu-item" onSelect={props.onRefresh}>
-            <span className="action-menu-icon" aria-hidden="true">
-              <RefreshCw size={16} />
-            </span>
-            {text.refreshConversation}
-          </Menu.Item>
-        </ActionMenuContent>
-      </Menu.Portal>
+            <MoreHorizontal size={18} aria-hidden="true" />
+          </button>
+        }
+      />
+      <Menu.Popup
+        className="mail-case-menu"
+        aria-label={words.conversationOptions}
+        align="end"
+        finalFocus={() => !jevChosen.current}
+      >
+        {renderOverflowEntries(props.overflow)}
+        <Menu.Item onClick={chooseJev.bind(null, jevChosen)}>
+          <span className="action-menu-icon" aria-hidden="true">
+            <Sparkles size={16} />
+          </span>
+          <span className="action-menu-copy">
+            <span>{text.openJev}</span>
+            <small>{text.askJev}</small>
+          </span>
+        </Menu.Item>
+        <Menu.Item onClick={openInGmail.bind(null, props.threadId)}>
+          <span className="action-menu-icon" aria-hidden="true">
+            <ExternalLink size={16} />
+          </span>
+          {words.openInGmail}
+        </Menu.Item>
+        <Menu.Item onClick={props.onRefresh}>
+          <span className="action-menu-icon" aria-hidden="true">
+            <RefreshCw size={16} />
+          </span>
+          {text.refreshConversation}
+        </Menu.Item>
+      </Menu.Popup>
     </Menu.Root>
   );
 }
@@ -288,7 +286,7 @@ export function renderOverflowEntries(
   return (
     <>
       {overflow.map(renderOverflowEntry)}
-      <Menu.Separator className="action-menu-separator" />
+      <Menu.Separator />
     </>
   );
 }
@@ -297,9 +295,8 @@ function renderOverflowEntry(entry: ToolbarMenuEntry): React.ReactNode {
   return (
     <Menu.Item
       key={entry.key}
-      className="action-menu-item"
       disabled={entry.disabled}
-      onSelect={entry.onSelect}
+      onClick={entry.onSelect}
     >
       <span className="action-menu-icon" aria-hidden="true">
         {entry.icon}
@@ -317,12 +314,9 @@ function openChosenJev(
   chosen: React.RefObject<boolean>,
   trigger: React.RefObject<HTMLButtonElement | null>,
   onJev: (opener: HTMLElement | null) => void,
-  event: Event,
+  open: boolean,
 ): void {
-  if (!chosen.current) return;
-  chosen.current = false;
-  event.preventDefault();
-  onJev(trigger.current);
+  if (!open && chosen.current) onJev(trigger.current);
 }
 
 /** Previous and next. They are the first tools to move behind the ellipsis. */

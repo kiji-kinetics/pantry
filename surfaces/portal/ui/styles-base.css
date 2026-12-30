@@ -1449,7 +1449,7 @@ h2 {
 }
 
 .organisation-menu-trigger:not(:where(.pantry-select-trigger)):hover,
-.organisation-menu-trigger[data-state="open"] {
+.organisation-menu-trigger[data-popup-open] {
   color: var(--ink);
   background: var(--surface);
 }

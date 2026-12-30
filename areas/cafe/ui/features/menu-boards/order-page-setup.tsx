@@ -2,7 +2,8 @@ import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
-import { OrderQr, qrCells } from "./board-view";
+import { qrCode } from "@kiji-kinetics/std/qr-code";
+import { OrderQr } from "./board-view";
 import "./order-page-setup.css";
 
 /**
@@ -152,7 +153,7 @@ const CODE_QUIET_CELLS = 4;
 
 /** Saves the QR code of an address as a PNG picture that prints sharp. */
 function downloadCode(address: string): void {
-  const cells = qrCells(address);
+  const cells = qrCode(address, "M");
   const scale = Math.floor(CODE_PIXELS / (cells.size + 2 * CODE_QUIET_CELLS));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = (cells.size + 2 * CODE_QUIET_CELLS) * scale;

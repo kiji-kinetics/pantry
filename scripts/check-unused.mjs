@@ -7,6 +7,7 @@
 //
 //   A new unused file is refused. Delete it, or import it.
 //   A new unused export is refused. Remove the `export`, or delete the code.
+//   A new unused dependency of a package.json is refused. Remove its line.
 //   An entry that is gone must leave the baseline, so that it cannot come back.
 //
 // knip is wrong for a file that only a tool starts: a new Worker, a new page
@@ -61,7 +62,7 @@ if (mode === "--report") {
 if (mode === "--init") {
   await writeBaseline(current);
   console.log(
-    `Wrote ${current.files.length} unused files and ${current.exports.length} unused exports to scripts/unused-ratchet.json.`,
+    `Wrote ${counted(current, "unused")} to scripts/unused-ratchet.json.`,
   );
   process.exit(0);
 }
@@ -74,25 +75,16 @@ if (!existsSync(baselinePath)) {
 }
 
 const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
-const added = {
-  files: without(current.files, baseline.files),
-  exports: without(current.exports, baseline.exports),
-};
-const gone = {
-  files: without(baseline.files, current.files),
-  exports: without(baseline.exports, current.exports),
-};
-const addedCount = added.files.length + added.exports.length;
-const goneCount = gone.files.length + gone.exports.length;
+const added = difference(current, baseline);
+const gone = difference(baseline, current);
+const addedCount = total(added);
+const goneCount = total(gone);
 
 if (mode === "--update") {
-  const next = {
-    files: without(baseline.files, gone.files),
-    exports: without(baseline.exports, gone.exports),
-  };
+  const next = difference(baseline, gone);
   await writeBaseline(next);
   console.log(
-    `Dropped ${goneCount} entries. The baseline holds ${next.files.length} unused files and ${next.exports.length} unused exports.`,
+    `Dropped ${goneCount} entries. The baseline holds ${counted(next, "unused")}.`,
   );
   if (addedCount > 0) {
     console.error(
@@ -122,6 +114,16 @@ if (added.exports.length > 0) {
     "Remove the `export`, or delete the code if nothing in its file uses it.",
   );
 }
+if (added.dependencies.length > 0) {
+  failed = true;
+  console.error(
+    `${added.dependencies.length} new dependencies that no file of their package imports:`,
+  );
+  for (const entry of added.dependencies) console.error(`  ${entry}`);
+  console.error(
+    "Remove the line from the package.json and run pnpm install. If a tool starts the package by name, add it to ignoreDependencies in knip.json.",
+  );
+}
 if (goneCount > 0) {
   failed = true;
   console.error(
@@ -129,20 +131,27 @@ if (goneCount > 0) {
   );
 }
 if (failed) process.exit(1);
-console.log(
-  `${current.files.length} known unused files and ${current.exports.length} known unused exports. No new one.`,
-);
+console.log(`${counted(current, "known unused")}. No new one.`);
 
-// An export entry is "<file>#<name>". A value and a type of one name in one
+// An export entry is "<file>#<name>", and a dependency entry is
+// "<package.json>#<package>". A value and a type of one name in one
 // file are one entry.
 function scanTree() {
   const files = new Set();
   const exports = new Set();
+  const dependencies = new Set();
   for (const issue of runKnip()) {
     if (issue.files?.length > 0) files.add(issue.file);
-    for (const entry of exportEntries(issue)) exports.add(entry);
+    for (const entry of entriesOf(issue, ["exports", "types"]))
+      exports.add(entry);
+    for (const entry of entriesOf(issue, ["dependencies", "devDependencies"]))
+      dependencies.add(entry);
   }
-  return { files: [...files].sort(), exports: [...exports].sort() };
+  return {
+    files: [...files].sort(),
+    exports: [...exports].sort(),
+    dependencies: [...dependencies].sort(),
+  };
 }
 
 function runKnip() {
@@ -165,9 +174,9 @@ function runKnip() {
   return JSON.parse(run.stdout).issues;
 }
 
-function exportEntries(issue) {
+function entriesOf(issue, kinds) {
   const entries = [];
-  for (const kind of ["exports", "types"]) {
+  for (const kind of kinds) {
     for (const item of issue[kind] ?? []) {
       entries.push(`${issue.file}#${item.name}`);
     }
@@ -180,21 +189,37 @@ function without(list, removed) {
   return list.filter((entry) => !set.has(entry));
 }
 
-async function writeBaseline({ files, exports }) {
-  const text = JSON.stringify({ files, exports });
+function difference(left, right) {
+  return {
+    files: without(left.files, right.files),
+    exports: without(left.exports, right.exports),
+    dependencies: without(left.dependencies, right.dependencies),
+  };
+}
+
+function total({ files, exports, dependencies }) {
+  return files.length + exports.length + dependencies.length;
+}
+
+function counted({ files, exports, dependencies }, state) {
+  return `${files.length} ${state} files, ${exports.length} ${state} exports and ${dependencies.length} ${state} dependencies`;
+}
+
+async function writeBaseline(entries) {
+  const text = JSON.stringify(entries);
   writeFileSync(baselinePath, await format(text, { parser: "json" }));
 }
 
-function printReport({ files, exports }) {
+function printReport(entries) {
+  const { files, exports, dependencies } = entries;
   const folders = new Map();
   for (const entry of exports) {
     const folder = entry.split("/").slice(0, 2).join("/");
     folders.set(folder, (folders.get(folder) ?? 0) + 1);
   }
-  console.log(
-    `${files.length} unused files, ${exports.length} unused exports.`,
-  );
+  console.log(`${counted(entries, "unused")}.`);
   for (const file of files) console.log(`  file ${file}`);
+  for (const entry of dependencies) console.log(`  dependency ${entry}`);
   for (const [folder, n] of [...folders].sort((a, b) => b[1] - a[1])) {
     console.log(`${String(n).padStart(5)} exports  ${folder}`);
   }
