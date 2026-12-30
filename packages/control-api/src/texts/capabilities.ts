@@ -234,9 +234,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Run a test of the agents": "エージェントのテストを実行する",
   "Start and cancel a run of an accepted test of the mailbox agent, as a person does on the Tests page. A run answers synthetic messages only: it reads no mailbox and sends nothing. It uses tokens of the mailbox's daily budget, and a person confirms each run on a card. Only for a person who may do this on the page.":
     "人が「テスト」のページで行うように、承認済みのメールボックスエージェントのテストの実行を開始・取り消しします。実行は作成したメッセージにだけ回答し、メールボックスを読まず、何も送信しません。メールボックスの1日の予算のトークンを使い、実行のたびに人がカードで確認します。このページで同じ操作ができる人に限ります。",
-  "Decide on related Cases": "関連する作業の扱いを決める",
-  "Confirm, reject or detach a Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. A confirmed Case goes to the mail agent as context of that matter. A person confirms each decision on a card. Only for a person who may do this on the page.":
-    "人が「アクセスとデータの流れ」のページの「関連する作業」で行うように、Pantryが同じ件として見つけた作業を確認・却下・解除します。確認した作業は、その件の文脈としてメールエージェントに渡ります。決定のたびに人がカードで確認します。このページで同じ操作ができる人に限ります。",
+  "Reject or detach related Cases": "関連する作業を却下・解除する",
+  "Reject a suggested Case or detach an attached Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. The mail agent then has less context of that matter, and a person confirms each decision on a card. It attaches no Case: a person confirms a related Case on the page. Only for a person who may do this on the page.":
+    "人が「アクセスとデータの流れ」のページの「関連する作業」で行うように、Pantryが同じ件として見つけた作業のうち、候補を却下し、関連付け済みの作業を解除します。メールエージェントがその件で使う文脈は減り、決定のたびに人がカードで確認します。作業の関連付けは行いません。関連する作業の確認は、人がページで行います。このページで同じ操作ができる人に限ります。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

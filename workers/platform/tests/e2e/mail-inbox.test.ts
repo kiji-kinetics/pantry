@@ -9282,7 +9282,14 @@ async function caseContextCollectionReplyJourney(
   };
   await runInDurableObject(
     organisation,
-    seedReplyCaseContextCollection.bind(null, scope, rawAccount, now),
+    seedReplyCaseContextCollection.bind(
+      null,
+      scope,
+      rawAccount,
+      now,
+      // In the metadata journey the owner confirms the Case on the page.
+      scenario !== "metadata",
+    ),
   );
   const policy = replyCaseContextDiscoveryPolicy(rawAccount);
   expect(
@@ -9761,6 +9768,30 @@ async function verifyCaseContextCollectionInspector(
       seedInspectorSourceLabel.bind(null, part, label.value.toJSON()),
     );
   }
+  // Pantry suggested the related Case. The owner confirms it with a press on
+  // the page: the press is the decision (FND-12), and the Case is attached.
+  const shop = { organisationId: fixture.organisationId };
+  expect(
+    parseCaseContextCollectionMetadataResponse(
+      await (
+        await caseContextCollectionInspectorRequest(
+          owner.session,
+          caseContextCollectionPath,
+        )
+      ).json(),
+    ),
+  ).toMatchObject([{ revision: 1, relationships: [{ kind: "suggested" }] }]);
+  expect(
+    await operate(shop, owner, "related_case.review", {
+      groupId: "case_context_collection_supplier_reply",
+      groupRevision: 1,
+      relationId: "relationship_supplier_reply",
+      decision: "confirm",
+    }),
+  ).toMatchObject({
+    status: 200,
+    body: { outcome: { state: "attached", changed: true } },
+  });
   const visible = parseCaseContextCollectionMetadataResponse(
     await (
       await caseContextCollectionInspectorRequest(
@@ -9817,9 +9848,7 @@ async function verifyCaseContextCollectionInspector(
     now: Date.now(),
     ttlMs: 1800000,
   });
-  // The decision of the page is an operation (FND-12). The page names the
-  // revision that it showed.
-  const shop = { organisationId: fixture.organisationId };
+  // The page names the revision that it showed.
   const detach = {
     groupId: "case_context_collection_supplier_reply",
     groupRevision: 2,
@@ -10082,6 +10111,8 @@ function seedReplyCaseContextCollection(
   scope: CaseContextCollectionScope,
   accountId: string,
   now: number,
+  /** False: the related Case stays a suggestion. */
+  confirmed: boolean,
   _actor: unknown,
   state: DurableObjectState,
 ): void {
@@ -10117,6 +10148,7 @@ function seedReplyCaseContextCollection(
       now,
     }),
   ).toMatchObject({ ok: true });
+  if (!confirmed) return;
   expect(
     decideCaseContextCollectionRelationship({
       sql: state.storage.sql,

@@ -937,9 +937,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.relatedCaseReview]: {
-    label: capabilityText("Decide on related Cases"),
+    label: capabilityText("Reject or detach related Cases"),
     description: capabilityText(
-      "Confirm, reject or detach a Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. A confirmed Case goes to the mail agent as context of that matter. A person confirms each decision on a card. Only for a person who may do this on the page.",
+      "Reject a suggested Case or detach an attached Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. The mail agent then has less context of that matter, and a person confirms each decision on a card. It attaches no Case: a person confirms a related Case on the page. Only for a person who may do this on the page.",
     ),
     category: "context",
     risk: "external_effect",

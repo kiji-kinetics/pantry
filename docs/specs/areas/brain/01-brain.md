@@ -322,11 +322,15 @@ the agent has it as a tool, and the gate refuses a person below the role of an a
   No step starts the cancelled tasks again in the same run.
 - **A related Case.** `confirm` attaches a suggested Case, `reject` declines it, and
   `detach` removes an attached Case, while the matter is open. A confirmed Case goes to
-  the mail agent as context of the matter, so a person decides each step, also when
-  the agent asks. The card names the Case by its id, its state before and after, and
-  whether the mail agent can use it. A page decides on the revision that it showed
-  (`related_case_changed`). The agent names no revision: a Case that has the state
-  already answers with no change.
+  the mail agent as context of the matter, and an agent never widens what an agent may
+  read. So only the press of a person on the page confirms a Case: that press is the
+  decision. The agent may ask for `reject` and `detach`, which give the mail agent
+  less, and the person who asked answers a card. A `confirm` through the agent is
+  refused before a card (`related_case_confirm_on_page`): the tool tells the agent
+  that a person confirms on the page. The card names the Case by its id, its state
+  before and after, and whether the mail agent can use it. A page decides on the
+  revision that it showed (`related_case_changed`). The agent names no revision: a
+  Case that has the state already answers with no change.
 - **A Memory proposal stays a tool** (`propose_memory`). The candidate already waits
   for a person on the Knowledge page, and the tool decides nothing. Its label joins the
   label of the turn with the label of the cited message, and it cites the message by
@@ -406,7 +410,7 @@ An agent decides no Memory and no test. Its reads and its three operations are i
 | Accept, reject or revoke a Memory or an Eval | No                                                       | Yes                                                         | No (`memory_reviewer_required`) |
 | Revise an Eval, read sender contacts         | No                                                       | Yes, if the Eval is open to them in full                    | No                              |
 | Start or cancel an Eval run                  | No                                                       | Yes, if the Eval and the candidate are open to them in full | For such a person, on a card    |
-| Decide on a related Case                     | No                                                       | Yes, if each source of the group is open to them            | For such a person, on a card    |
+| Decide on a related Case                     | No                                                       | Yes, if each source of the group is open to them            | Reject and detach, on a card    |
 
 | Limit                                                              | Value             | Constant                                                            |
 | ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------- |
@@ -490,7 +494,9 @@ last try named: `indeterminate`, `failed` or `unavailable`.
   `eval-commands.test.ts`, `agent-test-runs.test.ts` (the agent starts a run on one
   card), `mail-inbox.test.ts` (filters `gives the mailbox agent the accepted Memory`,
   `compares the accepted and a candidate Memory`, which also cancels a run in progress,
-  and `hides CaseContextCollection existence`, which decides on a related Case),
+  and `hides CaseContextCollection existence`, in which a person confirms and detaches a
+  related Case), `case-context-discovery-access.test.ts` (a confirm that the agent asks
+  for is refused),
   `chat-execution.test.ts`, `chat-shared-runtime.test.ts`,
   `portal-chat-finalization.test.ts`, `pi-sdk-effect.test.ts`,
   `case-execution-journey.test.ts`, `slack-case-title.test.ts` and

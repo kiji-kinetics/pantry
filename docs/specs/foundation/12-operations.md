@@ -281,7 +281,9 @@ to send: a mailbox is turned on, bound to an agent and removed by a person on it
 A run of a test of the agents is level 2 (BRN-01): it uses tokens of the mailbox's
 budget, and a cancel gives none back. A decision on a related Case is level 2 too: it
 changes what the mail agent reads for a matter, and no step gives a Case the state
-"suggested" back. Both read their records for the person who asked, with the labels of
+"suggested" back. Only the press of a person on the page confirms a related Case,
+because a confirm gives the mail agent more to read: the agent asks for a reject or a
+detach, and a confirm through the agent is refused before a card. Both read their records for the person who asked, with the labels of
 each record, so a record that this person may not read is absent.
 
 The step of an order has no undo: the buyer sees it on the pickup board, and the engine

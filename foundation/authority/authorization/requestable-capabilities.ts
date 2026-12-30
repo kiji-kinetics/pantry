@@ -50,7 +50,7 @@ const REQUESTABLE = {
     note: "; a person still confirms each run",
   },
   [CAPABILITY_KEYS.relatedCaseReview]: {
-    when: "When the work confirms, rejects or detaches a Case that Pantry found for the same matter",
+    when: "When the work rejects or detaches a Case that Pantry found for the same matter",
     note: "; a person still confirms each decision",
   },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
