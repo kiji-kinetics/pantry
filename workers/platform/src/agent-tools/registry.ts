@@ -23,14 +23,8 @@ import {
 } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-queue";
 import { orderAheadRead } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
 import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
-import {
-  deliveryScheduleRead,
-  deliveryScheduleSet,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/delivery-schedule";
-import {
-  shopLocationRead,
-  shopLocationSet,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
+import { deliveryScheduleRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/delivery-schedule";
+import { shopLocationRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
 import {
   captureResolutionProposal,
   ordersReviewRead,
@@ -233,9 +227,7 @@ export const TOOLS = [
   kitchenFloorLayoutDelete,
   orderAheadRead,
   deliveryScheduleRead,
-  deliveryScheduleSet,
   shopLocationRead,
-  shopLocationSet,
   googleProfileRead,
   ledgerRead,
   ledgerEntryReverse,

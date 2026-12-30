@@ -34,6 +34,7 @@ export const CAPABILITY_KEYS = {
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
   commerceProductPriceChange: "commerce.product_price.change",
+  commerceProductChange: "commerce.product.change",
   commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceShopLocationManage: "commerce.shop_location.manage",
   commerceRecipeSave: "commerce.recipe.save",
@@ -379,27 +380,38 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
-  [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
-    label: capabilityText("Change the days that the shop ships"),
+  [CAPABILITY_KEYS.commerceProductChange]: {
+    label: capabilityText("Change the products of the shop"),
     description: capabilityText(
-      "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.",
+      "Change the name or the description of a product, archive or restore it, delete it, or put its photos in another order, as an owner or admin does on the Products page. The person who asked confirms a new text on a card, and an owner or admin confirms an archive, a restore and a delete. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
+    label: capabilityText("Change the days that the shop ships"),
+    description: capabilityText(
+      "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. The person who asked confirms each change on a card. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceShopLocationManage]: {
     label: capabilityText("Change the location of the shop"),
     description: capabilityText(
-      "Set or remove the address and the map position that buyers see on the order page of a pickup order, as an admin does on the Hours & roster page. Only for a person who may do this on the page.",
+      "Set or remove the address and the map position that buyers see on the order page of a pickup order, as an admin does on the Hours & roster page. The person who asked confirms each change on a card. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRecipeSave]: {
     label: capabilityText("Create and edit recipes"),

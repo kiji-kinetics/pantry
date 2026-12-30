@@ -257,3 +257,34 @@ export async function changeProductPrice(
     idempotencyKey,
   );
 }
+
+/** One change of the row menu of the Products page, each an operation (FND-12). */
+export type ProductChange =
+  | Readonly<{
+      operation: "product.edit";
+      productId: string;
+      /** Null: the part keeps its text. */
+      title: string | null;
+      description: string | null;
+    }>
+  | Readonly<{
+      operation: "product.status_set";
+      productId: string;
+      status: "active" | "archived";
+    }>
+  | Readonly<{ operation: "product.delete"; productId: string }>;
+
+/** `expectedProductRevision` is the revision that the page read. */
+export async function changeProduct(
+  organisationId: string,
+  { operation, ...input }: ProductChange,
+  expectedProductRevision: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    operation,
+    { ...input, expectedProductRevision },
+    idempotencyKey,
+  );
+}

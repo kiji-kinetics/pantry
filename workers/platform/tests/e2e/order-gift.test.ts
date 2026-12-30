@@ -34,7 +34,6 @@ import {
   commercePickupCode,
   type OrderDetails,
 } from "@kiji-kinetics/commerce-client";
-import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   orderGiftFactRows,
@@ -70,6 +69,7 @@ import {
   activityCounts,
   agentKnowsTheEnd,
   decideOperation,
+  operate,
   waitingOperations,
 } from "./operation-support";
 import { allowAsPortal } from "./permission-request-support";
@@ -146,15 +146,16 @@ async function orderGiftJourney(): Promise<void> {
   // schedule, so a buyer can ask for a delivery date.
   await offerGift(MERCHANT_ID, CAFE_STOREFRONT_ID, "message_and_noshi");
   await offerGift(MERCHANT_ID, PARCEL_SHOP, "message_and_noshi");
-  const schedule = await send(
-    `${base}/delivery-schedule`,
-    owner.session,
-    "PUT",
-    {
-      expectedRevision: 0,
-      policy: { ...COMMERCE_DELIVERY_SCHEDULE_DEFAULT, state: "on" },
-    },
-  );
+  const schedule = await operate(owner, owner, "delivery_schedule.set", {
+    state: "on",
+    preparationDays: null,
+    cutoff: null,
+    shipWeekdays: null,
+    daysAhead: null,
+    shipDayCapacity: null,
+    timeSlots: null,
+    expectedRevision: 0,
+  });
   expect(schedule.status, JSON.stringify(schedule.body)).toBe(200);
 
   // 1. Three buyers order.

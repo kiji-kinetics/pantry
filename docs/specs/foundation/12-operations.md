@@ -147,6 +147,11 @@ stock, purchases to order, device faults and failed connections.
 | `discount.create`                   | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04)       |
 | `discount.turn_off`                 | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04)       |
 | `product_price.change`              | `commerce.product_price.change`   | Admin       |     3 | Final                               | `value` | Products › Edit product (COM-05)    |
+| `product.edit`                      | `commerce.product.change`         | Admin       |     2 | Final                               | `value` | Products › Edit product (COM-05)    |
+| `product.status_set`                | `commerce.product.change`         | Admin       |     3 | Itself, with the status before      | `value` | Products › Archive (COM-05)         |
+| `product.delete`                    | `commerce.product.change`         | Admin       |     3 | Final                               | `key`   | Products › Delete (COM-05)          |
+| `delivery_schedule.set`             | `commerce.delivery_schedule.manage` | Admin     |     2 | Itself, with the schedule before    | `value` | Orders › Delivery dates (COM-04)    |
+| `shop_location.set`                 | `commerce.shop_location.manage`   | Admin       |     2 | Final                               | `value` | Hours & roster (COM-04)             |
 | `recipe.save`                       | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins            |
 | `bake_level.set`                    | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `key`   | Bakes › level drawer (KIT-05)       |
 | `stock.receive`                     | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Stock: Receive supplies (COM-03)    |
@@ -230,6 +235,11 @@ change a draft through the socket of its room: those changes are not operations.
 of a change goes into a draft that each member reads, so in a private chat the person who
 asked allows one card, and the server then makes the change. An undo holds no text and
 asks nobody.
+
+A new name, a new description and a new address are text of a person. The answer of an
+operation holds no such text, so `product.edit` and `shop_location.set` have no undo that
+gives the text of before back. They are level 2. An archive, a restore and a delete of a
+product are level 3: buyers can no longer buy the product, or can buy it again.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
@@ -664,6 +674,7 @@ change through a transport prop or through the inventory access helper.
   `cafe-roster.test.ts`, `cafe-shop-hours.test.ts`, `chat-agent-recipes-suppliers.test.ts`
   (a recipe, a supplier, a T-number, and a pack price after outside text),
   `costs-and-margins.test.ts` (the three saves of Costs & margins), `product-price.test.ts`,
+  `product-operations.test.ts`, `delivery-schedule.test.ts`, `shop-location.test.ts`,
   `bake-level.test.ts`, `stock-operations.test.ts`, `inventory-operations.test.ts` (a second
   run of a call after a lost answer), `menu-board-screen.test.ts` and
   `agent-action-record.test.ts`. The artifacts are in

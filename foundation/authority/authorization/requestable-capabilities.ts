@@ -61,6 +61,10 @@ const REQUESTABLE = {
     when: "When the work changes the price of a product",
     note: "; an owner or admin still confirms each price",
   },
+  [CAPABILITY_KEYS.commerceProductChange]: {
+    when: "When the work changes the name or the description of a product, archives, restores or deletes it, or arranges its photos",
+    note: "; an owner or admin still confirms an archive, a restore and a delete",
+  },
   [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
     when: "When the work changes the days that the shop ships or the delivery dates",
   },

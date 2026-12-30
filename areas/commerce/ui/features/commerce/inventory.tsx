@@ -1133,7 +1133,6 @@ export class InventoryPage extends React.Component<Props, State> {
             organisationId={this.props.organisationId}
             product={this.state.productAction.product}
             action={this.state.productAction.action}
-            mutate={this.props.mutate}
             close={this.closeProductAction.bind(this)}
             changed={this.received.bind(this)}
             switchAction={this.switchProductAction.bind(this)}

@@ -3,11 +3,11 @@ import {
   type ShopLocation,
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
 import {
-  controlMutation,
   controlRead,
   controlRefusalCode,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isRecord } from "@kiji-kinetics/std";
 
 /** The calls of the shop location to the Platform (Plan 170 phase 4). */
@@ -48,16 +48,38 @@ export async function readShopLocation(
   };
 }
 
+/**
+ * Sets the whole location, or removes it with `location: null`, through the
+ * operation `shop_location.set` (FND-12).
+ */
 export async function saveShopLocation(
   organisationId: string,
-  change: Readonly<{ expectedRevision: number; location: ShopLocation | null }>,
+  {
+    expectedRevision,
+    location,
+  }: Readonly<{
+    expectedRevision: number;
+    location: ShopLocation | null;
+  }>,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    locationPath(organisationId),
-    "PUT",
-    change,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  const position = location?.position ?? null;
+  await requestOperation(
+    organisationId,
+    "shop_location.set",
+    {
+      // A form with no pin clears the pin that the shop had.
+      change:
+        location === null
+          ? "remove"
+          : position === null
+            ? "clear_position"
+            : "set",
+      address: location?.address ?? null,
+      latitude: position?.latitude ?? null,
+      longitude: position?.longitude ?? null,
+      expectedRevision,
+    },
+    idempotencyKey,
   );
 }

@@ -78,12 +78,15 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the price of a product": "商品の価格を変更する",
   "Change the price that buyers pay for one product, as an owner or admin does on the Products page. An owner or admin confirms each price on a card. It changes no cost, no discount and no order that exists. Only for a person who may do this on the page.":
     "オーナーまたは管理者が「商品」のページで行うように、1つの商品の販売価格を変更します。価格ごとに、オーナーまたは管理者がカードで確認します。原価、割引、既存の注文は変わりません。このページでこの操作ができる人だけが使えます。",
+  "Change the products of the shop": "ショップの商品を変更する",
+  "Change the name or the description of a product, archive or restore it, delete it, or put its photos in another order, as an owner or admin does on the Products page. The person who asked confirms a new text on a card, and an owner or admin confirms an archive, a restore and a delete. Only for a person who may do this on the page.":
+    "オーナーまたは管理者が「商品」のページで行うように、商品の名前や説明を変更し、アーカイブまたは復元し、削除し、写真の順番を変更します。新しい文章は依頼した人がカードで確認し、アーカイブ、復元、削除はオーナーまたは管理者が確認します。このページでこの操作ができる人だけが使えます。",
   "Change the days that the shop ships": "発送日の設定を変更する",
-  "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.":
-    "管理者が「注文」のページで行うように、お届け日指定のオンとオフを切り替え、準備日数、締め切り、発送する曜日、上限を変更します。このページでこの操作ができる人だけが使えます。",
+  "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. The person who asked confirms each change on a card. Only for a person who may do this on the page.":
+    "管理者が「注文」のページで行うように、お届け日指定のオンとオフを切り替え、準備日数、締め切り、発送する曜日、上限を変更します。変更は、依頼した人がカードで確認します。このページでこの操作ができる人だけが使えます。",
   "Change the location of the shop": "店舗の場所を変更する",
-  "Set or remove the address and the map position that buyers see on the order page of a pickup order, as an admin does on the Hours & roster page. Only for a person who may do this on the page.":
-    "管理者が「営業時間とシフト」のページで行うように、店頭受け取りの注文ページでお客様に表示する住所と地図の位置を設定し、または削除します。このページでこの操作ができる人だけが使えます。",
+  "Set or remove the address and the map position that buyers see on the order page of a pickup order, as an admin does on the Hours & roster page. The person who asked confirms each change on a card. Only for a person who may do this on the page.":
+    "管理者が「営業時間とシフト」のページで行うように、店頭受け取りの注文ページでお客様に表示する住所と地図の位置を設定し、または削除します。変更は、依頼した人がカードで確認します。このページでこの操作ができる人だけが使えます。",
   "Create and edit recipes": "レシピを作成・編集する",
   "Add a recipe, or save a new revision of one, as staff do on the Recipes page. Earlier production keeps its revision. Only for a person who may do this on the page.":
     "スタッフが「レシピ」のページで行うように、レシピを追加するか、新しいバージョンを保存します。以前の製造は、そのときのバージョンのままです。このページでこの操作ができる人だけが使えます。",

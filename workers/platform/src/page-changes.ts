@@ -114,8 +114,6 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce/inventory/production-plan/:production_plan/*": "operator",
   "commerce/inventory/*": "operator",
   "commerce/shop-name": "viewer",
-  "commerce/delivery-schedule": "viewer",
-  "commerce/shop-location": "viewer",
   "commerce/counter-policies/:counter_policy": "operator",
   "commerce/counter-policies": "operator",
   "commerce/counter-receipt-settings": "operator",

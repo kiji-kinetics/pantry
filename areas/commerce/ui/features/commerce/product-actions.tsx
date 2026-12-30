@@ -1,13 +1,17 @@
 import React from "react";
 import { closeDialogThen } from "@kiji-kinetics/ui/dialog";
 import { Button, CenterDialog } from "@kiji-kinetics/ui/index";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { controlRefusal } from "@kiji-kinetics/control/portal/control-client";
+import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
-import { changeProductPrice } from "./requests";
+import {
+  changeProduct,
+  changeProductPrice,
+  type ProductChange,
+} from "./requests";
 import "../shop-form.css";
 
 /** What the Products page knows about one product when a person acts on it. */
@@ -34,7 +38,6 @@ type Props = Readonly<{
   organisationId: string;
   product: ProductRecord;
   action: ProductAction;
-  mutate: CommerceMutationTransport;
   close: () => void;
   changed: () => void;
   switchAction: (action: ProductAction) => void;
@@ -192,28 +195,31 @@ function parsePrice(text: string, digits: number): number | null {
   const minor = Math.round(Number(trimmed) * 10 ** digits);
   return Number.isSafeInteger(minor) ? minor : null;
 }
-function failureMessage(text: ProductText, error: unknown): string {
-  if (error instanceof ControlApiError && typeof error.details === "object") {
-    const details = error.details as Readonly<{
-      error?: unknown;
-      reason?: unknown;
-    }> | null;
-    if (typeof details?.reason === "string")
-      return text.refusals[details.reason] ?? text.notDeletable;
-    if (
-      details?.error === "stale_resource_revision" ||
-      details?.error === "price_changed"
-    )
-      return text.stale;
-    if (details?.error === "resource_already_exists") return text.nameTaken;
-  }
-  return text.notSaved;
-}
-function productCatalogPath(
-  organisationId: string,
-  action: "edit" | "status" | "delete",
+/** The refusal of a product operation, in the words of this dialog. */
+function failureMessage(
+  text: ProductText,
+  action: ProductAction,
+  error: unknown,
 ): string {
-  return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/products/${action}`;
+  const body = controlRefusal(error)?.body;
+  if (!isRecord(body)) return text.notSaved;
+  switch (body.error) {
+    case "product_changed":
+    case "price_changed":
+      return text.stale;
+    case "product_name_taken":
+      return text.nameTaken;
+    case "product_refused": {
+      if (action !== "delete") return text.notSaved;
+      const reason = isRecord(body.detail) ? body.detail.reason : null;
+      return (
+        (typeof reason === "string" ? text.refusals[reason] : undefined) ??
+        text.notDeletable
+      );
+    }
+    default:
+      return text.notSaved;
+  }
 }
 
 /** The dialog behind the row menu on the Products page. */
@@ -257,25 +263,15 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       props.changed();
       close();
     } catch (error) {
-      setMessage(failureMessage(text, error));
+      setMessage(failureMessage(text, action, error));
       setSaving(false);
     }
   }
-  async function sendTo(
-    path: "edit" | "status" | "delete",
-    body: Readonly<Record<string, unknown>>,
-    key: string,
-  ): Promise<void> {
-    await props.mutate(productCatalogPath(props.organisationId, path), body, {
-      kind: "prepared",
-      idempotencyKey: key,
-    });
+  function sendTo(change: ProductChange, key: string): Promise<void> {
+    return changeProduct(props.organisationId, change, product.revision, key);
   }
-  function send(
-    path: "status" | "delete",
-    body: Readonly<Record<string, unknown>>,
-  ): Promise<void> {
-    return change(JSON.stringify([path, body]), sendTo.bind(null, path, body));
+  function send(sent: ProductChange): Promise<void> {
+    return change(JSON.stringify(sent), sendTo.bind(null, sent));
   }
   function submitEdit(event: React.FormEvent): void {
     event.preventDefault();
@@ -297,22 +293,15 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       close();
       return;
     }
-    const texts =
+    // The operation also renames the variant that shows the name of the
+    // product as its own.
+    const texts: ProductChange | null =
       renamed || redescribed
         ? {
+            operation: "product.edit",
             productId: product.productId,
-            expectedProductRevision: product.revision,
             title: renamed ? name : null,
             description: redescribed ? description : null,
-            // A single-variant product shows the variant's name as its own.
-            variant:
-              renamed && sale.variantTitle === product.title
-                ? {
-                    variantId: sale.variantId,
-                    expectedRevision: sale.variantRevision,
-                    title: name,
-                  }
-                : null,
           }
         : null;
     void change(
@@ -334,22 +323,19 @@ export function ProductActionDialog(props: Props): React.ReactNode {
           priced.current = minor;
           props.changed();
         }
-        if (texts !== null) await sendTo("edit", texts, key);
+        if (texts !== null) await sendTo(texts, key);
       },
     );
   }
   function submitStatus(status: "active" | "archived"): void {
-    void send("status", {
+    void send({
+      operation: "product.status_set",
       productId: product.productId,
-      expectedProductRevision: product.revision,
       status,
     });
   }
   function submitDelete(): void {
-    void send("delete", {
-      productId: product.productId,
-      expectedProductRevision: product.revision,
-    });
+    void send({ operation: "product.delete", productId: product.productId });
   }
 
   const notice =

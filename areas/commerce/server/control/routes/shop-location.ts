@@ -1,23 +1,14 @@
 import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
-import { parseSetCommerceShopLocationV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
-import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@kiji-kinetics/control/worker/http";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-import {
-  readShopLocationSetting,
-  setShopLocation,
-  type ShopLocationChange,
-} from "../../shop-location";
-import { changeShopSetting } from "./shop-setting";
+import { readShopLocationSetting } from "../../shop-location";
 
 /**
  * The location of the shop on the Hours & roster page (Plan 170 phase 4).
- * Each member reads it, as each member reads the shop hours: buyers read the
- * same address. An admin sets it, or removes it with `location: null`.
+ * Each member reads it here, as each member reads the shop hours: buyers read
+ * the same address. An admin sets or removes it with the operation
+ * `shop_location.set` (FND-12).
  */
 export type ShopLocationControlRoute = Readonly<{
   kind: "shopLocation";
@@ -43,8 +34,6 @@ export function handleShopLocationControlRoute(
 ): Promise<Response> {
   if (request.method === "GET")
     return readLocation(request, env, route.organisationIdRaw);
-  if (request.method === "PUT")
-    return changeLocation(request, env, route.organisationIdRaw);
   return Promise.resolve(controlError("method_not_allowed", 405));
 }
 
@@ -63,45 +52,4 @@ async function readLocation(
   const shopLocation = await readShopLocationSetting(read.context);
   if (shopLocation === null) return controlError("commerce_unavailable", 503);
   return controlJson({ ok: true, shopLocation });
-}
-
-async function changeLocation(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const body = await readJsonRecord(request);
-  if (!body.ok) return wrongField("body");
-  return changeShopSetting(request, env, {
-    organisationIdRaw,
-    path: "shop-location",
-    operation: "shop_location.set",
-    body: body.value,
-    run: async (context) => {
-      const change = parseSetCommerceShopLocationV1(body.value);
-      if (!change.ok) return wrongField(change.error.field);
-      const changed = await setShopLocation(context, change.value);
-      return changed.ok
-        ? { shopLocation: changed.setting }
-        : locationRefusal(changed);
-    },
-  });
-}
-
-/** The form shows the refusal at the field that `field` names. */
-function wrongField(field: string): Response {
-  return controlJson({ ok: false, error: "shop_location_invalid", field }, 422);
-}
-
-function locationRefusal(
-  refusal: Extract<ShopLocationChange, { ok: false }>,
-): Response {
-  switch (refusal.code) {
-    case "shop_location_invalid":
-      return wrongField(refusal.field);
-    case "commerce_unavailable":
-      return controlError(refusal.code, 503);
-    default:
-      return controlError(refusal.code, 409);
-  }
 }

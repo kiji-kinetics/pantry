@@ -70,10 +70,39 @@ action: the Products page and the agent tool `product_price_change` pass the sam
 - The input names the product, and the variant when the product has more than one on
   sale. The refusal of a product with more variants lists them.
 - A product that has the price already gets no write.
-- The edit route of the Products page (`POST …/commerce/products/edit`) changes the name
-  and the description. It refuses a body that holds a price.
+- The name and the description have their own operation, `product.edit` (see "The
+  products of the Products page").
 - An operator's agent still proposes `adjust_offer_price`, inside the allowance that an
   owner or an admin gave.
+
+### The products of the Products page
+
+Three more operations change a product (FND-12). The Products page and the agent pass
+the same gate, with the capability `commerce.product.change`. An owner or an admin asks
+for each one. The route `POST …/commerce/products/{edit,status,delete}` is gone.
+
+| Operation            | Level | What it does                                                      | Undo                         |
+| -------------------- | ----: | ----------------------------------------------------------------- | ---------------------------- |
+| `product.edit`       |     2 | Changes the name, the description, or both                        | Final                        |
+| `product.status_set` |     3 | Archives a product, or puts an archived product on sale again     | Itself, with the other state |
+| `product.delete`     |     3 | Deletes a product and its prices. Commerce keeps a product in use | Final                        |
+
+- The input names the product by its id from `inventory_read`. A page also gives the
+  revision that it read: another revision answers 409 `product_changed`.
+- A product with one variant shows the name of the variant as its own. So the variant
+  that has the name of the product gets the new name too. The variant comes first: a
+  second run after a lost answer then still finds it.
+- A part that the product has already gets no write.
+- For an agent, a new text waits on a card of the person who asked. The name and the
+  description are text of a person: the card shows them, and the agent gets the card
+  without them. An archive, a restore and a delete wait for an owner or an admin.
+- Commerce refuses the delete of a product with order history or on the published menu.
+  The answer is 409 `product_refused` with the reason in `detail`, and no card waits
+  for it. The page says to archive the product.
+- A draft product has no status change here, because the page has no draft.
+- A photo of a product keeps its route (`…/commerce/products/photos/{add,arrange}`).
+- The journey `e2e/product-operations.test.ts` makes each of the three changes from the
+  page and through the agent (`output/operations/product-operations.json`).
 
 One more kind, `patch_commerce_list_entry` (verb `commerce.list_entry.patch`), is not
 in `CommerceActionRequest`. `POST …/commerce/list-entries/:id/patch` makes it when the
