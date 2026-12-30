@@ -667,6 +667,40 @@ away, and a card from before a release still runs.
   shows a code, and the logic of the other three is in the route file). The cancel of a
   paid sale is level 4.
 
+**The boards, the translations and the screens: thirteen operations.**
+
+| Operation                      | Level | Who asks | What the agent gives                    |
+| ------------------------------ | ----: | -------- | --------------------------------------- |
+| `menu_board.create`            |     2 | Operator | The name and the size of the board      |
+| `menu_board.archive`           |     2 | Admin    | The board, and deleted or restored      |
+| `menu_board_comment.add`       |     1 | Operator | The board, the text, and the thread     |
+| `menu_board_comment.resolve`   |     1 | Operator | The thread, and resolved or open        |
+| `menu_board_comment.delete`    |     2 | Operator | The comment                             |
+| `menu_board_version.save`      |     2 | Operator | The board and the name of the version   |
+| `menu_board_version.restore`   |     1 | Operator | The board and the version               |
+| `menu_translation.write`       |     1 | Operator | The language and the texts              |
+| `menu_board_translation.write` |     1 | Operator | The board, the language and the texts   |
+| `menu_screen.assign`           |     2 | Operator | The screen and its board                |
+| `menu_screen.languages_set`    |     2 | Operator | The screen and its languages            |
+| `menu_screen.remove`           |     2 | Operator | The screen                              |
+| `menu_screen.pair`             |     2 | Operator | For people only: the code of the screen |
+
+- A person asks the agent to comment on a board, to resolve a thread, to restore a
+  version or to translate a menu, and it runs at once. "Undo that" takes each one back:
+  a restore and a translation are changes of the room, with the undo of the fourth slice.
+- A new board, a deleted board, a named version and another board on a screen wait on
+  one card for the person who asked.
+- A screen is paired by a person who reads its code. The agent has no such step.
+- **A rule changed:** a person can now delete the comment that the agent wrote for that
+  person. Before, nobody could delete a comment of the agent. Without this, a comment
+  had no undo.
+- No new capability.
+- Kept on the older path: the menu publication and the price of a menu item. An operator
+  asks and an owner or an admin approves, and the gate gives the person who asks and the
+  person who decides one lowest role.
+- Not built: the delete of an image (it needs a decision on its capability), the Google
+  profile location and its disconnect (they are in the integrations area).
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
