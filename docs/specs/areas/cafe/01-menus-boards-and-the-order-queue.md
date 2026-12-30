@@ -118,9 +118,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   unplaced element cannot be published (`menu_board_unplaced`).
 - Style tokens: `background`, `surface`, `ink` and `accent` (`#rrggbb`), `fontDisplay`
   and `fontBody` (`serif`, `sans`, `rounded`, `mono`), `typeBase` (12 to 32), `typeRatio`
-  (1.125 to 1.5) and `itemRow`. The presets are Paper (the default look: a cream ground,
-  dark brown text and an apricot brown accent), Espresso (dark), Studio, Linen, Gallery,
-  Newsprint, White and Night market. A board with no token has the default look, and a
+  (1.125 to 1.5) and `itemRow`. The presets are Paper (the default look: the cream
+  ground of the Kiji palette, near-black text, sage cards and a forest green accent),
+  Forest (a bottle green ground with cream text and a gold accent), Studio, Linen,
+  Gallery, Newsprint, White and Night market. A board with no token has the default look, and a
   token that a board does not set has its Paper value (`MENU_BOARD_DEFAULT_STYLE`). The
   renderer sets each colour of a board as a CSS variable, also for the default look; the
   style sheet holds no colour of a board. The contrast warning below 4.5 : 1 does not stop

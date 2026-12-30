@@ -1170,30 +1170,30 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
 /** Ready-made sets of tokens that a person starts from. Paper is the look of a board with no token. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "paper" | "espresso" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
+    "paper" | "forest" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
   paper: {
     name: "Paper",
     style: {
-      background: "#f3ead9",
-      surface: "#e9dcc5",
-      ink: "#2a2219",
-      accent: "#96481b",
+      background: "#fffcf7",
+      surface: "#e4ecdd",
+      ink: "#1f241d",
+      accent: "#1f5a3f",
       fontDisplay: "serif",
       fontBody: "sans",
       typeBase: 18,
       typeRatio: "1.25",
     },
   },
-  espresso: {
-    name: "Espresso",
+  forest: {
+    name: "Forest",
     style: {
-      background: "#17140f",
-      surface: "#221e18",
-      ink: "#f2ebdd",
-      accent: "#d2b07a",
+      background: "#143a2e",
+      surface: "#1d4c3d",
+      ink: "#fbf1de",
+      accent: "#f0cf7a",
       fontDisplay: "serif",
       fontBody: "sans",
       typeBase: 18,
