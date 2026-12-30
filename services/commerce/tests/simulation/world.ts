@@ -1,0 +1,268 @@
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+import {
+  CommerceAdminClient,
+  CommerceStorefrontClient,
+} from "@kiji-kinetics/commerce-client";
+import {
+  SimulatedDurableObject,
+  SeededRandom,
+  Simulation,
+  type FaultKind,
+  type SimulatedObjectMemory,
+} from "@kiji-kinetics/std/simulation";
+
+import { seedLocalCommerce } from "../../scripts/seed-local-commerce.ts";
+import type { SystemSources } from "../../src/system-sources.ts";
+import worker, { CommerceMerchantDO, type Env } from "../../src/worker.ts";
+import { FakeKomoju } from "../fake-komoju.ts";
+import {
+  BASE_URL,
+  NOW,
+  SERVICE_TOKEN,
+  StaffDesk,
+  journeySigningKey,
+  merchantId,
+  required,
+} from "../journey-support.ts";
+import {
+  BINDING,
+  PUBLISHABLE_KEY,
+  SECRET_KEY,
+  WEBHOOK_SECRET,
+  admin,
+  routeMethods,
+  type CafeCalls,
+} from "../komoju-desk.ts";
+
+const SITE = "https://shop.kiji.test";
+const HOOK = "https://hooks.pantry.example/commerce";
+export const METHODS = ["card", "konbini", "paypay"] as const;
+
+type SimulatedEnv = Env & Readonly<{ SIMULATED_SOURCES: SystemSources }>;
+
+class SimulatedMerchantDO extends CommerceMerchantDO {
+  protected override sources(): SystemSources {
+    return (this.env as SimulatedEnv).SIMULATED_SOURCES;
+  }
+}
+
+export type CafeTemplate = Readonly<{
+  directory: string;
+  databasePath: string;
+  memory: SimulatedObjectMemory;
+  startAtMs: number;
+}>;
+
+export type SimulatedCafe = Readonly<{
+  simulation: Simulation;
+  object: SimulatedDurableObject<SimulatedMerchantDO>;
+  database: DatabaseSync;
+  komoju: FakeKomoju;
+  posted: ReadonlySet<string>;
+  internalErrors: readonly string[];
+  calls: (actor: string) => CafeCalls;
+  notifyKomoju: (
+    event: Readonly<{ body: string; signature: string }>,
+  ) => Promise<number>;
+}>;
+
+function openCafe(
+  simulation: Simulation,
+  database: DatabaseSync,
+  memory?: SimulatedObjectMemory,
+): SimulatedCafe {
+  const komoju = new FakeKomoju(simulation.nowIso);
+  komoju.cancelFindsNothing = simulation.random("komoju").chance(0.5);
+  const posted = new Set<string>();
+  const internalErrors: string[] = [];
+  const sources: SystemSources = {
+    nowMs: simulation.nowMs,
+    newId: () => simulation.nextId("session"),
+    fetch: (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      return url === HOOK
+        ? object.outside("pantry", async () => {
+            const eventId = new Headers(init?.headers).get(
+              "x-commerce-event-id",
+            );
+            if (eventId !== null) posted.add(eventId);
+            return new Response(null, { status: 200 });
+          })
+        : object.outside("komoju", () => komoju.fetch(input, init));
+    },
+  };
+  const env = {
+    COMMERCE_SERVICE_TOKEN: SERVICE_TOKEN,
+    COMMERCE_BUYER_SESSION_SECRET: "simulation_buyer_session_secret_32b",
+    COMMERCE_SIGNING_KEY_ID: "key_simulation",
+    COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64:
+      journeySigningKey("key_simulation").toString("base64url"),
+    JAPAN_CARRIER_SIGNING_KEY: "simulation-carrier-signing-key",
+    KIJI_SITE_ORIGINS: SITE,
+    COMMERCE_MERCHANT: {
+      getByName: () => ({ fetch: (request: Request) => object.fetch(request) }),
+    },
+    SIMULATED_SOURCES: sources,
+  } as unknown as SimulatedEnv;
+  const object = new SimulatedDurableObject<SimulatedMerchantDO>({
+    simulation,
+    name: "merchant",
+    database,
+    create: (state) =>
+      new SimulatedMerchantDO(state as DurableObjectState, env),
+    ...(memory === undefined ? {} : { memory }),
+  });
+  const send = (channel: string, make: () => Request) =>
+    simulation.request(channel, () => worker.fetch(make(), env));
+  return {
+    simulation,
+    object,
+    database,
+    komoju,
+    posted,
+    internalErrors,
+    calls: (actor) => {
+      const service: typeof fetch = async (input, init) => {
+        const response = await send(actor, () => new Request(input, init));
+        if (response.status === 500)
+          internalErrors.push(
+            `${actor} ${init?.method ?? "GET"} ${String(input)}: ${await response.clone().text()}`,
+          );
+        return response;
+      };
+      const fetcher: typeof fetch = (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("origin", SITE);
+        return service(input, { ...init, headers });
+      };
+      return {
+        now: simulation.nowIso,
+        backend: {
+          admin: new CommerceAdminClient({
+            baseUrl: BASE_URL,
+            serviceToken: SERVICE_TOKEN,
+            fetch: service,
+          }),
+          buyer: new CommerceStorefrontClient({
+            baseUrl: BASE_URL,
+            fetch: fetcher,
+          }),
+          fetch: service as CafeCalls["backend"]["fetch"],
+        },
+      };
+    },
+    notifyKomoju: async (event) => {
+      const response = await send(
+        "komoju_webhook",
+        () =>
+          new Request(
+            `${BASE_URL}/v1/providers/komoju/webhooks/${merchantId}/${BINDING}`,
+            {
+              method: "POST",
+              headers: { "x-komoju-signature": event.signature },
+              body: event.body,
+            },
+          ),
+      );
+      return response.status;
+    },
+  };
+}
+
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+export async function createCafeTemplate(): Promise<CafeTemplate> {
+  const directory = mkdtempSync(join(tmpdir(), "commerce-simulation-"));
+  const databasePath = join(directory, "template.sqlite3");
+  const simulation = new Simulation({
+    seed: "template",
+    startAtMs: Date.parse(NOW),
+    settle,
+  });
+  const database = new DatabaseSync(":memory:");
+  const cafe = openCafe(simulation, database);
+  simulation.spawn("setup", async () => {
+    const calls = cafe.calls("setup");
+    await seedLocalCommerce(calls.backend.admin, calls.backend.buyer);
+    await new StaffDesk(calls.backend.admin, "simulation").createTea();
+    const linked = await admin(
+      calls.backend,
+      "PUT",
+      "payment-accounts/komoju",
+      {
+        paymentProviderBindingId: BINDING,
+        publishableKey: PUBLISHABLE_KEY,
+        secretKey: SECRET_KEY,
+        webhookSecret: WEBHOOK_SECRET,
+        methods: METHODS,
+        offlinePaymentDays: 3,
+      },
+    );
+    const routed = await routeMethods(
+      calls,
+      "simulation",
+      METHODS.map((method) => ({ method, paymentProviderBindingId: BINDING })),
+    );
+    if (linked.status !== 200 || routed.activated?.status !== 200)
+      throw new Error(`Setup failed: ${JSON.stringify({ linked, routed })}`);
+    await required(
+      calls.backend.admin.createWebhookSubscription({
+        merchantId,
+        idempotencyKey: "simulation_subscribe_pantry",
+        subscriptionId: "pantry",
+        url: HOOK,
+        topics: ["*"],
+      }),
+    );
+  });
+  await simulation.run({
+    untilMs: Date.parse(NOW) + 60 * 60_000,
+    maxSteps: 20_000,
+  });
+  database.exec(`VACUUM INTO '${databasePath}'`);
+  database.close();
+  return {
+    directory,
+    databasePath,
+    memory: cafe.object.memory(),
+    startAtMs: simulation.nowMs(),
+  };
+}
+
+export function removeCafeTemplate(template: CafeTemplate): void {
+  rmSync(template.directory, { recursive: true, force: true });
+}
+
+export async function withSimulatedCafe<Value>(
+  template: CafeTemplate,
+  options: Readonly<{ seed: string; keep: ReadonlySet<string> | undefined }>,
+  chooseFaults: (random: SeededRandom) => Partial<Record<FaultKind, number>>,
+  use: (cafe: SimulatedCafe) => Promise<Value>,
+): Promise<Value> {
+  const directory = mkdtempSync(join(template.directory, "run-"));
+  const databasePath = join(directory, "cafe.sqlite3");
+  copyFileSync(template.databasePath, databasePath);
+  const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF");
+  try {
+    return await use(
+      openCafe(
+        new Simulation({
+          ...options,
+          startAtMs: template.startAtMs,
+          settle,
+          faultRates: chooseFaults(new SeededRandom(`${options.seed}/faults`)),
+        }),
+        database,
+        template.memory,
+      ),
+    );
+  } finally {
+    database.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}

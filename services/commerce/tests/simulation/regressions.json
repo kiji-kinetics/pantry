@@ -1,0 +1,37 @@
+[
+  {
+    "seed": "3",
+    "keep": ["buyer_8", "buyer_8:drop_reply:3"],
+    "found": "a guest's repeated checkout is no idempotency conflict"
+  },
+  {
+    "seed": "334",
+    "keep": ["buyer_3", "buyer_3:duplicate:8", "komoju:delay:5"],
+    "found": "a check that waits while a webhook places the order answers that order"
+  },
+  {
+    "seed": "565",
+    "keep": [
+      "buyer_7",
+      "staff_1",
+      "staff_1:drop_request:1",
+      "staff_1:drop_request:3",
+      "staff_1:drop_request:5",
+      "staff_1:drop_request:6",
+      "staff_1:drop_request:7",
+      "merchant at staff_1:8 arrives:crash_after_send:1"
+    ],
+    "found": "a refund goes on after a stop before the provider's answer"
+  },
+  {
+    "seed": "910",
+    "keep": [
+      "buyer_1",
+      "buyer_6",
+      "buyer_6:drop_request:1",
+      "buyer_6:drop_request:4",
+      "komoju:drop_request:6"
+    ],
+    "found": "late money is recorded when the first read of KOMOJU fails"
+  }
+]

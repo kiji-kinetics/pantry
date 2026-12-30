@@ -62,6 +62,7 @@ export class FakeKomoju {
   refuseNextPayment = false;
   /** KOMOJU answers nothing that the engine can read. */
   down = false;
+  losesAnswers = false;
   /** The number of calls that KOMOJU still answers, or null for all. */
   downAfter: number | null = null;
   /** The next cancels are not done, and their answers are lost. */
@@ -125,6 +126,13 @@ export class FakeKomoju {
     const payment = this.#mutable(paymentId);
     payment.status = "captured";
     payment.capturedAt = this.#now();
+    const session = this.#sessions.get(payment.session ?? "");
+    if (session !== undefined) session.status = "completed";
+  }
+
+  refundByHand(paymentId: string, amount: number): string {
+    const payment = this.#mutable(paymentId);
+    return this.#refund(payment, amount, "by hand").id;
   }
 
   /** The buyer's app refuses the payment. */
@@ -220,6 +228,11 @@ export class FakeKomoju {
   }
 
   readonly fetch: typeof fetch = async (input, init) => {
+    const answer = await this.#respond(input, init);
+    return this.losesAnswers ? error(504, "gateway_timeout") : answer;
+  };
+
+  async #respond(...[input, init]: Parameters<typeof fetch>) {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init?.method ?? "GET";
     const headers = new Headers(init?.headers);
@@ -327,21 +340,26 @@ export class FakeKomoju {
       if (payment === undefined) return error(404, "not_found");
       if (OFFLINE_TYPES.has(String(payment.details.type)))
         return error(422, "refund_not_supported");
-      const refund: Refund = {
-        id: `ref_fake_${payment.refunds.length + 1}_${payment.id}`,
-        amount: Number(body.amount),
-        description: String(body.description),
-      };
-      payment.refunds.push(refund);
-      const refunded = payment.refunds.reduce(
-        (sum, item) => sum + item.amount,
-        0,
-      );
-      if (refunded >= payment.amount) payment.status = "refunded";
+      this.#refund(payment, Number(body.amount), String(body.description));
       return this.#answer(key, path, this.#paymentBody(payment));
     }
     return error(404, "not_found");
-  };
+  }
+
+  #refund(payment: Payment, amount: number, description: string): Refund {
+    const refund: Refund = {
+      id: `ref_fake_${payment.refunds.length + 1}_${payment.id}`,
+      amount,
+      description,
+    };
+    payment.refunds.push(refund);
+    const refunded = payment.refunds.reduce(
+      (sum, item) => sum + item.amount,
+      0,
+    );
+    if (refunded >= payment.amount) payment.status = "refunded";
+    return refund;
+  }
 
   #createSession(body: Record<string, unknown>): unknown {
     const data = body.payment_data as Record<string, unknown> | undefined;

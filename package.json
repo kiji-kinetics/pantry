@@ -20,6 +20,7 @@
     "storefront:build": "pnpm --filter @kiji-kinetics/storefront build",
     "commerce:check": "pnpm --filter @kiji-kinetics/commerce-contracts check:types && pnpm --filter @kiji-kinetics/commerce-client check:types && pnpm --filter @kiji-kinetics/commerce-worker check:types",
     "commerce:test": "pnpm --filter @kiji-kinetics/commerce-worker test",
+    "commerce:simulate": "node services/commerce/scripts/simulate.ts",
     "async-control:build": "pnpm --filter @kiji-kinetics/async-control build",
     "async-control:check": "pnpm --filter @kiji-kinetics/async-control check:types && pnpm --filter @kiji-kinetics/async-control test && pnpm --filter @kiji-kinetics/async-control test:exports",
     "slack:env:init": "node scripts/slack/init-local-env.mjs",
