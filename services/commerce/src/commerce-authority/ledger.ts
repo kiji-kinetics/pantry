@@ -513,7 +513,7 @@ export function commandDigest(command: MutationCommand): string {
         lines: command.lines,
         ...(command.discount === undefined
           ? {}
-          : { discount: command.discount }),
+          : { discount: { ...command.discount, customerId: null } }),
         ...(command.marketId === undefined
           ? {}
           : { marketId: command.marketId }),
