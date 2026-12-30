@@ -378,6 +378,7 @@
         "operation-decisions",
         "operation-slack-card",
         "case-*",
+        "change-requests-shop",
         "chat-*",
         "checkpoint-*",
         "collaboration-drafts",
