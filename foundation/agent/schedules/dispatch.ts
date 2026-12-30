@@ -14,7 +14,11 @@ import {
   createAgentScheduleDispatchQueueMessage,
   type AgentScheduleDispatchQueueMessage,
 } from "./queue-messages";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  sendTraced,
+  type TraceLinkEnv,
+  traceWarn,
+} from "@kiji-kinetics/kernel/observability";
 import { computeScheduleWindowKey } from "./window";
 
 type ScheduleDispatchOutcome = {
@@ -35,7 +39,7 @@ type ScheduleDispatchOutcome = {
  */
 export async function runScheduleDispatch(
   input: Readonly<{
-    env: OrganisationPlacementBindings;
+    env: OrganisationPlacementBindings & TraceLinkEnv;
     queue: Queue<AgentScheduleDispatchQueueMessage>;
     now: number;
   }>,
@@ -67,7 +71,9 @@ export async function runScheduleDispatch(
           skipped += 1;
           continue;
         }
-        await input.queue.send(
+        await sendTraced(
+          input.env,
+          input.queue,
           createAgentScheduleDispatchQueueMessage({
             requestId: newRequestId(),
             receivedAt: input.now,

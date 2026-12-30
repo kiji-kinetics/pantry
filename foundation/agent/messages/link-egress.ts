@@ -1,3 +1,8 @@
+import {
+  containerHeaders,
+  withSpan,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
@@ -56,14 +61,17 @@ type MessageLinkFetchResponseError = {
   readonly field: string;
 };
 
+type LinkEgressEnv = TraceLinkEnv &
+  Readonly<{ MESSAGE_LINK_FETCH: MessageLinkFetchNamespace }>;
+
 export function createWorkerMessageLinkEgress(
-  namespace: MessageLinkFetchNamespace,
+  env: LinkEgressEnv,
   placement: OrganisationPlacement,
   dohFetcher: Fetcher = runtimeFetch,
 ): MessageLinkEgress {
   return {
     resolve: resolveHostname.bind(undefined, dohFetcher),
-    fetchValidated: fetchValidatedLink.bind(undefined, namespace, placement),
+    fetchValidated: fetchValidatedLink.bind(undefined, env, placement),
   };
 }
 
@@ -108,7 +116,7 @@ async function resolveHostname(
 }
 
 async function fetchValidatedLink(
-  namespace: MessageLinkFetchNamespace,
+  env: LinkEgressEnv,
   placement: OrganisationPlacement,
   url: URL,
   address: string,
@@ -120,9 +128,10 @@ async function fetchValidatedLink(
     throw new Error("message_link_deadline_expired");
   }
 
-  const container = namespace.getByName(messageLinkFetchObjectName(placement), {
-    locationHint: placement.locationHint,
-  });
+  const container = env.MESSAGE_LINK_FETCH.getByName(
+    messageLinkFetchObjectName(placement),
+    { locationHint: placement.locationHint },
+  );
   const requestBody = JSON.stringify({
     url: url.toString(),
     address,
@@ -138,13 +147,21 @@ async function fetchValidatedLink(
   const timeout = new RequestDeadline(Math.max(1, remainingMs));
   let body: Uint8Array;
   try {
-    const response = await container.fetch(MESSAGE_LINK_FETCH_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: requestBody,
-      redirect: "manual",
-      signal: timeout.signal,
-    });
+    const response = await withSpan(
+      "container.message_link_fetch",
+      {},
+      async (span) => {
+        const answer = await container.fetch(MESSAGE_LINK_FETCH_ENDPOINT, {
+          method: "POST",
+          headers: containerHeaders(env, "application/json", span),
+          body: requestBody,
+          redirect: "manual",
+          signal: timeout.signal,
+        });
+        span.note({ "http.response.status_code": answer.status });
+        return answer;
+      },
+    );
 
     if (deadlineExpired(deadlineAtUnixMs)) {
       throw new Error("message_link_deadline_expired");

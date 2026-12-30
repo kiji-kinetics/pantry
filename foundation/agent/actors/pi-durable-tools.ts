@@ -73,7 +73,7 @@ import {
 } from "./code-mode-governed-remote";
 import { CODE_MODE_PILOT_BUDGET } from "./code-mode-budget";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import { CODE_MODE_SANDBOX_MEMORY_BYTES } from "../code-mode-sandbox/limits";
 
 type EnabledCodeMode = Variant<HarnessNativeCodeMode, "enabled">;
@@ -235,7 +235,10 @@ export function createDurableHostTools(
       callers: ["model"],
       replay: "safe",
       executionMode: "sequential",
-      execute: executeCode.bind(null, state),
+      execute: (args, api, context) =>
+        withSpan("tool.call", { "gen_ai.tool.name": "codemode" }, () =>
+          executeCode(state, args, api, context),
+        ),
     }),
   ];
 }
@@ -257,7 +260,10 @@ function hostTool(
       definition.parameters,
     ),
     replay: rules.replay,
-    execute: executeHostTool.bind(null, state, definition.name),
+    execute: (args: unknown, api: ToolExecutionApi, context: Context) =>
+      withSpan("tool.call", { "gen_ai.tool.name": definition.name }, () =>
+        executeHostTool(state, definition.name, args, api, context),
+      ),
   };
   // A capability that changes what the operator sees runs only as a direct
   // call. Leaving it out of a script's tools enforces that.

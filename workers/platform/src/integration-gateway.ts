@@ -17,7 +17,11 @@ import {
 } from "@kiji-kinetics/kernel/http";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { startIsolateLocationRead } from "@kiji-kinetics/kernel/isolate-location";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  consumeTraced,
+  traceWarn,
+  withSpan,
+} from "@kiji-kinetics/kernel/observability";
 import { runScheduledCommerceOutboxReconciliation } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { runScheduledPaidReceiptDelivery } from "@kiji-kinetics/area-commerce/server/paid-receipt";
 import { runFileContextReconciliation } from "@kiji-kinetics/agent/context/files/index";
@@ -179,7 +183,24 @@ async function handleRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   const route: GatewayRoute = matchGatewayRoute(url.pathname);
+  return withSpan(
+    "gateway.request",
+    { "http.route": route.kind },
+    async (span) => {
+      const response = await answerRoute(route, url, request, env, ctx);
+      span.note({ "http.response.status_code": response.status });
+      return response;
+    },
+  );
+}
 
+async function answerRoute(
+  route: GatewayRoute,
+  url: URL,
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   try {
     switch (route.kind) {
       case "health":
@@ -299,7 +320,9 @@ async function handleQueue(
   switch (batch.queue) {
     case "pantry-events":
       for (const message of batch.messages) {
-        await handleEventQueueMessage(message, env);
+        await consumeTraced(batch.queue, message, (received) =>
+          handleEventQueueMessage(received, env),
+        );
       }
       return;
     case "pantry-cues":

@@ -1,3 +1,4 @@
+import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { installPantryCommerceApp } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -530,7 +531,9 @@ export async function handleCommerceSystemSync(
   if (!authority.ok) return commerceSystemErrorResponse(authority.error.code);
   const now = Date.now();
   try {
-    await env.EVENT_Q.send(
+    await sendTraced(
+      env,
+      env.EVENT_Q,
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: now,
@@ -722,7 +725,9 @@ export async function handlePantryCommerceDemo(
   });
   if (!selected.ok) return commerceSystemErrorResponse(selected.error.code);
   try {
-    await env.EVENT_Q.send(
+    await sendTraced(
+      env,
+      env.EVENT_Q,
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: now,

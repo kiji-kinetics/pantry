@@ -76,6 +76,7 @@ export interface Env {
   /** Verified Google emails, separated by commas, that may make a test organisation (secret). */
   PANTRY_TEST_ORGANISATION_OWNERS?: string;
   PANTRY_FAULT_INJECTION_TOKEN?: string;
+  PANTRY_TRACE_LINKS?: string;
   /**
    * "on" lets Connectors start warm Case and Session slots (Plan 55F). Every
    * version reads a slot-backed Actor, so the setting turns on in a release

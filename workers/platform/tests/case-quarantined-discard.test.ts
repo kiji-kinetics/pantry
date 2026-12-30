@@ -3,21 +3,6 @@
 import type { UnitTestEnv } from "./worker-fakes";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("cloudflare:workers", function cloudflareWorkersMock() {
-  return {
-    WorkerEntrypoint: class WorkerEntrypointMock {},
-    DurableObject: class DurableObjectMock<Bindings> {
-      protected readonly ctx: DurableObjectState;
-      protected readonly env: Bindings;
-
-      constructor(ctx: DurableObjectState, env: Bindings) {
-        this.ctx = ctx;
-        this.env = env;
-      }
-    },
-  };
-});
-
 import { activateActor } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import { CaseDO } from "../src/actors/case";
 import {

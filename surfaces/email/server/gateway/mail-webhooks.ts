@@ -13,6 +13,7 @@ import {
   parseOrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import {
+  sendTraced,
   traceLog,
   traceWarn,
 } from "@kiji-kinetics/kernel/observability";
@@ -77,7 +78,9 @@ export async function handleEmailGoogleWebhook(
     return Response.json({ kind: "ignored" }, { status: 200 });
   }
   try {
-    await env.EVENT_Q.send(
+    await sendTraced(
+      env,
+      env.EVENT_Q,
       createEmailChangeQueueMessage({
         requestId,
         receivedAt: now,

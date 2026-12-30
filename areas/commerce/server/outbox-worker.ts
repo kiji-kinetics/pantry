@@ -48,7 +48,11 @@ import {
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { createBooksDayCloseQueueMessage } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  sendTraced,
+  traceWarn,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
@@ -370,7 +374,9 @@ export async function reconcileCommerceOutbox(
       });
       for (const event of events) {
         try {
-          await input.env.CUE_Q.send(
+          await sendTraced(
+            input.env,
+            input.env.CUE_Q,
             createCueQueueMessage({
               requestId: input.message.requestId,
               receivedAt: input.message.receivedAt,
@@ -563,7 +569,7 @@ function lazyLowStockRules(
  */
 async function enqueueClosedDays(
   input: Readonly<{
-    env: Pick<Env, "EVENT_Q">;
+    env: Pick<Env, "EVENT_Q"> & TraceLinkEnv;
     message: CommerceOutboxReconcileQueueMessage;
     resources: readonly CommerceEventResourceV1[];
     now: number;
@@ -572,7 +578,9 @@ async function enqueueClosedDays(
   for (const resource of input.resources) {
     if (resource.kind !== "shop_day_close") continue;
     try {
-      await input.env.EVENT_Q.send(
+      await sendTraced(
+        input.env,
+        input.env.EVENT_Q,
         createBooksDayCloseQueueMessage({
           requestId: input.message.requestId,
           receivedAt: input.now,
@@ -688,7 +696,9 @@ async function enqueueRecoverableCues(
 ): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>> {
   for (const cue of input.recoverableCues) {
     try {
-      await input.env.CUE_Q.send(
+      await sendTraced(
+        input.env,
+        input.env.CUE_Q,
         createCueQueueMessage({
           requestId: input.message.requestId,
           receivedAt: input.message.receivedAt,

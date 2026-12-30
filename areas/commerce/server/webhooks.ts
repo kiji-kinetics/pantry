@@ -29,7 +29,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { sendTraced, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { touchesOrderQueue } from "./order-queue-events";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
@@ -220,7 +220,9 @@ export async function handleCommerceWebhook(
       503,
     );
   }
-  await env.EVENT_Q.send(
+  await sendTraced(
+    env,
+    env.EVENT_Q,
     createCommerceOutboxReconcileQueueMessage({
       requestId: newRequestId(),
       receivedAt: Date.now(),

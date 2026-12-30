@@ -27,7 +27,11 @@ import {
   type RequestId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  traceLog,
+  traceWarn,
+  withSpan,
+} from "@kiji-kinetics/kernel/observability";
 import { verifyWorkspaceRevisionReceipt } from "../../workspace-revision-store";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
@@ -672,31 +676,33 @@ export class SessionHarnessTurns {
     const sessionId = parsedSessionId.value;
     // These four read the organisation's records and decide nothing alone.
     // The turn starts only after the fence is read again below.
-    const authorityRead =
-      input.acceptedAuthority === null
-        ? resolveTurnAuthority({
-            scope: input.execution.scope,
-            organisationId: input.requestingOrganisationId,
-            authority: input.lease.requestAuthority,
-            userAuthority: acceptedExecutionAuthority(
-              input.lease.session.sessionId,
-              input.lease.turn.turnId,
-            ),
-            assignment,
-          })
-        : Promise.resolve({
-            ok: true as const,
-            value: input.acceptedAuthority,
-          });
+    const authorityRead = measureSessionHarnessPreparation(
+      input,
+      "harness_turn_authority",
+      async () =>
+        input.acceptedAuthority === null
+          ? resolveTurnAuthority({
+              scope: input.execution.scope,
+              organisationId: input.requestingOrganisationId,
+              authority: input.lease.requestAuthority,
+              userAuthority: acceptedExecutionAuthority(
+                input.lease.session.sessionId,
+                input.lease.turn.turnId,
+              ),
+              assignment,
+            })
+          : {
+              ok: true as const,
+              value: input.acceptedAuthority,
+            },
+    );
     const [
       canonicalInput,
       acceptedAuthority,
       resolvedModelRouteLease,
       servedCase,
     ] = await Promise.all([
-      measureSessionHarnessPreparation(
-        input,
-        "harness_input",
+      measureSessionHarnessPreparation(input, "harness_input", () =>
         this.readCanonicalEmbeddedHarnessInput({
           execution: input.execution,
           requestingOrganisationId: input.requestingOrganisationId,
@@ -705,14 +711,8 @@ export class SessionHarnessTurns {
           resolvedAuthority: authorityRead,
         }),
       ),
-      measureSessionHarnessPreparation(
-        input,
-        "harness_turn_authority",
-        authorityRead,
-      ),
-      measureSessionHarnessPreparation(
-        input,
-        "harness_model_route",
+      authorityRead,
+      measureSessionHarnessPreparation(input, "harness_model_route", () =>
         createEmbeddedHarnessModelRouteLease({
           env: this.shared.env,
           scope: input.execution.scope,
@@ -866,99 +866,102 @@ export class SessionHarnessTurns {
     };
     const tools = this.shared.sessionTools();
     const toolArguments = tools.argumentObserver(toolTurn);
-    const toolHostPreparation = createCatalogHarnessToolHost({
-      env: this.shared.env,
-      storage: this.shared.ctx.storage,
-      organisationId: input.requestingOrganisationId,
-      lease: input.lease,
-      expectedCatalogDigest: binding.value.binding.toolCatalogDigest,
-      capabilityKeys: assignment.authorityPartition.capabilityKeys,
-      bakerySurfaceCommands: this.shared
-        .sessionTools()
-        .pageEffects.authorizedCommands(input.lease.requestAuthority),
-      turnTools,
-      registry: tools.registry,
-      // Each area gives the services of its tool families. The Session gives
-      // the services of the families that the foundation owns.
-      services: {
-        ...tools.areaServices(toolTurn),
-        ...tools.ownServices(toolTurn, {
-          persistence: this.shared.persistence,
-          wiring: tools,
-          attachments: canonicalInput.value.attachments,
-          links: canonicalInput.value.links,
+    const toolHostPreparation = measureSessionHarnessPreparation(
+      input,
+      "harness_tool_host",
+      () =>
+        createCatalogHarnessToolHost({
+          env: this.shared.env,
+          storage: this.shared.ctx.storage,
+          organisationId: input.requestingOrganisationId,
+          lease: input.lease,
+          expectedCatalogDigest: binding.value.binding.toolCatalogDigest,
+          capabilityKeys: assignment.authorityPartition.capabilityKeys,
+          bakerySurfaceCommands: this.shared
+            .sessionTools()
+            .pageEffects.authorizedCommands(input.lease.requestAuthority),
+          turnTools,
+          registry: tools.registry,
+          // Each area gives the services of its tool families. The Session gives
+          // the services of the families that the foundation owns.
+          services: {
+            ...tools.areaServices(toolTurn),
+            ...tools.ownServices(toolTurn, {
+              persistence: this.shared.persistence,
+              wiring: tools,
+              attachments: canonicalInput.value.attachments,
+              links: canonicalInput.value.links,
+            }),
+          },
+          // The one place of the exit check: `prepare` of an effect tool returns
+          // the effect, and this turn's authority settles it.
+          settleEffect: tools.settleEffect.bind(null, {
+            env: this.shared.env,
+            storage: this.shared.ctx.storage,
+            execution: input.execution,
+            lease: input.lease,
+          }),
+          // The record of the agent's own actions: one line for each call of
+          // this turn that is not a read, under the reader of this authority.
+          recordAction: toolActivityRecorder({
+            scope: input.execution.scope,
+            caseId: String(assignment.caseId),
+            sessionId: String(input.lease.session.sessionId),
+            turnId: String(input.lease.turn.turnId),
+            authority: input.lease.requestAuthority,
+          }),
+          requestPermission: tools.requestPermission.bind(null, {
+            env: this.shared.env,
+            execution: input.execution,
+            lease: input.lease,
+            caseId: String(assignment.caseId),
+          }),
+          claimCapability: claimCanonicalRunCapability.bind(
+            null,
+            this.shared.ctx.storage,
+            input.execution,
+            budgetIdentity,
+            input.lease,
+          ),
+          authorizeSources: authorizeCanonicalRunSources.bind(
+            null,
+            this.shared.ctx.storage,
+            input.execution,
+            budgetIdentity,
+            input.lease,
+          ),
         }),
-      },
-      // The one place of the exit check: `prepare` of an effect tool returns
-      // the effect, and this turn's authority settles it.
-      settleEffect: tools.settleEffect.bind(null, {
-        env: this.shared.env,
-        storage: this.shared.ctx.storage,
-        execution: input.execution,
-        lease: input.lease,
-      }),
-      // The record of the agent's own actions: one line for each call of
-      // this turn that is not a read, under the reader of this authority.
-      recordAction: toolActivityRecorder({
-        scope: input.execution.scope,
-        caseId: String(assignment.caseId),
-        sessionId: String(input.lease.session.sessionId),
-        turnId: String(input.lease.turn.turnId),
-        authority: input.lease.requestAuthority,
-      }),
-      requestPermission: tools.requestPermission.bind(null, {
-        env: this.shared.env,
-        execution: input.execution,
-        lease: input.lease,
-        caseId: String(assignment.caseId),
-      }),
-      claimCapability: claimCanonicalRunCapability.bind(
-        null,
-        this.shared.ctx.storage,
-        input.execution,
-        budgetIdentity,
-        input.lease,
-      ),
-      authorizeSources: authorizeCanonicalRunSources.bind(
-        null,
-        this.shared.ctx.storage,
-        input.execution,
-        budgetIdentity,
-        input.lease,
-      ),
-    });
-    const sourceStartedAt = Date.now();
-    const sourcePreparation = materializeEmbeddedHarnessSource({
-      backendId: adapter.manifest.backendId,
-      source: binding.value.runtime,
-      sessionId,
-      requestingOrganisationId: input.requestingOrganisationId,
-      acceptedInput: canonicalInput.value.acceptedInput,
-      turn: input.lease.turn,
-      restoreCheckpoint:
-        this.checkpoints.restoreCanonicalHarnessCheckpointForRun.bind(
-          this.checkpoints,
-          input.lease,
-        ),
-      readHistory: readHarnessHistory.bind(null, this.shared.ctx.storage.sql),
-      readUsage: readHarnessHistoryUsage.bind(
-        null,
-        this.shared.ctx.storage.sql,
-      ),
-    });
+      phaseStartedAt,
+    );
+    const sourcePreparation = measureSessionHarnessPreparation(
+      input,
+      "harness_history_restore",
+      () =>
+        materializeEmbeddedHarnessSource({
+          backendId: adapter.manifest.backendId,
+          source: binding.value.runtime,
+          sessionId,
+          requestingOrganisationId: input.requestingOrganisationId,
+          acceptedInput: canonicalInput.value.acceptedInput,
+          turn: input.lease.turn,
+          restoreCheckpoint:
+            this.checkpoints.restoreCanonicalHarnessCheckpointForRun.bind(
+              this.checkpoints,
+              input.lease,
+            ),
+          readHistory: readHarnessHistory.bind(
+            null,
+            this.shared.ctx.storage.sql,
+          ),
+          readUsage: readHarnessHistoryUsage.bind(
+            null,
+            this.shared.ctx.storage.sql,
+          ),
+        }),
+    );
     const [toolHost, source] = await Promise.all([
-      measureSessionHarnessPreparation(
-        input,
-        "harness_tool_host",
-        toolHostPreparation,
-        phaseStartedAt,
-      ),
-      measureSessionHarnessPreparation(
-        input,
-        "harness_history_restore",
-        sourcePreparation,
-        sourceStartedAt,
-      ),
+      toolHostPreparation,
+      sourcePreparation,
     ]);
     if (!toolHost.ok) return toolHost;
     if (!source.ok) return source;
@@ -1379,21 +1382,23 @@ export class SessionHarnessTurns {
           );
     let completed;
     try {
-      completed = await this.runCanonicalEmbeddedHarnessTurn({
-        execution: input.execution,
-        acceptedAuthority: input.acceptedAuthority,
-        inheritedHistory,
-        goalExecution,
-        requestingOrganisationId: input.requestingOrganisationId,
-        requestId: input.requestId,
-        runtime: input.runtime,
-        lease: input.lease,
-        harnessInstructions: input.harnessInstructions,
-        thinkingLevel: input.thinkingLevel,
-        turnPrompt: input.turnPrompt,
-        browserContext: input.browserContext,
-        surfaceContext: input.surfaceContext,
-      });
+      completed = await withSpan("agent.turn", {}, () =>
+        this.runCanonicalEmbeddedHarnessTurn({
+          execution: input.execution,
+          acceptedAuthority: input.acceptedAuthority,
+          inheritedHistory,
+          goalExecution,
+          requestingOrganisationId: input.requestingOrganisationId,
+          requestId: input.requestId,
+          runtime: input.runtime,
+          lease: input.lease,
+          harnessInstructions: input.harnessInstructions,
+          thinkingLevel: input.thinkingLevel,
+          turnPrompt: input.turnPrompt,
+          browserContext: input.browserContext,
+          surfaceContext: input.surfaceContext,
+        }),
+      );
     } catch (error) {
       await goalExecution?.close();
       throw error;

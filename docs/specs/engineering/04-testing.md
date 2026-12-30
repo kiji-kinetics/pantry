@@ -136,6 +136,11 @@ Each file starts a new workerd, and Vitest sends it every module of the Worker.
 `tests/e2e/module-pack-client.ts` reads them with one request, so a later file starts in
 about 2 seconds and not in 10. Each file still evaluates every module itself.
 
+**Traces of a journey.** `node scripts/traces/run-journeys.mjs <journey>` runs a journey
+with the traces on, and `node scripts/traces/report.mjs` shows the time of each component
+([ENG-05](05-traces.md)). `tests/trace-tails.ts` adds the tail Workers only when
+`PANTRY_E2E_OTLP_ENDPOINT` is set, so an ordinary run is not changed.
+
 Before each test, `tests/e2e/setup.ts` loads the resident Actors and resets the runtime.
 It then applies the D1 baselines and creates the data root and the two Vault roots.
 

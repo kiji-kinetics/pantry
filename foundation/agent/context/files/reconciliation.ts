@@ -1,3 +1,4 @@
+import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { fetchWithOrganisationPlacement } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
@@ -120,7 +121,7 @@ export async function runFileContextReconciliation(
         !(await execution.value.isActive())
       )
         continue;
-      await env.EVENT_Q.send(entry.command);
+      await sendTraced(env, env.EVENT_Q, entry.command);
       await markFileProjectionOutboxDelivered({
         scope: execution.value,
         outboxId: entry.outboxId,

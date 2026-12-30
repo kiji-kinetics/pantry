@@ -5,7 +5,8 @@ built. [Refactor 17](../refactor-17.md) gives the rules and the reasons.
 
 State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). KIT-05
 came on 7 December 2026, BKS-01 on 13 December 2026, FND-12 on 23 December 2026, BIL-01
-on 24 December 2026 and MCP-01 on 25 December 2026, so the index lists 38 specs. A
+on 24 December 2026, MCP-01 on 25 December 2026 and ENG-05 on 30 December 2026, so the
+index lists 39 specs. A
 written spec is the reference for its subsystem. 57 source plans and 3 other source
 documents are in `docs/history/`. A plan that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
@@ -82,6 +83,7 @@ each source file its module.
 | ENG-02  | [Code and repository](engineering/02-code-and-repository.md)                           | `engineering/`           | `history/code-style.md`, Refactor 10, Plans 92 and 94                                 | Written 2026-11-23 |
 | ENG-03  | [Names](engineering/03-names.md)                                                       | `engineering/`           | Plans 91 and 93, the names table of `AGENTS.md`                                       | Written 2026-11-23 |
 | ENG-04  | [Testing](engineering/04-testing.md)                                                   | `engineering/`           | `test-coverage-e2e.md`                                                                | Written 2026-11-23 |
+| ENG-05  | [Traces](engineering/05-traces.md)                                                     | `engineering/`           | The bottleneck measurement of 30 December 2026                                        | Written 2026-12-30 |
 
 ## Old plan numbers
 

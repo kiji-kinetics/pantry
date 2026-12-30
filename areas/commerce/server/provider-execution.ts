@@ -74,7 +74,7 @@ import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contra
 import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { sendTraced, traceWarn } from "@kiji-kinetics/kernel/observability";
 
 type ApprovedCommerceActionEntry = VariantBy<
   ActionLedgerEntry,
@@ -726,7 +726,9 @@ async function refreshStockRecords(
     integrationAccountId: input.action.action.integrationAccountId,
   });
   try {
-    await input.env.EVENT_Q.send(message, { contentType: "json" });
+    await sendTraced(input.env, input.env.EVENT_Q, message, {
+      contentType: "json",
+    });
   } catch {
     // Scheduled recovery drains the native outbox independently of this call.
     traceWarn("stock_action.projection_refresh_pending", {

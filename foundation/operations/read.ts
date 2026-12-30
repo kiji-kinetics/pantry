@@ -8,7 +8,7 @@ import {
 import type { OrganisationUserAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
@@ -340,7 +340,11 @@ export async function runRead<Bindings>(
           : `${first.instancePath || "input"} ${first.message}`,
     };
   }
-  return read.answer(call, value);
+  return withSpan("read", { "pantry.operation": read.id }, async (span) => {
+    const answer = await read.answer(call, value);
+    span.note({ "pantry.outcome": answer.kind });
+    return answer;
+  });
 }
 
 /** The flow, the run, the bounds and the record of one source. */

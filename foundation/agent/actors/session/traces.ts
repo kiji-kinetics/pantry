@@ -4,7 +4,11 @@ import {
   type RequestId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  traceLog,
+  traceWarn,
+  withSpan,
+} from "@kiji-kinetics/kernel/observability";
 import type {
   HarnessHistoryMaterialization,
   HarnessHistoryUsage,
@@ -17,11 +21,15 @@ export async function measureSessionHarnessPreparation<T>(
     readonly lease: HarnessTurnLease;
   },
   phase: Parameters<typeof traceSessionHarnessPreparation>[2],
-  preparation: Promise<T>,
+  preparation: () => Promise<T>,
   startedAt = Date.now(),
 ): Promise<T> {
   try {
-    return await preparation;
+    return await withSpan(
+      "agent.prepare",
+      { "pantry.phase": phase },
+      preparation,
+    );
   } finally {
     traceSessionHarnessPreparation(
       input,

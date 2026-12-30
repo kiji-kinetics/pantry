@@ -11,3 +11,12 @@ export class DurableObject<Bindings> {
 export class WorkerEntrypoint {}
 
 export class WorkflowEntrypoint {}
+
+export const tracing = {
+  enterSpan<Value>(
+    _name: string,
+    step: (span: { readonly isTraced: false; setAttribute(): void }) => Value,
+  ): Value {
+    return step({ isTraced: false, setAttribute: () => undefined });
+  },
+};
