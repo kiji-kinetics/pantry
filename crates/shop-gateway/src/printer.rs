@@ -300,8 +300,8 @@ pub fn encode_drawer_kick() -> Vec<u8> {
     bytes
 }
 
-/// What a printer reports before a task, or what the task did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Done,
     Offline,
@@ -312,31 +312,28 @@ pub enum Outcome {
     ResultUnknown,
 }
 
-impl Outcome {
-    fn as_str(self) -> &'static str {
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterStatus {
+    #[default]
+    Ready,
+    Offline,
+    PaperOut,
+    CoverOpen,
+}
+
+impl PrinterStatus {
+    fn refusal(self) -> Option<Outcome> {
         match self {
-            Outcome::Done => "done",
-            Outcome::Offline => "offline",
-            Outcome::PaperOut => "paper_out",
-            Outcome::CoverOpen => "cover_open",
-            Outcome::NoDrawer => "no_drawer",
-            Outcome::UnknownDevice => "unknown_device",
-            Outcome::ResultUnknown => "result_unknown",
+            PrinterStatus::Ready => None,
+            PrinterStatus::Offline => Some(Outcome::Offline),
+            PrinterStatus::PaperOut => Some(Outcome::PaperOut),
+            PrinterStatus::CoverOpen => Some(Outcome::CoverOpen),
         }
     }
+}
 
-    fn parse(text: &str) -> Outcome {
-        match text {
-            "done" => Outcome::Done,
-            "offline" => Outcome::Offline,
-            "paper_out" => Outcome::PaperOut,
-            "cover_open" => Outcome::CoverOpen,
-            "no_drawer" => Outcome::NoDrawer,
-            "unknown_device" => Outcome::UnknownDevice,
-            _ => Outcome::ResultUnknown,
-        }
-    }
-
+impl Outcome {
     /// The health that the Devices page shows after this outcome.
     fn health(self) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
         match self {
@@ -356,7 +353,7 @@ impl Outcome {
                 Some("COVER_OPEN"),
                 Some("The printer cover is open."),
             )),
-            _ => None,
+            Outcome::NoDrawer | Outcome::UnknownDevice | Outcome::ResultUnknown => None,
         }
     }
 }
@@ -390,14 +387,9 @@ pub struct SimulatedPrinter {
     pub source_key: String,
     #[serde(default)]
     pub drawer: bool,
-    /// "ready", "offline", "paper_out" or "cover_open".
-    #[serde(default = "ready")]
-    pub status: String,
+    #[serde(default)]
+    pub status: PrinterStatus,
     pub output_dir: PathBuf,
-}
-
-fn ready() -> String {
-    "ready".to_string()
 }
 
 enum Target<'a> {
@@ -424,9 +416,25 @@ enum Task {
 struct JournalEntry {
     task: String,
     source_key: String,
-    /// "dispatching" until the printer answered, then the outcome.
-    outcome: String,
+    outcome: Recorded,
     at_seconds: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Recorded {
+    Dispatching,
+    #[serde(untagged)]
+    Ended(Outcome),
+}
+
+impl Recorded {
+    fn answer(self) -> Outcome {
+        match self {
+            Recorded::Dispatching => Outcome::ResultUnknown,
+            Recorded::Ended(outcome) => outcome,
+        }
+    }
 }
 
 pub struct Printers {
@@ -515,7 +523,7 @@ impl Printers {
         let request_id = str_field(message, "requestId")?.to_string();
         let source_key = str_field(message, "sourceKey")?.to_string();
         if let Some(entry) = self.journal.get(&request_id) {
-            let outcome = Outcome::parse(&entry.outcome);
+            let outcome = entry.outcome.answer();
             return Ok(vec![result(&request_id, &source_key, &kind, outcome, true)]);
         }
         let task = match kind.as_str() {
@@ -537,12 +545,12 @@ impl Printers {
             None => Outcome::UnknownDevice,
             Some(target) if matches!(task, Task::Kick) && !target.drawer() => Outcome::NoDrawer,
             Some(_) => {
-                self.record(&request_id, &kind, &source_key, "dispatching")?;
+                self.record(&request_id, &kind, &source_key, Recorded::Dispatching)?;
                 let target = self.target(&source_key).ok_or("the printer went away")?;
                 run(&target, &task)
             }
         };
-        self.record(&request_id, &kind, &source_key, outcome.as_str())?;
+        self.record(&request_id, &kind, &source_key, Recorded::Ended(outcome))?;
         let mut answers = vec![result(&request_id, &source_key, &kind, outcome, false)];
         if let Some((health, code, text)) = outcome.health()
             && self.reported.get(&source_key) != Some(&health_key(health, code))
@@ -567,14 +575,14 @@ impl Printers {
         request_id: &str,
         task: &str,
         source_key: &str,
-        outcome: &str,
+        outcome: Recorded,
     ) -> Result<(), String> {
         self.journal.insert(
             request_id.to_string(),
             JournalEntry {
                 task: task.to_string(),
                 source_key: source_key.to_string(),
-                outcome: outcome.to_string(),
+                outcome,
                 at_seconds: now_seconds(),
             },
         );
@@ -593,15 +601,8 @@ fn run(target: &Target<'_>, task: &Task) -> Outcome {
     };
     match target {
         Target::Simulated(printer) => {
-            let outcome = match printer.status.as_str() {
-                "ready" => Outcome::Done,
-                "offline" => Outcome::Offline,
-                "paper_out" => Outcome::PaperOut,
-                "cover_open" => Outcome::CoverOpen,
-                _ => Outcome::Offline,
-            };
-            if outcome != Outcome::Done {
-                return outcome;
+            if let Some(refusal) = printer.status.refusal() {
+                return refusal;
             }
             let text = match task {
                 Task::Print(layout) => render_receipt(layout),
@@ -656,10 +657,8 @@ fn send_lan(printer: &LanPrinter, bytes: &[u8]) -> Outcome {
     if stream.write_all(REQUEST_STATUS).is_err() {
         return Outcome::Offline;
     }
-    if let Some(status) = read_status(&mut stream)
-        && status != Outcome::Done
-    {
-        return status;
+    if let Some(refusal) = read_status(&mut stream).and_then(PrinterStatus::refusal) {
+        return refusal;
     }
     // Bytes may have reached the printer before an error, so it is unknown.
     match stream.write_all(bytes).and_then(|()| stream.flush()) {
@@ -674,7 +673,7 @@ fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
 
 /// Reads one automatic status block (Rev. 4.20 Appendix 2 §4.2.1). None when
 /// the printer sends no status in time; the task then goes ahead.
-fn read_status(stream: &mut TcpStream) -> Option<Outcome> {
+fn read_status(stream: &mut TcpStream) -> Option<PrinterStatus> {
     let mut head = [0u8; 1];
     loop {
         stream.read_exact(&mut head).ok()?;
@@ -704,13 +703,13 @@ fn read_status(stream: &mut TcpStream) -> Option<Outcome> {
     let status_1 = rest[1]; // Third byte: printer status 1.
     let status_4 = rest[4]; // Sixth byte: printer status 4, sensor information.
     Some(if status_1 & 0x20 != 0 {
-        Outcome::CoverOpen // Bit 5: cover open.
+        PrinterStatus::CoverOpen // Bit 5: cover open.
     } else if status_4 & 0x08 != 0 {
-        Outcome::PaperOut // Bit 3: paper end.
+        PrinterStatus::PaperOut // Bit 3: paper end.
     } else if status_1 & 0x08 != 0 {
-        Outcome::Offline // Bit 3: offline.
+        PrinterStatus::Offline // Bit 3: offline.
     } else {
-        Outcome::Done
+        PrinterStatus::Ready
     })
 }
 
@@ -726,7 +725,7 @@ fn result(
         "requestId": request_id,
         "sourceKey": source_key,
         "task": task,
-        "outcome": outcome.as_str(),
+        "outcome": outcome,
         "replayed": replayed,
     })
 }
