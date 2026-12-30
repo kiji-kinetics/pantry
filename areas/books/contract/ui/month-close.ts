@@ -1,7 +1,7 @@
 // The wire of the month close (Plan 110 phase 7): the checks of a month,
 // the entries that its close posts, and the close itself. The Close sheet
-// of the Books page, the control routes and the agent tool
-// `books_month_close` share it.
+// of the Books page, the read of the checks and the operation
+// `books_month.close` share it.
 import { Type, type Static } from "typebox";
 
 import {
@@ -142,10 +142,6 @@ const booksMonthCloseRequestSchema = StrictObject({
 export type BooksMonthCloseRequest = Static<
   typeof booksMonthCloseRequestSchema
 >;
-export const parseBooksMonthCloseRequest = recordParser(
-  booksMonthCloseRequestSchema,
-  "books.month_close_request",
-);
 
 /**
  * What a close did: `closed` with the closed month, or `refused` with the

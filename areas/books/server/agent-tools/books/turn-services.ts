@@ -1,7 +1,3 @@
-import {
-  beginProposalStaging,
-  type StageConfigurationDraft,
-} from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { readKeptAttachment } from "@kiji-kinetics/agent/messages/attachment-inspection";
 import {
@@ -29,10 +25,6 @@ import {
   BOOKS_RECEIPT_CONTENT_TYPES,
   BOOKS_SMALL_AMOUNT_LIMIT,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import type {
-  BooksMonthCloseCheck,
-  BooksMonthCloseResult,
-} from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import {
   listLedgerEntries,
@@ -42,12 +34,11 @@ import {
 } from "../../books";
 import { readOpenItems } from "../../bills";
 import { listFixedEntries } from "../../fixed-entries";
-import { parseScheduleCsv } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
-import { CLOSE_UNCONFIRMED, closeMonth } from "../../month-close";
 import {
   readOpenStatementLines,
+  listStatementAccounts,
   readStatement,
   stageLineExpense,
 } from "../../statements";
@@ -61,8 +52,6 @@ import {
   BooksRequestError,
   type BooksToolServices,
   type LedgerDraftProposeRequest,
-  type LedgerFixedEntryRequest,
-  type LedgerMonthCloseRequest,
   type LedgerReadRequest,
 } from "./services";
 import { readLinesAskedOf, readReceiptAsks } from "../../data/receipt-asks";
@@ -72,30 +61,17 @@ import {
   adminOnly,
   readBooksAsAdmin,
   scopeOf,
-  settingsView,
   valueOf,
   yen,
 } from "./turn-support";
 import { booksYearToolServices } from "./year-end-turn-services";
 
 /** What a turn gets for the Books tools (Plan 110). */
-export function booksToolServices(
-  turn: ToolTurnContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-): BooksToolServices {
+export function booksToolServices(turn: ToolTurnContext): BooksToolServices {
   return {
     readLedger: withToolContext(turn)(readLedgerForEmbeddedHarness),
-    proposeFixedEntry: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerFixedEntryRequest) =>
-        proposeFixedEntryForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
     proposeDraft: withToolContext(turn)(proposeDraftForEmbeddedHarness),
-    closeMonth: withToolContext(turn)(closeMonthForEmbeddedHarness),
-    ...booksYearToolServices(turn, stageConfigurationDraft),
+    ...booksYearToolServices(turn),
   };
 }
 
@@ -201,6 +177,8 @@ async function readLedgerView(
           }),
         ),
       };
+    case "statement_accounts":
+      return valueOf(await listStatementAccounts(scope));
     case "statement":
       return valueOf(
         await readStatement(scope, {
@@ -310,30 +288,6 @@ function entryText(entry: LedgerEntry) {
       taxCategory: line.taxCategory,
     })),
   };
-}
-
-/** A new fixed entry on a card, for an admin or the owner who asked. */
-async function proposeFixedEntryForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerFixedEntryRequest,
-): Promise<unknown> {
-  if (request.scheduleCsv !== undefined) {
-    const schedule = parseScheduleCsv(request.scheduleCsv);
-    if (!schedule.ok)
-      throw new BooksRequestError(
-        `The repayment schedule does not add up: ${schedule.fault}. Nothing changed. Ask the person for the schedule of the bank.`,
-      );
-  }
-  await settingsView(context, "add a fixed entry to the books");
-  const staging = await beginProposalStaging(context, "Books fixed entry", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(
-    staging,
-    { family: "books_fixed_entry", entry: request },
-    {},
-  );
 }
 
 /**
@@ -463,119 +417,6 @@ async function proposeDraftForEmbeddedHarness(
       };
     },
   };
-}
-
-/**
- * Closes a month of the books for the person who asked, as the Close sheet
- * does, when the person is an admin or the owner now. The answer names the
- * checks and the dates, and no amount: the Close sheet shows the amounts.
- */
-async function closeMonthForEmbeddedHarness(
-  context: ToolTurnContext,
-  request: LedgerMonthCloseRequest,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { lease } = context;
-  const member = await requireLiveMember(
-    context,
-    (each) => roleMayConfigure(each.role),
-    () =>
-      new BooksRequestError(
-        "Only an admin or the owner closes a month of the books, and the person who asked does not have that role now. Nothing changed. Tell the person; do not ask for a permission or retry.",
-      ),
-  );
-  return {
-    kind: "effect",
-    label: {
-      source: "turn",
-      unavailable: "books month close information-flow authority unavailable",
-    },
-    sink: {
-      kind: "tool_effect" as const,
-      destinationAuthority: lease.requestAuthority,
-      capabilityId: CAPABILITY_KEYS.booksMonthClose,
-      integrationAccountId: "platform",
-      resourceScope: "books:ledger",
-      approvalSatisfied: false,
-    },
-    action: {
-      operation: "books.month_close",
-      arguments: { ...request },
-    },
-    refusal: (decision) =>
-      `The month may not close: ${decision}. Nothing changed. Tell the person.`,
-    run: async () => {
-      const result = await closeMonth(
-        { ...scopeOf(context), env: context.env },
-        {
-          month: request.month,
-          userId: member.userId,
-          now: Date.now(),
-          request: {
-            safeCount: request.safeCount,
-            postSafeDifference: request.postSafeDifference,
-          },
-        },
-      );
-      // The close stopped after it started to post, or its end is not read.
-      if (!result.ok && result.error.code === CLOSE_UNCONFIRMED.code)
-        throw new BooksRequestError(
-          `Kiji Pantry cannot confirm the end of the close of ${request.month}. The close started to post its entries, so entries of the close are possibly in the books, and the month is possibly closed. Do not tell the person that nothing changed. ${READ_AFTER_CLOSE} A second close is safe: it posts only what the books lack then. Call books_month_close again only if the person wants it.`,
-        );
-      const closed = valueOf(result);
-      return {
-        receiptId: `books_month_close_${request.month}`,
-        result: monthCloseAnswer(closed),
-      };
-    },
-  };
-}
-
-/** How the agent sees what a close left in the books. */
-const READ_AFTER_CLOSE =
-  "Call ledger_read with view entries for the month to see the entries, and with view overview to see if the month is closed.";
-
-/** The answer of a month close in words, with no amount. */
-function monthCloseAnswer(closed: BooksMonthCloseResult): string {
-  const { close } = closed;
-  if (close.state === "not_ended")
-    return `${close.month} has not ended: it can close from ${close.closesFrom}. Nothing changed. Tell the person.`;
-  if (closed.outcome === "closed")
-    return `${close.month} is closed. The month takes no new entry, and a later change goes into the first open month. The proof of the close and the month pack are on the Close sheet of the Books page. Tell the person.`;
-  const failed = close.checks.filter((check) => check.state === "fail");
-  // The books moved between the checks and the finish, after the close
-  // posted its entries: those entries stay, and the month is open.
-  const books = closed.postingStarted
-    ? `The close posted its entries before it stopped, and those entries stay in the books. The month is open. Do not tell the person that nothing changed. ${READ_AFTER_CLOSE}`
-    : "Nothing changed in the books.";
-  return `${close.month} is not closed: ${failed.length} check(s) fail. ${books} ${failed.map(checkWords).join(" ")} Tell the person what to fix; the Close sheet of the Books page shows the amounts.`;
-}
-
-/** One failed check of the month close in words. */
-function checkWords(check: BooksMonthCloseCheck): string {
-  const dates = check.dates.join(", ");
-  switch (check.code) {
-    case "earlier":
-      return `Close ${check.month ?? "the month before"} first.`;
-    case "opening":
-      return "The books have no opening entry.";
-    case "days":
-      return `Days with sales have no close: ${dates}. The shop closes them on the Close the day sheet.`;
-    case "day_entries":
-      return `Closed days cannot post by themselves and wait for a person: ${dates}.`;
-    case "nothing_waits":
-      return `${check.count ?? 0} row(s) wait on the Books page; a person confirms each one or sets it aside.`;
-    case "sub_accounts":
-      return `${check.accountCode ?? "An account"} holds ${check.books ?? 0} in lines that name none of its places (the drawer, the safe); a person corrects those entries so that each line names one.`;
-    case "drawer":
-      return "現金 (レジ) in the books is not the next float of the last close of the month.";
-    case "safe":
-      return "現金 (金庫) in the books is not the count of the safe. The person counts again, or posts the difference to 現金過不足 (postSafeDifference true).";
-    case "bank":
-    case "cards":
-      return check.expected === null
-        ? `${check.account?.nameEn ?? "A bank account or a card"} has no statement for the month: an admin uploads it on the Close sheet.`
-        : `${check.account?.nameEn ?? "An account"} in the books is not the balance of its statement on ${dates}.`;
-  }
 }
 
 /**

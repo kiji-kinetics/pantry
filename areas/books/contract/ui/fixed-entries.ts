@@ -81,15 +81,6 @@ export const parseBooksFixedEntryRequest = recordParser(
   "books.fixed_entry",
 );
 
-/** The end of a fixed entry: it posts nothing from `fromMonth` on. */
-const booksFixedEntryEndRequestSchema = StrictObject({
-  fromMonth: ledgerMonthSchema,
-});
-export const parseBooksFixedEntryEndRequest = recordParser(
-  booksFixedEntryEndRequestSchema,
-  "books.fixed_entry_end",
-);
-
 const countSchema = Type.Integer({ minimum: 0 });
 
 /**

@@ -216,6 +216,30 @@ export const BOOKS_REFUSAL_WORDS = {
     en: "The limit is this amount already. Nothing changed.",
     ja: "上限はすでにこの金額です。何も変わっていません。",
   },
+  fixed_entry_not_found: {
+    en: "The books have no such fixed entry. Nothing changed.",
+    ja: "その固定仕訳は帳簿にありません。何も変わっていません。",
+  },
+  month_close_checks_fail: {
+    en: "The month cannot close yet: a check of the close fails. Nothing changed.",
+    ja: "この月はまだ締められません。締めの確認項目に合わないものがあります。何も変わっていません。",
+  },
+  month_already_closed: {
+    en: "The month is closed already. Nothing changed.",
+    ja: "この月はすでに締められています。何も変わっていません。",
+  },
+  books_asset_class_unknown: {
+    en: "The books have no such asset class for this shop. Nothing changed.",
+    ja: "この事業形態にその資産の種類はありません。何も変わっていません。",
+  },
+  books_holder_unknown: {
+    en: "The holder of a card is an operator, an admin or the owner. Nothing changed.",
+    ja: "カードの保有者は、オペレーター、管理者またはオーナーにしてください。何も変わっていません。",
+  },
+  statement_account_unknown: {
+    en: "The books have no such bank account or card. Nothing changed.",
+    ja: "その銀行口座またはカードは帳簿にありません。何も変わっていません。",
+  },
   books_refused: {
     en: "The books refused this step. Look at the books before you try again.",
     ja: "帳簿がこの操作を受け付けませんでした。もう一度試す前に、帳簿を確認してください。",

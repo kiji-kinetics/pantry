@@ -270,6 +270,18 @@ stock, purchases to order, device faults and failed connections.
 | `whatsapp_case.take_over`             | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Take over (INB-01)                          |
 | `whatsapp_case.return_to_agent`       | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Return to agent (INB-01)                    |
 | `whatsapp_case.close`                 | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Close Case (INB-01)                         |
+| `books_fixed_entry.add`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `key`   | Books: Add a fixed entry, older tool               |
+| `books_fixed_entry.end`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: End (BKS-01)                                |
+| `month_fixed_entries.post`            | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the fixed entries                      |
+| `books_month.close`                   | `books.month.close`                       | Admin                      |     3 | Final                                 | `value` | Books: Close sheet, older tool                     |
+| `books_asset.add`                     | `books.settings.change`                   | Admin                      |     2 | Final                                 | `key`   | Books: Add an asset, older tool                    |
+| `books_asset.retire`                  | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Retire (BKS-01)                             |
+| `year_write_off.post`                 | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the write-off                          |
+| `year_tax_entries.post`               | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the tax entries                        |
+| `books_year.close`                    | `books.year.close`                        | Admin                      |     3 | Final                                 | `value` | Books: Year sheet, older tool                      |
+| `statement_account.add`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Close sheet (BKS-01)                        |
+| `card_holder.set`                     | `books.settings.change`                   | Admin                      |     2 | Itself, with the holder before        | `value` | Books: Close sheet (BKS-01)                        |
+| `payout_bank.set`                     | `books.settings.change`                   | Admin                      |     2 | Itself, with the bank before          | `value` | Books: Close sheet (BKS-01)                        |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -374,6 +386,16 @@ The engine knows the key of each posting, so a second run answers the first entr
 payouts and the stock of a month post only what the books do not have. The limit of the
 receipts has the value of before in its answer, and the same operation with that value
 takes the change back; the entries that posted in between stay.
+
+A close of the books is level 3 (BKS-01). A closed month and a closed year never open
+again, so a phrase does not decide a close: an admin or the owner answers the card with
+a press. A month close reads its checks for the card with the count of the safe, and a
+check that fails refuses the step before a card. A year close reads its two figures for
+the card, and the close runs only while they stand. A new fixed entry, a new asset, the
+end of each, the write-off and the tax entries of a year, and a new bank account or card
+are level 2: each stays in the books. The holder of a card and the bank of a provider's
+payouts have the value of before in their answer, and the same operation with that value
+takes the change back.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
@@ -834,6 +856,7 @@ change through a transport prop or through the inventory access helper.
   `product-description-draft-operation.test.ts`, `delivery-schedule.test.ts`, `shop-location.test.ts`,
   `bake-level.test.ts`, `stock-operations.test.ts`, `inventory-operations.test.ts` (a second
   run of a call after a lost answer), `menu-board-screen.test.ts` and
-  `books-operations.test.ts`, `agent-action-record.test.ts`. The artifacts are in
+  `books-operations.test.ts`, `books-month-agent.test.ts`,
+  `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).

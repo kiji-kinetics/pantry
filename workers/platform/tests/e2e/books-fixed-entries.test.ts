@@ -33,7 +33,11 @@ import {
   uploadStatement,
   utf8Csv,
 } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -281,7 +285,7 @@ it(
     }
     const journey = installScriptedModel({
       ADDINSURANCE: {
-        tool: "books_fixed_entry_propose",
+        tool: "books_fixed_entry_add",
         args: {
           kind: "insurance",
           memo: "Shop insurance",
@@ -299,28 +303,47 @@ it(
     });
     const chat = await scriptedChat(fixture, admin, "ADDINSURANCE");
     expect(lastScriptedOutput(journey, "ADDINSURANCE")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const card = await onlyDraft(fixture, admin, chat);
+    // The agent gets the card without the text of a person.
+    expect(lastScriptedOutput(journey, "ADDINSURANCE")).not.toContain(
+      "りそな銀行",
+    );
+    const [card, ...otherCards] = await waitingOperations(fixture, admin);
+    if (card === undefined) throw new Error("No card waits for the admin");
+    expect(otherCards).toEqual([]);
     expect(card).toMatchObject({
-      state: "pending",
-      actionLabel: "Add the fixed entry",
-      staffMayConfirm: false,
+      operation: "books_fixed_entry.add",
+      level: 2,
+      title: { en: "Add a fixed entry", ja: "固定仕訳を追加" },
     });
-    expect(await memos(fixture, admin)).not.toContain("Shop insurance");
-    const cardByOperator = await draftAction(
-      fixture,
-      operator,
-      chat,
-      card,
-      "confirm",
+    expect(card.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: { en: "Contract", ja: "契約" },
+          after: "Shop insurance",
+          written: true,
+        }),
+        expect.objectContaining({
+          label: { en: "Each month", ja: "毎月" },
+          after: expect.objectContaining({ en: "¥12,000 on day 10" }),
+        }),
+        expect.objectContaining({
+          label: { en: "Paid from", ja: "支払口座" },
+          after: "りそな銀行 普通",
+          written: true,
+        }),
+      ]),
     );
-    expect(cardByOperator.status).not.toBe(200);
-    const confirmed = await draftAction(fixture, admin, chat, card, "confirm");
-    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
-    expect(await confirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
+    expect(await memos(fixture, admin)).not.toContain("Shop insurance");
+    // An operator cannot answer the card of the admin.
+    expect(
+      (await decideOperation(fixture, operator, card, "allow")).status,
+    ).toBe(404);
+    expect(await memos(fixture, admin)).not.toContain("Shop insurance");
+    const confirmed = await decideOperation(fixture, admin, card, "allow");
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    await agentKnowsTheEnd(admin, chat);
     const listed = await list(fixture, admin);
     const insurance = listed.find((each) => each.memo === "Shop insurance");
     expect(insurance).toMatchObject({
@@ -414,8 +437,7 @@ it(
       })),
       secondPost: second,
       notEnded: early.body,
-      card: { summary: card.summary, actionLabel: card.actionLabel },
-      cardByOperator: cardByOperator.status,
+      card: { operation: card.operation, level: card.level, facts: card.facts },
     });
   },
 );

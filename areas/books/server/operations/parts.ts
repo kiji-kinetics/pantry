@@ -18,6 +18,7 @@ import {
 import { moneyText } from "@kiji-kinetics/operations/card-text";
 import {
   refused,
+  type OperationCard,
   type OperationCardContext,
   type OperationFact,
   type OperationRefusal,
@@ -62,6 +63,12 @@ const OWN_STATUS: Readonly<Partial<Record<BooksRefusalCode, 404 | 422>>> = {
   books_supplier_not_found: 404,
   books_card_unknown: 422,
   books_schedule_invalid: 422,
+  books_bank_needed: 422,
+  books_asset_rule_invalid: 422,
+  books_asset_class_unknown: 422,
+  books_holder_unknown: 422,
+  statement_account_unknown: 404,
+  fixed_entry_not_found: 404,
   books_read_too_large: 422,
   statement_amount_differs: 422,
 };
@@ -82,6 +89,22 @@ const NEXT_STEP: Readonly<Partial<Record<BooksRefusalCode, string>>> = {
   sub_account_unknown:
     "Call ledger_read view overview for the chart, and give its codes.",
   books_limit_unchanged: "Tell the person. Do not call the tool again.",
+  fixed_entry_not_found:
+    "Call ledger_read view fixed_entries for the fixed entries, and give an id of that list.",
+  books_bank_needed:
+    "The shop has two or more bank accounts. Ask the person which one pays, and give its code as ledger_read view overview lists it.",
+  month_close_checks_fail:
+    "Tell the person each check of detail.checks and what to fix; the Close sheet of the Books page shows the amounts. Do not call the tool again before the person fixed them.",
+  year_checks_open:
+    "Call books_year_read view year. detail.blocking names the items that the person must clear first, and detail.open the items that the person did not accept: show each with its rule, its source and its amounts. The person decides; accept no item for the person.",
+  books_asset_rule_invalid:
+    "detail.allowed lists each rule that the law allows for this asset, with the write-off of the first year, the largest first. Show them to the person; the person chooses.",
+  books_asset_class_unknown:
+    "detail.classes lists the asset classes of this shop; books_year_read view assets gives the name and the useful life of each.",
+  books_holder_unknown:
+    "The holder of a card is an operator, an admin or the owner of the shop. Ask the person who holds the card.",
+  statement_account_unknown:
+    "Call ledger_read view overview for the bank accounts and the cards, and give a code of that list.",
   books_refused: READ_BOOKS,
 };
 
@@ -277,6 +300,24 @@ export const ENTRY_STEP = {
   readBack: "ledger_read",
 } as const;
 
+/**
+ * What each step shares that posts the entries of a month or of a year which
+ * the books do not have yet: each entry stays in the journal, and a second
+ * post writes nothing.
+ */
+export const ENTRIES_POST_STEP = {
+  refusals: BOOKS_REFUSALS,
+  // A month or a year: the input holds no text.
+  content: {
+    scope: "books:journal",
+    reaches: "organisation",
+    readers: "asker",
+  },
+  level: 2,
+  repeat: "value",
+  undo: { kind: "final" },
+} as const;
+
 /** The subject of a step that posts a new entry: the entry, once it is there. */
 export function postedSubject(_input: unknown, outcome: EntryOutcome | null) {
   return { type: "ledger_entry", id: outcome?.entryId ?? null };
@@ -321,6 +362,25 @@ export function fact(
 /** A line of a card whose value is text of a person. */
 export function writtenFact(label: Words, text: string): OperationFact {
   return { label, before: null, after: text, written: true };
+}
+
+/** The card of a step of one month: the month, when the books are set up. */
+export async function monthCard(
+  step: BooksStep,
+  month: string,
+): Promise<OperationCard<BooksRefusalCode>> {
+  const books = await cardBooks(step);
+  if ("kind" in books) return books;
+  return { kind: "card", facts: [fact(LABELS.month, month)] };
+}
+
+/** A line of a card with the text of a person before and after a change. */
+export function writtenChange(
+  label: Words,
+  before: OperationFact["before"],
+  after: OperationFact["after"],
+): OperationFact {
+  return { label, before, after, written: true };
 }
 
 export function yen(books: SetUpBooks, amount: number): string {

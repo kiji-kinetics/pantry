@@ -153,14 +153,27 @@ type ClosePlan = Readonly<{
   proof: LedgerCloseProof;
 }>;
 
-/** The checks of a month and the entries that its close would post. */
+/**
+ * The checks of a month and the entries that its close would post. With the
+ * count of the safe, the safe check and the entries are those of a close
+ * with that count.
+ */
 export async function readMonthClose(
   scope: CloseScope,
-  input: Readonly<{ month: string; now: number }>,
+  input: Readonly<{
+    month: string;
+    now: number;
+    request?: BooksMonthCloseRequest;
+  }>,
 ): Promise<BooksResult<BooksMonthCloseView>> {
   const bound = await bindSetUpBooks(scope);
   if (!bound.ok) return bound;
-  const plan = await planClose(scope, bound.value, input, null);
+  const plan = await planClose(
+    scope,
+    bound.value,
+    input,
+    input.request ?? null,
+  );
   return plan.ok ? { ok: true, value: plan.value.view } : plan;
 }
 

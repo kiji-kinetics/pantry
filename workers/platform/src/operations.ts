@@ -18,6 +18,26 @@ import {
   ledgerReceiptLimitSet,
 } from "@kiji-kinetics/area-books/server/operations/settings";
 import {
+  cardHolderSet,
+  payoutBankSet,
+  statementAccountAdd,
+} from "@kiji-kinetics/area-books/server/operations/accounts";
+import {
+  booksAssetAdd,
+  booksAssetRetire,
+  yearWriteOffPost,
+} from "@kiji-kinetics/area-books/server/operations/assets";
+import {
+  booksFixedEntryAdd,
+  booksFixedEntryEnd,
+  monthFixedEntriesPost,
+} from "@kiji-kinetics/area-books/server/operations/fixed-entries";
+import { booksMonthClose } from "@kiji-kinetics/area-books/server/operations/month-close";
+import {
+  booksYearClose,
+  yearTaxEntriesPost,
+} from "@kiji-kinetics/area-books/server/operations/year";
+import {
   menuBoardEdit,
   menuBoardEditUndo,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-board-edits";
@@ -321,6 +341,18 @@ export const AGENT_OPERATIONS = [
   monthStockPost,
   ledgerReceiptLimitSet,
   ledgerOfficeRuleAdopt,
+  booksFixedEntryAdd,
+  booksFixedEntryEnd,
+  monthFixedEntriesPost,
+  booksMonthClose,
+  booksAssetAdd,
+  booksAssetRetire,
+  yearWriteOffPost,
+  yearTaxEntriesPost,
+  booksYearClose,
+  statementAccountAdd,
+  cardHolderSet,
+  payoutBankSet,
   devicePause,
   deviceResume,
   deviceRestrict,

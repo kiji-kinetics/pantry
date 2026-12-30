@@ -84,11 +84,7 @@ export const PAGE_CHANGES: PageChanges = {
   // The books.
   "books/receipts": "admin",
   "books/statements/:sub_account/:month": "admin",
-  "books/statement-accounts/:sub_account/*": "admin",
   "books/statement-lines/:statement_line/receipt": "admin",
-  "books/fixed-entries/:fixed_entry/end": "admin",
-  "books/months/:books_month/close": "admin",
-  "books/months/:books_month/fixed-entries": "admin",
   "books/drafts/:books_draft/confirm": "admin",
   "books/drafts/:books_draft/dismiss": "admin",
   "books/archive/*": "owner",

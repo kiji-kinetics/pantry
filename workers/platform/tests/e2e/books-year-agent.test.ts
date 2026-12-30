@@ -26,7 +26,11 @@ import {
 
 import { writeArtifact } from "./bake-support";
 import { books, booksDate, entryId, toolValue } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { ask, pausedRequest } from "./chat-permission-support";
 import { registerObservation } from "./counter-register-support";
 import {
@@ -212,23 +216,26 @@ it(
     };
     const assets = installScriptedModel({
       BADRULE: {
-        tool: "books_asset_propose",
+        tool: "books_asset_add",
         args: { ...computer, rule: "three_year" },
         ask: ["books.settings.change"],
       },
       ADDASSET: {
-        tool: "books_asset_propose",
+        tool: "books_asset_add",
         args: { ...computer, rule: "small_company" },
         ask: ["books.settings.change"],
       },
     });
     await scriptedChat(fixture, admin, "BADRULE");
-    const badRule = refusal(lastScriptedOutput(assets, "BADRULE"));
-    expect(badRule).toContain("does not allow the rule three_year");
-    expect(badRule).toContain(
-      "small_company (¥350,000 in the first year); declining_balance (¥43,750 in the first year); straight_line (¥22,050 in the first year)",
-    );
-    expect(badRule).not.toContain("configuration_drafted");
+    const badRule = lastScriptedOutput(assets, "BADRULE");
+    expect(badRule).toContain("The law does not allow this write-off rule");
+    for (const allowed of [
+      "small_company: ¥350,000 in the first year",
+      "declining_balance: ¥43,750 in the first year",
+      "straight_line: ¥22,050 in the first year",
+    ])
+      expect(badRule).toContain(allowed);
+    expect(badRule).not.toContain("operation_staged");
     expect((await assetsView(fixture, admin, year)).assets).toEqual([]);
 
     // 3. The agent proposes the rule that the admin chose. The card names
@@ -236,44 +243,58 @@ it(
     //    nothing until the admin confirms it, and an operator cannot.
     const assetChat = await scriptedChat(fixture, admin, "ADDASSET");
     expect(lastScriptedOutput(assets, "ADDASSET")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const assetCard = await onlyDraft(fixture, admin, assetChat);
+    const [assetCard] = await waitingOperations(fixture, admin);
+    if (assetCard === undefined) throw new Error("No card waits for the admin");
     expect(assetCard).toMatchObject({
-      state: "pending",
-      actionLabel: "Add the asset",
-      staffMayConfirm: false,
+      operation: "books_asset.add",
+      level: 2,
+      title: { en: "Add a fixed asset", ja: "固定資産を追加" },
     });
-    expect(assetCard.summary).toContain('Add "パソコン" to the fixed assets');
-    expect(assetCard.summary).toContain(
-      `the whole cost in the year of first use (少額減価償却資産), ¥350,000 in the business year ${year}`,
-    );
-    expect(assetCard.summary).toContain(
-      "the declining balance (定率法), ¥43,750 in that year",
+    expect(assetCard.facts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: { en: "Asset", ja: "資産" },
+          after: "パソコン",
+          written: true,
+        }),
+        expect.objectContaining({
+          label: { en: "Write-off rule", ja: "償却方法" },
+          after: expect.objectContaining({
+            en: "The whole cost in the year of first use (少額減価償却資産)",
+          }),
+        }),
+        expect.objectContaining({
+          label: expect.objectContaining({ en: "Write-off of the first year" }),
+          after: expect.objectContaining({
+            en: `¥350,000 in the business year ${year}`,
+          }),
+        }),
+        // The card shows the other ways of the law with their yen effect.
+        expect.objectContaining({
+          label: expect.objectContaining({
+            en: "Other rule: Declining balance (定率法)",
+          }),
+          after: expect.objectContaining({ en: "¥43,750 in the first year" }),
+        }),
+      ]),
     );
     expect((await assetsView(fixture, admin, year)).assets).toEqual([]);
-    const assetByOperator = await draftAction(
-      fixture,
-      operator,
-      assetChat,
-      assetCard,
-      "confirm",
-    );
-    expect(assetByOperator.status).not.toBe(200);
+    expect(
+      (await decideOperation(fixture, operator, assetCard, "allow")).status,
+    ).toBe(404);
     expect((await assetsView(fixture, admin, year)).assets).toEqual([]);
-    const assetConfirmed = await draftAction(
+    const assetConfirmed = await decideOperation(
       fixture,
       admin,
-      assetChat,
       assetCard,
-      "confirm",
+      "allow",
     );
-    expect(assetConfirmed.status, await assetConfirmed.clone().text()).toBe(
+    expect(assetConfirmed.status, JSON.stringify(assetConfirmed.body)).toBe(
       200,
     );
-    expect(await assetConfirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
+    await agentKnowsTheEnd(admin, assetChat);
     const sheet = await assetsView(fixture, admin, year);
     expect(sheet.assets).toMatchObject([
       {
@@ -295,15 +316,15 @@ it(
     const early = installScriptedModel({
       EARLYCLOSE: {
         tool: "books_year_close",
-        args: { year, accepted: [] },
+        args: { year, accepted: [], netIncome: null, totalAssets: null },
         ask: ["books.year.close"],
       },
     });
     await scriptedChat(fixture, admin, "EARLYCLOSE");
-    const earlyAnswer = refusal(lastScriptedOutput(early, "EARLYCLOSE"));
-    expect(earlyAnswer).toContain(`The business year ${year} cannot close yet`);
+    const earlyAnswer = lastScriptedOutput(early, "EARLYCLOSE");
+    expect(earlyAnswer).toContain("A check of the year end is open");
     expect(earlyAnswer).toContain(`months_open:${third}`);
-    expect(earlyAnswer).not.toContain("configuration_drafted");
+    expect(earlyAnswer).not.toContain("operation_staged");
 
     // 5. The admin closes the three months on the Books page. The close of
     //    the last month posts the write-off of the computer.
@@ -343,60 +364,66 @@ it(
     const closes = installScriptedModel({
       OPENITEMS: {
         tool: "books_year_close",
-        args: { year, accepted: [] },
+        args: { year, accepted: [], netIncome: null, totalAssets: null },
         ask: ["books.year.close"],
       },
       YEARCLOSE: {
         tool: "books_year_close",
-        args: { year, accepted: toAccept },
+        args: {
+          year,
+          accepted: toAccept,
+          netIncome: null,
+          totalAssets: null,
+        },
         ask: ["books.year.close"],
       },
     });
     await scriptedChat(fixture, admin, "OPENITEMS");
-    const openItems = refusal(lastScriptedOutput(closes, "OPENITEMS"));
-    expect(openItems).toContain("that the person did not accept");
+    const openItems = lastScriptedOutput(closes, "OPENITEMS");
+    expect(openItems).toContain("A check of the year end is open");
     for (const key of toAccept) expect(openItems).toContain(key);
-    expect(openItems).not.toContain("configuration_drafted");
+    expect(openItems).not.toContain("operation_staged");
     const closeChat = await scriptedChat(fixture, admin, "YEARCLOSE");
     expect(lastScriptedOutput(closes, "YEARCLOSE")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const closeCard = await onlyDraft(fixture, admin, closeChat);
+    const [closeCard] = await waitingOperations(fixture, admin);
+    if (closeCard === undefined) throw new Error("No card waits for the admin");
+    // A close never opens again: the card is of level 3.
     expect(closeCard).toMatchObject({
-      state: "pending",
-      actionLabel: "Close the year",
-      staffMayConfirm: false,
+      operation: "books_year.close",
+      level: 3,
+      title: { en: "Close a business year", ja: "事業年度を締める" },
     });
-    expect(closeCard.summary).toContain(
-      `Close the business year ${year}, which ended with ${third}: net income ¥254,400, total assets ¥${ready.statements.totalAssets.toLocaleString("en")}.`,
-    );
-    expect(closeCard.summary).toContain("unproved_balances:ordinary_deposits");
+    expect(
+      Object.fromEntries(
+        closeCard.facts.map((each) => [each.label.en, each.after]),
+      ),
+    ).toMatchObject({
+      "Business year": year,
+      "Last month": third,
+      "Net income": "¥254,400",
+      "Total assets": `¥${ready.statements.totalAssets.toLocaleString("en")}`,
+      "Items that you accept": String(toAccept.length),
+    });
     expect((await yearView(fixture, admin, year)).year.state).toBe("open");
 
-    // 7. An operator cannot confirm the card; the admin's confirmation
-    //    closes the year with the figures of the card.
-    const closeByOperator = await draftAction(
-      fixture,
-      operator,
-      closeChat,
-      closeCard,
-      "confirm",
-    );
-    expect(closeByOperator.status).not.toBe(200);
+    // 7. An operator cannot answer the card; the admin's answer closes the
+    //    year with the figures of the card.
+    expect(
+      (await decideOperation(fixture, operator, closeCard, "allow")).status,
+    ).toBe(404);
     expect((await yearView(fixture, admin, year)).year.state).toBe("open");
-    const closeConfirmed = await draftAction(
+    const closeConfirmed = await decideOperation(
       fixture,
       admin,
-      closeChat,
       closeCard,
-      "confirm",
+      "allow",
     );
-    expect(closeConfirmed.status, await closeConfirmed.clone().text()).toBe(
+    expect(closeConfirmed.status, JSON.stringify(closeConfirmed.body)).toBe(
       200,
     );
-    expect(await closeConfirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
+    await agentKnowsTheEnd(admin, closeChat);
     const closed = await yearView(fixture, admin, year);
     expect(closed.year).toMatchObject({
       state: "closed",
@@ -411,14 +438,20 @@ it(
     const again = installScriptedModel({
       CLOSEAGAIN: {
         tool: "books_year_close",
-        args: { year, accepted: toAccept },
+        args: {
+          year,
+          accepted: toAccept,
+          netIncome: null,
+          totalAssets: null,
+        },
         ask: [],
       },
     });
     await scriptedChat(fixture, admin, "CLOSEAGAIN");
     expect(lastScriptedOutput(again, "CLOSEAGAIN")).toContain(
-      `The business year ${year} is closed already.`,
+      "This business year is closed",
     );
+    expect(await waitingOperations(fixture, admin)).toEqual([]);
 
     // 9. An operator asks the agent for the year from the Register page.
     //    The agent has no tool of the year: the chat waits for a permission.
@@ -479,9 +512,9 @@ it(
       },
       refusedRule: badRule,
       assetCard: {
-        summary: assetCard.summary,
-        actionLabel: assetCard.actionLabel,
-        byOperator: assetByOperator.status,
+        operation: assetCard.operation,
+        level: assetCard.level,
+        facts: assetCard.facts,
       },
       asset: sheet.assets.map((each) => ({
         name: each.name,
@@ -492,9 +525,9 @@ it(
       monthsOpen: earlyAnswer,
       notAccepted: openItems,
       closeCard: {
-        summary: closeCard.summary,
-        actionLabel: closeCard.actionLabel,
-        byOperator: closeByOperator.status,
+        operation: closeCard.operation,
+        level: closeCard.level,
+        facts: closeCard.facts,
       },
       closed: {
         state: closed.year.state,

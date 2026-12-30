@@ -14,9 +14,11 @@ import {
   type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
+  assetInput,
   billInput,
   billPayInput,
   correctionInput,
+  fixedEntryInput,
   manualEntryInput,
   noReceiptInput,
 } from "@kiji-kinetics/area-books-contract/ui/operation-inputs";
@@ -241,10 +243,15 @@ export async function setUpBooks(
  * and its input, as the request module of the page builds it. Null: the path
  * is a route of the books still.
  */
-function pageOperation(
-  path: string,
-  body: unknown,
-): Readonly<{ operation: string; input: unknown }> | null {
+type PageOperation = Readonly<{
+  operation: string;
+  input: unknown;
+  /** The record that the page reads again after the change. */
+  shown?:
+    "asset" | "fixed_entry" | "month_close" | "year" | "statement_accounts";
+}>;
+
+function pageOperation(path: string, body: unknown): PageOperation | null {
   const request = body as never;
   const record = (isRecord(body) ? body : {}) as Readonly<
     Record<string, unknown>
@@ -284,7 +291,137 @@ function pageOperation(
     return { operation: "ledger_receipt_limit.set", input: body };
   if (first === "office-rule")
     return { operation: "ledger_office_rule.adopt", input: body };
+  if (first === "fixed-entries" && second === undefined)
+    return {
+      operation: "books_fixed_entry.add",
+      input: fixedEntryInput(request),
+      shown: "fixed_entry",
+    };
+  if (first === "fixed-entries" && third === "end")
+    return {
+      operation: "books_fixed_entry.end",
+      input: { fixedEntryId: second, ...record },
+      shown: "fixed_entry",
+    };
+  if (first === "months" && third === "fixed-entries")
+    return { operation: "month_fixed_entries.post", input: { month: second } };
+  if (first === "months" && third === "close")
+    return {
+      operation: "books_month.close",
+      input: { month: second, ...record },
+      shown: "month_close",
+    };
+  if (first === "assets" && second === undefined)
+    return {
+      operation: "books_asset.add",
+      input: assetInput(request),
+      shown: "asset",
+    };
+  if (first === "assets" && third === "retire")
+    return {
+      operation: "books_asset.retire",
+      input: { assetId: second, ...record },
+      shown: "asset",
+    };
+  if (first === "years" && third === "write-off")
+    return {
+      operation: "year_write_off.post",
+      input: { year: second, amounts: record["amounts"] ?? null },
+    };
+  if (first === "years" && third === "tax-entries")
+    return { operation: "year_tax_entries.post", input: { year: second } };
+  if (first === "years" && third === "close")
+    return {
+      operation: "books_year.close",
+      input: { year: second, ...record },
+      shown: "year",
+    };
+  if (first === "statement-accounts" && second === undefined)
+    return {
+      operation: "statement_account.add",
+      input: { closingDay: null, ...record },
+      shown: "statement_accounts",
+    };
+  if (first === "statement-accounts" && third === "holder")
+    return {
+      operation: "card_holder.set",
+      input: { subAccountCode: second, ...record },
+      shown: "statement_accounts",
+    };
+  if (first === "payout-banks")
+    return {
+      operation: "payout_bank.set",
+      input: { provider: second, ...record },
+      shown: "statement_accounts",
+    };
   return null;
+}
+
+/**
+ * What the Books page shows after a change that is an operation: the page
+ * reads its record again, so the answer here is that read. A month close
+ * that a check refused shows the checks of a close with the same count.
+ */
+async function shownAfter(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  change: PageOperation,
+  answer: Readonly<{ status: number; body: unknown }>,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const done = answer.status === 200 && isRecord(answer.body);
+  const outcome =
+    done && isRecord(answer.body) && isRecord(answer.body["outcome"])
+      ? answer.body["outcome"]
+      : null;
+  const input = isRecord(change.input) ? change.input : {};
+  const read = (path: string) => books(fixture, person, "GET", path);
+  if (change.shown === "month_close") {
+    const refusedByCheck =
+      isRecord(answer.body) &&
+      answer.body["error"] === "month_close_checks_fail";
+    if (outcome === null && !refusedByCheck) return answer;
+    const query = new URLSearchParams({
+      safeCount: String(input["safeCount"]),
+      postSafeDifference: String(input["postSafeDifference"]),
+    });
+    const close = await read(
+      `/months/${String(input["month"])}/close?${query}`,
+    );
+    if (close.status !== 200) return close;
+    return {
+      status: 200,
+      body: {
+        outcome: outcome?.["closed"] === true ? "closed" : "refused",
+        postingStarted: outcome?.["postingStarted"] === true,
+        close: close.body,
+      },
+    };
+  }
+  if (outcome === null)
+    return done && isRecord(answer.body)
+      ? { status: 200, body: answer.body["outcome"] }
+      : answer;
+  if (change.shown === "year") return read(`/years/${String(input["year"])}`);
+  if (change.shown === "statement_accounts") return read("/statement-accounts");
+  if (change.shown === "asset") {
+    const assets = await engineAssets(fixture, person);
+    const asset = assets.find((each) => each.assetId === outcome["assetId"]);
+    if (asset === undefined) throw new Error("The books keep no such asset");
+    return { status: 200, body: asset };
+  }
+  if (change.shown === "fixed_entry") {
+    const listed = await read("/fixed-entries");
+    const entries =
+      isRecord(listed.body) && Array.isArray(listed.body["fixedEntries"])
+        ? listed.body["fixedEntries"]
+        : [];
+    const entry: unknown = entries.find(
+      (each: unknown) =>
+        isRecord(each) && each["fixedEntryId"] === outcome["fixedEntryId"],
+    );
+    return entry === undefined ? listed : { status: 200, body: entry };
+  }
+  return { status: 200, body: outcome };
 }
 
 /**
@@ -309,16 +446,18 @@ export async function books(
       body,
       idempotencyKey,
     );
-  const answer = await operate(
+  return shownAfter(
     fixture,
     person,
-    change.operation,
-    change.input,
-    idempotencyKey,
+    change,
+    await operate(
+      fixture,
+      person,
+      change.operation,
+      change.input,
+      idempotencyKey,
+    ),
   );
-  return answer.status === 200 && isRecord(answer.body)
-    ? { status: 200, body: answer.body["outcome"] }
-    : answer;
 }
 
 export async function view(
@@ -452,6 +591,30 @@ export async function readReturn(
   return parsed.value;
 }
 
+/** Pantry's client of the engine for the books of a journey. */
+async function engineBooks(fixture: BooksOrganisation, person: BooksPerson) {
+  const books = await view(fixture, person);
+  if (books.state !== "set_up") throw new Error("The books are not set up");
+  const ledger = await organisationLedger(
+    env,
+    fixture.organisationId,
+    books.books.booksId,
+  );
+  if (ledger === null) throw new Error("No ledger client");
+  return { ledger, booksId: books.books.booksId };
+}
+
+/** Each fixed asset as the books keep it. */
+async function engineAssets(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+): Promise<readonly LedgerFixedAsset[]> {
+  const { ledger, booksId } = await engineBooks(fixture, person);
+  const listed = await ledger.listFixedAssets(booksId);
+  if (!listed.ok) throw new Error(JSON.stringify(listed));
+  return listed.value.fixedAssets;
+}
+
 /**
  * A fixed asset added through Pantry's client of the engine, for an asset
  * that the asset route of the page does not add: one from before the books
@@ -463,15 +626,8 @@ export async function addEngineAsset(
   person: BooksPerson,
   asset: Omit<AddLedgerFixedAsset, "requestKey" | "actor">,
 ): Promise<LedgerFixedAsset> {
-  const books = await view(fixture, person);
-  if (books.state !== "set_up") throw new Error("The books are not set up");
-  const ledger = await organisationLedger(
-    env,
-    fixture.organisationId,
-    books.books.booksId,
-  );
-  if (ledger === null) throw new Error("No ledger client");
-  const added = await ledger.addFixedAsset(books.books.booksId, {
+  const { ledger, booksId } = await engineBooks(fixture, person);
+  const added = await ledger.addFixedAsset(booksId, {
     ...asset,
     requestKey: `journey.${crypto.randomUUID()}`,
     actor: { kind: "person", id: "journey" },

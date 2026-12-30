@@ -109,7 +109,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       ),
       devices: deviceToolServices(turn),
       jev: jevToolServices(turn, stage),
-      books: booksToolServices(turn, stage),
+      books: booksToolServices(turn),
       organisation: organisationToolServices(turn),
       billing: billingToolServices(turn),
       menu: {

@@ -169,7 +169,7 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
   of a month (10 pages of 500); `entriesTruncated` says that more exist, and the
   journal says so.
 - **The month close.** An admin closes a month on the Close sheet or through
-  `books_month_close` (see "The month close" below). A closed month refuses each new
+  the operation `books_month.close` (see "The month close" below). A closed month refuses each new
   entry (`period_closed`), and a closing month each entry that is not of its close
   (`period_closing`, "Wait a few minutes, then try again"). A close that stopped half
   way (its Worker stopped between its calls) holds the month for three minutes at most:
@@ -613,7 +613,7 @@ the days that it pays as a Square payout does.
 
 - **The bank.** 普通預金 takes the bank account that the shop chose for the provider
   (`books_payout_bank`; **Payouts of Square reach** on the Close sheet, shown with two or
-  more bank accounts, `POST …/books/payout-banks/<provider>` with `subAccountCode` or
+  more bank accounts, the operation `payout_bank.set` with `subAccountCode` or
   null), else the one sub-account of the role `bank_account` that the books have, else
   none. With two or more bank accounts and no choice, the payout waits with `bank`, so
   that the bank check of each account holds. The same choice again writes nothing.
@@ -683,23 +683,26 @@ two or more that names none gets `books_bank_needed` (422):
   or Japanese) or in that order, with commas and `¥` allowed (`parseScheduleCsv` of the
   contract, which reads it with `@kiji-kinetics/std/csv`). A CSV whose principal does not
   sum to the drop of the balance is refused with `books_schedule_invalid`, and the dialog
-  says so before the save. The route is `POST …/books/fixed-entries`: a form with the
-  request and the file, or JSON with no file, keyed by `form:<key>`.
+  says so before the save. With a contract file, the route is `POST …/books/fixed-entries`:
+  a form with the request and the file, keyed by `form:<key>`. With no file, it is the
+  operation `books_fixed_entry.add`.
 - **The list.** The Accounts sheet lists each fixed entry (`GET …/books/fixed-entries`):
   its name, account, amount or count of payments, day, months and state. **End** ends an
-  active one from a month on (`POST …/books/fixed-entries/:id/end`); the engine refuses
+  active one from a month on (the operation `books_fixed_entry.end`); the engine refuses
   an end that leaves a posted month after it (`fixed_entry_posted`). The demo shows two
   example contracts and no control that writes.
 - **Post the fixed entries** (「定期仕訳を記帳」) is next to **Post the payouts** for a month
-  that has ended and is not closed (`POST …/books/months/:month/fixed-entries`; not in
+  that has ended and is not closed (the operation `month_fixed_entries.post`; not in
   the demo). Each fixed entry of the month posts one entry with the source
   `fixed_entry`/`<id>.<month>`; a fixed entry in the books already writes nothing. The
   answer counts `posted` and `inBooks`. The month close calls the same function,
   `postMonthFixedEntries`.
-- **The agent.** `ledger_read` view `fixed_entries` lists them, and
-  `books_fixed_entry_propose` stages a new one on a card (capability
-  `books.settings.change`, so the release needs no backfill); the confirmed card adds it
-  through `booksEntries.addFixedEntry`, keyed by the card, with no contract file.
+- **The agent.** `ledger_read` view `fixed_entries` lists them. The operations
+  `books_fixed_entry.add` and `books_fixed_entry.end` add one with no contract file and
+  end one (capability `books.settings.change`, so the release needs no backfill): the
+  admin or the owner who asked answers one card. A card of the older tool
+  `books_fixed_entry_propose` that waited before the release still adds its fixed entry
+  through `booksEntries.addFixedEntry`, keyed by the card.
 - **Live data.** An add, an end and a post that posted send the room's `changed` frame; a
   post that posted nothing sends none.
 
@@ -811,7 +814,7 @@ two or more that names none gets `books_bank_needed` (422):
   that a KOMOJU payout waits for its fee. The page shows no tax warning there; the
   question in Slack says what a line with no receipt means for the tax.
 - **The routes.** `GET …/books/months/<month>/close` (the checks and the entries that
-  the close would post) and `POST …/books/months/<month>/close` with `safeCount` and
+  the close would post) and the operation `books_month.close` with `safeCount` and
   `postSafeDifference`, for an admin and the owner. The answer is `closed` with the
   closed month, or `refused` with the checks; a repeat of a finished close answers the
   closed month. Each change of the engine sends the `changed` frame of the room.
@@ -824,11 +827,11 @@ two or more that names none gets `books_bank_needed` (422):
 
 - **Accounts.** An admin names a bank account (a sub-account `bank-<n>` of 普通預金, role
   `bank_account`) or a card (a sub-account `card-<n>` of 未払金, role `card`, with its
-  closing day, 1 to 31) on the Close sheet (`POST …/books/statement-accounts`). The
+  closing day, 1 to 31) on the Close sheet (the operation `statement_account.add`). The
   engine keeps each as an account with statements, with its closing day and the column
   map of its file. The same name again answers the account. Beside a card, an admin
   chooses its **holder**: an operator, an admin or the owner
-  (`POST …/books/statement-accounts/<card>/holder` with `userId`, or null for none;
+  (the operation `card_holder.set` with `userId`, or null for none;
   `books_holder_unknown` for another person). Books keeps it in `books_card_holder`;
   the same holder again writes nothing, and a change gives the room's `changed`.
 - **The upload.** An admin uploads one CSV file for an account and a month beside its
@@ -1202,36 +1205,93 @@ shared parts in `parts.ts`.
   and `ledger_draft_propose` binds the file of the person's message to its row. They
   keep their routes and their tool.
 
+### The operations of the periods, the assets and the accounts
+
+The steps of a month and of a year, the fixed entries, the fixed assets and the bank
+accounts and cards of the shop are operations too (FND-12), in `server/operations/`:
+`fixed-entries.ts`, `month-close.ts`, `assets.ts`, `year.ts` and `accounts.ts`. The page
+sends each one with `requestOperation`, and the agent has it as a tool. Only an admin
+or the owner asks.
+
+| Operation                  | Capability              | Level | Undo                           | Repeat  | What it does                                              |
+| -------------------------- | ----------------------- | ----: | ------------------------------ | ------- | --------------------------------------------------------- |
+| `books_fixed_entry.add`    | `books.settings.change` |     2 | Final                          | `key`   | A new fixed entry with no contract file                   |
+| `books_fixed_entry.end`    | `books.settings.change` |     2 | Final                          | `value` | The end of a fixed entry from a month on                  |
+| `month_fixed_entries.post` | `books.entry.post`      |     2 | Final                          | `value` | The fixed entries of a month that has ended               |
+| `books_month.close`        | `books.month.close`     |     3 | Final                          | `value` | The month close, with the count of the safe               |
+| `books_asset.add`          | `books.settings.change` |     2 | Final                          | `key`   | A new fixed asset with its write-off rule                 |
+| `books_asset.retire`       | `books.settings.change` |     2 | Final                          | `value` | The end of the use of an asset, with its loss             |
+| `year_write_off.post`      | `books.entry.post`      |     2 | Final                          | `value` | The write-off of a business year that has ended           |
+| `year_tax_entries.post`    | `books.entry.post`      |     2 | Final                          | `value` | The tax entries of a year end, posted or changed          |
+| `books_year.close`         | `books.year.close`      |     3 | Final                          | `value` | The close of a business year, with the two figures        |
+| `statement_account.add`    | `books.settings.change` |     2 | Final                          | `value` | A bank account or a card with statements                  |
+| `card_holder.set`          | `books.settings.change` |     2 | Itself, with the holder before | `value` | The member whom Sous Chef asks for the receipts of a card |
+| `payout_bank.set`          | `books.settings.change` |     2 | Itself, with the bank before   | `value` | The bank account that the payouts of a provider reach     |
+
+- **A close is level 3.** A closed month and a closed year never open again, so the
+  person who asked does not decide alone with a phrase: an admin or the owner answers
+  the card with a press. A press on the Close sheet or on the Year sheet is that
+  decision. Each other step of the table is level 2.
+- **The card of a month close** shows the month, the count of the safe, the balance of
+  the safe in the books after the entries of the close, a difference that posts to
+  現金過不足, and the count of the entries that the close posts. The card reads the
+  checks of a close with that count: when a check fails, the step gets no card but the
+  refusal `month_close_checks_fail`, whose `detail.checks` says each check in words with
+  its dates and no name of an account. A month that has not ended, a month that is
+  closed and a close that runs are refused too.
+- **The outcome of a month close** is `closed` true, or `closed` false with the codes of
+  the checks that fail: the close posted its entries, a check then failed, and the
+  month is open. A close whose end the books do not confirm has no outcome: it is not
+  known, and a second close is safe, because each attempt posts only what the books
+  lack then. The Close sheet then reads the checks of a close with the same count
+  (`GET …/months/:month/close?safeCount=…&postSafeDifference=…`).
+- **The card of a year close** shows the year, its last month, the net income, the
+  total assets and the count of the items that the person accepts. The agent gives no
+  figure: the card reads the two figures of the books, and the close runs only while
+  they stand (`operation_values_changed`). The Year sheet gives the figures that it
+  showed, and books that changed since refuse the close (`close_proof_mismatch`). A
+  blocking item and an item that the person did not accept refuse the step with their
+  keys in `detail.blocking` and `detail.open` (`year_checks_open`).
+- **A new asset.** The card names the asset, its class, its cost, the first day of use,
+  the rule and the write-off of the first year. A rule that the law does not allow for
+  the asset is refused with the allowed rules and the write-off of the first year of
+  each in `detail.allowed` (`books_asset_rule_invalid`), the largest first. The person
+  chooses.
+- **A new fixed entry.** The card names the kind, the contract, the payee, the amount
+  and the day, or the count of the payments of a loan's schedule, the first and the
+  last month, and the bank account that pays. The books refuse a schedule whose
+  principal does not sum to the drop of its balance. A fixed entry with its contract
+  file goes through the form of the page, which keeps its route.
+- **An account is a name.** A bank account or a card has the name that the shop uses,
+  and the closing day of a card. The books keep no account number. The name of an
+  account, of a member and of a contract is a value with the mark `written`.
+- **Not an operation:** the setup of the books (the opening balances of the grid, one
+  time), the facts of a year (a person types them on the Returns sheet), a payroll
+  file, a statement file and a contract file (each is a file), and the answer of the
+  owner to the archive (only the owner, and the gate has no role above an admin). They
+  keep their routes.
+
 ### Agents
 
 The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
 their group in `workers/platform/src/agent-tools/registry.ts`.
 
-| Tool                        | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------- | -------- | ----------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_read`               | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `fixed_entries`, `stock` (the kept stock list as CSV text and the stock entries of a month), `statement` (the lines of a bank account or card in a month with their state and entries), `open_lines` (each line with no entry and whom Sous Chef asked; an operator gets only the lines asked of them) |
-| `ledger_draft_propose`      | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill; `statementLineId` puts the expense on the row of a bank or card line                                                                                                                                                                                                        |
-| `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                                                                                          |
-| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) with its bank account on a card                                                                                                                                                                                                                                                                                                                     |
-| `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail, and says if the close posted entries before it stopped. The answer has no amount                                                                                                                                                                                                                                                    |
-| `books_year_read`           | read     | `books.ledger.read`     | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates; a return with its boxes that are not 0                                                                                                                                                                                                                                                                                                 |
-| `books_asset_propose`       | proposal | `books.settings.change` | Admin and owner | Stages a fixed asset on a card; refuses a write-off rule that the law does not allow, with the allowed ones                                                                                                                                                                                                                                                                                                                                     |
-| `books_year_close`          | proposal | `books.year.close`      | Admin and owner | Stages the year close on a card with the figures that it read; refuses a blocking or an open item                                                                                                                                                                                                                                                                                                                                               |
+| Tool                   | Effect  | Capability            | Role            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------- | ------- | --------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_read`          | read    | `books.ledger.read`   | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `fixed_entries`, `stock` (the kept stock list as CSV text and the stock entries of a month), `statement_accounts` (the bank accounts and cards, the members who may hold a card and the bank of each provider's payouts), `statement` (the lines of a bank account or card in a month with their state and entries), `open_lines` (each line with no entry and whom Sous Chef asked; an operator gets only the lines asked of them) |
+| `ledger_draft_propose` | receipt | `books.entry.propose` | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill; `statementLineId` puts the expense on the row of a bank or card line                                                                                                                                                                                                                                                                                                                                     |
+| `books_month_export`   | read    | `books.ledger.read`   | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `books_year_read`      | read    | `books.ledger.read`   | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates; a return with its boxes that are not 0                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-- `books_fixed_entry_propose`, `books_asset_propose` and `books_year_close` are direct
-  only: a Code Mode script cannot call them. An admin or the owner confirms the card. The
-  confirmed card calls the port `booksEntries`; the card is the key (`card:<draft id>`),
-  and the entries name the person who asked as their actor.
-- A card of a reversal, a limit, the office rule, the payouts or a payment of bills that
-  waited before those steps became operations still confirms through the same port.
+- A card of a new fixed entry, a new asset, a year close, a reversal, a limit, the
+  office rule, the payouts or a payment of bills that waited before those steps became
+  operations still confirms through the port `booksEntries`; the card is the key
+  (`card:<draft id>`), and the entries name the person who asked as their actor.
 - `ledger_draft_propose` posts nothing. The person who asked must be an operator or
   higher now. The row names the agent with the member's id as its actor. Its source is
   the file (`receipt`), else `message` with a digest of the Session, the turn and the
   call, so a call again adds no row. A file that is not a photo or a PDF of at most
   10 MB is refused, and the tool tells the agent to call again with `receiptFile` null.
-- `books_month_close` runs the close of the Close sheet (`closeMonth`) when the person
-  who asked is an admin or the owner now. Its answer names the checks and their dates
-  and no amount; the Close sheet shows the amounts.
 - The six capabilities are in `capability-catalogue.ts`. The policy of an Organisation
   turns each one on or off, and the agent can ask for one in the permission prompt.
 
@@ -1265,9 +1325,8 @@ An agent and the page route of a read also use the reads of FND-12 in
   allows it.
 - `ledger_draft_propose` is an effect under the label of the turn. Its sink is a
   `tool_effect` with `books.entry.propose` and the resource scope `books:ledger`. The
-  five capabilities that change the books, with `books.month.close`, are in
-  `INSIDE_CAPABILITIES` of `sinks.ts`. `books_month_close` is an effect with the same
-  sink and the label of the turn.
+  capability is in `INSIDE_CAPABILITIES` of `sinks.ts`. An operation of the books
+  says in its own definition where its content goes (FND-12).
   The exit check reads the label of the turn, so content that is private to one person
   stays out of the books.
 - A document goes to the page as an attachment with `nosniff`. The page shows it from a
@@ -1287,30 +1346,23 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `POST /setup`                                                                | Admin    | The setup, its banks and the opening entry              |
 | `GET /months/:month`                                                         | Admin    | The trial balance, the entries and the rows that wait   |
 | `GET /months/:month/pack`                                                    | Admin    | The month pack                                          |
-| `GET /months/:month/close`, `POST /months/:month/close`                      | Admin    | The checks of the month close; the close (with a count) |
+| `GET /months/:month/close`                                                   | Admin    | The checks of the month close, also for one count       |
 | `GET /accounts/:code/ledger/:month`                                          | Admin    | The account ledger                                      |
 | `POST /receipts`                                                             | Operator | Add a receipt                                           |
 | `GET /suppliers`                                                             | Admin    | The suppliers with their open lots                      |
 | `GET /open-items`                                                            | Admin    | The open lines of an account (買掛金 by default)        |
-| `GET /fixed-entries`, `POST /fixed-entries`                                  | Admin    | The fixed entries; a new one (keyed), with its file     |
-| `POST /fixed-entries/:id/end`                                                | Admin    | The end of a fixed entry from a month on                |
-| `POST /months/:month/fixed-entries`                                          | Admin    | The fixed entries of a month, posted (each its key)     |
+| `GET /fixed-entries`, `POST /fixed-entries` (a form)                         | Admin    | The fixed entries; a new one with its contract file     |
 | `GET /years`, `GET /years/:year`                                             | Admin    | The business years; the Year sheet of one               |
 | `GET /years/:year/assets`                                                    | Admin    | The Assets sheet of a business year                     |
-| `POST /assets` (keyed), `POST /assets/:id/retire`                            | Admin    | A new fixed asset; the end of the use of one            |
-| `POST /years/:year/write-off`, `POST /years/:year/close`                     | Admin    | The write-off of a year; the year close                 |
 | `GET /dates`                                                                 | Admin    | The list of dates: the next choices and returns         |
 | `GET /years/:year/facts`, `POST /years/:year/facts`                          | Admin    | The facts of a year that a person types for the returns |
 | `GET /years/:year/returns/consumption`, `…/corporate`, `…/local`, `…/income` | Admin    | A tax return of a year, calculated                      |
 | `GET /years/:year/returns/assets`                                            | Admin    | The return of depreciable assets of the next 1 January  |
-| `POST /years/:year/tax-entries`                                              | Admin    | The tax entries of the year end, posted or corrected    |
 | `GET /years/:year/files`, `…/files/:key.csv`, `…/files/etax.zip`             | Admin    | The e-Tax CSV files of a year: the list, one, all       |
 | `GET /paper/:key`                                                            | Admin    | The blank form of the tax office for one layout         |
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`                            | Admin    | A row that waits, posted or set aside                   |
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`                    | Admin    | The search, the facts and the file of a document        |
-| `GET /statement-accounts`, `POST /statement-accounts`                        | Admin    | The bank accounts and cards; a new one                  |
-| `POST /statement-accounts/:card/holder`                                      | Admin    | The holder of a card, whom Sous Chef asks               |
-| `POST /payout-banks/:provider`                                               | Admin    | The bank account that a provider's payouts reach        |
+| `GET /statement-accounts`                                                    | Admin    | The bank accounts and cards                             |
 | `GET /statements/:sub/:month`, `POST /statements/:sub/:month`                | Admin    | A statement line by line; the upload of its file        |
 | `POST /statement-lines/:id/receipt`                                          | Admin    | The receipt of a bank or card line                      |
 | `POST /payroll`                                                              | Admin    | A payroll file: one entry for each pay run              |
@@ -1412,8 +1464,8 @@ gives it the tax rules as data and runs the checks.
     nothing. A repeat of the key answers the first asset; another request under the key
     answers `fixed_asset_key_conflict` (409). A class with a life of 2 years takes the
     declining balance with the rate 1.000 and no guarantee (別表第十).
-- **The write-off of a year.** `POST …/years/<year>/write-off` posts each asset at its
-  limit, or at the amount of the request when it is under the limit. The close of the last
+- **The write-off of a year.** The operation `year_write_off.post` posts each asset at
+  its limit, or at the amount of the request when it is under the limit. The close of the last
   month of a business year posts the limit of each asset that has no entry yet (the post
   `write_off` of the month close), so a closed year always has its write-off.
 - **The Year sheet** (`server/year-end.ts`): the year with what keeps it open, the
@@ -1651,8 +1703,8 @@ gives it the tax rules as data and runs the checks.
     last year only. The person marks 増加事由 (new or used). The due date is 31 January;
     the list of dates moves it to the Monday after a weekend. A shop with no asset of the
     return gets `not_needed`.
-- **The tax entries of the year end** (`postYearTaxEntries`,
-  `POST /years/:year/tax-entries`). In the order of the plan: the consumption tax of the
+- **The tax entries of the year end** (`postYearTaxEntries`, the operation
+  `year_tax_entries.post`). In the order of the plan: the consumption tax of the
   year (租税公課 against 未払消費税等; a refund as 未収入金 against 雑収入), then the
   corporate and local taxes of the year (法人税、住民税及び事業税 against 未払法人税等).
   Each entry has the source `books.year_end` and is on the last day of the year. A second
@@ -1845,6 +1897,11 @@ each return and the files.
     bills on the owner's cards, a payment on the page while a card waits, one entry for
     one request, and the refusals of a date, an account and a lower role
     (`output/plan-200/books-operations.json`).
+  - `books-month-agent.test.ts`: the gate of wave 4 of Plan 200. The agent takes a
+    month from its first bill to its close on the owner's cards: the bill, its payment,
+    the rent as a fixed entry, the posts of the month and the closes of two months. A
+    close with a failing check gets no card, an operator answers no card, and a second
+    close changes nothing (`output/plan-200/books-month-agent.json`).
   - `books-receipts.test.ts`: the Register, who paid, the mark `copy`, "No receipt", the
     document search and an expense that the agent stages.
   - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
