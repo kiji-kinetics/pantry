@@ -731,6 +731,35 @@ away, and a card from before a release still runs.
   list of section 8 says: one person can answer for each.
 - No new capability.
 
+**The description draft and the photos of a product: three operations.**
+
+| Operation                             | Level | Who asks | What the agent gives                |
+| ------------------------------------- | ----: | -------- | ----------------------------------- |
+| `product_description_draft.edit`      |     1 | Operator | The product and the list of changes |
+| `product_description_draft.edit_undo` |     1 | Operator | The id of the edit                  |
+| `product_photos.arrange`              |     2 | Admin    | The product and the photos in order |
+
+- The description draft is the sixth draft on the undo of the fourth slice. All changes
+  of one request go in one call. In a private chat or a Slack thread the person allows
+  one card, and "undo that" takes the call back while the later text of a person stays.
+- The older tool ended with "not known" for a passage that the draft does not hold. The
+  operation says that nothing changed. The evaluation lost one request to this.
+- `product_photos_read` is new: the photos of one product with their ids. An owner can
+  then ask for another first photo.
+- Kept on the older path: the five changes of a checkout profile. Each answer is the
+  whole profile with text of the shop, and a draft is the whole configuration of nine
+  policies. It needs a read of a profile for the agent and a change by field first. The
+  export preset, the saved view, the sync and the demo set-up stay too: each uses a
+  boundary of the engine that the gate does not have.
+
+**What wave 3 has now, and what it left.** Ninety-seven changes are operations, 65 more
+than before the groups. The changes that the groups did not build need one of these
+first: a person who decides with a higher role than the person who asks (the menu
+publication, the price of a menu item), the logic of a terminal out of its route file,
+a change by field of a checkout profile, a decision on a capability (the shop name, the
+delete of an image), or the binding of a proposal to the records that the Case read
+(tracking, a listing, a price allowance, a provider refund: wave 5 with level 4).
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
