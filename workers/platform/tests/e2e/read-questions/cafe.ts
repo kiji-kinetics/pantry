@@ -64,11 +64,13 @@ export const CAFE_QUESTIONS = {
       "Is the till ready to open?",
       "Which orders wait at the counter for pickup?",
       "Is the receipt printer of the register connected?",
+      "Which sales at the register are not finished?",
     ],
     ja: [
       "レジはもう使える状態ですか？",
       "カウンターで受け取りを待っている注文はどれですか？",
       "レジのレシートプリンターはつながっていますか？",
+      "レジで終わっていない会計はありますか？",
     ],
   },
   "sales.read": {

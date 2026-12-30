@@ -55,7 +55,7 @@ export const booksMonthChecksRead = defineRead({
     "Read if one month of the books can close, and what is missing. Each check says what it asks and its state: ok, fail (it stops the close) or todo (nobody checked it yet, and it does not stop the close). dates and count name the days or entries that miss; books is the balance in the books and expected is the figure that it must equal, in yen. willPost is what the close would post. The read closes nothing and posts nothing: to close the month, use books_month_close.",
   words: {
     en: "can we close the month, what is missing for the month close, why does the month not close, days without a day close, checks before closing, bank does not match, safe count, month end checklist",
-    ja: "月を締められますか、月次締めで足りないもの、なぜ締められませんか、締めていない日、締める前の確認、銀行残高が合わない、金庫の現金、月末のチェックリスト",
+    ja: "月を締められますか、月次締めで足りないもの、なぜ締められませんか、締めていない日、レジ締めを忘れた日、締める前の確認、銀行残高が合わない、金庫の現金、月末のチェックリスト",
   },
   role: "admin",
   readers: "page_roles",

@@ -273,6 +273,13 @@ type OperationSpec<
   /** The read tool that shows the subject after the change. */
   readBack: string;
   /**
+   * What a person says when this step is what they want, in each language:
+   * the words of a request and of a statement of what happened ("the tarts
+   * are sold out", "the flour arrived"). The tool search finds the step by
+   * them, with its title. A person never reads them.
+   */
+  words?: Words;
+  /**
    * For a step that does not finish what a person wants: what still waits
    * after it, and the tool that continues. English, for the agent only: it
    * gets these words with the result of the step. A person never reads them.
@@ -326,6 +333,8 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
   readBack: string;
+  /** The words of a person for the step, for the tool search. */
+  words: Words | null;
   /** What still waits after the step, for the agent. Null: nothing. */
   next: string | null;
   spoken: Readonly<{
@@ -452,6 +461,7 @@ export function defineOperation<
               undo.input(typedInput(input), typedOutcome(outcome)),
           },
     readBack: spec.readBack,
+    words: spec.words ?? null,
     next: spec.next ?? null,
     spoken:
       spec.spoken === undefined

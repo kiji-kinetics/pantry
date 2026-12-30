@@ -117,6 +117,12 @@ function operationTool<Bindings, const Id extends string>(
       kind: "capability",
       capability: agentCapability(operation) as HarnessCapabilityName,
     },
+    // A search in either language finds the step by its title and by the
+    // words that a person says for it.
+    search: {
+      en: `${operation.title.en} ${operation.words?.en ?? ""}`.trim(),
+      ja: `${operation.title.ja} ${operation.words?.ja ?? ""}`.trim(),
+    },
     unavailable: `${operation.id} is unavailable`,
     readReceipt: (value) => (value as OperationToolValue).activityId,
     handler: ({ runOperation }) =>

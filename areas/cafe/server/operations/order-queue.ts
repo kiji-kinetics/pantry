@@ -70,6 +70,10 @@ const AFTER: Readonly<Record<OrderQueueAction, keyof typeof STAGE>> = {
 export const orderQueueAdvance = defineOperation({
   id: "order_queue.advance",
   title: { en: "Move an order in the order queue", ja: "注文を進める" },
+  words: {
+    en: "started to prepare the order, the order is ready, the order was handed over, picked up, start order",
+    ja: "注文の準備を始めました、注文ができました、準備完了、お渡ししました、受け取り済み、注文を開始",
+  },
   description:
     "Move one order through the shop's order queue, as staff do on the order queue page. Give the fulfillmentId of the order from order_queue_read, which finds an order by its pickup code. " +
     "action start: staff begin to prepare the order. ready: the order waits for pickup. hand_over: the buyer has the order, and it leaves the queue. " +

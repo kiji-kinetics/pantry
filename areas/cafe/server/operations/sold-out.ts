@@ -75,6 +75,10 @@ type MarkOutcome = Readonly<{
 export const soldOutMark = defineOperation({
   id: "sold_out.mark",
   title: { en: "Mark an item sold out today", ja: "本日売り切れにする" },
+  words: {
+    en: "is sold out, we sold out of, we ran out of, none left, the last one is gone, back on sale, we have it again",
+    ja: "売り切れました、売り切れです、完売しました、品切れです、なくなりました、もうありません、販売を再開、また出せます",
+  },
   description:
     "Mark one menu item sold out for today, or put it back on sale, as staff do on the order queue page. Give a variantId from sold_out_read. " +
     "soldOut true: the item is sold out until the shop's next midnight. soldOut false: the mark is gone, and the item is on sale again. " +
@@ -261,6 +265,10 @@ export const sellOutAskRecord = defineOperation({
   title: {
     en: "Record a customer who asked for a sold-out item",
     ja: "売り切れ商品を尋ねたお客様を記録",
+  },
+  words: {
+    en: "a customer asked for, somebody wanted, people asked for it, a guest asked about",
+    ja: "お客様に聞かれました、欲しいと言われました、問い合わせがありました、尋ねられました",
   },
   description:
     "Record one customer who asked for a menu item that is sold out now, as staff do with Customer asked on the Register. Give a variantId from sold_out_read. " +
