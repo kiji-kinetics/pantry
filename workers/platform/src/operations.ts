@@ -256,8 +256,6 @@ export const AGENT_OPERATIONS = [
   checkoutProfileCreate,
   checkoutProfileEdit,
   checkoutProfileEditUndo,
-  checkoutProfilePublish,
-  checkoutProfileActivate,
   checkoutProfileRetire,
   deliveryScheduleSet,
   shopLocationSet,
@@ -399,4 +397,6 @@ export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,
+  checkoutProfilePublish,
+  checkoutProfileActivate,
 ]);

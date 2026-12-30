@@ -127,7 +127,7 @@ const REFUSALS = {
       ja: "このチェックアウトプロファイルは公開されていません。",
     },
     agent:
-      "A draft is published with checkout_profile_publish first. A retired profile does not come back: make a new draft from it.",
+      "A person publishes a draft on the Checkout page first. A retired profile does not come back: make a new draft from it.",
   },
   checkout_profile_active: {
     status: 409,
@@ -171,6 +171,20 @@ const AUTHORITY = {
   role: "admin",
   readRole: "viewer",
 } as const;
+
+/**
+ * A publication and an activation decide how the shop takes money, so only a
+ * press of an owner or an admin on a page runs them. An agent changes the live
+ * checkout through a proposal of the action ledger, which a person approves
+ * with a strong sign-in (COM-05).
+ */
+const PEOPLE_ONLY = {
+  authority: { capability: null, role: "admin", readRole: "viewer" },
+  humanOnly: "approval",
+} as const;
+
+const TO_LIVE =
+  "A person publishes and activates the draft on the Checkout page: you have no tool for that. To change the live checkout for the person, propose the change with commerce_propose_checkout_design or commerce_propose_payment_routes, which an owner or admin approves.";
 
 const SCOPE = "shop:checkout";
 const READ_BACK = "checkout_profiles_read";
@@ -412,7 +426,8 @@ export const checkoutProfileCreate = defineOperation({
     "Make a new draft of a checkout profile as a copy of a published one, as an owner or admin does on the Checkout page. Buyers do not get a draft. " +
     "name is the name of the new profile. sourceCheckoutProfileId is a published profile of checkout_profiles_read; null takes the live profile when the shop has one storefront. " +
     "design is null, or the design fields that differ from the copy (the fields of checkout_profile_edit). checkoutProfileId is null: Pantry makes the id. " +
-    "Change the draft with checkout_profile_edit.",
+    "Change the draft with checkout_profile_edit. " +
+    TO_LIVE,
   input: createInput,
   outcome: createOutcome,
   check: ({ name }) =>
@@ -432,7 +447,7 @@ export const checkoutProfileCreate = defineOperation({
   repeat: "key",
   undo: { kind: "final" },
   readBack: READ_BACK,
-  next: "The new profile is a draft, and buyers do not get it. checkout_profile_edit changes it. checkout_profile_publish and then checkout_profile_activate make it the checkout of a storefront: an owner or admin answers the card of each.",
+  next: `The new profile is a draft, and buyers do not get it. checkout_profile_edit changes it. ${TO_LIVE}`,
   card: async (
     context: StepContext,
     input,
@@ -752,7 +767,8 @@ export const checkoutProfileEdit = defineOperation({
     "cart_limits with minimumLines, maximumLines and maximumTotalQuantity (null keeps a limit); " +
     "payment_routes with routes, the whole new list: each method once, with the paymentProviderBindingId of an account of checkout_profiles_read that takes payments now and takes that method; a method that is not in the list is off; " +
     "design with design, which holds only the fields that change: accentColor (#rrggbb in small letters and dark enough for white text, or null for the shop's own colour), corners (square, soft, round), font (sans, serif, rounded; serif is Mincho), orderPictures, postalCodeFill, addressProblem (ignore, warn, block), trackButton, discountCode (a field for a discount code) and gift (off, message, message_and_noshi). " +
-    "The field configuration is the form of the page: do not use it. checkout_profile_edit_undo takes one call back.",
+    "The field configuration is the form of the page: do not use it. checkout_profile_edit_undo takes one call back. " +
+    TO_LIVE,
   input: editInput,
   outcome: editOutcome,
   check: ({ changes }) =>
@@ -792,7 +808,7 @@ export const checkoutProfileEdit = defineOperation({
     }),
   },
   readBack: READ_BACK,
-  next: "The profile is still a draft, and buyers do not get it. When the person wants it live, call checkout_profile_publish and then checkout_profile_activate: an owner or admin answers the card of each.",
+  next: `The profile is still a draft, and buyers do not get it. ${TO_LIVE}`,
   card: async (
     context: StepContext,
     input,
@@ -1020,8 +1036,10 @@ function retirable(
 
 /**
  * What a publication and a retirement share. Neither comes back: a published
- * profile never is a draft again, and a retired one stays retired. So an
- * owner or an admin decides each.
+ * profile never is a draft again, and a retired one stays retired. A
+ * publication is a step of people only (`PEOPLE_ONLY`). A retirement leaves
+ * the live checkout as it is, because the shop refuses a profile that a
+ * storefront uses: an owner or an admin decides it when an agent asks.
  */
 const LIFECYCLE_STEP = {
   input: lifecycleInput,
@@ -1080,10 +1098,10 @@ export const checkoutProfilePublish = defineOperation({
     ja: "チェックアウトプロファイルを公開",
   },
   description:
-    "Publish a draft of a checkout profile, as an owner or admin does on the Checkout page. A published profile does not change again, and a storefront can use it. Buyers get it only after checkout_profile_activate. " +
-    "Take checkoutProfileId from checkout_profiles_read. expectedRevision is null. The shop refuses a profile whose payment methods go to an account that does not take them.",
+    "Publish a draft of a checkout profile on the Checkout page. A published profile does not change again, and a storefront can use it. Buyers get it only after an activation. " +
+    "The shop refuses a profile whose payment methods go to an account that does not take them.",
   ...LIFECYCLE_STEP,
-  next: "A published profile is not live yet. checkout_profile_activate makes it the checkout of a storefront.",
+  ...PEOPLE_ONLY,
   card: async (
     context: StepContext,
     input,
@@ -1261,8 +1279,8 @@ export const checkoutProfileActivate = defineOperation({
     ja: "チェックアウトプロファイルを有効にする",
   },
   description:
-    "Make a published checkout profile the checkout of a storefront, as an owner or admin does on the Checkout page. From then on, each new buyer of that storefront gets its payment methods, its design and its rules. An order that exists does not change. " +
-    "Take checkoutProfileId from checkout_profiles_read; a draft is published with checkout_profile_publish first. storefrontId names the storefront; null when the shop has one. checkoutProfileRevision is null. " +
+    "Make a published checkout profile the checkout of a storefront on the Checkout page. From then on, each new buyer of that storefront gets its payment methods, its design and its rules. An order that exists does not change. " +
+    "storefrontId names the storefront; null when the shop has one. checkoutProfileRevision is null for the published revision. " +
     "The shop refuses a profile whose payment methods go to an account that does not take payments now.",
   input: activateInput,
   outcome: activateOutcome,
@@ -1271,7 +1289,7 @@ export const checkoutProfileActivate = defineOperation({
     type: "checkout_storefront",
     id: outcome?.storefrontId ?? input.storefrontId,
   }),
-  authority: AUTHORITY,
+  ...PEOPLE_ONLY,
   content: { scope: SCOPE, reaches: "organisation", readers: "asker" },
   // Buyers pay by the live profile.
   level: 3,

@@ -242,8 +242,8 @@ stock, purchases to order, device faults and failed connections.
 | `checkout_profile.create`             | `commerce.checkout_profile.change`        | Admin                      |     2 | Final                                 | `key`   | Checkout, the checkout builder (COM-04)            |
 | `checkout_profile.edit`               | `commerce.checkout_profile.change`        | Admin                      |     1 | `checkout_profile.edit_undo`          | `value` | Checkout: Save (COM-04)                            |
 | `checkout_profile.edit_undo`          | `commerce.checkout_profile.change`        | Admin                      |     1 | Itself: the change again              | `value` | No caller                                          |
-| `checkout_profile.publish`            | `commerce.checkout_profile.change`        | Admin                      |     3 | Final                                 | `value` | Checkout, the checkout builder (COM-04)            |
-| `checkout_profile.activate`           | `commerce.checkout_profile.change`        | Admin                      |     3 | Itself, with the profile before       | `value` | Checkout, the checkout builder (COM-04)            |
+| `checkout_profile.publish`            | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Checkout, the checkout builder (COM-04)            |
+| `checkout_profile.activate`           | None: `humanOnly`                         | Admin                      |     3 | Itself, with the profile before       | `value` | Checkout, the checkout builder (COM-04)            |
 | `checkout_profile.retire`             | `commerce.checkout_profile.change`        | Admin                      |     3 | Final                                 | `value` | Checkout: Retire (COM-04)                          |
 | `kitchen_floor_layout.save`           | `kitchen.scenario.edit`                   | Operator                   |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
 | `kitchen_floor_layout.delete`         | `kitchen.scenario.edit`                   | Operator                   |     2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
@@ -388,8 +388,12 @@ runs only while the draft is at the revision that the edit made, so a later chan
 person stays. The edit is not a room change: the undo names two revision numbers in
 place of an edit record. A new draft is level 2, because no step takes a profile away. A
 publication, an activation and a retirement are level 3: buyers pay by the live profile,
-and a published or a retired profile never is a draft again. The page sends the whole
-draft as one change, which only a press on a page may use; an agent names fields.
+and a published or a retired profile never is a draft again. A publication and an
+activation are for people only (`humanOnly: approval`): a profile decides how the shop
+takes money, and the agent's way to the live checkout is a proposal of the action ledger
+with a step-up (COM-05). A retirement leaves the live checkout as it is, so an agent may
+ask for it. The page sends the whole draft as one change, which only a press on a page
+may use; an agent names fields.
 
 A comment beside a board is level 1: the delete of that comment takes it away, and the
 other state takes a resolved thread back. The other steps of a board as a record are

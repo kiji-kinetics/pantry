@@ -90,7 +90,7 @@ export const checkoutProfilesRead = defineRead({
     "Read the checkout profiles of the shop, as the Checkout page shows them. profiles lists each profile with its checkoutProfileId, name, revision and state: draft (it can change, and buyers do not get it), published (a storefront can use it) or retired. live is true for the profile that a storefront uses now. " +
     "storefronts lists each storefront with its live profile. accounts lists the payment accounts of the shop (Square, KOMOJU): each with its paymentProviderBindingId, whether it takes payments now, and the methods that it takes. " +
     "Give a checkoutProfileId to read one profile in full in profile: the shop name and the support contact that buyers read, the contact that a buyer gives, the cart limits, pickup or shipping, the payment route of each method in payment.routes (problem says why a route cannot take a payment now) and the design of the checkout page. With null, profile is null. more is true when the shop has more profiles than the list holds. " +
-    "It names no key and no buyer. checkout_profile_create, checkout_profile_edit, checkout_profile_publish and checkout_profile_activate change a profile.",
+    "It names no key and no buyer. checkout_profile_create and checkout_profile_edit make and change a draft. A person publishes and activates a profile on the Checkout page.",
   words: {
     en: "checkout profile, checkout settings, checkout page design, checkout draft, which checkout is live, payment methods at the checkout, checkout accent colour, gift message option, discount code field, support contact at the checkout, cart limit",
     ja: "チェックアウトプロファイル、チェックアウトの設定、チェックアウト画面のデザイン、チェックアウトの下書き、有効なチェックアウト、チェックアウトの支払い方法、アクセントカラー、ギフトメッセージ、割引コード欄、サポートの連絡先、カートの上限",

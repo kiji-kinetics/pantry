@@ -250,10 +250,11 @@ approval and the receipt of the person's own action on that page.
   in the session, at its revision. `commerce_propose_provider_refund` names an order that
   the session read. Both use the capability `commerce.action.propose` and wait for an
   owner or admin approval with a step-up (COM-04).
-- `checkout_profiles_read` is a read (FND-12), and the six `checkout_profile_*`
-  operations change a checkout profile: a draft by field, with an undo, and a publication,
-  an activation and a retirement that an owner or an admin decides (COM-04). The two
-  proposals below stay: each one changes the live checkout in one approved step.
+- `checkout_profiles_read` is a read (FND-12). `checkout_profile_create`, `_edit`,
+  `_edit_undo` and `_retire` prepare a draft of a checkout profile by field, with an undo,
+  and retire a profile that no storefront uses (COM-04). No agent tool publishes or
+  activates a profile: a person does that on the Checkout page, and the two proposals
+  below change the live checkout in one step that an owner or an admin approves.
 - `commerce_payment_routes_read` (capability `commerce.entity_plane.context`) answers
   each storefront's live checkout profile, the payment account of each of its methods,
   and the shop's payment accounts with their methods; it names no key. It needs a current

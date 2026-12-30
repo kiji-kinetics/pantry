@@ -423,9 +423,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceCheckoutProfileChange]: {
-    label: capabilityText("Change the checkout profiles of the shop"),
+    label: capabilityText("Prepare checkout profiles of the shop"),
     description: capabilityText(
-      "Make a draft of a checkout profile, change the draft, publish it, make it the checkout of a storefront, or retire it, as an owner or admin does on the Checkout page. A draft has no effect on a buyer. An owner or admin confirms a publication, an activation and a retirement on a card. It reads and changes no key of a payment account. Only for a person who may do this on the page.",
+      "Make a draft of a checkout profile, change the draft, or retire a published profile that no storefront uses, as an owner or admin does on the Checkout page. A draft has no effect on a buyer, and it never publishes or activates a profile: a person does that on the Checkout page. An owner or admin confirms a retirement on a card. It reads and changes no key of a payment account. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

@@ -87,10 +87,10 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the products of the shop": "ショップの商品を変更する",
   "Change the name or the description of a product, archive or restore it, delete it, or put its photos in another order, as an owner or admin does on the Products page. The person who asked confirms a new text on a card, and an owner or admin confirms an archive, a restore and a delete. Only for a person who may do this on the page.":
     "オーナーまたは管理者が「商品」のページで行うように、商品の名前や説明を変更し、アーカイブまたは復元し、削除し、写真の順番を変更します。新しい文章は依頼した人がカードで確認し、アーカイブ、復元、削除はオーナーまたは管理者が確認します。このページでこの操作ができる人だけが使えます。",
-  "Change the checkout profiles of the shop":
-    "ショップのチェックアウトプロファイルを変更する",
-  "Make a draft of a checkout profile, change the draft, publish it, make it the checkout of a storefront, or retire it, as an owner or admin does on the Checkout page. A draft has no effect on a buyer. An owner or admin confirms a publication, an activation and a retirement on a card. It reads and changes no key of a payment account. Only for a person who may do this on the page.":
-    "オーナーまたは管理者が「チェックアウト」のページで行うように、チェックアウトプロファイルの下書きを作成・変更し、公開し、ストアのチェックアウトとして有効にし、または終了します。下書きは購入者に影響しません。公開、有効化、終了は、オーナーまたは管理者がカードで確認します。決済アカウントのキーは読み取らず、変更もしません。このページで同じ操作ができる人に限ります。",
+  "Prepare checkout profiles of the shop":
+    "ショップのチェックアウトプロファイルを準備する",
+  "Make a draft of a checkout profile, change the draft, or retire a published profile that no storefront uses, as an owner or admin does on the Checkout page. A draft has no effect on a buyer, and it never publishes or activates a profile: a person does that on the Checkout page. An owner or admin confirms a retirement on a card. It reads and changes no key of a payment account. Only for a person who may do this on the page.":
+    "オーナーまたは管理者が「チェックアウト」のページで行うように、チェックアウトプロファイルの下書きを作成・変更し、またはどのストアも使っていない公開済みのプロファイルを終了します。下書きは購入者に影響しません。プロファイルの公開と有効化は行いません。それは人が「チェックアウト」のページで行います。終了は、オーナーまたは管理者がカードで確認します。決済アカウントのキーは読み取らず、変更もしません。このページで同じ操作ができる人に限ります。",
   "Change the days that the shop ships": "発送日の設定を変更する",
   "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. The person who asked confirms each change on a card. Only for a person who may do this on the page.":
     "管理者が「注文」のページで行うように、お届け日指定のオンとオフを切り替え、準備日数、締め切り、発送する曜日、上限を変更します。変更は、依頼した人がカードで確認します。このページでこの操作ができる人だけが使えます。",

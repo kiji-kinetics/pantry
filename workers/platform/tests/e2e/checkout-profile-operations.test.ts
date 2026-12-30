@@ -1,8 +1,7 @@
 // The checkout profiles of the Checkout page, as operations (FND-12): the
-// agent makes a draft, changes two of its fields in one call and takes them
-// back, and asks for the publication and the activation, which wait for an
-// owner or an admin. A buyer gets the new cart limit only after the
-// activation.
+// agent makes a draft, changes three of its values in one call and takes them
+// back. Only a person publishes and activates a profile, on the Checkout
+// page, and a buyer gets the new checkout only after the activation.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -28,13 +27,12 @@ import {
 import { network } from "./network";
 import {
   activityCounts,
-  agentKnowsTheEnd,
   allowWaitingOperation,
-  decideOperation,
   openDemoShop,
   operate,
   waitingOperations,
 } from "./operation-support";
+import { TOOLS } from "../../src/agent-tools/registry";
 
 const MERCHANT_ID = "merchant_checkout_profile_operations";
 const NAME = "Weekend checkout";
@@ -70,7 +68,7 @@ type Profile = Readonly<{
 }>;
 
 it(
-  "makes, changes, publishes and activates a checkout profile through the chat agent, with the checks of the Checkout page, and a buyer gets it only after the activation",
+  "prepares a draft of a checkout profile through the chat agent and takes an edit back; an owner publishes and activates it on the page, and a buyer gets it only after the activation",
   { timeout: 480_000 },
   checkoutProfileJourney,
 );
@@ -306,7 +304,7 @@ async function checkoutProfileJourney(): Promise<void> {
     fixture,
     owner,
     "DRAFT",
-    "Change the checkout profiles of the shop",
+    "Prepare checkout profiles of the shop",
   );
   expect(toolValue(journey.outputs.DRAFT ?? "")).toMatchObject({
     kind: "operation_staged",
@@ -454,35 +452,37 @@ async function checkoutProfileJourney(): Promise<void> {
     outcome: { revision: 5, changed: false },
   });
 
-  // 4. The publication waits for an owner or an admin.
-  scripts.PUBLISH = {
-    tool: "checkout_profile_publish",
-    args: { checkoutProfileId: draftId, expectedRevision: null },
-  };
-  const publishChat = await chatDirect(fixture, owner, "PUBLISH");
-  expect(toolValue(journey.outputs.PUBLISH ?? "")).toMatchObject({
-    kind: "operation_staged",
-    operation: "checkout_profile.publish",
-    facts: [
-      { label: "Checkout profile" },
-      { label: "State", before: "draft", after: "published" },
-      { label: "Payment methods" },
-    ],
-  });
-  expect(await waitingOperations(fixture, staff)).toEqual([]);
-  const [publishCard] = await waitingOperations(fixture, admin);
-  if (publishCard === undefined) throw new Error("No card of the publication");
-  expect(publishCard).toMatchObject({ level: 3 });
+  // 4. The agent has no tool that publishes or activates a profile: an owner
+  //    or an admin does both on the Checkout page.
+  const agentTools = TOOLS.map((tool) => String(tool.name));
+  expect(agentTools).toEqual(
+    expect.arrayContaining([
+      "checkout_profiles_read",
+      "checkout_profile_create",
+      "checkout_profile_edit",
+      "checkout_profile_edit_undo",
+      "checkout_profile_retire",
+    ]),
+  );
   expect(
-    (await decideOperation(fixture, staff, publishCard, "allow")).status,
-  ).not.toBe(200);
+    agentTools.filter(
+      (name) => /publish|activat/u.test(name) && /checkout/u.test(name),
+    ),
+  ).toEqual([]);
+  const publication = { checkoutProfileId: draftId, expectedRevision: 5 };
+  for (const person of [staff, viewer])
+    expect((await change(person, "publish", publication)).body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
   expect(await profile(draftId)).toMatchObject({ state: "draft" });
-  const published = await decideOperation(fixture, admin, publishCard, "allow");
+  const published = await change(admin, "publish", publication);
   expect(published.status, JSON.stringify(published.body)).toBe(200);
   expect(published.body).toMatchObject({
     outcome: { checkoutProfileId: draftId, revision: 5, changed: true },
   });
-  await agentKnowsTheEnd(owner, publishChat);
+  expect((await change(admin, "publish", publication)).body).toMatchObject({
+    outcome: { changed: false },
+  });
   expect(await profile(draftId)).toMatchObject({ state: "published" });
   // A published profile is not live: the buyer still gets the old limit.
   expect(await buyerCheckout(3)).toEqual(methodsBefore);
@@ -490,41 +490,20 @@ async function checkoutProfileJourney(): Promise<void> {
     error: "checkout_profile_not_draft",
   });
 
-  // 5. The activation waits too. Then a buyer gets the new limit.
-  scripts.ACTIVATE = {
-    tool: "checkout_profile_activate",
-    args: {
-      storefrontId: CAFE_STOREFRONT_ID,
-      checkoutProfileId: draftId,
-      checkoutProfileRevision: null,
-    },
+  // 5. The owner activates it on the page. Then a buyer gets the new limit
+  //    and the new payment methods.
+  const activation = {
+    storefrontId: CAFE_STOREFRONT_ID,
+    checkoutProfileId: draftId,
+    checkoutProfileRevision: null,
   };
-  const activateChat = await chatDirect(fixture, owner, "ACTIVATE");
-  const [activateCard] = await waitingOperations(fixture, owner);
-  if (activateCard === undefined) throw new Error("No card of the activation");
-  expect(activateCard).toMatchObject({
-    operation: "checkout_profile.activate",
-    level: 3,
-    facts: [
-      { label: { en: "Storefront" }, after: CAFE_STOREFRONT_ID },
-      {
-        label: { en: "Checkout profile" },
-        before: live.name,
-        after: NAME,
-        written: true,
-      },
-      { label: { en: "Payment methods" } },
-    ],
+  expect((await change(staff, "activate", activation)).body).toMatchObject({
+    error: "organisation_role_insufficient",
   });
   expect((await page(owner)).live).toMatchObject({
     checkoutProfileId: live.checkoutProfileId,
   });
-  const activated = await decideOperation(
-    fixture,
-    owner,
-    activateCard,
-    "allow",
-  );
+  const activated = await change(owner, "activate", activation);
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);
   expect(activated.body).toMatchObject({
     outcome: {
@@ -535,7 +514,7 @@ async function checkoutProfileJourney(): Promise<void> {
       changed: true,
     },
   });
-  await agentKnowsTheEnd(owner, activateChat);
+  expect(await waitingOperations(fixture, admin)).toEqual([]);
   expect((await page(owner)).live).toMatchObject({
     checkoutProfileId: draftId,
     revision: 5,
@@ -599,18 +578,27 @@ async function checkoutProfileJourney(): Promise<void> {
   };
   expect(lines.agent).toEqual(
     expect.arrayContaining([
-      { operation: "checkout_profile.activate", status: "done", n: 1 },
       { operation: "checkout_profile.create", status: "done", n: 1 },
       { operation: "checkout_profile.edit", status: "done", n: 1 },
       { operation: "checkout_profile.edit_undo", status: "done", n: 1 },
-      { operation: "checkout_profile.publish", status: "done", n: 1 },
+    ]),
+  );
+  expect(lines.agent).not.toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ operation: "checkout_profile.publish" }),
+    ]),
+  );
+  expect(lines.agent).not.toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ operation: "checkout_profile.activate" }),
     ]),
   );
   expect(lines.page).toEqual(
     expect.arrayContaining([
-      { operation: "checkout_profile.activate", status: "done", n: 1 },
+      { operation: "checkout_profile.activate", status: "done", n: 2 },
       { operation: "checkout_profile.edit", status: "done", n: 3 },
       { operation: "checkout_profile.edit_undo", status: "done", n: 1 },
+      { operation: "checkout_profile.publish", status: "done", n: 2 },
       { operation: "checkout_profile.retire", status: "done", n: 1 },
     ]),
   );
@@ -623,12 +611,8 @@ async function checkoutProfileJourney(): Promise<void> {
         {
           live,
           draft: { afterEdit },
-          cards: {
-            draft: draftCard,
-            edit: editCard,
-            publish: publishCard,
-            activate: activateCard,
-          },
+          cards: { draft: draftCard, edit: editCard },
+          agentTools: agentTools.filter((name) => name.startsWith("checkout_")),
           edit: edited.body,
           staleUndo: staleUndo.body,
           staleEdit: staleEdit.body,

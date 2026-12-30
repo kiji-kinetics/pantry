@@ -94,8 +94,8 @@ const REQUESTABLE = {
     note: "; an owner or admin still confirms an archive, a restore and a delete",
   },
   [CAPABILITY_KEYS.commerceCheckoutProfileChange]: {
-    when: "When the work makes or changes a draft of a checkout profile, publishes or retires a profile, or makes one the checkout of a storefront",
-    note: "; an owner or admin still confirms a publication, an activation and a retirement",
+    when: "When the work makes or changes a draft of a checkout profile, or retires a published profile that no storefront uses",
+    note: "; a person still publishes and activates a profile on the Checkout page",
   },
   [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
     when: "When the work changes the days that the shop ships or the delivery dates",
